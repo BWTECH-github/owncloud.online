@@ -1,0 +1,8 @@
+Bugfix: Background jobs of disabled apps no longer log an error on every run
+
+If the class of a background job cannot be loaded because its app is disabled
+(for example market and updatenotification on SaaS instances) or was removed,
+cron logged "Could not resolve ... does not exist" as an error each time the
+job came up. Such jobs are now skipped with a debug message; they are not
+deleted, so they run again once the app is enabled. An error is still logged
+when the class exists but cannot be built.

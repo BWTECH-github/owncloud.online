@@ -291,11 +291,29 @@ class JobListTest extends TestCase {
 		$query->execute();
 	}
 
-	public function testUnknownJobLogsException() {
+	/**
+	 * Jobs abgeschalteter oder entfernter Apps (Klasse nicht ladbar): Der Cron
+	 * überspringt sie mit einer Debug-Meldung statt eines Fehlers bei jedem
+	 * Lauf; der Eintrag bleibt für ein späteres Einschalten der App.
+	 */
+	public function testJobOfADisabledAppIsSkippedWithoutError() {
 		$this->addWrongJob();
-		$this->logger->expects($this->once())->method('logException');
-		$this->instance->listJobs(function () {
+		$job = new TestJob();
+		$this->createTempJob(\get_class($job), 2, 0, 12346);
+		$this->timeFactory->method('getTime')->willReturn(123456789);
+		$this->logger->expects($this->never())->method('logException');
+		$this->logger->expects($this->atLeastOnce())->method('debug');
+
+		$listed = [];
+		$this->instance->listJobs(function ($job) use (&$listed) {
+			$listed[] = \get_class($job);
 		});
+		$this->assertSame([\get_class($job)], $listed);
+		$this->assertSame(\get_class($job), \get_class($this->instance->getNext()));
+
+		$query = $this->connection->getQueryBuilder();
+		$query->select('id')->from('jobs')->where($query->expr()->eq('class', $query->createNamedParameter('wrong job title')));
+		$this->assertCount(1, $query->execute()->fetchAllAssociative(), 'der Eintrag bleibt');
 		$this->clearJobsList();
 	}
 }

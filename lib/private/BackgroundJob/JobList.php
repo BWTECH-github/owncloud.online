@@ -24,6 +24,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-06-11.
  * Changes:
+ *   - skip jobs of disabled apps with a debug message instead of an error
  *   - Fix PHP 8.4 null config deprecations
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
@@ -289,12 +290,14 @@ class JobList implements IJobList {
 				/** @var IJob $job */
 				$job = \OC::$server->query($row['class']);
 			} catch (QueryException $e) {
-				$this->logger->logException($e, ['app' => 'core']);
 				if (\class_exists($row['class'])) {
+					$this->logger->logException($e, ['app' => 'core']);
 					$class = $row['class'];
 					$job = new $class();
 				} else {
-					// job from disabled app or old version of an app, no need to do anything
+					// Job einer abgeschalteten App oder einer alten App-Fassung: überspringen, nicht
+					// löschen (die App kann wieder eingeschaltet werden) und keinen Fehler bei jedem Lauf
+					$this->logger->debug('Skipping background job ' . $row['id'] . ' (' . $row['class'] . '): class not available, the app is disabled or removed', ['app' => 'core']);
 					return null;
 				}
 			}
