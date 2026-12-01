@@ -49,6 +49,10 @@ class MiscCustomPropertiesBackend extends AbstractCustomPropertiesBackend {
 	public const DELETE_BY_PATH_STMT = 'DELETE FROM `*PREFIX*dav_properties` WHERE `propertypath` = ?';
 	public const DELETE_BY_PATH_AND_NAME_STMT = 'DELETE FROM `*PREFIX*dav_properties`'
 		. ' WHERE `propertypath` = ? AND `propertyname` = ?';
+	public const DELETE_CHILDREN_BY_PATH_STMT = 'DELETE FROM `*PREFIX*dav_properties` WHERE `propertypath` LIKE ?';
+	public const SELECT_CHILDREN_BY_PATH_STMT = 'SELECT `id`, `propertypath` FROM `*PREFIX*dav_properties`'
+		. ' WHERE `propertypath` LIKE ?';
+	public const UPDATE_PATH_BY_ID_STMT = 'UPDATE `*PREFIX*dav_properties` SET `propertypath` = ? WHERE `id` = ?';
 
 	/**
 	 * This method is called after a node is deleted.
@@ -56,14 +60,14 @@ class MiscCustomPropertiesBackend extends AbstractCustomPropertiesBackend {
 	 * @param string $path path of node for which to delete properties
 	 */
 	public function delete($path) {
-		$node = $this->getNodeForPath($path);
-		if ($node === null) {
-			return;
-		}
-
-		$statement = $this->connection->prepare(self::DELETE_BY_PATH_STMT);
-		$statement->executeStatement([$path]);
-		$this->offsetUnset($path);
+		// Sabre ruft das erst nach dem Löschen auf (afterUnbind), den Knoten gibt es dann nicht mehr.
+		// Die Zeilen hängen nur am Pfad; bei einer Sammlung (Kalender, Adressbuch) auch die darunter.
+		$this->connection->executeStatement(self::DELETE_BY_PATH_STMT, [$path]);
+		$this->connection->executeStatement(
+			self::DELETE_CHILDREN_BY_PATH_STMT,
+			[$this->connection->escapeLikeParameter($path) . '/%']
+		);
+		$this->forgetCachedProperties($path);
 	}
 
 	/**
@@ -75,13 +79,37 @@ class MiscCustomPropertiesBackend extends AbstractCustomPropertiesBackend {
 	 * @return void
 	 */
 	public function move($source, $destination) {
-		$node = $this->getNodeForPath($source);
-		if ($node === null) {
-			return;
+		// Nach dem MOVE gibt es die Quelle nicht mehr (afterMove): Die Zeilen werden über den Pfad
+		// umgehängt, bei einer Sammlung samt allem darunter.
+		$this->connection->beginTransaction();
+		try {
+			$result = $this->connection->executeQuery(
+				self::SELECT_CHILDREN_BY_PATH_STMT,
+				[$this->connection->escapeLikeParameter($source) . '/%']
+			);
+			$children = $result->fetchAllAssociative();
+			$result->free();
+
+			$this->connection->executeStatement(self::UPDATE_BY_PATH_STMT, [$destination, $source]);
+
+			$update = $this->connection->prepare(self::UPDATE_PATH_BY_ID_STMT);
+			$sourceLength = \strlen($source);
+			foreach ($children as $child) {
+				$childPath = (string)$child['propertypath'];
+				// Bei einer Sortierfolge ohne Groß-/Kleinschreibung trifft LIKE mehr als die Unterpfade.
+				if (!\str_starts_with($childPath, $source . '/')) {
+					continue;
+				}
+				$update->executeStatement([$destination . \substr($childPath, $sourceLength), $child['id']]);
+			}
+			$this->connection->commit();
+		} catch (\Throwable $e) {
+			$this->connection->rollBack();
+			throw $e;
 		}
 
-		$statement = $this->connection->prepare(self::UPDATE_BY_PATH_STMT);
-		$statement->executeStatement([$destination, $source]);
+		$this->forgetCachedProperties($source);
+		$this->forgetCachedProperties($destination);
 	}
 
 	/**
@@ -171,5 +199,21 @@ class MiscCustomPropertiesBackend extends AbstractCustomPropertiesBackend {
 	 */
 	protected function loadChildrenProperties(INode $node, $requestedProperties) {
 		// Not supported
+	}
+
+	/**
+	 * Vergisst die zwischengespeicherten Eigenschaften eines Pfads und aller Pfade darunter.
+	 *
+	 * @param string $path
+	 *
+	 * @return void
+	 */
+	private function forgetCachedProperties($path) {
+		foreach (\array_keys($this->cache ?? []) as $cachedPath) {
+			$cachedPath = (string)$cachedPath;
+			if ($cachedPath === $path || \str_starts_with($cachedPath, $path . '/')) {
+				$this->offsetUnset($cachedPath);
+			}
+		}
 	}
 }

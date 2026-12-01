@@ -1,0 +1,14 @@
+Bugfix: Remove the properties of deleted calendar and address book items
+
+Custom WebDAV properties of calendars, address books and their entries are
+stored by path in oc_dav_properties. Sabre calls the property backend only
+after a DELETE or MOVE has finished, when nothing exists at the old path any
+more. The backend still looked the item up there first, logged "Could not get
+node for path" (app dav) and returned without changing anything. Every deleted
+event or contact left its properties behind and a warning in the log, the
+table kept growing, and the properties did not follow a MOVE.
+
+The backend now works on the path alone: a DELETE removes the rows of the item
+and, for a calendar or address book, those of all entries below it; a MOVE
+takes them along to the destination. Rows left behind by earlier deletions
+stay in the table.
