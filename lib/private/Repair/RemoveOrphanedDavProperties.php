@@ -41,15 +41,24 @@ use OCP\Migration\IRepairStep;
  *   calendars/<Konto>[/<Kalender>[/<Termin>]]
  *   addressbooks/users/<Konto>[/<Adressbuch>[/<Kontakt>]]
  *
- * Immer stehen bleiben geteilte Kalender und Adressbücher beim Empfänger
- * (<uri>_shared_by_<Besitzer>), Abonnements, inbox, outbox und notifications,
- * das System-Adressbuch, Principals, alle anderen Bäume und jeder Pfad, der sich
- * nicht so zerlegen lässt. Konten, Sammlungen, Termine und Kontakte werden ohne
- * Rücksicht auf Groß-/Kleinschreibung gesucht; im Zweifel bleibt die Zeile.
+ * Geteilte Kalender und Adressbücher beim Empfänger (<uri>_shared_by_<Besitzer>)
+ * bleiben, solange es das Konto des Besitzers gibt; ob die Freigabe selbst noch
+ * besteht, ist wegen Gruppenfreigaben nicht sicher zu klären. Immer stehen bleiben
+ * Abonnements, inbox, outbox und notifications, das System-Adressbuch, Principals,
+ * alle anderen Bäume und jeder Pfad, der sich nicht so zerlegen lässt. Konten,
+ * Sammlungen, Termine und Kontakte werden ohne Rücksicht auf Groß-/Kleinschreibung
+ * gesucht; im Zweifel bleibt die Zeile.
  */
 class RemoveOrphanedDavProperties implements IRepairStep {
-	/** appconfig der App dav, gesetzt nach dem ersten vollständigen Lauf */
-	public const DONE_KEY = 'orphaned_properties_removed';
+	/**
+	 * appconfig der App dav, gesetzt nach dem ersten vollständigen Lauf. Neuer Name,
+	 * seit Freigaben gelöschter Besitzer mitgehen: Wo die erste Fassung schon lief,
+	 * soll diese noch einmal laufen.
+	 */
+	public const DONE_KEY = 'orphaned_properties_removed_v2';
+
+	/** Vermerk der ersten Fassung, wird beim Lauf entfernt */
+	private const OLD_DONE_KEY = 'orphaned_properties_removed';
 
 	/** Zeilen aus oc_dav_properties je Durchgang */
 	public const BATCH_SIZE = 1000;
@@ -112,6 +121,7 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 		}
 
 		$this->config->setAppValue('dav', self::DONE_KEY, 'yes');
+		$this->config->deleteAppValue('dav', self::OLD_DONE_KEY);
 		$output->info("Removed $removed properties of deleted calendars, address books, events and contacts.");
 	}
 
@@ -167,7 +177,19 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 			return [];
 		}
 
-		[$principals, $hasAccount] = $this->resolveUsers(\array_column($entries, 'user'));
+		// Konten der Pfade und Besitzer geteilter Sammlungen in einem Zug auflösen
+		$users = [];
+		foreach ($entries as $entry) {
+			$users[] = $entry['user'];
+			if ($entry['collection'] !== null) {
+				foreach ($this->sharedOwners($entry['collection']) as $owner) {
+					if ($owner !== '') {
+						$users[] = $owner;
+					}
+				}
+			}
+		}
+		[$principals, $hasAccount] = $this->resolveUsers($users);
 		$allPrincipals = \array_merge(...\array_values($principals));
 		$calendars = $this->collectionsByPrincipal('calendars', $allPrincipals);
 		$subscriptions = $this->collectionsByPrincipal('calendarsubscriptions', $allPrincipals);
@@ -176,17 +198,17 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 		$orphans = [];
 		$pendingChildren = [];
 		$childNames = [self::CALENDAR => [], self::ADDRESS_BOOK => []];
+		$allCollections = [$calendars, $subscriptions, $addressBooks];
 		foreach ($entries as $index => $entry) {
 			$userPrincipals = $principals[$entry['user']];
 			if ($entry['collection'] === null) {
 				// Zuhause: verwaist nur ohne Konto und ohne jede Sammlung unter dem Pfad
-				if (!isset($hasAccount[$entry['user']])
-					&& !$this->hasCollection([$calendars, $subscriptions, $addressBooks], $userPrincipals)) {
+				if ($this->isGone($entry['user'], $principals, $hasAccount, $allCollections)) {
 					$orphans[$entry['id']] = $entry['path'];
 				}
 				continue;
 			}
-			if ($this->isAlwaysKept($entry['type'], $entry['collection'])) {
+			if ($this->isSchedulingNode($entry['type'], $entry['collection'])) {
 				continue;
 			}
 			if ($entry['type'] === self::CALENDAR
@@ -196,6 +218,12 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 			$collections = $entry['type'] === self::CALENDAR ? $calendars : $addressBooks;
 			$ids = $this->findCollections($collections, $userPrincipals, $entry['collection']);
 			if ($ids === []) {
+				// Geteilt: verwaist nur, wenn es den Besitzer nicht mehr gibt (jede Lesart des Namens)
+				foreach ($this->sharedOwners($entry['collection']) as $owner) {
+					if ($owner === '' || !$this->isGone($owner, $principals, $hasAccount, $allCollections)) {
+						continue 2;
+					}
+				}
 				$orphans[$entry['id']] = $entry['path'];
 				continue;
 			}
@@ -300,6 +328,39 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 	}
 
 	/**
+	 * Ein Konto gilt als gelöscht, wenn es kein Konto und keine Sammlung mehr hat.
+	 *
+	 * @param string $user
+	 * @param string[][] $principals Ergebnis von resolveUsers()
+	 * @param bool[] $hasAccount Ergebnis von resolveUsers()
+	 * @param array[] $collectionMaps Ergebnisse von collectionsByPrincipal()
+	 * @return bool
+	 */
+	private function isGone($user, array $principals, array $hasAccount, array $collectionMaps) {
+		return !isset($hasAccount[$user]) && !$this->hasCollection($collectionMaps, $principals[$user]);
+	}
+
+	/**
+	 * Besitzer, die der Name einer geteilten Sammlung (<uri>_shared_by_<Besitzer>)
+	 * meinen kann, auch URL-dekodiert und bei mehrfacher Marke; leer, wenn er keine
+	 * Freigabe bezeichnet.
+	 *
+	 * @param string $collection
+	 * @return string[]
+	 */
+	private function sharedOwners($collection) {
+		$owners = [];
+		foreach (\array_unique([$collection, \urldecode($collection)]) as $name) {
+			$offset = 0;
+			while (($position = \stripos($name, self::SHARED_MARKER, $offset)) !== false) {
+				$owners[] = (string)\substr($name, $position + \strlen(self::SHARED_MARKER));
+				$offset = $position + 1;
+			}
+		}
+		return \array_values(\array_unique($owners));
+	}
+
+	/**
 	 * @param array[] $collectionMaps Ergebnisse von collectionsByPrincipal()
 	 * @param string[] $principals
 	 * @return bool
@@ -320,12 +381,12 @@ class RemoveOrphanedDavProperties implements IRepairStep {
 	 * @param string $collection Name der Sammlung im Pfad
 	 * @return bool
 	 */
-	private function isAlwaysKept($type, $collection) {
+	private function isSchedulingNode($type, $collection) {
+		if ($type !== self::CALENDAR) {
+			return false;
+		}
 		foreach ($this->nameVariants($collection) as $name) {
-			if (\strpos($name, self::SHARED_MARKER) !== false) {
-				return true;
-			}
-			if ($type === self::CALENDAR && \in_array($name, self::CALENDAR_HOME_NODES, true)) {
+			if (\in_array($name, self::CALENDAR_HOME_NODES, true)) {
 				return true;
 			}
 		}

@@ -89,6 +89,7 @@ class RemoveOrphanedDavPropertiesTest extends TestCase {
 			);
 		}
 		\OC::$server->getConfig()->deleteAppValue('dav', RemoveOrphanedDavProperties::DONE_KEY);
+		\OC::$server->getConfig()->deleteAppValue('dav', 'orphaned_properties_removed');
 		parent::tearDown();
 	}
 
@@ -119,6 +120,11 @@ class RemoveOrphanedDavPropertiesTest extends TestCase {
 			"addressbooks/users/$g/contacts/contact.vcf",
 			// gelöschter Termin im Kalender eines Principals ohne Konto
 			"calendars/{$this->zombie}/personal/gone.ics",
+			// beim Empfänger geteilt, der Besitzer ist gelöscht; auch ein ähnlicher Name ohne Konto
+			"calendars/{$this->bob}/old_shared_by_$g",
+			"calendars/{$this->bob}/personal_shared_by_$g/event.ics",
+			"addressbooks/users/{$this->bob}/contacts_shared_by_$g/contact.vcf",
+			"calendars/{$this->bob}/team_shared_by_{$this->carol}2",
 		];
 	}
 
@@ -158,12 +164,17 @@ class RemoveOrphanedDavPropertiesTest extends TestCase {
 			"calendars/$a/holidays",
 			"calendars/$a/inbox",
 			"calendars/$a/outbox/x",
-			// beim Empfänger geteilt, auch ohne Eintrag oder ohne Freigabe
+			// beim Empfänger geteilt, solange es den Besitzer gibt - auch ohne Eintrag, ohne Freigabe,
+			// in anderer Schreibweise oder als Principal ohne Konto mit Kalender
 			"calendars/$b/personal_shared_by_$a",
 			"calendars/$b/personal_shared_by_$a/existing.ics",
 			"calendars/$b/personal_shared_by_$a/gone.ics",
-			"calendars/$b/old_shared_by_$g",
 			"addressbooks/users/$b/contacts_shared_by_$a/gone.vcf",
+			"calendars/$b/team_shared_by_{$this->carol}",
+			"calendars/$b/team_shared_by_" . \strtoupper($this->carol),
+			"calendars/$b/team_shared_by_{$this->zombie}",
+			// eigener Kalender, der wie eine Freigabe eines gelöschten Kontos heißt
+			"calendars/$a/weird_shared_by_$g",
 			// nicht zerlegbar
 			"calendars/$a/personal/existing.ics/extra",
 			"calendars/$g//event.ics",
@@ -188,6 +199,7 @@ class RemoveOrphanedDavPropertiesTest extends TestCase {
 		$this->insert('calendars', ['principaluri' => $alicePrincipal, 'uri' => 'Work']);
 		$this->insert('calendars', ['principaluri' => $alicePrincipal, 'uri' => 'xA']);
 		$this->insert('calendars', ['principaluri' => $alicePrincipal, 'uri' => 'my cal']);
+		$this->insert('calendars', ['principaluri' => $alicePrincipal, 'uri' => "weird_shared_by_{$this->ghost}"]);
 		$zombieCalendar = $this->insert('calendars', ['principaluri' => "principals/users/{$this->zombie}", 'uri' => 'personal']);
 		$this->insert('calendarobjects', ['calendarid' => $zombieCalendar, 'uri' => 'existing.ics', 'size' => 0]);
 		foreach (['cal1', 'cal_1', 'cal%1'] as $uri) {
@@ -298,6 +310,19 @@ class RemoveOrphanedDavPropertiesTest extends TestCase {
 		$this->repair->run($output);
 
 		$this->assertContains("calendars/{$this->alice}/later-deleted", $this->storedPaths());
+	}
+
+	/**
+	 * Die erste Fassung hat Freigaben gelöschter Besitzer stehen lassen. Ihr Vermerk
+	 * hält diese Fassung nicht auf und verschwindet mit ihrem Lauf.
+	 */
+	public function testRunsAgainWhereTheFirstVersionRan() {
+		\OC::$server->getConfig()->setAppValue('dav', 'orphaned_properties_removed', 'yes');
+
+		$this->repair->run($this->createMock(IOutput::class));
+
+		$this->assertOnlyKeptPathsRemain();
+		$this->assertSame('', \OC::$server->getConfig()->getAppValue('dav', 'orphaned_properties_removed', ''));
 	}
 
 	public function testFailureDoesNotStopTheUpgrade() {

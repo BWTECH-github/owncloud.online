@@ -1,16 +1,16 @@
 Bugfix: Remove the properties that deleted calendars and contacts left behind
 
 Up to 11.0.29 a DELETE or MOVE in a calendar or address book left the custom
-WebDAV properties of the item in oc_dav_properties, and deleting an account
-leaves them as well. A new repair step removes the rows whose account,
-calendar, address book, event or contact no longer exists. It runs once with
-the next update and with occ maintenance:repair. occ
-dav:cleanup-orphaned-properties runs it on demand; with --dry-run it only
-counts.
+WebDAV properties of the item in oc_dav_properties, and so did deleting an
+account. A new repair step removes the rows whose account, calendar, address
+book, event or contact no longer exists. It runs once with the next update and
+with occ maintenance:repair. occ dav:cleanup-orphaned-properties runs it on
+demand; with --dry-run it only counts.
 
 Only rows under calendars/<account> and addressbooks/users/<account> are
 checked, and only rows that lead nowhere are removed. Shared calendars and
-address books, subscriptions, the scheduling inbox and outbox, the system
-address book, principals and paths that cannot be resolved stay untouched.
-Accounts, calendars, address books, events and contacts are matched without
-regard to case.
+address books stay at the recipient as long as the account of their owner
+exists. Subscriptions, the scheduling inbox and outbox, the system address
+book, principals and paths that cannot be resolved stay untouched. Accounts,
+calendars, address books, events and contacts are matched without regard to
+case.
