@@ -74,4 +74,20 @@ class CryptoSessionDataTest extends Session {
 		$session->expects($this->exactly(2))->method('set')->willThrowException($e);
 		$instance->__destruct();
 	}
+
+	/**
+	 * Lässt sich die Sitzung darunter nicht wieder öffnen (die im Speicher etwa
+	 * in der CLI), bleibt es wie bisher: keine Ausnahme, die Änderung gilt nur
+	 * in dieser Anfrage.
+	 */
+	public function testSetOnAClosedSessionThatCannotBeReopenedStaysInTheRequest() {
+		$this->instance->set('foo', 'bar');
+		$this->instance->close();
+
+		$this->assertFalse($this->instance->reopen());
+		$this->instance->set('foo', 'baz');
+
+		$this->assertSame('baz', $this->instance->get('foo'));
+		$this->assertSame('#{"foo":"bar"}#', $this->wrappedSession->get(CryptoSessionData::encryptedSessionName));
+	}
 }

@@ -86,13 +86,21 @@ class Internal extends Session {
 	}
 
 	/**
+	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen, schreiben, wieder
+	 * schließen (zu einer nur lesend wieder geöffneten siehe reopen()).
+	 *
 	 * @param string $key
 	 * @param integer $value
-	 * @throws \Exception
+	 * @throws SessionNotAvailableException wenn die Sitzung geschlossen ist und
+	 *         sich nicht wieder öffnen lässt
 	 */
 	public function set($key, $value) {
+		$reopened = $this->reopen();
 		$this->validateSession();
 		$_SESSION[$key] = $value;
+		if ($reopened) {
+			$this->close();
+		}
 	}
 
 	/**
@@ -115,34 +123,53 @@ class Internal extends Session {
 	}
 
 	/**
+	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen, entfernen, wieder
+	 * schließen. Lässt sie sich nicht wieder öffnen, wirkt es wie bisher nur in
+	 * dieser Anfrage.
+	 *
 	 * @param string $key
 	 */
 	public function remove($key) {
+		$reopened = $this->reopen();
 		if (isset($_SESSION[$key])) {
 			unset($_SESSION[$key]);
 		}
+		if ($reopened) {
+			$this->close();
+		}
 	}
 
+	/**
+	 * Leert die Sitzung und gibt ihr eine neue Kennung (Abmelden). Auf einer
+	 * geschlossenen Sitzung: dafür kurz wieder öffnen, danach wieder schließen.
+	 */
 	public function clear() {
-		if ($this->lockReleased) {
-			// Leeren (Abmelden) muss gespeichert werden: Sperre zurückholen
-			$this->reacquireLock();
-		}
-		if ($this->readOnly) {
-			// Ohne Sperre lässt sich die gespeicherte Sitzung nur noch verwerfen,
-			// dafür braucht phpredis keine Sperre. Danach ohne Sitzung weiter.
+		$reopened = $this->reopen();
+		try {
+			if ($this->lockReleased) {
+				// Leeren (Abmelden) muss gespeichert werden: Sperre zurückholen
+				$this->reacquireLock();
+			}
+			if ($this->readOnly) {
+				// Ohne Sperre lässt sich die gespeicherte Sitzung nur noch verwerfen,
+				// dafür braucht phpredis keine Sperre. Danach ohne Sitzung weiter.
+				@\session_destroy();
+				$this->readOnly = false;
+			}
+			if (\session_status() !== PHP_SESSION_ACTIVE) {
+				$_SESSION = [];
+				return;
+			}
+			\session_unset();
+			$this->regenerateId();
 			@\session_destroy();
-			$this->readOnly = false;
-		}
-		if (\session_status() !== PHP_SESSION_ACTIVE) {
+			@\session_start();
 			$_SESSION = [];
-			return;
+		} finally {
+			if ($reopened) {
+				$this->close();
+			}
 		}
-		\session_unset();
-		$this->regenerateId();
-		@\session_destroy();
-		@\session_start();
-		$_SESSION = [];
 	}
 
 	public function close(): void {
@@ -242,16 +269,26 @@ class Internal extends Session {
 	/**
 	 * Wrapper around session_regenerate_id
 	 *
+	 * Auf einer geschlossenen Sitzung: dafür kurz wieder öffnen, danach wieder
+	 * schließen.
+	 *
 	 * @param bool $deleteOldSession Whether to delete the old associated session file or not.
 	 * @return void
 	 */
 	public function regenerateId($deleteOldSession = true) {
-		if ($this->lockReleased && !$this->reacquireLock()) {
-			return;
-		}
-		if (@\session_regenerate_id($deleteOldSession) && $this->readOnly) {
-			// Die neue Kennung hat ihre eigene Sperre: ab jetzt wieder speicherbar.
-			$this->readOnly = false;
+		$reopened = $this->reopen();
+		try {
+			if ($this->lockReleased && !$this->reacquireLock()) {
+				return;
+			}
+			if (@\session_regenerate_id($deleteOldSession) && $this->readOnly) {
+				// Die neue Kennung hat ihre eigene Sperre: ab jetzt wieder speicherbar.
+				$this->readOnly = false;
+			}
+		} finally {
+			if ($reopened) {
+				$this->close();
+			}
 		}
 	}
 
@@ -271,10 +308,63 @@ class Internal extends Session {
 	}
 
 	/**
-	 * @throws \Exception
+	 * Öffnet die geschlossene Sitzung wieder zum Schreiben: holt die Sperre neu
+	 * und liest die Sitzung frisch, mit allem, was parallele Anfragen inzwischen
+	 * gespeichert haben.
+	 *
+	 * Wird die Sperre nicht rechtzeitig frei, geht es weiter wie bei einem
+	 * solchen Sitzungsstart: nur lesend (oder ohne Sitzung), Änderungen gelten
+	 * nur für diese Anfrage, das Protokoll nennt es. Die Sitzung bleibt dann so
+	 * offen, weitere Änderungen warten nicht noch einmal auf die Sperre.
+	 *
+	 * @return bool true, wenn die Sitzung geschlossen war und jetzt wieder
+	 *              gesperrt und speicherbar offen ist
 	 */
-	public function reopen() {
-		throw new \Exception('The session cannot be reopened - reopen() is ony to be used in unit testing.');
+	public function reopen(): bool {
+		if (!$this->sessionClosed || !$this->canReopen()) {
+			return false;
+		}
+		$this->sessionClosed = false;
+		$this->lockReleased = false;
+		// Eben war die Sitzung noch gültig: Scheitert das erneute Lesen (etwa weil
+		// Redis kurz nicht antwortet), soll das den Nutzer nicht abmelden.
+		$this->startSession(false);
+		$writable = !$this->readOnly && \session_status() === PHP_SESSION_ACTIVE;
+		if (!$writable || $this->startFailure !== null) {
+			$this->logReopenFailure();
+		}
+		return $writable;
+	}
+
+	/**
+	 * Wieder öffnen geht nur mit bekannter Kennung (sonst begänne eine neue
+	 * Sitzung) und solange die Antwortköpfe nicht gesendet sind: session_start()
+	 * schickt selbst Köpfe.
+	 */
+	private function canReopen(): bool {
+		return @\session_id() !== '' && !\headers_sent();
+	}
+
+	/**
+	 * Ging das Wiederöffnen schief, gehen Änderungen an der Sitzung verloren:
+	 * nicht still, sondern mit Eintrag im Protokoll.
+	 */
+	private function logReopenFailure(): void {
+		$failure = (string)$this->getStartFailure();
+		$logger = \OC::$server->getLogger();
+		if ($this->readOnly) {
+			$logger->warning(
+				'Session lock not acquired in time (redis.session.lock_retries * lock_wait_time) when reopening the session, continuing read-only, changes to the session are not saved: ' . $failure,
+				['app' => 'core']
+			);
+		} elseif ($this->lockFailed) {
+			$logger->warning(
+				'Session lock not acquired in time (redis.session.lock_retries * lock_wait_time) when reopening the session, continuing without session, changes to the session are not saved: ' . $failure,
+				['app' => 'core']
+			);
+		} else {
+			$logger->error('Session could not be reopened properly: ' . $failure, ['app' => 'core']);
+		}
 	}
 
 	/**
@@ -299,8 +389,11 @@ class Internal extends Session {
 
 	/**
 	 * Startet die PHP-Sitzung und hält fest, wie das ausging.
+	 *
+	 * @param bool $dropCookieOnFailure bei einem Fehler außer der belegten Sperre
+	 *                                  das Sitzungs-Cookie verwerfen
 	 */
-	private function startSession(): void {
+	private function startSession(bool $dropCookieOnFailure = true): void {
 		$this->startFailure = null;
 		$this->lockFailed = false;
 		\set_error_handler([$this, 'trapError']);
@@ -312,7 +405,7 @@ class Internal extends Session {
 			}
 			// Eine nur belegte Sitzung ist nicht kaputt: das Cookie nicht verwerfen.
 			// Ob es mit ihr weitergeht, entscheidet shouldReplaceLockedSession().
-			if (!$this->lockFailed) {
+			if (!$this->lockFailed && $dropCookieOnFailure) {
 				$this->deleteSessionCookie();
 			}
 		}

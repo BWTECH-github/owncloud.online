@@ -96,12 +96,19 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	/**
 	 * Set a value in the session
 	 *
+	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen (frisch gelesen),
+	 * schreiben, wieder schließen.
+	 *
 	 * @param string $key
 	 * @param mixed $value
 	 */
 	public function set($key, $value) {
+		$reopened = $this->reopen();
 		$this->sessionValues[$key] = $value;
 		$this->isModified = true;
+		if ($reopened) {
+			$this->close();
+		}
 	}
 
 	/**
@@ -131,24 +138,35 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	/**
 	 * Remove a $key/$value pair from the session
 	 *
+	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen (frisch gelesen),
+	 * entfernen, wieder schließen.
+	 *
 	 * @param string $key
 	 */
 	public function remove($key) {
+		$reopened = $this->reopen();
 		$this->isModified = true;
 		unset($this->sessionValues[$key]);
 		$this->session->remove(self::encryptedSessionName);
+		if ($reopened) {
+			$this->close();
+		}
 	}
 
 	/**
 	 * Reset and recreate the session
 	 */
 	public function clear() {
+		$reopened = $this->reopen();
 		$this->sessionValues = [];
 		$this->isModified = true;
 		// Leeren ersetzt alles, es gibt nichts zusammenzuführen; die Sperre holt
 		// sich Internal::clear() dafür selbst zurück.
 		$this->valuesAtRelease = null;
 		$this->session->clear();
+		if ($reopened) {
+			$this->close();
+		}
 	}
 
 	/**
@@ -158,11 +176,32 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	 * @return void
 	 */
 	public function regenerateId($deleteOldSession = true) {
+		$reopened = $this->reopen();
 		if ($this->valuesAtRelease !== null) {
 			// Die neue Kennung soll den aktuellen Stand tragen, nicht den beim Freigeben.
 			$this->mergeChangesSinceRelease(true);
 		}
 		$this->session->regenerateId($deleteOldSession);
+		if ($reopened) {
+			$this->close();
+		}
+	}
+
+	/**
+	 * Öffnet die geschlossene Sitzung wieder zum Schreiben und liest ihre Werte
+	 * neu: Was parallele Anfragen inzwischen gespeichert haben, bleibt erhalten.
+	 *
+	 * @return bool true, wenn die Sitzung geschlossen war und jetzt wieder
+	 *              speicherbar offen ist
+	 */
+	public function reopen(): bool {
+		if (!$this->session->reopen()) {
+			return false;
+		}
+		$this->initializeSession();
+		// Die Werte entsprechen jetzt wieder dem gespeicherten Stand.
+		$this->isModified = false;
+		return true;
 	}
 
 	/**

@@ -38,11 +38,13 @@ class StartSessionListener implements PHPUnit\Framework\TestListener {
 	}
 
 	public function endTest(PHPUnit\Framework\Test $test, float $time): void {
-		// reopen the session - only allowed for memory session
-		if (\OC::$server->getSession() instanceof \OC\Session\Memory) {
-			/** @var $session \OC\Session\Memory */
-			$session = \OC::$server->getSession();
-			$session->reopen();
+		// Die Sitzung im Speicher für den nächsten Test wieder öffnen. Direkt,
+		// denn Memory::reopen() lässt eine geschlossene Sitzung geschlossen.
+		$session = \OC::$server->getSession();
+		if ($session instanceof \OC\Session\Memory) {
+			(function () {
+				$this->sessionClosed = false;
+			})->call($session);
 		}
 	}
 }

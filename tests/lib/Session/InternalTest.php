@@ -20,6 +20,7 @@ namespace Test\Session;
 
 use OC\Session\Internal;
 use OCP\Session\Exceptions\SessionNotAvailableException;
+use Symfony\Component\EventDispatcher\GenericEvent;
 use Test\TestCase;
 
 /**
@@ -321,6 +322,294 @@ class InternalTest extends TestCase {
 		$this->assertSame([self::SESSION_ID], $this->handler->destroyed);
 		$this->assertSame(0, $this->handler->writes);
 		$this->assertNull($session->get('user_id'));
+	}
+
+	/**
+	 * Wiederöffnen holt die Sperre neu und liest frisch: Was eine parallele
+	 * Anfrage derselben Sitzung inzwischen gespeichert hat, bleibt erhalten.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testReopenReadsWhatAParallelRequestSavedMeanwhile(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->store[self::SESSION_ID] = 'a|i:1;parallel|s:1:"x";';
+
+		$this->assertTrue($session->reopen());
+
+		$this->assertSame(2, $this->handler->reads);
+		$this->assertSame(PHP_SESSION_ACTIVE, \session_status(), 'wieder gesperrt offen');
+		$this->assertSame('x', $session->get('parallel'));
+		$session->set('b', 2);
+		$session->close();
+		$this->assertSame('a|i:1;parallel|s:1:"x";b|i:2;', $this->handler->store[self::SESSION_ID]);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testReopenOfAnOpenSessionChangesNothing(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+
+		$this->assertFalse($session->reopen());
+
+		$this->assertSame(1, $this->handler->reads);
+		$this->assertSame(PHP_SESSION_ACTIVE, \session_status());
+	}
+
+	/**
+	 * set() und remove() auf der geschlossenen Sitzung öffnen sie kurz wieder,
+	 * ändern den frisch gelesenen Stand und schließen sie wieder. Bisher warf
+	 * set() SessionNotAvailableException, remove() wirkte nur im Speicher.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testChangesOnAClosedSessionAreSavedOnTheFreshState(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;gone|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->store[self::SESSION_ID] = 'a|i:1;gone|i:1;parallel|s:1:"x";';
+
+		$session->set('b', 2);
+
+		$this->assertSame(PHP_SESSION_NONE, \session_status(), 'danach wieder geschlossen, die Sperre ist frei');
+		$this->assertSame('a|i:1;gone|i:1;parallel|s:1:"x";b|i:2;', $this->handler->store[self::SESSION_ID]);
+
+		$session->remove('gone');
+
+		$this->assertSame(PHP_SESSION_NONE, \session_status());
+		$this->assertSame('a|i:1;parallel|s:1:"x";b|i:2;', $this->handler->store[self::SESSION_ID]);
+		$this->assertSame(3, $this->handler->reads);
+	}
+
+	/**
+	 * Abmelden nach dem Schließen leert die gespeicherte Sitzung, nicht nur die
+	 * im Speicher.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testClearOnAClosedSessionEmptiesTheStoredSession(): void {
+		$this->prepare(null, [self::SESSION_ID => 'user_id|s:5:"alice";']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+
+		$session->clear();
+
+		$this->assertSame(PHP_SESSION_NONE, \session_status());
+		$this->assertContains(self::SESSION_ID, $this->handler->destroyed);
+		$this->assertStringNotContainsString('alice', \implode('', $this->handler->store));
+		$this->assertNull($session->get('user_id'));
+	}
+
+	/**
+	 * Bisher tat regenerateId() auf der geschlossenen Sitzung still nichts.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testRegenerateIdOnAClosedSessionMovesTheStoredData(): void {
+		$this->prepare(null, [self::SESSION_ID => 'user_id|s:5:"alice";']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+
+		$session->regenerateId();
+
+		$newId = $session->getId();
+		$this->assertNotSame(self::SESSION_ID, $newId);
+		$this->assertSame(PHP_SESSION_NONE, \session_status());
+		$this->assertContains(self::SESSION_ID, $this->handler->destroyed);
+		$this->assertSame('user_id|s:5:"alice";', $this->handler->store[$newId]);
+	}
+
+	/**
+	 * Ohne Sitzungskennung gibt es nichts wieder zu öffnen (ebenso, wenn die
+	 * Antwortköpfe schon gesendet sind). Dann wie bisher: set() wirft
+	 * SessionNotAvailableException, remove() wirkt nur in dieser Anfrage.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testAClosedSessionThatCannotBeReopenedBehavesAsBefore(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		\session_id('');
+
+		$this->assertFalse($session->reopen());
+		$session->remove('a');
+		$this->assertNull($session->get('a'));
+		try {
+			$session->set('b', 2);
+			$this->fail('set() muss werfen, wenn sich die geschlossene Sitzung nicht wieder öffnen lässt');
+		} catch (SessionNotAvailableException $e) {
+			$this->addToAssertionCount(1);
+		}
+		$this->assertSame(1, $this->handler->reads);
+		$this->assertSame('a|i:1;', $this->handler->store[self::SESSION_ID]);
+	}
+
+	/**
+	 * Wird die Sperre beim Wiederöffnen nicht rechtzeitig frei, geht es weiter
+	 * wie bei einem solchen Sitzungsstart: nur lesend, gespeichert wird nichts.
+	 * Das steht im Protokoll, statt still verloren zu gehen.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testSetWithTheLockBusyContinuesReadOnlyAndLogsIt(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->store[self::SESSION_ID] = 'a|i:1;parallel|s:1:"x";';
+		$this->handler->failure = 'readonly';
+		$this->handler->failingId = self::SESSION_ID;
+		$logged = $this->captureLog();
+
+		$session->set('b', 2);
+
+		$this->assertTrue($session->isReadOnly());
+		$this->assertSame('x', $session->get('parallel'), 'frisch gelesen, nur ohne Sperre');
+		$this->assertSame(1, $this->handler->writes, 'nur das erste Schließen hat geschrieben');
+		$this->assertSame('a|i:1;parallel|s:1:"x";', $this->handler->store[self::SESSION_ID]);
+		$this->assertSame(self::SESSION_ID, $session->getId(), 'bleibt bei ihrer Sitzung');
+		$this->assertReopenWarning($logged, 'continuing read-only, changes to the session are not saved');
+	}
+
+	/**
+	 * reopen() selbst meldet die belegte Sperre mit false. Die Sitzung ist dann
+	 * nur lesend offen; weitere Änderungen warten nicht noch einmal auf die Sperre.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testReopenWithTheLockBusyReturnsFalseAndDoesNotWaitAgain(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->failure = 'readonly';
+		$this->handler->failingId = self::SESSION_ID;
+		$logged = $this->captureLog();
+
+		$this->assertFalse($session->reopen());
+
+		$this->assertTrue($session->isReadOnly());
+		$this->assertSame(1, $session->get('a'));
+		$session->set('b', 2);
+		$session->remove('a');
+		$session->close();
+		$this->assertSame(2, $this->handler->reads, 'nur ein Versuch, die Sperre zu holen');
+		$this->assertSame(1, $this->handler->writes);
+		$this->assertSame('a|i:1;', $this->handler->store[self::SESSION_ID]);
+		$this->assertReopenWarning($logged, 'continuing read-only');
+	}
+
+	/**
+	 * Abmelden nach dem Schließen, während eine andere Anfrage die Sperre hält:
+	 * Die gespeicherte Sitzung wird trotzdem verworfen (dafür braucht phpredis
+	 * keine Sperre), wie beim Abmelden im Lesemodus.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testClearOnAClosedSessionWithTheLockBusyStillDiscardsTheStoredSession(): void {
+		$this->prepare(null, [self::SESSION_ID => 'user_id|s:5:"alice";']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->failure = 'readonly';
+		$this->handler->failingId = self::SESSION_ID;
+
+		$session->clear();
+		$session->close();
+
+		$this->assertSame([self::SESSION_ID], $this->handler->destroyed);
+		$this->assertArrayNotHasKey(self::SESSION_ID, $this->handler->store);
+		$this->assertSame(1, $this->handler->writes);
+		$this->assertNull($session->get('user_id'));
+	}
+
+	/**
+	 * Neue Kennung nach dem Schließen, während eine andere Anfrage die Sperre
+	 * der alten hält: Die neue hat ihre eigene Sperre, die Sitzung ist mit dem
+	 * frisch gelesenen Stand wieder speicherbar.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testRegenerateIdOnAClosedSessionWithTheLockBusyMovesToANewId(): void {
+		$this->prepare(null, [self::SESSION_ID => 'user_id|s:5:"alice";']);
+		$session = new Internal(self::SESSION_NAME);
+		$session->close();
+		$this->handler->store[self::SESSION_ID] = 'user_id|s:5:"alice";parallel|s:1:"x";';
+		$this->handler->failure = 'readonly';
+		$this->handler->failingId = self::SESSION_ID;
+
+		$session->regenerateId();
+		$session->set('b', 2);
+		$session->close();
+
+		$newId = $session->getId();
+		$this->assertNotSame(self::SESSION_ID, $newId);
+		$this->assertFalse($session->isReadOnly());
+		$this->assertContains(self::SESSION_ID, $this->handler->destroyed);
+		$this->assertSame('user_id|s:5:"alice";parallel|s:1:"x";b|i:2;', $this->handler->store[$newId]);
+	}
+
+	/**
+	 * Scheitert das erneute Lesen (etwa weil Redis kurz nicht antwortet), bleibt
+	 * das Cookie: Eben war die Sitzung noch gültig. Der Fehler steht im
+	 * Protokoll (ohne Speicherpfad), die Änderung gilt nur für diese Anfrage.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testReopenAfterAReadErrorKeepsTheCookieAndLogsIt(): void {
+		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
+		$session = new InternalWithCookieProbe(self::SESSION_NAME);
+		$session->close();
+		$this->handler->failure = 'broken';
+		$logged = $this->captureLog();
+
+		$this->assertFalse($session->reopen());
+		$session->set('b', 2);
+		$session->close();
+
+		$this->assertSame(0, InternalWithCookieProbe::$deletedCookies);
+		$this->assertSame(1, $this->handler->writes);
+		$this->assertSame('a|i:1;', $this->handler->store[self::SESSION_ID]);
+		$errors = \array_values(\array_filter($logged->getArrayCopy(), static function (array $entry) {
+			return \strpos($entry['formattedMessage'], 'Session could not be reopened') === 0;
+		}));
+		$this->assertCount(1, $errors);
+		$this->assertStringContainsString('Failed to read session data: redis', $errors[0]['formattedMessage']);
+		$this->assertStringNotContainsString('auth=', $errors[0]['formattedMessage']);
+	}
+
+	/**
+	 * @return \ArrayObject Argumente der Protokoll-Ereignisse ab jetzt
+	 */
+	private function captureLog(): \ArrayObject {
+		$logged = new \ArrayObject();
+		\OC::$server->getEventDispatcher()->addListener('log.beforewrite', static function (GenericEvent $event) use ($logged) {
+			$logged->append($event->getArguments());
+		});
+		return $logged;
+	}
+
+	private function assertReopenWarning(\ArrayObject $logged, string $expected): void {
+		$warnings = \array_values(\array_filter($logged->getArrayCopy(), static function (array $entry) {
+			return \strpos($entry['formattedMessage'], 'Session lock not acquired in time') === 0;
+		}));
+		$this->assertCount(1, $warnings);
+		$this->assertSame('core', $warnings[0]['app']);
+		$this->assertStringContainsString('when reopening the session', $warnings[0]['formattedMessage']);
+		$this->assertStringContainsString($expected, $warnings[0]['formattedMessage']);
+		$this->assertStringNotContainsString(self::SESSION_ID, $warnings[0]['formattedMessage']);
 	}
 
 	public function providesStartFailures(): array {

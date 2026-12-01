@@ -112,4 +112,23 @@ interface ISession {
 	 * @since 9.1.0
 	 */
 	public function getId();
+
+	/**
+	 * Öffnet eine geschlossene Sitzung wieder zum Schreiben: holt die
+	 * Sitzungssperre neu und liest die Sitzung dabei frisch. Was parallele
+	 * Anfragen inzwischen gespeichert haben, bleibt so erhalten.
+	 *
+	 * set(), remove(), clear() und regenerateId() öffnen eine geschlossene
+	 * Sitzung dafür selbst kurz wieder und schließen sie danach. reopen() ist
+	 * für mehrere Änderungen am Stück und für Änderungen, die auf dem frisch
+	 * gelesenen Stand aufbauen; danach close() aufrufen.
+	 *
+	 * @return bool true, wenn die Sitzung geschlossen war und jetzt wieder
+	 *              speicherbar offen ist. false, wenn sie schon offen war oder
+	 *              sich nicht wieder öffnen lässt, etwa weil die Antwortköpfe
+	 *              schon gesendet sind oder die Sperre nicht rechtzeitig frei
+	 *              wurde (dann ist sie nur lesend offen, das Protokoll nennt es).
+	 * @since 11.0.30
+	 */
+	public function reopen(): bool;
 }

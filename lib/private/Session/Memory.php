@@ -110,10 +110,14 @@ class Memory extends Session {
 	}
 
 	/**
-	 * Helper function for PHPUnit execution - don't use in non-test code
+	 * Eine Sitzung im Speicher hat keine Sperre und nichts neu zu laden: Sie
+	 * bleibt geschlossen, Ändern wirft danach wie bisher
+	 * SessionNotAvailableException.
+	 *
+	 * @return bool immer false
 	 */
-	public function reopen() {
-		$this->sessionClosed = false;
+	public function reopen(): bool {
+		return false;
 	}
 
 	/**

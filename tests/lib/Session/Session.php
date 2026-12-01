@@ -56,6 +56,13 @@ abstract class Session extends \Test\TestCase {
 		$this->assertFalse($this->instance->exists('foo'));
 	}
 
+	public function testReopenOfAnOpenSessionReturnsFalse() {
+		$this->instance->set('foo', 'bar');
+
+		$this->assertFalse($this->instance->reopen());
+		$this->assertSame('bar', $this->instance->get('foo'));
+	}
+
 	public function testArrayInterface() {
 		$this->assertArrayNotHasKey('foo', $this->instance);
 		$this->instance['foo'] = 'bar';

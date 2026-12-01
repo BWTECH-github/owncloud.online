@@ -1,0 +1,28 @@
+Enhancement: Apps can save to the session after closing it early
+
+A request holds the session lock until the session is closed. Apps that wait
+for other servers for a long time (mail servers, Microsoft Graph) had to keep
+the session open with @UseSession if they wanted to store something in it
+afterwards, for example a renewed token. Parallel requests of the same browser
+then waited at the session lock; with sessions in Redis they gave up after the
+configured wait (2 seconds with 100 retries of 20 ms) and continued read-only,
+so their own changes to the session were lost.
+
+The new OCP\ISession::reopen() opens a closed session for writing again: it
+takes the session lock again and reads the session afresh, so whatever parallel
+requests saved in the meantime is kept. set(), remove(), clear() and
+regenerateId() on a closed session now do this themselves for the change and
+close the session again afterwards. Before, set() on the PHP session threw
+SessionNotAvailableException, the encrypted session kept the change for the
+running request only, and clear() and regenerateId() did not reach the stored
+session at all. An app can therefore close the session before slow work and
+still save its results.
+
+If the session lock cannot be acquired in time when reopening, the request
+continues read-only, as it does when this happens at the start of a request,
+and the log says so; the change then applies to that request only. Where a
+session cannot be reopened (response headers already sent, or the in-memory
+session of the command line) the behavior is unchanged.
+
+Apps that implement OCP\ISession themselves, for example for the initSession
+hook, have to add reopen(). None of the apps shipped with owncloud.online does.

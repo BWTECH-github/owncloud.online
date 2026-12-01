@@ -22,4 +22,18 @@ class MemoryTest extends Session {
 
 		$this->instance->getId();
 	}
+
+	/**
+	 * Die Sitzung im Speicher (etwa in der CLI) bleibt geschlossen: Ändern
+	 * wirft wie bisher, statt sie wieder zu öffnen.
+	 */
+	public function testAClosedMemorySessionIsNotReopened() {
+		$this->instance->set('foo', 'bar');
+		$this->instance->close();
+
+		$this->assertFalse($this->instance->reopen());
+		$this->assertSame('bar', $this->instance->get('foo'));
+		$this->expectException(\OCP\Session\Exceptions\SessionNotAvailableException::class);
+		$this->instance->set('foo', 'baz');
+	}
 }
