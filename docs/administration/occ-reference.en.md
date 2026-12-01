@@ -372,6 +372,7 @@ from `occ list`.
 | `security:routes` | List the routes in use |
 | `security:sign-key:create` | Create or renew the signing key of an account for signed URLs |
 | `dav:cleanup-chunks` | Remove leftover upload chunks |
+| `dav:cleanup-orphaned-properties` | Remove properties of deleted calendars, address books, events and contacts (`--dry-run` only counts) |
 | `dav:create-addressbook` | Create an address book |
 | `dav:create-calendar` | Create a calendar |
 | `dav:sync-birthday-calendar` | Synchronize the birthday calendar |

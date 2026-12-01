@@ -377,6 +377,7 @@ aktiviert ist. Nach `app:disable files_external` verschwinden alle
 | `security:routes` | Verwendete Routen auflisten |
 | `security:sign-key:create` | Signaturschlüssel eines Kontos für signierte URLs anlegen oder erneuern |
 | `dav:cleanup-chunks` | Liegengebliebene Upload-Fragmente entfernen |
+| `dav:cleanup-orphaned-properties` | Eigenschaften gelöschter Kalender, Adressbücher, Termine und Kontakte entfernen (`--dry-run` zählt nur) |
 | `dav:create-addressbook` | Adressbuch anlegen |
 | `dav:create-calendar` | Kalender anlegen |
 | `dav:sync-birthday-calendar` | Geburtstagskalender abgleichen |

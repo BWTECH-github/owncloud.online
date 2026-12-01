@@ -29,6 +29,7 @@
 		<command>OCA\DAV\Command\SyncBirthdayCalendar</command>
 		<command>OCA\DAV\Command\SyncSystemAddressBook</command>
 		<command>OCA\DAV\Command\CleanupChunks</command>
+		<command>OCA\DAV\Command\CleanupOrphanedProperties</command>
 	</commands>
 	<repair-steps>
 		<post-migration>

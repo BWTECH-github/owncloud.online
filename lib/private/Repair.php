@@ -153,6 +153,12 @@ class Repair implements IOutput {
 			new DropOldJobs(\OC::$server->getJobList()),
 			new \OC\Repair\Bruteforce\RegisterCleanupJob(\OC::$server->getJobList()),
 			new RemoveGetETagEntries(\OC::$server->getDatabaseConnection()),
+			// Hier und nicht in der dav-App: Nur diese Liste läuft bei jedem Versionswechsel (Updater::doUpgrade)
+			new \OC\Repair\RemoveOrphanedDavProperties(
+				\OC::$server->getDatabaseConnection(),
+				\OC::$server->getConfig(),
+				\OC::$server->getLogger()
+			),
 			new RepairInvalidShares(\OC::$server->getConfig(), \OC::$server->getDatabaseConnection()),
 			new RepairSubShares(
 				\OC::$server->getDatabaseConnection()
