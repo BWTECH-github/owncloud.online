@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.30](#changelog-for-owncloudonline-11030-2026-12-01)
 * [Changelog for owncloud.online 11.0.29](#changelog-for-owncloudonline-11029-2026-11-24)
 * [Changelog for owncloud.online 11.0.28](#changelog-for-owncloudonline-11028-2026-11-16)
 * [Changelog for owncloud.online 11.0.27](#changelog-for-owncloudonline-11027-2026-11-10)
@@ -46,6 +47,113 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.30] (2026-12-01)
+
+The following sections list the changes in owncloud.online 11.0.30 relevant to
+admins and users.
+
+[11.0.30]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Security - Update symfony/mailer and symfony/routing to 7.4.24: [#ce21666](https://github.com/BWTECH-github/owncloud.online/commit/ce21666)
+* Enhancement - Apps can save to the session after closing it early: [#c3e2200](https://github.com/BWTECH-github/owncloud.online/commit/c3e2200)
+* Bugfix - Remove the properties of deleted calendar and address book items: [#9028cf3](https://github.com/BWTECH-github/owncloud.online/commit/9028cf3)
+* Bugfix - Remove the properties that deleted calendars and contacts left behind: [#53b80d9](https://github.com/BWTECH-github/owncloud.online/commit/53b80d9), [#d5ee27b](https://github.com/BWTECH-github/owncloud.online/commit/d5ee27b)
+* Bugfix - Delete the WebDAV properties of an account together with it: [#daeefb4](https://github.com/BWTECH-github/owncloud.online/commit/daeefb4)
+
+## Details
+
+* Security - Update symfony/mailer and symfony/routing to 7.4.24
+
+   Both packages had open security advisories since 2026-11-25 (CVE-2026-133751,
+   CVE-2026-133755, CVE-2026-133746, CVE-2026-133754). Only these two entries in
+   the lock file have been updated.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/ce21666
+
+* Enhancement - Apps can save to the session after closing it early
+
+   A request holds the session lock until the session is closed. Apps that wait
+   for other servers for a long time (mail servers, Microsoft Graph) had to keep
+   the session open with @UseSession if they wanted to store something in it
+   afterwards, for example a renewed token. Parallel requests of the same
+   browser then waited at the session lock; with sessions in Redis they gave up
+   after the configured wait (2 seconds with 100 retries of 20 ms) and continued
+   read-only, so their own changes to the session were lost.
+
+   The new OCP\ISession::reopen() opens a closed session for writing again: it
+   takes the session lock again and reads the session afresh, so whatever
+   parallel requests saved in the meantime is kept. set(), remove(), clear() and
+   regenerateId() on a closed session now do this themselves for the change and
+   close the session again afterwards. Before, set() on the PHP session threw
+   SessionNotAvailableException, the encrypted session kept the change for the
+   running request only, and clear() and regenerateId() did not reach the stored
+   session at all. An app can therefore close the session before slow work and
+   still save its results.
+
+   If the session lock cannot be acquired in time when reopening, the request
+   continues read-only, as it does when this happens at the start of a request,
+   and the log says so; the change then applies to that request only. Where a
+   session cannot be reopened (response headers already sent, or the in-memory
+   session of the command line) the behavior is unchanged.
+
+   Apps that implement OCP\ISession themselves, for example for the initSession
+   hook, have to add reopen(). None of the apps shipped with owncloud.online
+   does.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/c3e2200
+
+* Bugfix - Remove the properties of deleted calendar and address book items
+
+   Custom WebDAV properties of calendars, address books and their entries are
+   stored by path in oc_dav_properties. Sabre calls the property backend only
+   after a DELETE or MOVE has finished, when nothing exists at the old path any
+   more. The backend still looked the item up there first, logged "Could not get
+   node for path" (app dav) and returned without changing anything. Every
+   deleted event or contact left its properties behind and a warning in the log,
+   the table kept growing, and the properties did not follow a MOVE.
+
+   The backend now works on the path alone: a DELETE removes the rows of the
+   item and, for a calendar or address book, those of all entries below it; a
+   MOVE takes them along to the destination. Rows left behind by earlier
+   deletions stay in the table.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9028cf3
+
+* Bugfix - Remove the properties that deleted calendars and contacts left behind
+
+   Up to 11.0.29 a DELETE or MOVE in a calendar or address book left the custom
+   WebDAV properties of the item in oc_dav_properties, and so did deleting an
+   account. A new repair step removes the rows whose account, calendar, address
+   book, event or contact no longer exists. It runs once with the next update
+   and with occ maintenance:repair. occ dav:cleanup-orphaned-properties runs it
+   on demand; with --dry-run it only counts.
+
+   Only rows under calendars/<account> and addressbooks/users/<account> are
+   checked, and only rows that lead nowhere are removed. Shared calendars and
+   address books stay at the recipient as long as the account of their owner
+   exists. Subscriptions, the scheduling inbox and outbox, the system address
+   book, principals and paths that cannot be resolved stay untouched. Accounts,
+   calendars, address books, events and contacts are matched without regard to
+   case.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/53b80d9
+   https://github.com/BWTECH-github/owncloud.online/commit/d5ee27b
+
+* Bugfix - Delete the WebDAV properties of an account together with it
+
+   Deleting an account removed its calendars, subscriptions, address books and
+   shares directly in the database, but not their custom WebDAV properties in
+   oc_dav_properties. They now go as well: everything under calendars/<account>
+   and addressbooks/users/<account>, in every spelling of the account name that
+   the server resolves to it, and the paths of the account's shared calendars
+   and address books at their recipients. Accounts with similar names are not
+   touched, nor are principals or a recipient's own collection that happens to
+   carry the same name as a share.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/daeefb4
+
 # Changelog for owncloud.online [11.0.29] (2026-11-24)
 
 The following sections list the changes in owncloud.online 11.0.29 relevant to
