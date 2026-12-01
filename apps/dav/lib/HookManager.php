@@ -30,6 +30,7 @@ use OCA\DAV\CalDAV\BirthdayService;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\SyncService;
+use OCA\DAV\DAV\AccountPropertiesCleaner;
 use OCA\DAV\JobStatus\Entity\JobStatusMapper;
 use OCP\IL10N;
 use OCP\IUser;
@@ -67,13 +68,20 @@ class HookManager {
 	/** @var JobStatusMapper */
 	private $jobStatusMapper;
 
+	/** @var AccountPropertiesCleaner */
+	private $propertiesCleaner;
+
+	/** @var string[] Namen der Freigaben des Kontos beim Empfänger, <uri>_shared_by_<Konto> */
+	private $sharedCollectionNames = [];
+
 	public function __construct(
 		IUserManager $userManager,
 		SyncService $syncService,
 		CalDavBackend $calDav,
 		CardDavBackend $cardDav,
 		IL10N $l10n,
-		JobStatusMapper $jobStatusMapper
+		JobStatusMapper $jobStatusMapper,
+		AccountPropertiesCleaner $propertiesCleaner
 	) {
 		$this->userManager = $userManager;
 		$this->syncService = $syncService;
@@ -81,6 +89,7 @@ class HookManager {
 		$this->cardDav = $cardDav;
 		$this->l10n = $l10n;
 		$this->jobStatusMapper = $jobStatusMapper;
+		$this->propertiesCleaner = $propertiesCleaner;
 	}
 
 	public function setup() {
@@ -124,6 +133,20 @@ class HookManager {
 		// stehen, erbte ein später angelegtes Konto gleicher Kennung sie samt
 		// Quelladresse, die oft ein privates Feed-Token enthält.
 		$this->subscriptionsToDelete = $this->calDav->getSubscriptionsForUser('principals/users/' . $uid);
+
+		// Nur geteilte Sammlungen haben beim Empfänger einen Pfad <uri>_shared_by_<Konto>.
+		// Die Freigaben verschwinden mit den Sammlungen, also gleich hier merken.
+		$this->sharedCollectionNames = [];
+		foreach ($this->calendarsToDelete as $calendar) {
+			if (!empty($this->calDav->getShares($calendar['id']))) {
+				$this->sharedCollectionNames[] = $calendar['uri'] . '_shared_by_' . $uid;
+			}
+		}
+		foreach ($this->addressBooksToDelete as $addressBook) {
+			if (!empty($this->cardDav->getShares($addressBook['id']))) {
+				$this->sharedCollectionNames[] = $addressBook['uri'] . '_shared_by_' . $uid;
+			}
+		}
 	}
 
 	public function postDeleteUser($params) {
@@ -150,6 +173,10 @@ class HookManager {
 		}
 
 		$this->jobStatusMapper->deleteByUserId($uid);
+
+		// Die Sammlungen sind direkt im Backend gelöscht, ihre Eigenschaften gehen hier mit.
+		$this->propertiesCleaner->deleteForAccount($uid, $this->sharedCollectionNames);
+		$this->sharedCollectionNames = [];
 	}
 
 	public function changeUser($params) {

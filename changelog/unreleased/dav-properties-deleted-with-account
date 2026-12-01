@@ -1,0 +1,10 @@
+Bugfix: Delete the WebDAV properties of an account together with it
+
+Deleting an account removed its calendars, subscriptions, address books and
+shares directly in the database, but not their custom WebDAV properties in
+oc_dav_properties. They now go as well: everything under calendars/<account>
+and addressbooks/users/<account>, in every spelling of the account name that
+the server resolves to it, and the paths of the account's shared calendars and
+address books at their recipients. Accounts with similar names are not
+touched, nor are principals or a recipient's own collection that happens to
+carry the same name as a share.
