@@ -1,0 +1,5 @@
+Security: Update symfony/mailer and symfony/routing to 7.4.24
+
+Both packages had open security advisories since 2026-11-25
+(CVE-2026-133751, CVE-2026-133755, CVE-2026-133746, CVE-2026-133754).
+Only these two entries in the lock file have been updated.
