@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.31](#changelog-for-owncloudonline-11031-2026-12-02)
 * [Changelog for owncloud.online 11.0.30](#changelog-for-owncloudonline-11030-2026-12-01)
 * [Changelog for owncloud.online 11.0.29](#changelog-for-owncloudonline-11029-2026-11-24)
 * [Changelog for owncloud.online 11.0.28](#changelog-for-owncloudonline-11028-2026-11-16)
@@ -47,6 +48,43 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.31] (2026-12-02)
+
+The following sections list the changes in owncloud.online 11.0.31 relevant to
+admins and users.
+
+[11.0.31]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Bugfix - Listen to pagehide instead of unload: [#aa2f335](https://github.com/BWTECH-github/owncloud.online/commit/aa2f335)
+* Bugfix - Find a freshly installed app on every web node: [#91ee148](https://github.com/BWTECH-github/owncloud.online/commit/91ee148)
+
+## Details
+
+* Bugfix - Listen to pagehide instead of unload
+
+   Chrome is phasing out unload handlers and reported "Permissions policy
+   violation: unload is not allowed in this document" on every page, including
+   the login page; the handlers no longer ran there. initCore() and the file
+   list now listen to pagehide, which fires when the page is left. A page that
+   only moves into the back/forward cache is not marked as unloading, so errors
+   of later requests are still reported after it comes back.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/aa2f335
+
+* Bugfix - Find a freshly installed app on every web node
+
+   With several web nodes sharing the app directories over NFS, a node that had
+   looked for an app directory before another node installed the app kept
+   reporting it as missing for up to a minute: the market showed "Install"
+   again for an app that had just been installed, and the second attempt failed
+   with "already installed". If the database knows an app but no app directory
+   has its code, the app directories are now looked at afresh once per request
+   and the lookup is repeated.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/91ee148
+
 # Changelog for owncloud.online [11.0.30] (2026-12-01)
 
 The following sections list the changes in owncloud.online 11.0.30 relevant to
