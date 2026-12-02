@@ -1,0 +1,8 @@
+Bugfix: Listen to pagehide instead of unload
+
+Chrome is phasing out unload handlers and reported "Permissions policy
+violation: unload is not allowed in this document" on every page, including
+the login page; the handlers no longer ran there. initCore() and the file list
+now listen to pagehide, which fires when the page is left. A page that only
+moves into the back/forward cache is not marked as unloading, so errors of
+later requests are still reported after it comes back.

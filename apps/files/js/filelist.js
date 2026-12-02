@@ -3534,7 +3534,8 @@ $(document).ready(function() {
 			OCA.Files.FileList.lastAction();
 		}
 	});
-	$(window).on('unload', function () {
+	// pagehide instead of unload (Chrome blocks unload, see core/js/js.js).
+	$(window).on('pagehide', function () {
 		$(window).trigger('beforeunload');
 	});
 

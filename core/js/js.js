@@ -1655,8 +1655,16 @@ function initCore() {
 		$('html').addClass('edge');
 	}
 
-	$(window).on('unload.main', function () {
-		OC._unloadCalled = true;
+	// pagehide instead of unload: Chrome no longer allows unload handlers
+	// ("Permissions policy violation: unload is not allowed in this document"),
+	// so this handler never ran there. pagehide fires at the same moment when
+	// the page is left. With persisted the page only moves into the
+	// back/forward cache and may come back - that is not leaving, otherwise
+	// errors would stay silent afterwards (_processAjaxError).
+	$(window).on('pagehide.main', function (e) {
+		if (!(e.originalEvent && e.originalEvent.persisted)) {
+			OC._unloadCalled = true;
+		}
 	});
 	$(window).on('beforeunload.main', function () {
 		// super-trick thanks to http://stackoverflow.com/a/4651049

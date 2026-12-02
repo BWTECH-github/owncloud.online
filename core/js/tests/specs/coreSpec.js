@@ -24,10 +24,37 @@ describe('Core base tests', function() {
 		// many tests call window.initCore so need to unregister global events
 		// ideally in the future we'll need a window.unloadCore() function
 		$(document).off('ajaxError.main');
-		$(document).off('unload.main');
+		$(window).off('pagehide.main');
 		$(document).off('beforeunload.main');
 		OC._userIsNavigatingAway = false;
 		OC._reloadCalled = false;
+		OC._unloadCalled = false;
+	});
+	// Triggered with the namespace .main only, so that just the handler from
+	// initCore runs. A bare pagehide also reaches the file list
+	// (apps/files/js/filelist.js), which triggers beforeunload in turn - jQuery
+	// then calls window.onbeforeunload, and Karma reports
+	// "Some of your tests did a full page reload!".
+	describe('Leaving the page', function() {
+		it('marks the page as unloading on pagehide, not on unload', function() {
+			window.initCore();
+			OC._unloadCalled = false;
+
+			var unloadMain = _.filter(($._data(window, 'events') || {}).unload || [], function(handler) {
+				return handler.namespace === 'main';
+			});
+			expect(unloadMain.length).toEqual(0);
+
+			$(window).trigger('pagehide.main');
+			expect(OC._unloadCalled).toEqual(true);
+		});
+		it('does not mark the page when it only goes into the back/forward cache', function() {
+			window.initCore();
+			OC._unloadCalled = false;
+
+			$(window).trigger($.Event('pagehide.main', {originalEvent: {persisted: true}}));
+			expect(OC._unloadCalled).toBeFalsy();
+		});
 	});
 	describe('Base values', function() {
 		it('Sets webroots', function() {
