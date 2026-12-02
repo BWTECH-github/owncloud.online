@@ -13,7 +13,7 @@ and the desktop client.
 
 | Item | Details |
 | --- | --- |
-| Server | owncloud.online `11.0.31` |
+| Server | owncloud.online `11.0.32` |
 | PHP | 8.4 |
 | Desktop client | `11.0.2` |
 | Repository | <https://github.com/BWTECH-github/owncloud.online> |

@@ -60,8 +60,8 @@ describes the update over FTP and the update page in the browser.
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.0.31/owncloud-online-11.0.31.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.0.31/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.0.32/owncloud-online-11.0.32.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.0.32/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -73,7 +73,7 @@ services stay stopped and maintenance mode stays on.
 
 ```bash
 mv /var/www/owncloud.online /var/www/owncloud.online.alt
-tar -xzf /tmp/owncloud-online-11.0.31.tar.gz -C /var/www
+tar -xzf /tmp/owncloud-online-11.0.32.tar.gz -C /var/www
 mv /var/www/owncloud /var/www/owncloud.online
 ```
 

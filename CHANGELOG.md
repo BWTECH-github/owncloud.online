@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.32](#changelog-for-owncloudonline-11032-2026-12-02)
 * [Changelog for owncloud.online 11.0.31](#changelog-for-owncloudonline-11031-2026-12-02)
 * [Changelog for owncloud.online 11.0.30](#changelog-for-owncloudonline-11030-2026-12-01)
 * [Changelog for owncloud.online 11.0.29](#changelog-for-owncloudonline-11029-2026-11-24)
@@ -48,6 +49,31 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.32] (2026-12-02)
+
+The following sections list the changes in owncloud.online 11.0.32 relevant to
+admins and users.
+
+[11.0.32]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Bugfix - The Market shows the right state after installing an app: [#26d77f8](https://github.com/BWTECH-github/owncloud.online/commit/26d77f8)
+
+## Details
+
+* Bugfix - The Market shows the right state after installing an app
+
+   The bundled Market app is updated to 0.11.1. After installing, updating or
+   removing an app, the Market takes the state of the app from the web node
+   that did the work and keeps it for three minutes against a catalogue
+   answered by a node that does not see the change yet. If the server answers
+   "already installed", the Market shows the app as installed instead of only
+   reporting an error. If no answer arrives, it asks for the state before
+   reporting a failure. While it works, the button says what is happening.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/26d77f8
+
 # Changelog for owncloud.online [11.0.31] (2026-12-02)
 
 The following sections list the changes in owncloud.online 11.0.31 relevant to
