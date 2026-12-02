@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
 * [Changelog for owncloud.online 11.0.32](#changelog-for-owncloudonline-11032-2026-12-02)
 * [Changelog for owncloud.online 11.0.31](#changelog-for-owncloudonline-11031-2026-12-02)
 * [Changelog for owncloud.online 11.0.30](#changelog-for-owncloudonline-11030-2026-12-01)
@@ -49,6 +50,39 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.33] (2026-12-02)
+
+The following sections list the changes in owncloud.online 11.0.33 relevant to
+admins and users.
+
+[11.0.33]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Bugfix - Background jobs of disabled apps no longer log an error on every run: [#f09e595](https://github.com/BWTECH-github/owncloud.online/commit/f09e595)
+* Bugfix - The Market is completely translated into German: [#a923098](https://github.com/BWTECH-github/owncloud.online/commit/a923098)
+
+## Details
+
+* Bugfix - Background jobs of disabled apps no longer log an error on every run
+
+   If the class of a background job cannot be loaded because its app is
+   disabled (for example market and updatenotification on SaaS instances) or
+   was removed, cron logged "Could not resolve ... does not exist" as an error
+   each time the job came up. Such jobs are now skipped with a debug message;
+   they are not deleted, so they run again once the app is enabled. An error is
+   still logged when the class exists but cannot be built.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/f09e595
+
+* Bugfix - The Market is completely translated into German
+
+   The bundled Market app is updated to 0.11.2. Its messages and its user
+   interface have German texts everywhere, also for German (Switzerland) and
+   German (Austria), which previously showed English.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/a923098
+
 # Changelog for owncloud.online [11.0.32] (2026-12-02)
 
 The following sections list the changes in owncloud.online 11.0.32 relevant to
