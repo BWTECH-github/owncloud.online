@@ -574,6 +574,45 @@ class ManagerTest extends TestCase {
 		];
 	}
 
+	/**
+	 * A web node that looked for the app directory before another node
+	 * installed the app does not see it at first (NFS). If the database knows
+	 * the app, the app roots are looked at afresh and the lookup is repeated.
+	 */
+	public function testAppIsFoundAfterRevalidationWhenTheDatabaseKnowsIt() {
+		$appManager = $this->getMockBuilder(AppManager::class)
+			->setMethods(['getAppVersionByPath', 'getAppRoots', 'appDirectoryExists', 'revalidateDirectory', 'isInstalledAccordingToDatabase'])
+			->disableOriginalConstructor()
+			->getMock();
+		$appManager->method('getAppRoots')
+			->willReturn([['path' => '/srv/apps-external', 'url' => '/apps-external']]);
+		$appManager->method('isInstalledAccordingToDatabase')->with('freshapp')->willReturn(true);
+		$appManager->expects($this->exactly(2))
+			->method('appDirectoryExists')
+			->with('/srv/apps-external/freshapp')
+			->will($this->onConsecutiveCalls(false, true));
+		$appManager->expects($this->once())
+			->method('revalidateDirectory')
+			->with('/srv/apps-external');
+		$appManager->method('getAppVersionByPath')->willReturn('1.0.0');
+
+		$this->assertSame('/srv/apps-external/freshapp', $appManager->getAppPath('freshapp'));
+	}
+
+	public function testUnknownAppIsNotLookedUpTwice() {
+		$appManager = $this->getMockBuilder(AppManager::class)
+			->setMethods(['getAppVersionByPath', 'getAppRoots', 'appDirectoryExists', 'revalidateDirectory', 'isInstalledAccordingToDatabase'])
+			->disableOriginalConstructor()
+			->getMock();
+		$appManager->method('getAppRoots')
+			->willReturn([['path' => '/srv/apps-external', 'url' => '/apps-external']]);
+		$appManager->method('isInstalledAccordingToDatabase')->willReturn(false);
+		$appManager->expects($this->once())->method('appDirectoryExists')->willReturn(false);
+		$appManager->expects($this->never())->method('revalidateDirectory');
+
+		$this->assertFalse($appManager->getAppPath('nosuchapp'));
+	}
+
 	public function testPathIsNotCachedForNotFoundApp() {
 		$appId = 'notexistingapp';
 

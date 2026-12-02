@@ -79,6 +79,8 @@ class AppManager implements IAppManager {
 	private $appInfoCache = [];
 	/** @var bool App-Infos der eingeschalteten Apps sind in dieser Anfrage schon gesammelt geholt */
 	private $appInfoPrefetched = false;
+	/** @var bool[] directories this request has already looked at afresh, path => true */
+	private $revalidatedDirectories = [];
 	/** @var \OCP\IGroupManager */
 	private $groupManager;
 	/** @var \OCP\ICacheFactory */
@@ -804,8 +806,29 @@ class AppManager implements IAppManager {
 		if (!isset($this->appDirs[$appId])) {
 			$possibleAppRoots = [];
 			foreach ($this->getAppRoots() as $appRoot) {
-				if (\is_dir($appRoot['path'] . '/' . $appId)) {
+				if ($this->appDirectoryExists($appRoot['path'] . '/' . $appId)) {
 					$possibleAppRoots[] = $appRoot;
+				}
+			}
+			if (empty($possibleAppRoots) && $this->isInstalledAccordingToDatabase($appId)) {
+				// The database knows the app, but no app directory has its
+				// code. With several web nodes sharing the app directories
+				// over NFS this is what a node sees right after another node
+				// installed the app: its NFS client remembers that the
+				// directory did not exist for as long as it trusts the cached
+				// attributes of the parent directory (up to a minute with the
+				// default mount options). Measured on 2026-12-02 with two
+				// nodes: the market reported a freshly installed app as "not
+				// installed" and the second attempt failed with "already
+				// installed". Opening the parent directory makes the client
+				// fetch its attributes again (close-to-open) and drop the
+				// stale entry - the remedy View::isGoneAfterRevalidation()
+				// uses for the opposite case.
+				foreach ($this->getAppRoots() as $appRoot) {
+					$this->revalidateDirectory($appRoot['path']);
+					if ($this->appDirectoryExists($appRoot['path'] . '/' . $appId)) {
+						$possibleAppRoots[] = $appRoot;
+					}
 				}
 			}
 
@@ -829,6 +852,51 @@ class AppManager implements IAppManager {
 			$this->saveAppPath($appId, $versionToLoad);
 		}
 		return $this->appDirs[$appId];
+	}
+
+	/**
+	 * @param string $path
+	 * @return bool
+	 */
+	protected function appDirectoryExists($path) {
+		return \is_dir($path);
+	}
+
+	/**
+	 * Whether the database holds an installed version for the app. It is
+	 * written when an app is installed and removed when it is uninstalled.
+	 *
+	 * @param string $appId
+	 * @return bool
+	 */
+	protected function isInstalledAccordingToDatabase($appId) {
+		if ($this->appConfig === null) {
+			return false;
+		}
+		try {
+			return $this->appConfig->getValue($appId, 'installed_version', null) !== null;
+		} catch (\Exception $e) {
+			// no database yet (installation) - nothing is installed then
+			return false;
+		}
+	}
+
+	/**
+	 * Makes the file system client look at a directory afresh, at most once
+	 * per request and directory.
+	 *
+	 * @param string $path
+	 */
+	protected function revalidateDirectory($path) {
+		if (isset($this->revalidatedDirectories[$path])) {
+			return;
+		}
+		$this->revalidatedDirectories[$path] = true;
+		$handle = @\opendir($path);
+		if ($handle !== false) {
+			\closedir($handle);
+		}
+		\clearstatcache();
 	}
 
 	/**

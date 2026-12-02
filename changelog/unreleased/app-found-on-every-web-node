@@ -1,0 +1,9 @@
+Bugfix: Find a freshly installed app on every web node
+
+With several web nodes sharing the app directories over NFS, a node that had
+looked for an app directory before another node installed the app kept
+reporting it as missing for up to a minute: the market showed "Install" again
+for an app that had just been installed, and the second attempt failed with
+"already installed". If the database knows an app but no app directory has its
+code, the app directories are now looked at afresh once per request and the
+lookup is repeated.
