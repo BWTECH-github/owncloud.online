@@ -94,6 +94,9 @@ OC.L10N.register(
     "Local catalog" : "Lokaler Katalog",
     "Status unknown" : "Status unbekannt",
     "[support contract]" : "[Support-Vertrag]",
-    "No download available for %s." : "Für %s gibt es keinen Download."
+    "No download available for %s." : "Für %s gibt es keinen Download.",
+    "Installing … this can take up to a minute" : "Wird installiert … das kann bis zu einer Minute dauern",
+    "Updating … this can take up to a minute" : "Wird aktualisiert … das kann bis zu einer Minute dauern",
+    "Removing …" : "Wird entfernt …"
 },
 "nplurals=2; plural=(n != 1);");

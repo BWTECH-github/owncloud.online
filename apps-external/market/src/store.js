@@ -57,7 +57,12 @@ const state = {
     searchQuery: "",
 
     processing: [],
-    installed: []
+    // Welche Aktion gerade läuft (id -> install | update | uninstall): Text am Knopf
+    processingRoutes: {},
+    installed: [],
+    // Vom Server bestätigter Stand der letzten Minuten (id -> { app, until }),
+    // siehe SET_APPLICATIONS
+    recent: {}
 };
 
 // Apply the search filter to a list of applications.
@@ -196,9 +201,34 @@ const mutations = {
     },
 
     SET_APPLICATIONS (state, content) {
+        // Ein Katalog, der kurz nach einer Aktion eintrifft, kann von einem
+        // Webknoten stammen, der die Änderung noch nicht sieht (gemessen am
+        // 02.12.2026: „nicht installiert“ direkt nach der Installation, die
+        // Oberfläche zeigte wieder „Installieren“). Der vom Server bestätigte
+        // Stand der letzten Minuten geht deshalb vor.
+        const jetzt = Date.now();
+        const recent = state.recent;
+        if (_.isArray(content)) {
+            content = content.map((app) => {
+                const merk = app && recent[app.id];
+                return (merk && merk.until > jetzt) ? _.extend({}, app, merk.app) : app;
+            });
+        }
         _.extend(state["applications"], {
             records: content
         })
+    },
+
+    // Stand einer App aus der Antwort auf install, update oder uninstall -
+    // vom Knoten, der die Aktion ausgeführt hat.
+    CONFIRM_APPLICATION (state, payload) {
+        const id = payload.id;
+        const felder = payload.app || {};
+        state.recent = _.extend({}, state.recent, { [id]: { app: felder, until: Date.now() + 180000 } });
+        const records = state.applications.records;
+        if (_.isArray(records)) {
+            state.applications.records = records.map((app) => (app && app.id === id) ? _.extend({}, app, felder) : app);
+        }
     },
 
     LOADING_LOCAL_APPS (state) {
@@ -290,12 +320,17 @@ const mutations = {
         state.searchQuery = query || "";
     },
 
-    START_PROCESSING (state, id) {
+    START_PROCESSING (state, payload) {
+        const id = _.isArray(payload) ? payload[0] : payload;
         state["processing"].push(id)
+        if (_.isArray(payload)) {
+            state.processingRoutes = _.extend({}, state.processingRoutes, { [id]: payload[1] });
+        }
     },
 
     FINISH_PROCESSING (state, id) {
         state["processing"] = _.without(state["processing"], id);
+        state.processingRoutes = _.omit(state.processingRoutes, id);
     },
 
     SET_APPLICATION_INSTALLED (state, id) {
@@ -383,7 +418,7 @@ const actions = {
         let route        = payload[1];
         let options      = (payload[2]) ? payload[2] : false;
 
-        context.commit("START_PROCESSING", id);
+        context.commit("START_PROCESSING", [id, route]);
 
         let data = (options.version) ? {'toVersion' : options.version} : {};
 
@@ -394,6 +429,8 @@ const actions = {
                 }
             }
         ).then((response) => {
+			const antwort = response.data || {};
+			context.commit("CONFIRM_APPLICATION", { id, app: antwort.app || { installed: route !== "uninstall" } });
 			if (!options.suppressRefetch) {
 				context.dispatch("REFRESH_MARKET");
 			}
@@ -413,12 +450,35 @@ const actions = {
 			}
 
         }).catch((error) => {
-            // FINISH_PROCESSING zuerst: der Button-Spinner darf auch bei
-            // Netzwerkfehlern ohne error.response nie dauerhaft hängen bleiben.
-            context.commit("FINISH_PROCESSING", id);
-
             const response = (error && error.response) ? error.response : {};
             const data = response.data || {};
+
+            // Ohne Antwort (Zeitüberschreitung, abgebrochene Verbindung) kann
+            // die Aktion auf dem Server trotzdem fertig geworden sein: erst
+            // nachsehen, dann melden. Der Knopf bleibt so lange beschäftigt;
+            // AWAIT_APPLICATION gibt ihn in jedem Fall wieder frei.
+            if (!(error && error.response) && (route === "install" || route === "uninstall")) {
+                return context.dispatch("AWAIT_APPLICATION", { id, route, options });
+            }
+
+            // FINISH_PROCESSING vor allem anderen: der Button-Spinner darf
+            // nie dauerhaft hängen bleiben.
+            context.commit("FINISH_PROCESSING", id);
+
+            // „Bereits installiert“: Die Anzeige war veraltet, nicht die
+            // Aktion falsch. Stand übernehmen, statt nur zu melden und
+            // „Installieren“ stehen zu lassen.
+            if (route === "install" && response.status === 409 && data.code === "already_installed") {
+                context.commit("CONFIRM_APPLICATION", { id, app: data.app || { installed: true } });
+                context.commit("SET_APPLICATION_INSTALLED", id);
+                if (!options.suppressNotifications) {
+                    UIkit.notification(data.message, { status: "primary", pos: "bottom-right" });
+                }
+                if (!options.suppressRefetch) {
+                    context.dispatch("REFRESH_MARKET");
+                }
+                return;
+            }
 
             if (!options.suppressNotifications) {
                 UIkit.notification(data.message || "Could not complete the operation.", {
@@ -429,6 +489,42 @@ const actions = {
 
             return Promise.reject(response);
         })
+    },
+
+    // Fragt nach einer Aktion ohne Antwort den Stand der App ab, bis er zum
+    // erwarteten Ergebnis passt (höchstens 20-mal im Abstand von 3 Sekunden).
+    AWAIT_APPLICATION (context, payload) {
+        const id = payload.id;
+        const options = payload.options || {};
+        const erwartet = payload.route === "install";
+        let versuche = 0;
+
+        const fragen = () => Axios.get(OC.generateUrl("/apps/market/apps/{id}", {id}))
+            .then((response) => {
+                const app = response.data || {};
+                if (!!app.installed !== erwartet) {
+                    throw new Error("pending");
+                }
+                context.commit("CONFIRM_APPLICATION", { id, app });
+                context.commit("FINISH_PROCESSING", id);
+                context.commit(erwartet ? "SET_APPLICATION_INSTALLED" : "SET_APPLICATION_UNINSTALLED", id);
+                if (!options.suppressRefetch) {
+                    context.dispatch("REFRESH_MARKET");
+                }
+            })
+            .catch(() => {
+                versuche++;
+                if (versuche >= 20) {
+                    context.commit("FINISH_PROCESSING", id);
+                    if (!options.suppressNotifications) {
+                        UIkit.notification("Could not complete the operation.", {status: "danger", pos: "bottom-right"});
+                    }
+                    return Promise.reject({});
+                }
+                return new Promise((weiter) => setTimeout(weiter, 3000)).then(fragen);
+            });
+
+        return fragen();
     },
 
     FETCH_APPLICATIONS (context) {

@@ -28,6 +28,7 @@ namespace OCA\Market\Controller;
 use Exception;
 use OCA\Market\Exception\LicenseKeyAlreadyAvailableException;
 use OCA\Market\MarketService;
+use OCP\App\AppAlreadyInstalledException;
 use OCP\App\AppManagerException;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -116,9 +117,35 @@ class MarketController extends Controller {
 	public function install(string $appId): array|DataResponse {
 		try {
 			$this->marketService->installApp($appId);
-			return ['message' => $this->l10n->t('App %s installed successfully', [$appId])];
+			return [
+				'message' => $this->l10n->t('App %s installed successfully', [$appId]),
+				'app' => $this->currentState($appId),
+			];
+		} catch (AppAlreadyInstalledException $ex) {
+			// 409 mit Kennung und Stand: Die Oberfläche zeigt die App dann als
+			// installiert, statt nur den Fehler zu melden und „Installieren“
+			// stehen zu lassen.
+			return new DataResponse([
+				'message' => $ex->getMessage(),
+				'code' => 'already_installed',
+				'app' => $this->currentState($appId),
+			], Http::STATUS_CONFLICT);
 		} catch (Exception $ex) {
 			return new DataResponse(['message' => $ex->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
+	}
+
+	/**
+	 * Stand einer App nach einer Aktion, vom Knoten, der sie ausgeführt hat.
+	 * Die Oberfläche übernimmt ihn, statt sich auf den nächsten Katalogabruf
+	 * zu verlassen - den kann ein anderer Knoten beantworten.
+	 */
+	private function currentState(string $appId): ?array {
+		try {
+			$info = $this->marketService->getAppInfo($appId);
+			return $info === null ? null : $this->enrichApp($info);
+		} catch (Exception) {
+			return null;
 		}
 	}
 
@@ -191,7 +218,10 @@ class MarketController extends Controller {
 	public function uninstall(string $appId): array|DataResponse {
 		try {
 			$this->marketService->uninstallApp($appId);
-			return ['message' => $this->l10n->t('App %s uninstalled successfully', [$appId])];
+			return [
+				'message' => $this->l10n->t('App %s uninstalled successfully', [$appId]),
+				'app' => $this->currentState($appId),
+			];
 		} catch (Exception $ex) {
 			return new DataResponse(['message' => $ex->getMessage()], Http::STATUS_BAD_REQUEST);
 		}
@@ -201,7 +231,10 @@ class MarketController extends Controller {
 		$targetVersion = $this->request->getParam('toVersion');
 		try {
 			$this->marketService->updateApp($appId, $targetVersion);
-			return ['message' => $this->l10n->t('App %s updated successfully', [$appId])];
+			return [
+				'message' => $this->l10n->t('App %s updated successfully', [$appId]),
+				'app' => $this->currentState($appId),
+			];
 		} catch (Exception $ex) {
 			return new DataResponse(['message' => $ex->getMessage()], Http::STATUS_BAD_REQUEST);
 		}

@@ -320,7 +320,10 @@
     "Updates are available with a support contract.": "Updates gibt es mit einem Support-Vertrag.",
     "Your support contract does not include this app.": "Dein Support-Vertrag umfasst diese App nicht.",
     "Could not check the status.": "Status konnte nicht geprüft werden.",
-    "Status unknown": "Status unbekannt"
+    "Status unknown": "Status unbekannt",
+    "Installing … this can take up to a minute": "Wird installiert … das kann bis zu einer Minute dauern",
+    "Updating … this can take up to a minute": "Wird aktualisiert … das kann bis zu einer Minute dauern",
+    "Removing …": "Wird entfernt …"
   },
   "de_DE": {
     "Installing and updating Apps is not supported!": "Das Installieren und Updaten von Apps wird nicht unterstützt!",
@@ -442,7 +445,10 @@
     "Updates are available with a support contract.": "Updates gibt es mit einem Support-Vertrag.",
     "Your support contract does not include this app.": "Ihr Support-Vertrag umfasst diese App nicht.",
     "Could not check the status.": "Status konnte nicht geprüft werden.",
-    "Status unknown": "Status unbekannt"
+    "Status unknown": "Status unbekannt",
+    "Installing … this can take up to a minute": "Wird installiert … das kann bis zu einer Minute dauern",
+    "Updating … this can take up to a minute": "Wird aktualisiert … das kann bis zu einer Minute dauern",
+    "Removing …": "Wird entfernt …"
   },
   "el": {
     "Installing and updating Apps is not supported!": "Η εγκατάσταση και η ενημέρωση των εφαρμογών δεν υποστηρίζονται!",
@@ -1833,6 +1839,9 @@
     "Save": "Speichern",
     "saving": "speichert …",
     "Could not check the status.": "Status konnte nicht geprüft werden.",
-    "Status unknown": "Status unbekannt"
+    "Status unknown": "Status unbekannt",
+    "Installing … this can take up to a minute": "Wird installiert … das kann bis zu einer Minute dauern",
+    "Updating … this can take up to a minute": "Wird aktualisiert … das kann bis zu einer Minute dauern",
+    "Removing …": "Wird entfernt …"
   }
 }

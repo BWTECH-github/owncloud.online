@@ -69,7 +69,7 @@
 				div(v-if="processing || loading")
 					button.uk-button.uk-button-primary.uk-align-right.uk-margin-remove-bottom.uk-margin-small-left.uk-position-relative(disabled)
 						.uk-position-small.uk-position-center-left(uk-spinner, uk-icon="icon: spinner; ratio: 0.8")
-						| &nbsp;&nbsp;&nbsp;&nbsp; {{ t('loading') }}
+						| &nbsp;&nbsp;&nbsp;&nbsp; {{ processingLabel }}
 
 				div(v-else-if="isLocalOnly")
 					span.uk-text-muted.uk-align-right.uk-margin-remove-bottom {{ t('Installed locally') }}
@@ -276,6 +276,23 @@
 			// Any kind of installing, updating or uninstalling process
 			processing() {
 				return _.contains(this.$store.state.processing, this.application.id)
+			},
+
+			// Was gerade läuft, in Worten: Eine Installation dauert auf einem
+			// Netzlaufwerk leicht eine halbe Minute, „Lade“ sagte nicht, ob
+			// noch etwas geschieht.
+			processingLabel() {
+				const route = this.$store.state.processingRoutes[this.application.id];
+				if (route === 'install') {
+					return this.t('Installing … this can take up to a minute');
+				}
+				if (route === 'update') {
+					return this.t('Updating … this can take up to a minute');
+				}
+				if (route === 'uninstall') {
+					return this.t('Removing …');
+				}
+				return this.t('loading');
 			},
 
 			details () {

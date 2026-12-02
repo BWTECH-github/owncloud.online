@@ -98,7 +98,57 @@ class MarketService {
 			}
 			$this->installedAppInfos = $infos;
 		}
-		return $this->installedAppInfos[$appId] ?? null;
+		$info = $this->installedAppInfos[$appId] ?? null;
+
+		// Eigene Änderungen der letzten Minuten gehen dem Dateisystem vor.
+		// Mehrere Webknoten teilen sich den App-Ordner über ein Netzlaufwerk;
+		// ein Knoten, der die App nicht selbst installiert hat, sieht ihren
+		// Ordner bis zu einer Minute lang noch nicht (NFS merkt sich auch
+		// „gibt es nicht“). Gemessen am 02.12.2026: Installation auf Knoten A
+		// fertig, Sekunden später meldete Knoten B „nicht installiert“, die
+		// Oberfläche zeigte wieder „Installieren“ und der zweite Versuch
+		// scheiterte an „bereits installiert“. Die Marke liegt in der
+		// Datenbank, die alle Knoten sofort gleich sehen. Kerne ab 11.0.31
+		// sehen in dem Fall selbst frisch nach; die Marke hilft den älteren.
+		$recent = $this->getRecentChange($appId);
+		if ($info === null && $recent === self::RECENT_INSTALLED) {
+			$version = $this->config->getAppValue($appId, 'installed_version', '');
+			if ($version !== '') {
+				return ['id' => $appId, 'version' => $version];
+			}
+		}
+		if ($info !== null && $recent === self::RECENT_REMOVED) {
+			return null;
+		}
+		return $info;
+	}
+
+	private const RECENT_INSTALLED = 'installed';
+	private const RECENT_REMOVED = 'removed';
+	/** Sekunden, in denen eine eigene Änderung dem Dateisystem vorgeht */
+	private const RECENT_CHANGE_TTL = 180;
+
+	/**
+	 * Merkt sich in der Datenbank, dass dieser Market die App gerade
+	 * installiert bzw. entfernt hat (siehe getInstalledAppInfo).
+	 */
+	private function markRecentChange(string $appId, string $kind): void {
+		$this->config->setAppValue('market', 'recent_' . $appId, $kind . ':' . \time());
+		$this->invalidateInstalledAppInfoCache();
+	}
+
+	private function getRecentChange(string $appId): ?string {
+		$raw = (string) $this->config->getAppValue('market', 'recent_' . $appId, '');
+		if ($raw === '') {
+			return null;
+		}
+		[$kind, $time] = \array_pad(\explode(':', $raw, 2), 2, '0');
+		if (\time() - (int)$time > self::RECENT_CHANGE_TTL) {
+			// abgelaufen: ab jetzt entscheidet wieder allein das Dateisystem
+			$this->config->deleteAppValue('market', 'recent_' . $appId);
+			return null;
+		}
+		return $kind;
 	}
 
 	/**
@@ -170,6 +220,7 @@ class MarketService {
 			}
 			throw $e;
 		}
+		$this->markRecentChange($appId, self::RECENT_INSTALLED);
 	}
 
 	/**
@@ -191,6 +242,7 @@ class MarketService {
 		if (!$this->removeDownloadedApp($appId)) {
 			throw new AppManagerException($this->l10n->t('App (%s) could not be uninstalled. Please check the server logs.', [$appId]));
 		}
+		$this->markRecentChange($appId, self::RECENT_REMOVED);
 	}
 
 	/**
@@ -212,6 +264,7 @@ class MarketService {
 
 		$package = $this->downloadPackage($appId, $targetVersion);
 		$this->updatePackage($package);
+		$this->markRecentChange($appId, self::RECENT_INSTALLED);
 	}
 
 	/**
