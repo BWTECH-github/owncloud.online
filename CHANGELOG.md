@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
 * [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
 * [Changelog for owncloud.online 11.0.32](#changelog-for-owncloudonline-11032-2026-12-02)
 * [Changelog for owncloud.online 11.0.31](#changelog-for-owncloudonline-11031-2026-12-02)
@@ -50,6 +51,40 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.34] (2026-12-03)
+
+The following sections list the changes in owncloud.online 11.0.34 relevant to
+admins and users.
+
+[11.0.34]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Security - Background jobs of the web cron run with a session of their own: [#e80ceea](https://github.com/BWTECH-github/owncloud.online/commit/e80ceea)
+
+## Details
+
+* Security - Background jobs of the web cron run with a session of their own
+
+   With background jobs in the "AJAX" mode (web cron) a job runs inside the
+   request of the browser that triggered it. In 11.0.30 to 11.0.33 a job that
+   switches the account for its work, as the background scan of the antivirus
+   app and the retention of the workflow app do, could change the session of
+   that browser. Afterwards the next request had to sign in again with its
+   session token and was refused with "CSRF check failed".
+
+   The web cron now gives each job a session of its own that only lives in
+   memory, and runs it without an account and without the file system of the
+   account that triggered it, as "occ system:cron" does. In addition set() and
+   remove() on a closed session apply to the running request only again; to
+   save something after closing the session, call OCP\ISession::reopen() first.
+
+   Instances that run their background jobs with the system cron were not
+   affected. Updating is recommended for all instances that use the "AJAX"
+   mode.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/e80ceea
+
 # Changelog for owncloud.online [11.0.33] (2026-12-02)
 
 The following sections list the changes in owncloud.online 11.0.33 relevant to
