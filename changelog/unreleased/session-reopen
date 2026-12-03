@@ -10,13 +10,12 @@ so their own changes to the session were lost.
 
 The new OCP\ISession::reopen() opens a closed session for writing again: it
 takes the session lock again and reads the session afresh, so whatever parallel
-requests saved in the meantime is kept. set(), remove(), clear() and
-regenerateId() on a closed session now do this themselves for the change and
-close the session again afterwards. Before, set() on the PHP session threw
-SessionNotAvailableException, the encrypted session kept the change for the
-running request only, and clear() and regenerateId() did not reach the stored
-session at all. An app can therefore close the session before slow work and
-still save its results.
+requests saved in the meantime is kept. An app can therefore close the session
+before slow work, call reopen() afterwards, save its results and close the
+session again. Without reopen(), set() and remove() on a closed session apply
+to the running request only, as before. clear() and regenerateId() reopen a
+closed session themselves, so that signing out always reaches the stored
+session.
 
 If the session lock cannot be acquired in time when reopening, the request
 continues read-only, as it does when this happens at the start of a request,

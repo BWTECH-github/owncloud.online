@@ -74,4 +74,12 @@ abstract class Session implements \ArrayAccess, ISession {
 	public function close(): void {
 		$this->sessionClosed = true;
 	}
+
+	/**
+	 * @return bool true, wenn die Sitzung geschlossen ist (close()) und nicht
+	 *              wieder geöffnet wurde (reopen())
+	 */
+	public function isClosed(): bool {
+		return $this->sessionClosed;
+	}
 }

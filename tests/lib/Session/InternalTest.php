@@ -362,29 +362,41 @@ class InternalTest extends TestCase {
 	}
 
 	/**
-	 * set() und remove() auf der geschlossenen Sitzung öffnen sie kurz wieder,
-	 * ändern den frisch gelesenen Stand und schließen sie wieder. Bisher warf
-	 * set() SessionNotAvailableException, remove() wirkte nur im Speicher.
+	 * Ohne reopen() nimmt die geschlossene Sitzung nichts an: set() wirft
+	 * SessionNotAvailableException, remove() wirkt nur in dieser Anfrage,
+	 * gespeichert wird nichts. Nach reopen() landen Änderungen auf dem frisch
+	 * gelesenen Stand.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function testChangesOnAClosedSessionAreSavedOnTheFreshState(): void {
+	public function testChangesOnAClosedSessionAreSavedOnlyAfterReopen(): void {
 		$this->prepare(null, [self::SESSION_ID => 'a|i:1;gone|i:1;']);
 		$session = new Internal(self::SESSION_NAME);
 		$session->close();
 		$this->handler->store[self::SESSION_ID] = 'a|i:1;gone|i:1;parallel|s:1:"x";';
 
-		$session->set('b', 2);
-
-		$this->assertSame(PHP_SESSION_NONE, \session_status(), 'danach wieder geschlossen, die Sperre ist frei');
-		$this->assertSame('a|i:1;gone|i:1;parallel|s:1:"x";b|i:2;', $this->handler->store[self::SESSION_ID]);
-
+		try {
+			$session->set('b', 2);
+			$this->fail('set() muss auf der geschlossenen Sitzung werfen');
+		} catch (SessionNotAvailableException $e) {
+			$this->addToAssertionCount(1);
+		}
 		$session->remove('gone');
 
-		$this->assertSame(PHP_SESSION_NONE, \session_status());
+		$this->assertNull($session->get('gone'), 'die Anfrage selbst sieht ihre Änderung');
+		$this->assertSame(PHP_SESSION_NONE, \session_status(), 'nicht wieder geöffnet');
+		$this->assertSame(1, $this->handler->reads);
+		$this->assertSame('a|i:1;gone|i:1;parallel|s:1:"x";', $this->handler->store[self::SESSION_ID]);
+
+		$this->assertTrue($session->reopen());
+		$session->set('b', 2);
+		$session->remove('gone');
+		$session->close();
+
+		$this->assertSame(PHP_SESSION_NONE, \session_status(), 'danach wieder geschlossen, die Sperre ist frei');
 		$this->assertSame('a|i:1;parallel|s:1:"x";b|i:2;', $this->handler->store[self::SESSION_ID]);
-		$this->assertSame(3, $this->handler->reads);
+		$this->assertSame(2, $this->handler->reads);
 	}
 
 	/**
@@ -462,7 +474,7 @@ class InternalTest extends TestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function testSetWithTheLockBusyContinuesReadOnlyAndLogsIt(): void {
+	public function testReopenWithTheLockBusyReadsFreshContinuesReadOnlyAndLogsIt(): void {
 		$this->prepare(null, [self::SESSION_ID => 'a|i:1;']);
 		$session = new Internal(self::SESSION_NAME);
 		$session->close();
@@ -471,6 +483,7 @@ class InternalTest extends TestCase {
 		$this->handler->failingId = self::SESSION_ID;
 		$logged = $this->captureLog();
 
+		$this->assertFalse($session->reopen());
 		$session->set('b', 2);
 
 		$this->assertTrue($session->isReadOnly());

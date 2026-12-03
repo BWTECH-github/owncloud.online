@@ -96,18 +96,23 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	/**
 	 * Set a value in the session
 	 *
-	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen (frisch gelesen),
-	 * schreiben, wieder schließen.
+	 * Auf einer geschlossenen Sitzung gilt die Änderung nur für die laufende
+	 * Anfrage, gespeichert wird sie nicht. Wer nach dem Schließen speichern
+	 * will, öffnet die Sitzung vorher ausdrücklich mit reopen().
+	 *
+	 * In 11.0.30 bis 11.0.33 öffnete set() die Sitzung dafür selbst wieder. Damit
+	 * speicherte auch Code, der nur für seine eigene Anfrage umschalten wollte:
+	 * Eine Hintergrundaufgabe, die im Web-Cron das Konto wechselt
+	 * (IUserSession::setUser()), schrieb es in die Sitzung des Browsers, der die
+	 * Aufgabe angestoßen hatte.
 	 *
 	 * @param string $key
 	 * @param mixed $value
 	 */
 	public function set($key, $value) {
-		$reopened = $this->reopen();
 		$this->sessionValues[$key] = $value;
-		$this->isModified = true;
-		if ($reopened) {
-			$this->close();
+		if (!$this->isClosed()) {
+			$this->isModified = true;
 		}
 	}
 
@@ -138,19 +143,26 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	/**
 	 * Remove a $key/$value pair from the session
 	 *
-	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen (frisch gelesen),
-	 * entfernen, wieder schließen.
+	 * Auf einer geschlossenen Sitzung gilt das wie bei set() nur für die
+	 * laufende Anfrage; zum Speichern vorher reopen() aufrufen.
 	 *
 	 * @param string $key
 	 */
 	public function remove($key) {
-		$reopened = $this->reopen();
-		$this->isModified = true;
 		unset($this->sessionValues[$key]);
-		$this->session->remove(self::encryptedSessionName);
-		if ($reopened) {
-			$this->close();
+		if ($this->isClosed()) {
+			return;
 		}
+		$this->isModified = true;
+		$this->session->remove(self::encryptedSessionName);
+	}
+
+	/**
+	 * Ist die Sitzung darunter geschlossen? Fremde Sitzungsklassen (Haken
+	 * initSession) kennen die Frage nicht und gelten als offen.
+	 */
+	private function isClosed(): bool {
+		return $this->session instanceof Session && $this->session->isClosed();
 	}
 
 	/**

@@ -118,10 +118,13 @@ interface ISession {
 	 * Sitzungssperre neu und liest die Sitzung dabei frisch. Was parallele
 	 * Anfragen inzwischen gespeichert haben, bleibt so erhalten.
 	 *
-	 * set(), remove(), clear() und regenerateId() öffnen eine geschlossene
-	 * Sitzung dafür selbst kurz wieder und schließen sie danach. reopen() ist
-	 * für mehrere Änderungen am Stück und für Änderungen, die auf dem frisch
-	 * gelesenen Stand aufbauen; danach close() aufrufen.
+	 * Nur nach reopen() wird gespeichert, was set() und remove() an einer
+	 * geschlossenen Sitzung ändern; danach close() aufrufen. Ohne reopen()
+	 * gelten solche Änderungen allein für die laufende Anfrage - so bleibt in
+	 * der Anfrage, was Code nur für sie umschaltet, etwa das Konto, unter dem
+	 * eine Hintergrundaufgabe arbeitet. clear() und regenerateId() öffnen eine
+	 * geschlossene Sitzung dafür selbst kurz wieder: Abmelden muss die
+	 * gespeicherte Sitzung immer erreichen.
 	 *
 	 * @return bool true, wenn die Sitzung geschlossen war und jetzt wieder
 	 *              speicherbar offen ist. false, wenn sie schon offen war oder

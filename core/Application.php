@@ -182,7 +182,9 @@ class Application extends App {
 				$c->query('Request'),
 				$c->query(IConfig::class),
 				$c->query(ILogger::class),
-				$c->query(IJobList::class)
+				$c->query(IJobList::class),
+				$c->query('UserSession'),
+				$c->query('ServerContainer')->getSessionCryptoWrapper()
 			);
 		});
 		$container->registerService('LicenseController', static function (SimpleContainer $c) {

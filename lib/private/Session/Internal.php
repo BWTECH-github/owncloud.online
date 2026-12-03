@@ -86,21 +86,17 @@ class Internal extends Session {
 	}
 
 	/**
-	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen, schreiben, wieder
-	 * schließen (zu einer nur lesend wieder geöffneten siehe reopen()).
+	 * Eine geschlossene Sitzung nimmt nichts mehr an. Wer nach dem Schließen
+	 * speichern will, öffnet sie vorher ausdrücklich mit reopen() (zu einer nur
+	 * lesend wieder geöffneten siehe dort).
 	 *
 	 * @param string $key
 	 * @param integer $value
-	 * @throws SessionNotAvailableException wenn die Sitzung geschlossen ist und
-	 *         sich nicht wieder öffnen lässt
+	 * @throws SessionNotAvailableException wenn die Sitzung geschlossen ist
 	 */
 	public function set($key, $value) {
-		$reopened = $this->reopen();
 		$this->validateSession();
 		$_SESSION[$key] = $value;
-		if ($reopened) {
-			$this->close();
-		}
 	}
 
 	/**
@@ -123,19 +119,14 @@ class Internal extends Session {
 	}
 
 	/**
-	 * Auf einer geschlossenen Sitzung: kurz wieder öffnen, entfernen, wieder
-	 * schließen. Lässt sie sich nicht wieder öffnen, wirkt es wie bisher nur in
-	 * dieser Anfrage.
+	 * Auf einer geschlossenen Sitzung wirkt das nur in dieser Anfrage; zum
+	 * Speichern vorher reopen() aufrufen.
 	 *
 	 * @param string $key
 	 */
 	public function remove($key) {
-		$reopened = $this->reopen();
 		if (isset($_SESSION[$key])) {
 			unset($_SESSION[$key]);
-		}
-		if ($reopened) {
-			$this->close();
 		}
 	}
 

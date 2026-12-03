@@ -21,6 +21,9 @@
 
 namespace OC\Core\Controller;
 
+use OC\Session\CryptoWrapper;
+use OC\Session\Memory;
+use OC\User\Session;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\BackgroundJob\IJobList;
@@ -35,6 +38,10 @@ class CronController extends Controller {
 	private $logger;
 	/** @var IJobList */
 	private $jobList;
+	/** @var Session */
+	private $userSession;
+	/** @var CryptoWrapper */
+	private $cryptoWrapper;
 
 	/**
 	 * CronController constructor.
@@ -44,18 +51,24 @@ class CronController extends Controller {
 	 * @param IConfig $config
 	 * @param ILogger $logger
 	 * @param IJobList $jobList
+	 * @param Session $userSession
+	 * @param CryptoWrapper $cryptoWrapper
 	 */
 	public function __construct(
 		$appName,
 		IRequest $request,
 		IConfig $config,
 		ILogger $logger,
-		IJobList $jobList
+		IJobList $jobList,
+		Session $userSession,
+		CryptoWrapper $cryptoWrapper
 	) {
 		parent::__construct($appName, $request);
 		$this->config = $config;
 		$this->logger = $logger;
 		$this->jobList = $jobList;
+		$this->userSession = $userSession;
+		$this->cryptoWrapper = $cryptoWrapper;
 	}
 
 	/**
@@ -78,6 +91,7 @@ class CronController extends Controller {
 		}
 
 		// Work and success :-)
+		$this->detachFromRequest();
 		$job = $this->jobList->getNext();
 		if ($job !== null) {
 			$job->execute($this->jobList, $this->logger);
@@ -90,5 +104,23 @@ class CronController extends Controller {
 		}
 
 		return new JSONResponse();
+	}
+
+	/**
+	 * Trennt die Aufgabe von der Anfrage, die sie angestoßen hat.
+	 *
+	 * Im Web-Cron läuft die Aufgabe in der Anfrage eines Browsers, meist der
+	 * eines angemeldeten Kontos. Aufgaben wechseln für ihre Arbeit das Konto
+	 * (IUserSession::setUser(), etwa die Hintergrundprüfung des Virenscanners
+	 * und die Aufbewahrung) oder melden ab. Davon darf nichts die Sitzung des
+	 * Browsers erreichen, und die Aufgabe soll auch nicht mit dessen Konto und
+	 * Dateisystem beginnen: Sie bekommt wie früher in cron.php eine eigene,
+	 * leere Sitzung im Speicher und läuft ohne Konto - so wie unter
+	 * „occ system:cron“.
+	 */
+	private function detachFromRequest(): void {
+		// setSession() schließt dabei die Sitzung des Browsers.
+		$this->userSession->setSession($this->cryptoWrapper->wrapSession(new Memory()));
+		\OC_Util::tearDownFS();
 	}
 }
