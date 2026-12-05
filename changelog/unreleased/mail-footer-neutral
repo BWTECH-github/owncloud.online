@@ -1,0 +1,9 @@
+Change: Neutral e-mail signature outside the SaaS service of BW-Tech GmbH
+
+The address, phone numbers, managing directors, register and VAT ID of
+BW-Tech GmbH were part of every notification e-mail of every installation,
+including self-hosted, partner and MSP installations. They now appear only
+in the SaaS build operated by BW-Tech GmbH ('bwtech.saas.enabled', a missing
+entry counts as SaaS). All other installations send a neutral signature:
+greeting, name and slogan of the instance or its own theme, and its address.
+HTML and plain text mails behave the same.
