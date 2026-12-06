@@ -34,12 +34,83 @@ namespace OCP {
 	}
 	interface IRequest {
 	}
+	interface IURLGenerator {
+	}
+	interface IUser {
+	}
+	interface IUserManager {
+	}
 	interface IUserSession {
+	}
+	// Konstanten des Kerns, die beim Bauen des Servers wirklich ausgewertet
+	// werden: SharesTool::TYPES ist eine Klassenkonstante, und die Reflexion des
+	// SDK liest die Standardwerte von createLink()/createUser().
+	class Constants {
+		public const PERMISSION_CREATE = 4;
+		public const PERMISSION_READ = 1;
+		public const PERMISSION_UPDATE = 2;
+		public const PERMISSION_DELETE = 8;
+		public const PERMISSION_SHARE = 16;
+		public const PERMISSION_ALL = 31;
+	}
+	class Share {
+		public const SHARE_TYPE_USER = 0;
+		public const SHARE_TYPE_GROUP = 1;
+		public const SHARE_TYPE_LINK = 3;
 	}
 }
 
-namespace OCA\OcoMcp\Mcp {
-	class ServerFactory {
+namespace OCP\App {
+	interface IAppManager {
+	}
+}
+
+namespace OCP\Comments {
+	interface ICommentsManager {
+	}
+}
+
+namespace OCP\Files {
+	interface Node {
+	}
+	interface Folder extends Node {
+	}
+	interface IRootFolder {
+	}
+}
+
+namespace OCP\Share {
+	interface IManager {
+	}
+}
+
+namespace OCP\SystemTag {
+	interface ISystemTagManager {
+	}
+	interface ISystemTagObjectMapper {
+	}
+}
+
+/*
+ * Das mitgelieferte MCP-SDK bringt psr/log und psr/container nicht mit
+ * (composer "replace" — im Betrieb stellt der Kern sie). Für den eigenständigen
+ * Testlauf genügen diese Attrappen.
+ */
+namespace Psr\Log {
+	interface LoggerInterface {
+	}
+	class NullLogger implements LoggerInterface {
+		public function __call(string $name, array $args): void {
+		}
+	}
+}
+
+namespace Psr\Container {
+	interface ContainerExceptionInterface extends \Throwable {
+	}
+	interface NotFoundExceptionInterface extends ContainerExceptionInterface {
+	}
+	interface ContainerInterface {
 	}
 }
 
@@ -49,7 +120,10 @@ namespace OCA\OcoMcp\Security {
 }
 
 namespace {
+	require_once __DIR__ . '/../vendor/autoload.php';
 	require_once __DIR__ . '/../lib/Controller/McpController.php';
+	require_once __DIR__ . '/../lib/Mcp/ServerFactory.php';
+	require_once __DIR__ . '/../lib/Mcp/LogAdapter.php';
 
 	$failures = [];
 
@@ -64,11 +138,19 @@ namespace {
 	final class TestConfig implements \OCP\IConfig {
 		/** @var array<string,string> */
 		private array $werte;
+		/** @var array<string,mixed> */
+		private array $systemwerte;
 		/** @var array<string,string> */
 		public array $geschrieben = [];
 
-		public function __construct(array $werte) {
+		public function __construct(array $werte, array $systemwerte = []) {
 			$this->werte = $werte;
+			$this->systemwerte = $systemwerte;
+		}
+
+		// ServerFactory liest hier das Datenverzeichnis für den Sitzungsordner.
+		public function getSystemValue($key, $default = '') {
+			return $this->systemwerte[$key] ?? $default;
 		}
 
 		public function getAppValue(string $app, string $key, string $default = ''): string {
@@ -183,6 +265,193 @@ namespace {
 	$controller = baueController($config, new TestGroupManager([]), $logger);
 	darfSchreiben($controller, 'bob');
 	check('frischer Zeitstempel unterdrueckt die Wiederholung', \count($logger->warnungen) === 0);
+
+	/* ---------- Verkabelung: der gebaute Server meldet keine Schreibwerkzeuge an ---------- */
+	//
+	// userHasWriteAccess() allein zu prüfen genügt nicht: sicherheitskritisch ist
+	// die UND-Verknüpfung im Request-Pfad und die Frage, ob der daraus gebaute
+	// MCP-Server die Schreibwerkzeuge wirklich weglässt. Beides wird hier
+	// zusammen gemessen — über genau die Methode, die auch handle() aufruft.
+
+	/** Werkzeuge, die nur bei Schreibrechten angemeldet werden dürfen. */
+	const SCHREIBWERKZEUGE = [
+		'files_write',
+		'files_mkdir',
+		'files_move',
+		'files_copy',
+		'files_delete',
+		'shares_create_link',
+		'shares_create_user',
+		'shares_delete',
+		'tags_assign',
+		'tags_remove',
+		'comments_add',
+		'users_create',
+		'users_disable',
+		'users_enable',
+		'users_set_quota',
+		'groups_add_member',
+		'groups_remove_member',
+	];
+
+	/** Werkzeuge, die es auch ohne Schreibrechte geben muss. */
+	const LESEWERKZEUGE = [
+		'files_list',
+		'files_read',
+		'files_search',
+		'shares_list',
+		'tags_list',
+		'comments_list',
+		'users_list',
+		'groups_list',
+		'whoami',
+		'quota',
+	];
+
+	/** Nutzer-Attrappe für ServerFactory::build(). */
+	final class TestUser implements \OCP\IUser {
+		public function getUID(): string {
+			return 'alice';
+		}
+	}
+
+	/** Genau die Entscheidung, die der Request-Pfad trifft — keine Kopie davon. */
+	function darfSchreibenLautRequest(object $controller, string $uid): bool {
+		$methode = new \ReflectionMethod($controller, 'writeAccessForRequest');
+		$methode->setAccessible(true);
+		return (bool)$methode->invoke($controller, $uid);
+	}
+
+	/**
+	 * Liest das Werkzeugregister aus einem gebauten Server.
+	 *
+	 * Das SDK bietet dafür keinen öffentlichen Weg, deshalb über Reflexion:
+	 * Server → Protocol → Request-Handler → RegistryInterface. Findet sich
+	 * nichts, liefert die Funktion null; der Test schlägt dann bewusst fehl,
+	 * statt still grün zu bleiben.
+	 */
+	function werkzeugregister(\Mcp\Server $server): ?\Mcp\Capability\RegistryInterface {
+		$feld = (new \ReflectionObject($server))->getProperty('protocol');
+		$feld->setAccessible(true);
+		$protocol = $feld->getValue($server);
+		$handlerFeld = (new \ReflectionObject($protocol))->getProperty('requestHandlers');
+		$handlerFeld->setAccessible(true);
+		foreach ((array)$handlerFeld->getValue($protocol) as $handler) {
+			foreach ((new \ReflectionObject($handler))->getProperties() as $eigenschaft) {
+				$eigenschaft->setAccessible(true);
+				$wert = $eigenschaft->isInitialized($handler) ? $eigenschaft->getValue($handler) : null;
+				if ($wert instanceof \Mcp\Capability\RegistryInterface) {
+					return $wert;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Baut einen echten MCP-Server über ServerFactory und meldet je Werkzeug,
+	 * ob es angemeldet wurde.
+	 *
+	 * @return array<string,bool>|null null, wenn sich das Register nicht lesen lässt
+	 */
+	function werkzeuge(bool $writeEnabled, string $datenverzeichnis): ?array {
+		$factory = new \OCA\OcoMcp\Mcp\ServerFactory(
+			new class implements \OCP\Files\IRootFolder {
+			},
+			new class implements \OCP\Share\IManager {
+			},
+			new class implements \OCP\IUserManager {
+			},
+			new class implements \OCP\IGroupManager {
+			},
+			new class implements \OCP\SystemTag\ISystemTagManager {
+			},
+			new class implements \OCP\SystemTag\ISystemTagObjectMapper {
+			},
+			new class implements \OCP\Comments\ICommentsManager {
+			},
+			new TestConfig([], ['datadirectory' => $datenverzeichnis]),
+			new class implements \OCP\IURLGenerator {
+			},
+			new class implements \OCP\App\IAppManager {
+				public function isEnabledForUser($appId, $user = null): bool {
+					// ai_documents ist optional und für diesen Test bewusst aus.
+					return false;
+				}
+			},
+			new class implements \OCP\ILogger {
+			}
+		);
+
+		// isAdmin = true, damit die Benutzer- und Gruppenwerkzeuge überhaupt in
+		// Frage kämen — sonst wäre ihr Fehlen kein Beweis.
+		$register = werkzeugregister($factory->build(new TestUser(), true, $writeEnabled));
+		if ($register === null) {
+			return null;
+		}
+		$gefunden = [];
+		foreach ([...SCHREIBWERKZEUGE, ...LESEWERKZEUGE] as $name) {
+			$gefunden[$name] = $register->hasTool($name);
+		}
+		return $gefunden;
+	}
+
+	/** Räumt den Sitzungsordner wieder weg, den das SDK beim Bauen anlegt. */
+	function entferneVerzeichnis(string $pfad): void {
+		if (!\is_dir($pfad)) {
+			return;
+		}
+		foreach (\scandir($pfad) ?: [] as $eintrag) {
+			if ($eintrag === '.' || $eintrag === '..') {
+				continue;
+			}
+			$voll = $pfad . '/' . $eintrag;
+			if (\is_dir($voll)) {
+				entferneVerzeichnis($voll);
+			} else {
+				@\unlink($voll);
+			}
+		}
+		@\rmdir($pfad);
+	}
+
+	$datenverzeichnis = \sys_get_temp_dir() . '/oco_mcp-test-' . \getmypid();
+
+	$controller = baueController(
+		new TestConfig(['enable_write' => 'yes'], ['datadirectory' => $datenverzeichnis]),
+		new TestGroupManager(['alice' => ['admin']]),
+		new TestLogger()
+	);
+	$writeEnabled = darfSchreibenLautRequest($controller, 'alice');
+	check('Verkabelung: enable_write ohne write_groups ergibt keine Schreibrechte', $writeEnabled === false);
+
+	$ohneSchreibrechte = werkzeuge($writeEnabled, $datenverzeichnis);
+	check('Verkabelung: Werkzeugregister des SDK ist auslesbar', $ohneSchreibrechte !== null);
+	foreach (SCHREIBWERKZEUGE as $name) {
+		check("ohne Schreibrechte: {$name} ist nicht angemeldet", ($ohneSchreibrechte[$name] ?? true) === false);
+	}
+	foreach (LESEWERKZEUGE as $name) {
+		check("ohne Schreibrechte: {$name} bleibt verfügbar", ($ohneSchreibrechte[$name] ?? false) === true);
+	}
+
+	/* ---------- Gegenprobe, damit die Prüfung oben nicht leer grün ist ---------- */
+	$controller = baueController(
+		new TestConfig(
+			['enable_write' => 'yes', 'write_groups' => 'mcp-writers'],
+			['datadirectory' => $datenverzeichnis]
+		),
+		new TestGroupManager(['alice' => ['mcp-writers']]),
+		new TestLogger()
+	);
+	$writeEnabled = darfSchreibenLautRequest($controller, 'alice');
+	check('Gegenprobe: Mitglied einer write_group bekommt Schreibrechte', $writeEnabled === true);
+
+	$mitSchreibrechten = werkzeuge($writeEnabled, $datenverzeichnis);
+	foreach (SCHREIBWERKZEUGE as $name) {
+		check("mit Schreibrechten: {$name} ist angemeldet", ($mitSchreibrechten[$name] ?? false) === true);
+	}
+
+	entferneVerzeichnis($datenverzeichnis);
 
 	if ($failures) {
 		echo "FAIL: MCP write access\n";

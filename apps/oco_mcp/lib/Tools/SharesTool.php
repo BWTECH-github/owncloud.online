@@ -14,9 +14,13 @@ namespace OCA\OcoMcp\Tools;
 
 use Mcp\Exception\ToolCallException;
 use OCP\Constants;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\IConfig;
+use OCP\IGroupManager;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\Share;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
@@ -32,6 +36,24 @@ class SharesTool {
 	private IRootFolder $rootFolder;
 	private IURLGenerator $urlGenerator;
 	private string $userId;
+	private ?IConfig $config;
+	private ?IGroupManager $groupManager;
+	private ?IUser $user;
+
+	/**
+	 * Zulässige Rechte eines öffentlichen Links, wie die Rollen der
+	 * Oberfläche und der OCS-API (Share20OcsController::createShare): nur
+	 * ansehen, nur hochladen, ansehen+hochladen, bearbeiten (Datei),
+	 * ansehen+hochladen+bearbeiten+löschen. Nur für diese Rollen kennt der
+	 * Share-Manager die Kennwortpflicht (Manager::passwordMustBeEnforced).
+	 */
+	private const LINK_ROLES = [
+		Constants::PERMISSION_READ,
+		Constants::PERMISSION_CREATE,
+		Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE,
+		Constants::PERMISSION_READ | Constants::PERMISSION_CREATE,
+		Constants::PERMISSION_READ | Constants::PERMISSION_CREATE | Constants::PERMISSION_UPDATE | Constants::PERMISSION_DELETE,
+	];
 
 	private const TYPES = [
 		Share::SHARE_TYPE_USER,
@@ -44,13 +66,19 @@ class SharesTool {
 		IRootFolder $rootFolder,
 		IURLGenerator $urlGenerator,
 		string $userId,
-		bool $writeEnabled
+		bool $writeEnabled,
+		?IConfig $config = null,
+		?IGroupManager $groupManager = null,
+		?IUser $user = null
 	) {
 		$this->shareManager = $shareManager;
 		$this->rootFolder = $rootFolder;
 		$this->urlGenerator = $urlGenerator;
 		$this->userId = $userId;
 		$this->writeEnabled = $writeEnabled;
+		$this->config = $config;
+		$this->groupManager = $groupManager;
+		$this->user = $user;
 	}
 
 	/**
@@ -87,12 +115,22 @@ class SharesTool {
 	 *
 	 * @param string $path Path relative to the user's root to share.
 	 * @param string $password Optional password to protect the link (empty = none).
-	 * @param int $permissions Permission bitmask (1=read, 15=read+write, 31=all). Default 1.
+	 * @param int $permissions Permission bitmask: 1=view, 4=upload only (folders), 5=view+upload (folders), 15=view+upload+edit+delete (folders), 3=edit (files). Default 1.
 	 * @return array The created share including its public URL.
 	 */
 	public function createLink(string $path, string $password = '', int $permissions = Constants::PERMISSION_READ): array {
 		$this->assertWrite();
 		$node = $this->node($path);
+		$this->assertMayCreatePublicLink();
+		// Weiterteilen gibt es bei Links nicht; sonst nur die Rollen der
+		// Oberfläche, damit die Kennwortpflicht des Admins greift.
+		$permissions &= ~Constants::PERMISSION_SHARE;
+		if (!\in_array($permissions, self::LINK_ROLES, true)) {
+			throw new ToolCallException('Unsupported link permissions. Use 1 (view), 4 (upload only), 5 (view and upload), 15 (view, upload, edit and delete) or 3 (edit, files only).');
+		}
+		if (($permissions & Constants::PERMISSION_CREATE) && !$node instanceof Folder) {
+			throw new ToolCallException('Upload permissions are only possible for folders.');
+		}
 		$share = $this->shareManager->newShare();
 		$share->setNode($node)
 			->setShareType(Share::SHARE_TYPE_LINK)
@@ -121,7 +159,38 @@ class SharesTool {
 			->setSharedBy($this->userId)
 			->setSharedWith($share_with)
 			->setPermissions($permissions);
+		// Wie die OCS-API: Ist die automatische Annahme global oder beim
+		// Empfänger aus, bleibt die Freigabe ausstehend, bis er sie annimmt.
+		$share->setState($this->recipientAutoAccepts($share_with) ? Share::STATE_ACCEPTED : Share::STATE_PENDING);
 		return $this->describe($this->shareManager->createShare($share));
+	}
+
+	/**
+	 * Gruppenliste für öffentliche Links (Einstellung „Öffentliche Links nur
+	 * für bestimmte Gruppen“), wie Share20OcsController::createShare.
+	 *
+	 * @throws ToolCallException
+	 */
+	private function assertMayCreatePublicLink(): void {
+		if ($this->config === null || $this->groupManager === null || $this->user === null
+			|| !\class_exists(\OCA\Files_Sharing\SharingAllowlist::class)) {
+			return;
+		}
+		$allowlist = new \OCA\Files_Sharing\SharingAllowlist($this->config, $this->groupManager);
+		if ($allowlist->isPublicShareSharersGroupsAllowlistEnabled()
+			&& !$allowlist->isUserInPublicShareSharersGroupsAllowlist($this->user)) {
+			throw new ToolCallException('Public link creation is only possible for certain groups.');
+		}
+	}
+
+	private function recipientAutoAccepts(string $recipient): bool {
+		if ($this->config === null) {
+			return true;
+		}
+		if ($this->config->getAppValue('core', 'shareapi_auto_accept_share', 'yes') !== 'yes') {
+			return false;
+		}
+		return $this->config->getUserValue($recipient, 'files_sharing', 'auto_accept_share', 'yes') === 'yes';
 	}
 
 	/**

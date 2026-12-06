@@ -1,0 +1,21 @@
+Security: MCP app follows the rules of the web interface for files and shares
+
+The MCP app (oco_mcp 1.0.4) now applies the same rules as the web interface
+and the OCS API:
+
+- files_move and files_copy refuse a target that already exists instead of
+  replacing it. Moving to another folder needs the delete permission on the
+  source, renaming needs the update permission.
+- Items of a received share without download permission can neither be read,
+  copied nor moved out of the share.
+- Public links only offer the roles of the web interface (view, upload only,
+  view and upload, edit, full), honour the password policy and the setting
+  "Public links only for certain groups"; user and group shares stay pending
+  when automatic acceptance is off.
+- Limits per account: 10 messages per batch, 120 tool calls and 30 writing
+  calls per minute (HTTP 429 with Retry-After); search needs at least two
+  characters. Repeated failed logins get HTTP 429 instead of a delayed answer.
+- Tool errors and writing calls go to owncloud.log, passwords and contents
+  replaced.
+- An administrator can neither disable the own account nor leave the group
+  "admin", and the last administrator stays.

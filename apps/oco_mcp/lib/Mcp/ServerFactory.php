@@ -90,11 +90,11 @@ class ServerFactory {
 		// instances are used and every tool runs strictly as this user.
 		$map = [
 			FilesTool::class => new FilesTool($this->rootFolder, $uid, $writeEnabled),
-			SharesTool::class => new SharesTool($this->shareManager, $this->rootFolder, $this->urlGenerator, $uid, $writeEnabled),
+			SharesTool::class => new SharesTool($this->shareManager, $this->rootFolder, $this->urlGenerator, $uid, $writeEnabled, $this->config, $this->groupManager, $user),
 			TagsTool::class => new TagsTool($this->tagManager, $this->tagMapper, $this->rootFolder, $user, $isAdmin, $writeEnabled),
 			CommentsTool::class => new CommentsTool($this->commentsManager, $this->rootFolder, $uid, $writeEnabled),
-			UsersTool::class => new UsersTool($this->userManager, $isAdmin, $writeEnabled),
-			GroupsTool::class => new GroupsTool($this->groupManager, $this->userManager, $isAdmin, $writeEnabled),
+			UsersTool::class => new UsersTool($this->userManager, $isAdmin, $writeEnabled, $uid),
+			GroupsTool::class => new GroupsTool($this->groupManager, $this->userManager, $isAdmin, $writeEnabled, $uid),
 			MetaTool::class => new MetaTool($this->rootFolder, $uid, $isAdmin, $writeEnabled),
 			FileResourceProvider::class => new FileResourceProvider($this->rootFolder, $uid),
 		];
@@ -110,13 +110,14 @@ class ServerFactory {
 		$container = new InstanceContainer($map);
 
 		$builder = \Mcp\Server::builder()
-			->setServerInfo('owncloud.online', '1.0.3', 'MCP access to owncloud.online files, shares, tags, comments and user management.')
+			->setServerInfo('owncloud.online', '1.0.4', 'MCP access to owncloud.online files, shares, tags, comments and user management.')
 			->setInstructions(
 				'You are connected to an owncloud.online instance as user "' . $uid . '". '
 				. 'Paths are relative to that user\'s file root ("/"). '
 				. ($writeEnabled ? 'Write and management tools are ENABLED.' : 'This connection is READ-ONLY; write tools are not exposed.')
 			)
 			->setContainer($container)
+			->setLogger(new LogAdapter($this->logger))
 			->setSession(new \Mcp\Server\Session\FileSessionStore($this->sessionDir(), 3600));
 
 		// Files

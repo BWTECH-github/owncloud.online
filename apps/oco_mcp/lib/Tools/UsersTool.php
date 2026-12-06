@@ -24,11 +24,14 @@ class UsersTool {
 
 	private IUserManager $userManager;
 	private bool $isAdmin;
+	/** Kennung des handelnden Kontos (Schutz vor Selbstaussperrung) */
+	private string $actingUid = '';
 
-	public function __construct(IUserManager $userManager, bool $isAdmin, bool $writeEnabled) {
+	public function __construct(IUserManager $userManager, bool $isAdmin, bool $writeEnabled, string $actingUid = '') {
 		$this->userManager = $userManager;
 		$this->isAdmin = $isAdmin;
 		$this->writeEnabled = $writeEnabled;
+		$this->actingUid = $actingUid;
 	}
 
 	/**
@@ -93,6 +96,10 @@ class UsersTool {
 		$this->assertAdmin($this->isAdmin);
 		$this->assertWrite();
 		$user = $this->requireUser($user_id);
+		// Wie die Provisioning-API (Users::setEnabled, Code 101): das eigene Konto nie sperren.
+		if ($user->getUID() === $this->actingUid) {
+			throw new ToolCallException('You cannot disable your own account.');
+		}
 		$user->setEnabled(false);
 		return $this->describe($user);
 	}
@@ -122,7 +129,14 @@ class UsersTool {
 		$this->assertAdmin($this->isAdmin);
 		$this->assertWrite();
 		$user = $this->requireUser($user_id);
-		$user->setQuota($quota);
+		try {
+			$user->setQuota($quota);
+		} catch (\InvalidArgumentException $e) {
+			// User::setQuota lehnt unlesbare Werte jetzt ab, statt " B"
+			// (null Byte) zu speichern. Als Werkzeugfehler weitergereicht,
+			// damit der Aufrufer eine Aussage bekommt statt einer Ausnahme.
+			throw new ToolCallException('Invalid quota value: ' . $quota);
+		}
 		return $this->describe($user);
 	}
 

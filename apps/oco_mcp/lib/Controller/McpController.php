@@ -14,11 +14,14 @@
  */
 namespace OCA\OcoMcp\Controller;
 
+use OCA\OcoMcp\Mcp\LogAdapter;
 use OCA\OcoMcp\Mcp\ServerFactory;
 use OCA\OcoMcp\Security\BasicAuthCredentials;
+use OCA\OcoMcp\Security\CallLimiter;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\ILogger;
@@ -44,6 +47,7 @@ class McpController extends Controller {
 	private ServerFactory $serverFactory;
 	private IConfig $config;
 	private ILogger $logger;
+	private ?ICacheFactory $cacheFactory;
 
 	public function __construct(
 		string $appName,
@@ -52,7 +56,8 @@ class McpController extends Controller {
 		IGroupManager $groupManager,
 		ServerFactory $serverFactory,
 		IConfig $config,
-		ILogger $logger
+		ILogger $logger,
+		?ICacheFactory $cacheFactory = null
 	) {
 		parent::__construct($appName, $request);
 		$this->userSession = $userSession;
@@ -60,6 +65,7 @@ class McpController extends Controller {
 		$this->serverFactory = $serverFactory;
 		$this->config = $config;
 		$this->logger = $logger;
+		$this->cacheFactory = $cacheFactory;
 	}
 
 	/**
@@ -89,14 +95,29 @@ class McpController extends Controller {
 		[$login, $secret] = $credentials;
 
 		// Token logins bypass User\Manager::checkPassword, so this endpoint must
-		// hook into the DB-backed throttle itself: sleep on the accumulated failed
+		// hook into the DB-backed throttle itself: check the accumulated failed
 		// attempts BEFORE validating the secret, and register every failed guess
 		// below. Requests without any Basic credentials (first 401 above) are the
 		// normal HTTP auth handshake and are deliberately not counted.
 		$ip = $this->request->getRemoteAddress();
 		/** @var \OCO\Security\Bruteforce\Throttler $throttler */
 		$throttler = \OC::$server->query(\OCO\Security\Bruteforce\Throttler::class);
-		$throttler->sleepDelay('oco_mcp', $ip, $login);
+		// Abweisen statt schlafen: sleepDelay() hielt hier bis zu 30 Sekunden
+		// einen FPM-Arbeiter fest, und MCP-Aufrufer sind Maschinen, die
+		// beliebig oft parallel anfragen koennen. Ein Dutzend gedrosselter
+		// Anfragen haette den ganzen Pool belegt. Jetzt kommt sofort 429 mit
+		// Retry-After - die richtige Antwort fuer einen nicht-interaktiven
+		// Aufrufer, der daraus seine Wartezeit ablesen kann.
+		$retryAfter = $throttler->getRetryAfter('oco_mcp', $ip, $login);
+		if ($retryAfter > 0) {
+			$abweisung = $this->error(
+				Http::STATUS_TOO_MANY_REQUESTS,
+				-32001,
+				'Too many failed MCP authentication attempts. Please try again in ' . $retryAfter . ' seconds.'
+			);
+			$abweisung->addHeader('Retry-After', (string)$retryAfter);
+			return $abweisung;
+		}
 
 		// MCP is a non-interactive client. Require a revocable app/device token so
 		// the account password and two-factor policy can never be bypassed here.
@@ -138,9 +159,21 @@ class McpController extends Controller {
 			return $this->error(Http::STATUS_REQUEST_ENTITY_TOO_LARGE, -32600, 'MCP request body is too large.');
 		}
 
+		// Grenzen je Konto: Batch-Größe, Aufrufe und Schreibaufrufe je Minute.
+		$aufrufe = CallLimiter::toolCalls($rawBody);
+		if ($aufrufe === null) {
+			return $this->error(Http::STATUS_BAD_REQUEST, -32600, 'Too many messages in one batch (max ' . CallLimiter::MAX_BATCH . ').');
+		}
+		$warten = CallLimiter::consume($this->rateCache(), $user->getUID(), $aufrufe, \time());
+		if ($warten > 0) {
+			$gedrosselt = $this->error(Http::STATUS_TOO_MANY_REQUESTS, -32001, 'Too many MCP tool calls. Please try again in ' . $warten . ' seconds.');
+			$gedrosselt->addHeader('Retry-After', (string)$warten);
+			return $gedrosselt;
+		}
+		$this->logWriteCalls($user->getUID(), $aufrufe);
+
 		$isAdmin = $this->groupManager->isAdmin($user->getUID());
-		$writeEnabled = $this->config->getAppValue('oco_mcp', 'enable_write', 'no') === 'yes'
-			&& $this->userHasWriteAccess($user->getUID());
+		$writeEnabled = $this->writeAccessForRequest($user->getUID());
 
 		try {
 			$server = $this->serverFactory->build($user, $isAdmin, $writeEnabled);
@@ -161,7 +194,7 @@ class McpController extends Controller {
 				$psrRequest,
 				$factory,
 				$factory,
-				new \Psr\Log\NullLogger(),
+				new LogAdapter($this->logger),
 				$middleware
 			);
 
@@ -239,6 +272,18 @@ class McpController extends Controller {
 		}
 
 		return \array_values(\array_unique(\array_map('strtolower', $hosts)));
+	}
+
+	/**
+	 * Die eine Stelle, an der über Schreibrechte eines Requests entschieden wird.
+	 *
+	 * Bewusst als eigene Methode: so prüft der Regressionstest genau die
+	 * UND-Verknüpfung, die der Request-Pfad wirklich benutzt, statt eine im Test
+	 * nachgebaute Kopie davon.
+	 */
+	private function writeAccessForRequest(string $uid): bool {
+		return $this->config->getAppValue('oco_mcp', 'enable_write', 'no') === 'yes'
+			&& $this->userHasWriteAccess($uid);
 	}
 
 	/**
@@ -362,6 +407,38 @@ class McpController extends Controller {
 		}
 	}
 
+	/**
+	 * Distributed Memcache für die Aufrufgrenzen; ohne Memcache keine Grenze
+	 * (die Anmeldedrosselung bleibt davon unberührt).
+	 */
+	private function rateCache(): ?\OCP\IMemcache {
+		if ($this->cacheFactory === null || !$this->cacheFactory->isAvailable()) {
+			return null;
+		}
+		$cache = $this->cacheFactory->create('oco_mcp_rate');
+		return $cache instanceof \OCP\IMemcache ? $cache : null;
+	}
+
+	/**
+	 * Schreibende Werkzeugaufrufe mit Ziel ins Protokoll (ohne Inhalte).
+	 *
+	 * @param list<array{name: string, arguments: array<mixed>}> $aufrufe
+	 */
+	private function logWriteCalls(string $uid, array $aufrufe): void {
+		foreach ($aufrufe as $aufruf) {
+			if (!CallLimiter::isWrite($aufruf['name'])) {
+				continue;
+			}
+			$ziel = [];
+			foreach (['path', 'source', 'target', 'user_id', 'group_id', 'share_id'] as $feld) {
+				if (isset($aufruf['arguments'][$feld]) && \is_scalar($aufruf['arguments'][$feld])) {
+					$ziel[] = $feld . '=' . \mb_substr((string)$aufruf['arguments'][$feld], 0, 200);
+				}
+			}
+			$this->logger->info('MCP write tool ' . $aufruf['name'] . ' requested by ' . $uid . ($ziel !== [] ? ' (' . \implode(', ', $ziel) . ')' : ''), ['app' => 'oco_mcp']);
+		}
+	}
+
 	private function error(int $httpStatus, int $rpcCode, string $message): DataDisplayResponse {
 		$body = \json_encode([
 			'jsonrpc' => '2.0',
@@ -370,6 +447,14 @@ class McpController extends Controller {
 		]);
 		$response = new DataDisplayResponse($body, $httpStatus, []);
 		$response->addHeader('Content-Type', 'application/json');
+		// Ohne Challenge-Header weiß ein HTTP-Client nicht, dass er sich hier per
+		// Basic-Auth anmelden soll: challenge-basierte Clients (curl --anyauth,
+		// Bibliotheken, die Zugangsdaten erst nach einem 401 senden) brechen ab,
+		// statt das App-Token nachzureichen. Zentral hier, damit alle 401-Stellen
+		// des Endpunkts den Header tragen.
+		if ($httpStatus === Http::STATUS_UNAUTHORIZED) {
+			$response->addHeader('WWW-Authenticate', 'Basic realm="owncloud.online MCP", charset="UTF-8"');
+		}
 		return $response;
 	}
 }

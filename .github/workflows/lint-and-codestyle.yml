@@ -118,6 +118,8 @@ jobs:
         run: |
           php apps/oco_mcp/tests/basic_auth_test.php
           php apps/oco_mcp/tests/security_test.php
+          php apps/oco_mcp/tests/write_access_test.php
+          php apps/oco_mcp/tests/safety_test.php
 
   minified-assets:
     name: Minified assets up to date

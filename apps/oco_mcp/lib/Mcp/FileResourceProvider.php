@@ -15,6 +15,7 @@ namespace OCA\OcoMcp\Mcp;
 
 use Mcp\Exception\ResourceReadException;
 use Mcp\Exception\ToolCallException;
+use OCA\OcoMcp\Tools\DownloadGuard;
 use OCA\OcoMcp\Tools\PathHelper;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -71,6 +72,9 @@ class FileResourceProvider {
 		}
 		if ($node->getSize() > self::MAX_BYTES) {
 			throw new ResourceReadException('Resource is too large; use files_read for bounded access.');
+		}
+		if (!DownloadGuard::isDownloadable($node)) {
+			throw new ResourceReadException('Download is not allowed for this item (view-only share): ' . $real);
 		}
 		$mime = $node->getMimetype();
 		$data = $this->boundedContent($node);

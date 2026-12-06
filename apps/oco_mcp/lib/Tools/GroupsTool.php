@@ -27,17 +27,21 @@ class GroupsTool {
 	private IGroupManager $groupManager;
 	private IUserManager $userManager;
 	private bool $isAdmin;
+	/** Kennung des handelnden Kontos (Schutz vor Selbstaussperrung) */
+	private string $actingUid = '';
 
 	public function __construct(
 		IGroupManager $groupManager,
 		IUserManager $userManager,
 		bool $isAdmin,
-		bool $writeEnabled
+		bool $writeEnabled,
+		string $actingUid = ''
 	) {
 		$this->groupManager = $groupManager;
 		$this->userManager = $userManager;
 		$this->isAdmin = $isAdmin;
 		$this->writeEnabled = $writeEnabled;
+		$this->actingUid = $actingUid;
 	}
 
 	/**
@@ -107,7 +111,19 @@ class GroupsTool {
 		$this->assertAdmin($this->isAdmin);
 		$this->assertWrite();
 		$group = $this->requireGroup($group_id);
-		$group->removeUser($this->requireUser($user_id));
+		$user = $this->requireUser($user_id);
+		// Wie Oberfläche und Provisioning-API: sich selbst nicht aus „admin“
+		// nehmen und den letzten Admin nicht entfernen - sonst bleibt die
+		// Instanz ohne Verwaltung, bis der Betrieb per occ eingreift.
+		if ($group_id === 'admin') {
+			if ($user->getUID() === $this->actingUid) {
+				throw new ToolCallException('You cannot remove yourself from the admin group.');
+			}
+			if ($group->inGroup($user) && $group->count() <= 1) {
+				throw new ToolCallException('The last administrator cannot be removed from the admin group.');
+			}
+		}
+		$group->removeUser($user);
 		return ['group' => $group_id, 'removed' => $user_id];
 	}
 

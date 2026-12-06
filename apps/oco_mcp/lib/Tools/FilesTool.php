@@ -92,6 +92,7 @@ class FilesTool {
 		if (!$node instanceof File) {
 			throw new ToolCallException('Not a file: ' . $path);
 		}
+		DownloadGuard::assertDownloadable($node, $this->relPath($node));
 		$max_bytes = \max(1, \min($max_bytes, 10 * 1048576));
 		// Stream at most $max_bytes so a multi-GB file never gets pulled into
 		// memory whole (getContent() would). Truncation is decided from the size.
@@ -137,6 +138,7 @@ class FilesTool {
 		if ($node->getSize() > 5 * 1048576) {
 			throw new ToolCallException('Image too large to view (max 5 MB): ' . $path);
 		}
+		DownloadGuard::assertDownloadable($node, $this->relPath($node));
 		return new ImageContent(\base64_encode($node->getContent()), $mime);
 	}
 
@@ -148,6 +150,11 @@ class FilesTool {
 	 * @return array Matching nodes.
 	 */
 	public function search(string $query, int $limit = 50): array {
+		// Ein einzelnes Zeichen trifft fast jeden Namen; Folder::search baut alle
+		// Treffer als Knoten, bevor hier gekürzt wird.
+		if (\mb_strlen(\trim($query)) < 2) {
+			throw new ToolCallException('The search term must have at least 2 characters.');
+		}
 		$limit = \max(1, \min($limit, 200));
 		$results = [];
 		foreach ($this->userFolder()->search($query) as $node) {
@@ -222,6 +229,18 @@ class FilesTool {
 		$target = $this->clean($target);
 		$this->assertMutablePath($source, $target);
 		$node = $this->getNode($source);
+		$this->assertTargetFree($folder, $target);
+		$parent = $this->targetParent($folder, $target);
+		// Wie WebDAV (ObjectTree::move): Umbenennen im selben Ordner braucht das
+		// Änderungsrecht, Verschieben in einen anderen Ordner das Löschrecht an
+		// der Quelle. Einhängepunkte (empfangene Freigaben) wandern frei.
+		if ($node->getInternalPath() !== '') {
+			$sameFolder = $node->getParent()->getId() === $parent->getId();
+			if ($sameFolder ? !$node->isUpdateable() : !$node->isDeletable()) {
+				throw new ToolCallException('Moving is not permitted for this item: ' . $source);
+			}
+		}
+		DownloadGuard::assertMayMove($node, $parent, $source);
 		$node->move($folder->getFullPath($target));
 		return $this->describe($folder->get($target));
 	}
@@ -240,6 +259,9 @@ class FilesTool {
 		$target = $this->clean($target);
 		$this->assertMutablePath($source, $target);
 		$node = $this->getNode($source);
+		$this->assertTargetFree($folder, $target);
+		// Eine Kopie ist ein Download in den eigenen Speicher.
+		DownloadGuard::assertDownloadable($node, $source);
 		$node->copy($folder->getFullPath($target));
 		return $this->describe($folder->get($target));
 	}
@@ -278,6 +300,27 @@ class FilesTool {
 		if ($source === '/' || $target === '/') {
 			throw new ToolCallException('Moving or copying the user root is forbidden.');
 		}
+	}
+
+	/**
+	 * Ein vorhandenes Ziel bleibt unangetastet. Der Kern hätte es beim
+	 * Verschieben/Kopieren direkt im Speicher gelöscht - ohne Papierkorb, ohne
+	 * Version und ohne Löschrecht (Local::rename, Common::copy).
+	 */
+	private function assertTargetFree(Folder $folder, string $target): void {
+		if ($folder->nodeExists($target)) {
+			throw new ToolCallException('The target already exists: ' . $target
+				. '. Choose another name or delete it first (files_delete moves it to the trash bin).');
+		}
+	}
+
+	private function targetParent(Folder $folder, string $target): Folder {
+		$dir = \dirname($target);
+		$parent = ($dir === '/' || $dir === '.' || $dir === '\\') ? $folder : $this->getNode($dir);
+		if (!$parent instanceof Folder) {
+			throw new ToolCallException('The target folder does not exist: ' . $dir);
+		}
+		return $parent;
 	}
 
 	private function relPath(Node $node): string {

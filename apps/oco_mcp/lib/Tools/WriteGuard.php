@@ -15,16 +15,26 @@ use Mcp\Exception\ToolCallException;
 
 /**
  * Shared write / admin gating for tool classes. The flags are set from the
- * request context (app config "enable_write" and the acting user's admin state).
+ * request context: $writeEnabled requires BOTH the app config "enable_write"
+ * and the acting user being a member of a group named in "write_groups"
+ * (see McpController::writeAccessForRequest()); $isAdmin is passed separately.
  */
 trait WriteGuard {
 	private bool $writeEnabled = false;
 
 	private function assertWrite(): void {
 		if (!$this->writeEnabled) {
+			// Seit dem C3-Fix genügt "enable_write" allein nicht mehr: zusätzlich
+			// muss das Konto in einer der Gruppen aus "write_groups" stehen (leere
+			// Liste = niemand). Die Meldung muss beide Bedingungen nennen, sonst
+			// setzt ein Administrator nur die erste und sucht danach den Fehler.
 			throw new ToolCallException(
-				'Write access is disabled on this MCP connection. '
-				. 'An administrator can enable it with: occ config:app:set oco_mcp enable_write --value=yes'
+				'Write access is disabled on this MCP connection. It requires BOTH the '
+				. '"enable_write" setting AND membership in one of the groups listed in '
+				. '"write_groups" (an empty list grants write access to nobody). '
+				. 'An administrator can enable it with: '
+				. 'occ config:app:set oco_mcp enable_write --value=yes '
+				. 'and occ config:app:set oco_mcp write_groups --value=<group>'
 			);
 		}
 	}
