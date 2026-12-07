@@ -49,11 +49,13 @@ use OC\Authentication\Exceptions\PasswordLoginForbiddenException;
 use OC\Authentication\LoginPolicies\LoginPolicyManager;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\TwoFactorAuth\Manager as TwoFactorManager;
 use OC\Hooks\Emitter;
 use OC\Hooks\PublicEmitter;
 use OC_User;
 use OC_Util;
 use OCA\DAV\Connector\Sabre\Auth;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\App\IServiceLoader;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\IApacheBackend;
@@ -123,7 +125,7 @@ class Session implements IUserSession, Emitter {
 		'/apps/openidconnect/config' => 'GET',
 	];
 
-	/** @var IUserManager | PublicEmitter $manager */
+	/** @var Manager | IUserManager | PublicEmitter $manager */
 	private $manager;
 
 	/** @var ISession $session */
@@ -520,6 +522,24 @@ class Session implements IUserSession, Emitter {
 		}
 		try {
 			return $this->manager->checkPassword($dbToken->getLoginName(), $password) !== false;
+		} catch (TooManyAttemptsException $ex) {
+			// Die Bremse weist ab, weil von dieser IP Anmeldungen fehlschlugen.
+			// Das darf die Prüfung nicht ausfallen lassen: Das Prüffenster ist
+			// schon vergeben (claimCredentialCheck()), und wer die Sitzung hält,
+			// könnte die Bremse vor jeder fälligen Prüfung selbst auslösen und so
+			// den Rauswurf nach einem Kennwortwechsel beliebig aufschieben. Das
+			// Kennwort stammt aus dem Token, nicht vom Client - darum ohne Bremse
+			// prüfen (wie der Kern nach sleepDelay(), nur ohne zu schlafen).
+			$this->logger->debug(
+				'stored password re-checked without the brute force cooldown',
+				['app' => __METHOD__]
+			);
+			try {
+				return $this->manager->checkStoredPassword($dbToken->getLoginName(), $password) !== false;
+			} catch (Exception $inner) {
+				$this->logger->logException($inner, ['app' => __METHOD__]);
+				return true;
+			}
 		} catch (Exception $ex) {
 			$this->logger->logException($ex, ['app' => __METHOD__]);
 			return true;
@@ -957,6 +977,18 @@ class Session implements IUserSession, Emitter {
 				}
 			} catch (PasswordLoginForbiddenException $ex) {
 				// Nothing to do
+			} catch (TooManyAttemptsException $ex) {
+				// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu
+				// legen (siehe Throttler::rejectIfThrottled). Basic-Auth laeuft
+				// hier vor dem Routing, es gibt also noch keine Antwort, in die
+				// sich 429 und Retry-After schreiben liessen. Abgewiesen wird
+				// wie bei einem falschen Kennwort - aber sofort, ohne einen
+				// FPM-Arbeiter zu belegen, und ohne dass die Ausnahme
+				// ungefangen zu einem 500 wird.
+				$this->logger->debug(
+					'basic auth login rejected, brute force cooldown is running',
+					['app' => __METHOD__]
+				);
 			}
 		}
 		return false;
@@ -999,6 +1031,20 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 		$uid = $dbToken->getUID();
+
+		// Das Sitzungstoken einer Anmeldung, deren zweiter Faktor noch fehlt, ist
+		// kein Zugang: Es entsteht schon mit dem Kennwort, und sein Wert ist die
+		// Sitzungs-ID aus dem Cookie. Als Kennwort (WebDAV/Basic), als
+		// „Authorization: token“ oder über eine neue Sitzung käme man damit ohne
+		// den zweiten Faktor hinein.
+		if (TwoFactorManager::isPendingInConfig($this->config, $uid, $dbToken->getId())) {
+			$this->logger->warning(
+				'Token login refused: two-factor login of {uid} is not finished',
+				['app' => 'core', 'uid' => $uid]
+			);
+			$this->emitFailedLogin($uid);
+			return false;
+		}
 
 		// When logging in with token, the password must be decrypted first before passing to login hook
 		$password = '';
@@ -1242,7 +1288,24 @@ class Session implements IUserSession, Emitter {
 			return true;
 		}
 
-		if ($this->manager->checkPassword($dbToken->getLoginName(), $pwd) === false) {
+		try {
+			$stillValid = $this->manager->checkPassword($dbToken->getLoginName(), $pwd) !== false;
+		} catch (TooManyAttemptsException $e) {
+			// Die Bremse weist ab, weil von dieser IP Anmeldungen fehlschlugen.
+			// Das darf die Nachprüfung nicht aussetzen: Wer eine Sitzung hält,
+			// könnte die Bremse mit ein paar Fehlanmeldungen am Laufen halten
+			// und so den Rauswurf nach einem Kennwortwechsel beliebig
+			// aufschieben. Das Kennwort stammt aus dem Token, nicht vom Client –
+			// darum ohne Bremse prüfen, wie isStoredPasswordValid() für DAV.
+			// Der Kern schläft hier und prüft danach; das Ergebnis ist dasselbe,
+			// nur ohne einen Arbeitsprozess festzuhalten.
+			$this->logger->debug(
+				'stored password re-checked without the brute force cooldown',
+				['app' => __METHOD__]
+			);
+			$stillValid = $this->manager->checkStoredPassword($dbToken->getLoginName(), $pwd) !== false;
+		}
+		if ($stillValid === false) {
 			$this->logger->debug(
 				'password changed for user with login name {loginName}',
 				[
@@ -1587,7 +1650,9 @@ class Session implements IUserSession, Emitter {
 			try {
 				$this->tokenProvider->invalidateToken($this->session->getId());
 			} catch (SessionNotAvailableException $ex) {
-				$this->logger->logException($ex, ['app' => __METHOD__]);
+				// Ohne Sitzungskennung (Kommandozeile, z. B. occ upgrade) gibt es
+				// kein Token zu entwerten; bisher stand das als Fehler im Protokoll.
+				$this->logger->debug('Logout without session id, no token to invalidate', ['app' => __METHOD__]);
 			}
 			$this->setUser(null);
 			$this->setLoginName(null);

@@ -17,6 +17,7 @@ OC.L10N.register(
     "You commented" : "Sa kommenteerisid",
     "%1$s commented" : "%1$s kommenteeris",
     "You commented on %2$s" : "Sa kommenteerisid %2$s",
-    "%1$s commented on %2$s" : "%1$s kommenteeris %2$s"
+    "%1$s commented on %2$s" : "%1$s kommenteeris %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n lugemata kommentaar","%n lugemata kommentaari"]
 },
 "nplurals=2; plural=(n != 1);");

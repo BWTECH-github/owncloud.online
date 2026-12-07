@@ -116,8 +116,12 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Pour plus d'informations, veuillez contacter la personne qui a envoyé ce lien.",
     "%s is publicly shared" : "%s est partagé publiquement",
     "Download" : "Télécharger",
-    "Download %s" : "Télécharger %s",
     "Direct link" : "Lien direct",
-    "Nothing to configure." : "Rien à configurer."
+    "Nothing to configure." : "Rien à configurer.",
+    "Rights" : "Droits",
+    "Can edit" : "Peut modifier",
+    "Can view" : "Peut consulter",
+    "Active public links" : "Liens publics actifs",
+    "Revoke" : "Révoquer"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

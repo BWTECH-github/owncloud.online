@@ -172,4 +172,31 @@ describe('OCA.Files.NewFileMenu', function() {
 			expect(menu.$el.find('form').length).toEqual(1);
 		});
 	});
+	// „Neu“ außerhalb eines Ordners lädt über ein eigenes Feld in den
+	// Stammordner (apps/files/js/neu.js).
+	describe('upload element', function() {
+		it('passes the click to the default upload field of the list', function() {
+			var klick = sinon.stub();
+			$uploadField.on('click', klick);
+			menu.$el.find('.menuitem[data-action="upload"]').click();
+			expect(klick.calledOnce).toEqual(true);
+		});
+		it('passes the click to the upload field given in the options', function() {
+			var $eigenes = $('<input type="file" id="oco-neu-hochladen-test">');
+			$('#testArea').append($eigenes);
+			var eigenesKlick = sinon.stub();
+			var listenKlick = sinon.stub();
+			$eigenes.on('click', eigenesKlick);
+			$uploadField.on('click', listenKlick);
+			var anderes = new OCA.Files.NewFileMenu({
+				fileList: fileList,
+				uploadElement: $eigenes.get(0)
+			});
+			anderes.showAt($trigger);
+			anderes.$el.find('.menuitem[data-action="upload"]').click();
+			expect(eigenesKlick.calledOnce).toEqual(true);
+			expect(listenKlick.notCalled).toEqual(true);
+			anderes.remove();
+		});
+	});
 });

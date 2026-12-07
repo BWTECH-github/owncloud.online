@@ -49,7 +49,9 @@ $(document).ready(function() {
 				OCA.External.Settings.OAuth2.verifyCode(backendUrl, data)
 					.fail(function (message) {
 						OC.dialogs.alert(message,
-							t('files_external', 'Error verifying OAuth2 Code for ' + backendId)
+							// Kennung als Platzhalter - angehängt fand t() keinen Eintrag.
+							// alert() maskiert den Titel selbst.
+							t('files_external', 'Error verifying OAuth2 Code for {backend}', {backend: backendId}, undefined, {escape: false})
 						);
 					});
 			});

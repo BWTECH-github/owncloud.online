@@ -88,7 +88,7 @@ class AppConfigController extends Controller {
 		// the preloaded cache, so the database collation never sees the key), but so
 		// that the three entry points stay one predicate and cannot drift apart
 		if (\OC_App::isProtectedCoreServiceKey($app, $key)
-			|| (\OC_App::isCoreApp($app) && !\OC_App::isCanonicalConfigKey($key))
+			|| (\OC_App::isCoreAppId($app) && !\OC_App::isCanonicalConfigKey($key))
 		) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -126,7 +126,7 @@ class AppConfigController extends Controller {
 		if (\OC_App::isProtectedCoreServiceKey($app, $key)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
-		if (\OC_App::isCoreApp($app) && !\OC_App::isCanonicalConfigKey($key)) {
+		if (\OC_App::isCoreAppId($app) && !\OC_App::isCanonicalConfigKey($key)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
 
@@ -152,7 +152,7 @@ class AppConfigController extends Controller {
 		// deleteApp(): a row written under a non-canonical app id before that guard
 		// existed - or by occ, or by an app calling setAppValue() - must stay
 		// removable. It may only be removed key by key and only for a plainly
-		// harmless key, though. isCoreApp() compares a normalized string, so it
+		// harmless key, though. isCoreAppId() compares a normalized string, so it
 		// cannot see a spelling that only the collation folds onto "core": on an
 		// accent-insensitive collation - utf8mb4_general_ci or utf8mb4_0900_ai_ci,
 		// which is the MySQL default whenever the database is pre-created rather
@@ -168,7 +168,7 @@ class AppConfigController extends Controller {
 		if (\OC_App::isProtectedCoreServiceKey($app, $key)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
-		if (\OC_App::isCoreApp($app) && !\OC_App::isCanonicalConfigKey($key)) {
+		if (\OC_App::isCoreAppId($app) && !\OC_App::isCanonicalConfigKey($key)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
 
@@ -184,7 +184,7 @@ class AppConfigController extends Controller {
 		if (!isset($app)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
-		// isCoreApp() below compares a normalized string, so it cannot recognise a
+		// isCoreAppId() below compares a normalized string, so it cannot recognise a
 		// spelling only the database folds onto "core" (an accent-insensitive
 		// collation turns a delete of "córe" into a delete of every core row). The
 		// canonical charset is what makes that guard complete, so unlike
@@ -196,7 +196,7 @@ class AppConfigController extends Controller {
 		// Deleting the whole "core" appconfig would drop the programmatically
 		// managed remote_/public_ service handlers (and all other core config),
 		// so it must never be possible through this admin-facing controller.
-		if (\OC_App::isCoreApp($app)) {
+		if (\OC_App::isCoreAppId($app)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
 

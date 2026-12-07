@@ -72,6 +72,8 @@ if (\class_exists('OCA\Files\App') && $config->getAppValue('core', 'shareapi_ena
 			'id' => 'sharingin',
 			'appname' => 'files_sharing',
 			'script' => 'list.php',
+			'styles' => ['sharedfilelist'],
+			'scripts' => ['app', 'sharedfilelist'],
 			'order' => 10,
 			'name' => $l->t('Shared with you'),
 		];
@@ -84,6 +86,8 @@ if (\class_exists('OCA\Files\App') && $config->getAppValue('core', 'shareapi_ena
 				'id' => 'sharingout',
 				'appname' => 'files_sharing',
 				'script' => 'list.php',
+				'styles' => ['sharedfilelist'],
+				'scripts' => ['app', 'sharedfilelist'],
 				'order' => 15,
 				'name' => $l->t('Shared with others'),
 			];
@@ -96,6 +100,8 @@ if (\class_exists('OCA\Files\App') && $config->getAppValue('core', 'shareapi_ena
 					'id' => 'sharinglinks',
 					'appname' => 'files_sharing',
 					'script' => 'list.php',
+					'styles' => ['sharedfilelist'],
+					'scripts' => ['app', 'sharedfilelist'],
 					'order' => 20,
 					'name' => $l->t('Shared by link'),
 				];

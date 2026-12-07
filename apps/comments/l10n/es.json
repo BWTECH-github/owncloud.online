@@ -19,6 +19,7 @@
     "You commented" : "Has comentado",
     "%1$s commented" : "%1$s comentados",
     "You commented on %2$s" : "Has comentado en %2$s",
-    "%1$s commented on %2$s" : "%1$s comentados en %2$s"
+    "%1$s commented on %2$s" : "%1$s comentados en %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n comentario no leído","%n de comentarios no leídos","%n comentarios no leídos"]
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

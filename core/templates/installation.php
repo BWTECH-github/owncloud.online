@@ -1,6 +1,7 @@
 <?php
+/* Das alte Umschalt-Skript ist raus: der Umschalter ist jetzt ein eigener Knopf
+   (.password-toggle) mit Namen und Zustand, kein Kästchen mit leerem Label. */
 script('core', [
-	'jquery-showpassword',
 	'installation'
 ]);
 ?>
@@ -34,20 +35,30 @@ script('core', [
 				value="<?php p($_['adminlogin']); ?>"
 				autocomplete="off" autocorrect="off" autofocus required>
 		</p>
-		<p class="groupbottom">
+		<?php /* div statt p: ein <div> darf nicht in einem <p> stehen (der Parser
+				 schliesst das p sonst vorzeitig); .groupbottom ist eine Klassenregel. */ ?>
+		<div class="groupbottom">
 			<label for="adminpass" class="infield"><?php p($l->t('Password')); ?></label>
-			<input type="password" name="adminpass" data-typetoggle="#showadminpass" id="adminpass"
-				placeholder="<?php p($l->t('Password')); ?>"
-				value="<?php p($_['adminpass']); ?>"
-				autocomplete="off" autocorrect="off" required>
-			<input type="checkbox" id="showadminpass" name="showadminpass">
-			<label for="showadminpass"></label>
-		</p>
+			<div class="password-field">
+				<input type="password" name="adminpass" id="adminpass"
+					placeholder="<?php p($l->t('Password')); ?>"
+					value="<?php p($_['adminpass']); ?>"
+					autocomplete="off" autocorrect="off" required>
+				<?php /* Ein einziger Umschalter mit Namen und Zustand statt Kästchen + leerem Auge-Label. */ ?>
+				<button type="button" class="password-toggle" aria-controls="adminpass" aria-pressed="false"
+					aria-label="<?php p($l->t('Show password')); ?>"
+					data-label-show="<?php p($l->t('Show password')); ?>" data-label-hide="<?php p($l->t('Hide password')); ?>">
+					<svg class="password-toggle-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+					<svg class="password-toggle-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+				</button>
+			</div>
+		</div>
 	</fieldset>
 
 	<?php if (!$_['directoryIsSet'] or !$_['dbIsSet'] or \count($_['errors']) > 0): ?>
 	<fieldset id="advancedHeader">
-		<legend><a id="showAdvanced"><strong><?php p($l->t('Storage & database')); ?></strong> <img src="<?php print_unescaped(image_path('', 'actions/caret.svg')); ?>" /></a></legend>
+		<?php /* alt leer: der Pfeil ist reine Schmuckgrafik, den Namen traegt der Linktext. */ ?>
+		<legend><button type="button" id="showAdvanced" aria-expanded="false" aria-controls="datadirContent databaseBackend databaseField"><strong><?php p($l->t('Storage & database')); ?></strong> <img src="<?php print_unescaped(image_path('', 'actions/caret.svg')); ?>" alt="" /></button></legend>
 	</fieldset>
 	<?php endif; ?>
 
@@ -77,8 +88,10 @@ script('core', [
 		<p class="info">
 			<?php p($l->t('Only %s is available.', [$label])); ?>
 			<?php p($l->t('Install and activate additional PHP modules to choose other database types.')); ?><br>
+			<?php /* target=_blank: der Hinweis gehoert in den Namen (3.2.2); der Pfeil ist
+					 Schmuck und wird ausgeblendet. Diese Seite laedt kein shell.js. */ ?>
 			<a href="<?php print_unescaped(link_to_docs(\OCP\Constants::DOCS_ADMIN_SOURCE_INSTALL)); ?>" target="_blank" rel="noreferrer">
-				<?php p($l->t('For more details check out the documentation.')); ?> ↗</a>
+				<?php p($l->t('For more details check out the documentation.')); ?> <span aria-hidden="true">↗</span><span class="hidden-visually"> <?php p($l->t('(opens in a new window)')); ?></span></a>
 		</p>
 		<input type="hidden" id="dbtype" name="dbtype" value="<?php p($type) ?>">
 		<?php else: ?>
@@ -100,22 +113,29 @@ script('core', [
 					value="<?php p($_['dbuser']); ?>"
 					autocomplete="off" autocorrect="off">
 			</p>
-			<p class="groupmiddle">
+			<?php /* div statt p (siehe adminpass): das <div class="password-field"> darf nicht in einem <p> stehen. */ ?>
+			<div class="groupmiddle">
 				<label for="dbpass" class="infield"><?php p($l->t('Database password')); ?></label>
-				<input type="password" name="dbpass" id="dbpass" data-typetoggle="#showdbpass"
-					placeholder="<?php p($l->t('Database password')); ?>"
-					value="<?php p($_['dbpass']); ?>"
-					autocomplete="off" autocorrect="off">
-				<input type="checkbox" id="showdbpass" name="showdbpass">
-				<label for="showdbpass"></label>
-			</p>
+				<div class="password-field">
+					<input type="password" name="dbpass" id="dbpass"
+						placeholder="<?php p($l->t('Database password')); ?>"
+						value="<?php p($_['dbpass']); ?>"
+						autocomplete="off" autocorrect="off">
+					<button type="button" class="password-toggle" aria-controls="dbpass" aria-pressed="false"
+						aria-label="<?php p($l->t('Show password')); ?>"
+						data-label-show="<?php p($l->t('Show password')); ?>" data-label-hide="<?php p($l->t('Hide password')); ?>">
+						<svg class="password-toggle-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+						<svg class="password-toggle-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+					</button>
+				</div>
+			</div>
 			<p class="groupmiddle">
 				<label for="dbname" class="infield"><?php p($l->t('Database name')); ?></label>
 				<input type="text" name="dbname" id="dbname"
 					placeholder="<?php p($l->t('Database name')); ?>"
 					value="<?php p($_['dbname']); ?>"
 					autocomplete="off" autocorrect="off"
-					pattern="[0-9a-zA-Z$_-]+">
+					pattern="[0-9a-zA-Z$_\-]+">
 			</p>
 			<?php if ($_['hasOracle']): ?>
 			<div id="use_oracle_db">
@@ -164,6 +184,6 @@ script('core', [
 	<p class="info">
 		<span class="icon-info-white"></span>
 		<?php p($l->t('Need help?'));?>
-		<a target="_blank" rel="noreferrer" href="<?php p(link_to_docs(\OCP\Constants::DOCS_ADMIN_INSTALL)); ?>"><?php p($l->t('See the documentation'));?> ↗</a>
+		<a target="_blank" rel="noreferrer" href="<?php p(link_to_docs(\OCP\Constants::DOCS_ADMIN_INSTALL)); ?>"><?php p($l->t('See the documentation'));?> <span aria-hidden="true">↗</span><span class="hidden-visually"> <?php p($l->t('(opens in a new window)')); ?></span></a>
 	</p>
 </form>

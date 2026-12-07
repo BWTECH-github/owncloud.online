@@ -8,6 +8,7 @@ OC.L10N.register(
     "Restore" : "ئەسلىگە كەلتۈر",
     "persistent" : "قەتئىيلىك",
     "Publish version" : "نەشرىنى ئېلان قىلىش",
-    "current" : "نۆۋەتتىكى"
+    "current" : "نۆۋەتتىكى",
+    "_%n byte_::_%n bytes_" : ["%n بايت", "%n بايت"]
 },
 "nplurals=2; plural=(n != 1);");

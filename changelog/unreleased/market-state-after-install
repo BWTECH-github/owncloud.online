@@ -1,9 +1,0 @@
-Bugfix: The Market shows the right state after installing an app
-
-The bundled Market app is updated to 0.11.1. After installing, updating or
-removing an app, the Market takes the state of the app from the web node that
-did the work and keeps it for three minutes against a catalogue answered by a
-node that does not see the change yet. If the server answers "already
-installed", the Market shows the app as installed instead of only reporting an
-error. If no answer arrives, it asks for the state before reporting a failure.
-While it works, the button says what is happening.

@@ -1,11 +1,9 @@
-import Vue from "vue";
-import Vuex from "vuex";
+import { createStore } from "vuex";
 import Axios from "axios";
 import _ from "underscore";
+import { gettext as t } from "./gettext";
 
 // Modified by BW-Tech GmbH for owncloud.online (PHP 8.4).
-
-Vue.use(Vuex);
 
 const state = {
 
@@ -359,6 +357,10 @@ const mutations = {
 // Laufende oder erledigte Abfrage des Support-Kontakts (FETCH_SUPPORT)
 let supportRequest = null;
 
+// Zuletzt gesehener Stempel des Katalogs und der Zeitgeber dazu (WATCH_CATALOG)
+let catalogStamp = null;
+let catalogWatch = null;
+
 // Request content from the remote API.
 const actions = {
     INVALIDATE_CACHE (context, options) {
@@ -388,7 +390,7 @@ const actions = {
             const data = response.data || {};
 
             if (!silent) {
-                UIkit.notification(data.message || "Could not refresh the market cache.", {status:"danger", pos: "bottom-right"});
+                UIkit.notification(data.message || t("Could not refresh the market cache."), {status:"danger", pos: "bottom-right"});
             }
 
             return Promise.reject(error);
@@ -407,6 +409,44 @@ const actions = {
             // Fehler werden bereits in den FETCH_*-Actions als Notification
             // angezeigt — hier nur unhandled rejections vermeiden.
         });
+    },
+
+    // Fragt alle 30 Sekunden, ob der Marktplatz einen neuen Katalog hat, und
+    // lädt ihn dann nach: Eine neue App oder Version erscheint, ohne dass
+    // jemand die Seite neu lädt. Ruht, solange der Tab nicht zu sehen ist,
+    // und fragt beim Zurückkommen sofort.
+    WATCH_CATALOG (context) {
+        const fragen = () => {
+            if (document.hidden) {
+                return;
+            }
+            Axios.get(OC.generateUrl("/apps/market/catalog/stamp"), {
+                headers: {
+                    requesttoken: OC.requestToken
+                }
+            }).then((response) => {
+                const stempel = response.data ? response.data.stamp : null;
+                if (typeof stempel !== "string" || stempel === "") {
+                    return;
+                }
+                const neu = catalogStamp !== null && stempel !== catalogStamp;
+                catalogStamp = stempel;
+                if (neu) {
+                    context.dispatch("REFRESH_MARKET");
+                    context.dispatch("FETCH_CATEGORIES");
+                    if (Object.keys(context.state.bundles.records || {}).length > 0) {
+                        context.dispatch("FETCH_BUNDLES");
+                    }
+                }
+            }).catch(() => {
+                // Der Marktplatz antwortet gerade nicht: beim nächsten Mal wieder.
+            });
+        };
+        if (catalogWatch === null) {
+            catalogWatch = window.setInterval(fragen, 30000);
+            document.addEventListener("visibilitychange", fragen);
+        }
+        fragen();
     },
 
     UPDATE_SEARCH (context, query) {
@@ -481,7 +521,7 @@ const actions = {
             }
 
             if (!options.suppressNotifications) {
-                UIkit.notification(data.message || "Could not complete the operation.", {
+                UIkit.notification(data.message || t("Could not complete the operation."), {
                     status:"danger",
                     pos: "bottom-right"
                 });
@@ -538,7 +578,7 @@ const actions = {
             .catch((error) => {
                 const response = error && error.response ? error.response : {};
                 const data = response.data || {};
-                UIkit.notification(data.message || "Could not load apps from the market.", {status:"danger", pos: "bottom-right"});
+                UIkit.notification(data.message || t("Could not load apps from the market."), {status:"danger", pos: "bottom-right"});
                 context.commit("FAILED_APPLICATIONS");
                 return Promise.reject(error);
             });
@@ -573,13 +613,17 @@ const actions = {
         }).catch((error) => {
             const response = error && error.response ? error.response : {};
             const data = response.data || {};
-            UIkit.notification(data.message || "Could not load installed apps.", {status:"danger", pos: "bottom-right"});
+            UIkit.notification(data.message || t("Could not load installed apps."), {status:"danger", pos: "bottom-right"});
             context.commit("FAILED_LOCAL_APPS");
         });
     },
 
     REQUEST_LICENSE_KEY (context) {
-        return Axios.get(OC.generateUrl("/apps/market/request-license-key-from-market"))
+        return Axios.post(OC.generateUrl("/apps/market/request-license-key-from-market"), {}, {
+            headers: {
+                requesttoken: OC.requestToken
+            }
+        })
             .then((response) => {
                 context.dispatch('FETCH_CONFIG');
                 UIkit.notification(response.data.message, {
@@ -590,7 +634,7 @@ const actions = {
             .catch((error) => {
                 const response = (error && error.response) ? error.response : {};
                 const data = response.data || {};
-                UIkit.notification(data.message || "Could not request a license key.", {
+                UIkit.notification(data.message || t("Could not request a license key."), {
                     status : "danger",
                     pos    : "bottom-right"
                 });
@@ -637,14 +681,15 @@ const actions = {
                 context.commit("FAILED_BUNDLES");
                 const response = (error && error.response) ? error.response : {};
                 const data = response.data || {};
-                UIkit.notification(data.message || "Could not load bundles from the market.", {status:"danger", pos: "bottom-right"});
+                UIkit.notification(data.message || t("Could not load bundles from the market."), {status:"danger", pos: "bottom-right"});
             });
     },
 
     FETCH_CATEGORIES (context) {
         context.commit("LOADING_CATEGORIES")
 
-        Axios.get(OC.generateUrl("/apps/market/categories"))
+        // Zurückgeben, damit App.vue auf die Antwort warten kann
+        return Axios.get(OC.generateUrl("/apps/market/categories"))
             .then((response) => {
                 context.commit("SET_CATEGORIES", response.data);
                 context.commit("FINISH_CATEGORIES")
@@ -653,7 +698,7 @@ const actions = {
                 context.commit("FAILED_CATEGORIES");
                 const response = (error && error.response) ? error.response : {};
                 const data = response.data || {};
-                UIkit.notification(data.message || "Could not load categories from the market.", {status:"danger", pos: "bottom-right"});
+                UIkit.notification(data.message || t("Could not load categories from the market."), {status:"danger", pos: "bottom-right"});
             });
     },
 
@@ -681,14 +726,14 @@ const actions = {
     },
 
     FETCH_CONFIG (context) {
-        Axios.get(OC.generateUrl("/apps/market/config"))
+        return Axios.get(OC.generateUrl("/apps/market/config"))
             .then((response) => {
                 context.commit("CONFIG", response.data);
             })
             .catch((error) => {
                 const response = (error && error.response) ? error.response : {};
                 const data = response.data || {};
-                UIkit.notification(data.message || "Could not load the market configuration.", {
+                UIkit.notification(data.message || t("Could not load the market configuration."), {
                     status:"danger",
                     pos: "bottom-right"
                 });
@@ -784,6 +829,16 @@ const actions = {
         return supportRequest;
     },
 
+    // Nach Installieren, Aktualisieren oder Entfernen einer App die
+    // App-Einträge der Seitenleiste nachführen.
+    //
+    // Der Kern teilt die Navigation auf (TemplateLayout::groupNavigation):
+    // in #apps steht fest nur Start, alle übrigen Apps stehen in der
+    // aufklappbaren Gruppe „Menü“ (#oco-apps-liste). „Dateien“ (steht als
+    // „Alle Dateien“ bei den Ansichten) und der Markt (steht in der
+    // Administration) fehlen dort bewusst. Neu gebaut wird nur die Gruppe, mit
+    // derselben Auswahl und im Markup von core/templates/layout.user.php:
+    // data-id braucht die App guests, aria-current die Sprachausgabe.
     REBUILD_NAVIGATION() {
         Axios.get(OC.filePath('settings', 'ajax', 'navigationdetect.php'),
             {
@@ -792,34 +847,61 @@ const actions = {
                 }
             }
         ).then((response) => {
+            let $liste = $('#oco-apps-liste');
+            // Ohne Gruppe (noch keine App mit eigenem Eintrag) gibt es nichts
+            // nachzuführen – der Kern baut sie beim nächsten Seitenaufruf.
+            if (!$liste.length) {
+                return;
+            }
 
-            let navEntries   = response.data.nav_entries;
-            let $container   = $('#apps ul').html("");
-            let $iconLoading = $('<div>', { "class" : "icon-loading-dark" });
+            let feste = $('#apps li[data-id]').map(function () {
+                return $(this).attr('data-id');
+            }).get().concat(['files', 'market']);
 
-            _.each(navEntries, function (e) {
-                let $li   = $('<li>',   { "data-id" : e.id }),
-                    $link = $('<a>',    { "href" : e.href }),
-                    $icon = $('<img>',  { "class" : "app-icon", "src" : e.icon }),
+            // Ziele, die eine App ihrem Eintrag erst im Browser gibt (Selfservice
+            // öffnet das Portal in einem neuen Fenster), gehen mit dem Neubau
+            // sonst verloren.
+            let fenster = {};
+            $liste.find('li[data-id] > a[target]').each(function () {
+                fenster[$(this).parent().attr('data-id')] = {
+                    "target" : $(this).attr('target'),
+                    "rel" : $(this).attr('rel') || 'noopener noreferrer'
+                };
+            });
+
+            $liste.empty();
+            _.each(response.data.nav_entries, function (e) {
+                if (_.contains(feste, e.id)) {
+                    return;
+                }
+                let $link = $('<a>', { "href" : e.href }),
+                    $icon = $('<img>', { "src" : e.icon, "alt" : "", "aria-hidden" : "true" }),
                     $name = $('<span>', { "text" : e.name });
 
-                $link
-                    .append($icon, $iconLoading.clone().hide(), $name);
-
-                $li
-                    .append($link)
-                    .appendTo($container);
-
-                if (!OC.Util.hasSVGSupport() && e.icon.match(/\.svg$/i)) {
-                    $icon.addClass('svg');
-                    OC.Util.replaceSVG();
+                if (e.active) {
+                    $link.addClass('active').attr('aria-current', 'page');
                 }
+                if (fenster[e.id]) {
+                    $link.attr(fenster[e.id]);
+                }
+
+                $('<li>', { "data-id" : e.id || '' })
+                    .append($link.append($icon, $name))
+                    .appendTo($liste);
             });
+
+            // Hinweis „öffnet in neuem Fenster“ wie beim Seitenaufbau
+            if (window.OCO && typeof window.OCO.markNewWindowLinks === 'function') {
+                window.OCO.markNewWindowLinks($liste[0]);
+            }
+        }).catch(() => {
+            // Seitenleiste bleibt dann, wie sie ist; beim nächsten
+            // Seitenaufruf baut der Kern sie ohnehin neu.
         })
     }
 };
 
-export default new Vuex.Store({
+export default createStore({
     state,
     getters,
     mutations,

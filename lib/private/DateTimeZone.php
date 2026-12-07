@@ -27,6 +27,15 @@ use OCP\IDateTimeZone;
 use OCP\ISession;
 
 class DateTimeZone implements IDateTimeZone {
+	/**
+	 * Herkunft der Kontozeitzone (core/timezone). 'manual': unter „Sprache und
+	 * Region“ selbst gewählt – die Anmeldung übernimmt dann nicht mehr die
+	 * Zone des Browsers. Fehlt der Wert, folgt die Zone bei jeder Anmeldung
+	 * dem Browser.
+	 */
+	public const TIMEZONE_SOURCE_KEY = 'timezone_source';
+	public const TIMEZONE_SOURCE_MANUAL = 'manual';
+
 	/** @var IConfig */
 	protected $config;
 

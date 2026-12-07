@@ -26,6 +26,7 @@ use OCA\DAV\CalDAV\Publishing\Xml\Publisher;
 use OCP\IConfig;
 use OCP\IURLGenerator;
 use Sabre\CalDAV\Xml\Property\AllowedSharingModes;
+use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
 use Sabre\DAV\PropFind;
@@ -64,9 +65,30 @@ class PublishPlugin extends ServerPlugin {
 	 * @param IConfig $config
 	 * @param IURLGenerator $urlGenerator
 	 */
-	public function __construct(IConfig $config, IURLGenerator $urlGenerator) {
+	/** @var PublicLinkPolicy|null */
+	protected $policy;
+
+	public function __construct(IConfig $config, IURLGenerator $urlGenerator, ?PublicLinkPolicy $policy = null) {
 		$this->config = $config;
 		$this->urlGenerator = $urlGenerator;
+		$this->policy = $policy;
+	}
+
+	/**
+	 * Nur der Besitzer veröffentlicht seinen Kalender oder nimmt die
+	 * Veröffentlichung zurück. Ein Empfänger mit Schreibrecht durfte das
+	 * bisher auch und machte so fremde Termine öffentlich.
+	 *
+	 * @param Calendar $node
+	 * @throws Forbidden
+	 */
+	private function assertOwner(Calendar $node) {
+		$auth = $this->server->getPlugin('auth');
+		$current = ($auth instanceof \Sabre\DAV\Auth\Plugin) ? $auth->getCurrentPrincipal() : null;
+		$owner = $node->getOwner();
+		if ($current === null || $owner === null || $current !== $owner) {
+			throw new Forbidden('Only the owner can publish or unpublish this calendar');
+		}
 	}
 
 	/**
@@ -185,6 +207,16 @@ class PublishPlugin extends ServerPlugin {
 					'@phan-var \OCA\DAV\Connector\Sabre\DavAclPlugin $acl';
 					$acl->checkPrivileges($path, '{DAV:}write');
 				}
+				$this->assertOwner($node);
+				// Dieselbe Richtlinie wie die App calendar: öffentliche Links
+				// erlaubt, keine Kennwortpflicht, Besitzer nicht vom Teilen
+				// ausgeschlossen.
+				if ($this->policy !== null) {
+					list(, $ownerUid) = \Sabre\Uri\split((string)$node->getOwner());
+					if (!$this->policy->mayPublish($ownerUid)) {
+						throw new Forbidden('Publishing calendars is not allowed');
+					}
+				}
 
 				$node->setPublishStatus(true);
 
@@ -214,6 +246,7 @@ class PublishPlugin extends ServerPlugin {
 					'@phan-var \OCA\DAV\Connector\Sabre\DavAclPlugin $acl';
 					$acl->checkPrivileges($path, '{DAV:}write');
 				}
+				$this->assertOwner($node);
 
 				$node->setPublishStatus(false);
 

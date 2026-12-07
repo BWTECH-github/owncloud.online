@@ -68,9 +68,12 @@ $(document).ready(function() {
 			reload: function() {
 				var tagName = OC.TAG_FAVORITE;
 				this.showMask();
-				if (this._reloadCall) {
-					this._reloadCall.abort();
-				}
+				// Der WebDAV-Abruf ist eine reine Promise und trägt kein
+				// abort() - der direkte Aufruf hier war ein TypeError, sobald
+				// wirklich einmal zwei Abrufe übereinander lagen. abortReload()
+				// bricht ab, was sich abbrechen lässt, und lässt den Rückruf
+				// des alten Abrufs in jedem Fall ins Leere laufen.
+				this.abortReload();
 
 				// there is only root
 				this._setCurrentDir('/', false);
@@ -83,7 +86,7 @@ $(document).ready(function() {
 						properties: this._getWebdavProperties()
 					}
 				);
-				var callBack = this.reloadCallback.bind(this);
+				var callBack = this._makeReloadCallback();
 				return this._reloadCall.then(callBack, callBack);
 			},
 

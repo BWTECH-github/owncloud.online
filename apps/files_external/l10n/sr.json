@@ -58,6 +58,11 @@
     "Add storage" : "Додај складиште",
     "Advanced settings" : "Напредне поставке",
     "Delete" : "Обриши",
-    "Allow users to mount the following external storage" : "Дозволи корисницима да монтирају следећа спољашња складишта"
+    "Allow users to mount the following external storage" : "Дозволи корисницима да монтирају следећа спољашња складишта",
+    "Storage with id \"%d\" not found" : "Складиште са ИД-ом \"%d\" није пронађено",
+    "Do you want to review the mount point configuration in the admin settings?" : "Желите ли да прегледате подешавања тачке монтирања у администраторским подешавањима?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Желите ли да прегледате подешавања тачке монтирања у својим личним подешавањима?",
+    "Connected" : "Повезано",
+    "Checking connection …" : "Провера везе …"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"
 }

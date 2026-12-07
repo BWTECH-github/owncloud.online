@@ -334,6 +334,21 @@
     "change full name" : "ændre fulde navn",
     "set new password" : "skift kodeord",
     "change email address" : "skift e-mailadresse",
-    "Default" : "Standard"
+    "Default" : "Standard",
+    "Rating: {score}/5" : "Bedømmelse: {score}/5",
+    "Full" : "Fuld",
+    "No entries" : "Ingen poster",
+    "More" : "Mere",
+    "Profile" : "Profil",
+    "Notifications" : "Notifikationer",
+    "Language and region" : "Sprog og region",
+    "Change picture" : "Skift billede",
+    "Upgrade storage" : "Udvid lagerplads",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s yderligere i papirkurven, tælles ikke med i din kvote",
+    "Active" : "Aktiv",
+    "Inactive" : "Inaktiv",
+    "This session" : "Denne session",
+    "Access from other websites" : "Adgang fra andre websteder",
+    "Quota of {uid} set to {quota}" : "Kvote for {uid} sat til {quota}"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

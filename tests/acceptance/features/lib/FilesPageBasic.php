@@ -42,7 +42,9 @@ abstract class FilesPageBasic extends OwncloudPage {
 	protected $fileRowsBusyXpath = "//tr[contains(@class,'busy')]";
 	protected $fileRowFromNameXpath = "/../../..";
 	protected $appContentId = "app-content";
-	protected $appContentFilesContainerId = "app-content-files";
+	// Es gibt nur EINEN Ansichtsbehaelter; welche Ansicht er traegt, sagt
+	// data-view. Fuer die Hoehenmessung reicht der Behaelter selbst.
+	protected $appContentFilesContainerId = "app-content-view";
 	protected $controlsId = "controls";
 	protected $loadingIndicatorXpath = ".//*[@class='loading']";
 	protected $fileRowXpathFromActionMenu = "/../..";

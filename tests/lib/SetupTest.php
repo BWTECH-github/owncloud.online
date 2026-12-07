@@ -284,6 +284,45 @@ class SetupTest extends \Test\TestCase {
 	}
 
 	/**
+	 * Ein Update, das die alte .htaccess zurücklegt, darf den statischen Teil
+	 * der Vorgängerfassung nicht festhalten: er kommt aus der Paketvorlage.
+	 */
+	public function testUpdateHtaccessTakesStaticPartFromShippedTemplate(): void {
+		$this->withServerRoot(['resources', 'resources/config'], function ($root) {
+			$marker = "#### DO NOT CHANGE ANYTHING ABOVE THIS LINE ####\n";
+			$neu = "# neu\nHeader always set Referrer-Policy \"no-referrer\"\n";
+			\file_put_contents("$root/resources/config/htaccess.dist", $neu . $marker . "\nErrorDocument 403 /core/templates/403.php\n");
+			\file_put_contents("$root/.htaccess", "# alt\n" . $marker . "\nErrorDocument 403 /alt/core/templates/403.php\n");
+
+			$this->setupClass->updateHtaccess($this->config);
+
+			$content = \file_get_contents("$root/.htaccess");
+			$this->assertStringStartsWith($neu . $marker, $content);
+			$this->assertStringNotContainsString('# alt', $content);
+			$this->assertStringNotContainsString('/alt/core/templates/403.php', $content);
+			$this->assertStringContainsString('ErrorDocument 403 /core/templates/403.php', $content);
+		});
+	}
+
+	/**
+	 * Eine eigene .htaccess ohne Marke stammt nicht von uns und behält ihren
+	 * Inhalt; angehängt wird wie bisher nur der erzeugte Teil.
+	 */
+	public function testUpdateHtaccessKeepsOwnFileWithoutMarker(): void {
+		$this->withServerRoot(['resources', 'resources/config'], function ($root) {
+			$marker = "#### DO NOT CHANGE ANYTHING ABOVE THIS LINE ####\n";
+			\file_put_contents("$root/resources/config/htaccess.dist", "# neu\n" . $marker);
+			\file_put_contents("$root/.htaccess", "# eigene Regeln\n");
+
+			$this->setupClass->updateHtaccess($this->config);
+
+			$content = \file_get_contents("$root/.htaccess");
+			$this->assertStringStartsWith("# eigene Regeln\n" . $marker, $content);
+			$this->assertStringNotContainsString('# neu', $content);
+		});
+	}
+
+	/**
 	 * Führt $test mit einem eigenen Serververzeichnis aus, das nur die
 	 * genannten Unterordner hat. \OC::$APPSROOTS steht dabei so, wie
 	 * \OC::initPaths() es ohne apps_paths in config.php setzt: nur apps/.

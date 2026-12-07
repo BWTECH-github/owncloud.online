@@ -1,0 +1,21 @@
+{
+  "language": "en_GB",
+  "machineTranslated": false,
+  "author": {
+    "originalAuthors": "the original authors",
+    "modifiedBy": "%1$s, modified by %2$s",
+    "basedOn": "%1$s based on work of %2$s"
+  },
+  "apps": {
+    "announcementcenter": {
+      "name": "Announcement Centre"
+    },
+    "oauth2": {
+      "summary": "OAuth2 token-based authorisation interface"
+    },
+    "market": {
+      "summary": "Browse, install and update apps from the marketplace or a local catalogue inside owncloud.online",
+      "description": "Find, install and update apps directly in owncloud.online. Connects to the owncloud.online marketplace by default; a local catalogue also works without internet access. Administrator rights are required.\n\nBased on open-source code by its original authors, adapted by BW-Tech GmbH."
+    }
+  }
+}

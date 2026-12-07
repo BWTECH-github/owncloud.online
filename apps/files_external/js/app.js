@@ -29,7 +29,6 @@ OCA.External.App = {
 		this.fileList = new OCA.External.FileList(
 			$el,
 			{
-				scrollContainer: $('#app-content'),
 				fileActions: this._createFileActions()
 			}
 		);
@@ -39,9 +38,15 @@ OCA.External.App = {
 		return this.fileList;
 	},
 
+	/**
+	 * Baut die Liste ab. Nicht nur leeren: der Behaelter wird beim Wechsel
+	 * neu aufgebaut, eine ueberlebende Liste haengte danach an Markup, das
+	 * nicht mehr im Dokument steht.
+	 */
 	removeList: function() {
 		if (this.fileList) {
-			this.fileList.$fileList.empty();
+			this.fileList.destroy();
+			this.fileList = null;
 		}
 	},
 
@@ -53,8 +58,12 @@ OCA.External.App = {
 		// when the user clicks on a folder, redirect to the corresponding
 		// folder in the files app instead of opening it directly
 		fileActions.register('dir', 'Open', OC.PERMISSION_READ, '', function (filename, context) {
-			OCA.Files.App.setActiveView('files', {silent: true});
-			OCA.Files.App.fileList.changeDirectory(OC.joinPaths(context.$file.attr('data-path'), filename), true, true);
+			// Der Wechsel baut die Zielansicht erst auf - ihre Dateiliste
+			// gibt es also erst, wenn das Versprechen eingeloest ist.
+			var pfad = OC.joinPaths(context.$file.attr('data-path'), filename);
+			OCA.Files.App.setActiveView('files', {silent: true}).then(function() {
+				OCA.Files.App.fileList.changeDirectory(pfad, true, true);
+			});
 		});
 		fileActions.setDefault('dir', 'Open');
 		return fileActions;
@@ -67,19 +76,30 @@ OCA.External.App = {
 };
 
 $(document).ready(function() {
-	$('#app-content-extstoragemounts').on('show', function(e) {
-		OCA.External.App.initList($(e.target));
-	});
-	$('#app-content-extstoragemounts').on('hide', function() {
-		OCA.External.App.removeList();
-	});
+	OCA.Files.registerView('extstoragemounts', {
+		show: function($el) { OCA.External.App.initList($el); },
+		hide: function() { OCA.External.App.removeList(); }
+	}, '.app-external');
 
 	/* Status Manager */
 	if ($('#filesApp').val()) {
 
-		$('#app-content-files')
-			.add('#app-content-extstoragemounts')
-			.on('changeDirectory', function(e){
+		// Der Ansichtsbehaelter ueberlebt den Wechsel, sein Inhalt nicht -
+		// deshalb haengt die Bindung an ihm und fragt, welche Ansicht er
+		// gerade traegt. Nur "Alle Dateien" und "Externer Speicher" fuehren
+		// Einhaengepunkte, deren Erreichbarkeit hier nachgeprueft wird.
+		var MIT_EINHAENGEPUNKTEN = ['files', 'extstoragemounts'];
+		var nurMitEinhaengepunkten = function(fn) {
+			return function(e) {
+				if (MIT_EINHAENGEPUNKTEN.indexOf($(this).attr('data-view')) === -1) {
+					return;
+				}
+				fn.call(this, e);
+			};
+		};
+
+		$('#app-content-view')
+			.on('changeDirectory', nurMitEinhaengepunkten(function(e){
 				if (e.dir === '/') {
 					var mount_point = e.previousDir.split('/', 2)[1];
 					// Every time that we return to / root folder from a mountpoint, mount_point status is rechecked
@@ -87,28 +107,27 @@ $(document).ready(function() {
 						OCA.External.StatusManager.recheckConnectivityForMount([mount_point], true);
 					});
 				}
-			})
-			.on('fileActionsReady', function(e){
-			if ($.isArray(e.$files)) {
-				if (OCA.External.StatusManager.mountStatus === null ||
-						OCA.External.StatusManager.mountPointList === null ||
-						_.size(OCA.External.StatusManager.mountStatus) !== _.size(OCA.External.StatusManager.mountPointList)) {
-					// Will be the very first check when the files view will be loaded
-					OCA.External.StatusManager.launchFullConnectivityCheckOneByOne();
-				} else {
-					// When we change between general files view and external files view
-					OCA.External.StatusManager.getMountPointList(function(){
-						var fileNames = [];
-						$.each(e.$files, function(key, value){
-							fileNames.push(value.attr('data-file'));
+			}))
+			.on('fileActionsReady', nurMitEinhaengepunkten(function(e){
+				if ($.isArray(e.$files)) {
+					if (OCA.External.StatusManager.mountStatus === null ||
+							OCA.External.StatusManager.mountPointList === null ||
+							_.size(OCA.External.StatusManager.mountStatus) !== _.size(OCA.External.StatusManager.mountPointList)) {
+						// Will be the very first check when the files view will be loaded
+						OCA.External.StatusManager.launchFullConnectivityCheckOneByOne();
+					} else {
+						// When we change between general files view and external files view
+						OCA.External.StatusManager.getMountPointList(function(){
+							var fileNames = [];
+							$.each(e.$files, function(key, value){
+								fileNames.push(value.attr('data-file'));
+							});
+							// Recheck if launched but work from cache
+							OCA.External.StatusManager.recheckConnectivityForMount(fileNames, false);
 						});
-						// Recheck if launched but work from cache
-						OCA.External.StatusManager.recheckConnectivityForMount(fileNames, false);
-					});
+					}
 				}
-			}
-		});
+			}));
 	}
 	/* End Status Manager */
 });
-

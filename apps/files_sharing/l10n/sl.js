@@ -105,7 +105,9 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Za več podrobnosti stopite v stik s pošiljateljem te povezave.",
     "%s is publicly shared" : "%s je v javni souporabi",
     "Download" : "Prejmi",
-    "Download %s" : "Prejmi %s",
-    "Direct link" : "Neposredna povezava"
+    "Direct link" : "Neposredna povezava",
+    "Rights" : "Pravice",
+    "Can edit" : "Lahko ureja",
+    "Can view" : "Lahko ogleduje"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

@@ -4,8 +4,12 @@ Handlebars.registerHelper('score', function() {
 	if(this.score) {
 		var score = Math.round( this.score / 10 );
 		var imageName = 'rating/s' + score + '.svg';
+		// Die Bewertung steht nirgends als Text, darum ein sprechendes alt-Attribut
+		var label = t('settings', 'Rating: {score}/5', {score: score});
 
-		return new Handlebars.SafeString('<img src="' + OC.imagePath('core', imageName) + '">');
+		return new Handlebars.SafeString(
+			'<img src="' + OC.imagePath('core', imageName) + '" alt="' + escapeHTML(label) + '">'
+		);
 	}
 	return new Handlebars.SafeString('');
 });
@@ -18,16 +22,139 @@ Handlebars.registerHelper('level', function() {
 		}
 	}
 });
-Handlebars.registerHelper('md', function(text){
-	var converter =  new showdown.Converter({
-		strikethrough: true,
-		tables : true,
-		tasklists : true
+/**
+ * Wandelt die App-Beschreibung von Markdown nach HTML - und ausschließlich das.
+ *
+ * DER ANGRIFF: Was in <description> der info.xml steht, bestimmt derjenige, der
+ * das App-Paket liefert (Marktplatz-Eintrag, mitgeliefertes oder nachträglich
+ * installiertes Fremdpaket). Rechte auf der Instanz braucht er dafür keine.
+ * Über {{md description}} in settings/templates/panels/admin/apps.php landet
+ * das Ergebnis im DOM der Admin-Seite "Apps". Rohes HTML darin - <img
+ * onerror=...>, <form action="https://fremder.host"> - darf dort nie ankommen:
+ * Ein untergeschobenes Anmeldeformular im Admin-Kontext braucht kein Skript.
+ *
+ * DER SCHUTZ, zwei Lagen, jede fängt etwas, das die andere durchlässt:
+ * 1. markdown-it läuft mit html: false. Rohes Markup im Text wird maskiert und
+ *    erscheint als Text; Markdown bleibt erhalten: **fett**, Listen, Tabellen
+ *    und [Verweise](...).
+ * 2. Was der Wandler daraufhin erzeugt, läuft gegen eine Positivliste: nur
+ *    bekannte Auszeichnungselemente, nur bekannte Attribute (jedes
+ *    on...-Attribut fällt damit weg, ohne dass man sie aufzählen muss), in
+ *    href/src nur http/https/mailto oder relative Ziele - auch falls der
+ *    Wandler ein Ziel einmal anders bewertet als diese Seite.
+ *    Gefiltert wird in einem Dokument ohne Browsing-Kontext
+ *    (createHTMLDocument): dort lädt kein Bild und startet kein Skript, das
+ *    Filtern selbst ist also kein Angriffsweg.
+ */
+(function () {
+	// Elemente, die der Wandler für Markdown erzeugt. Alles andere wird durch
+	// seinen reinen Text ersetzt, geht also nicht verloren, wirkt aber nicht.
+	var ERLAUBTE_ELEMENTE = [
+		'P', 'BR', 'HR', 'EM', 'STRONG', 'B', 'I', 'DEL', 'S', 'SUP', 'SUB',
+		'CODE', 'PRE', 'BLOCKQUOTE', 'UL', 'OL', 'LI',
+		'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+		'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'
+	];
+	// Attribute, die der Wandler selbst setzt. Nur diese Namen überleben.
+	//
+	// 'id' steht bewusst NICHT in dieser Liste. Im Browser wird jede Kennung zu
+	// einer gleichnamigen Eigenschaft von window und document: Ein Element mit
+	// der Kennung "oc_current_user" überschriebe eine Variable, die das Skript
+	// der Seite erwartet (DOM-Clobbering). Sprungmarken innerhalb einer
+	// App-Beschreibung gibt es nicht, also fehlt hier nichts.
+	var ERLAUBTE_ATTRIBUTE = [
+		'href', 'src', 'alt', 'title', 'class', 'style'
+	];
+	// Als Stil setzt der Wandler nur die Ausrichtung von Tabellenspalten.
+	// Klammern sind dabei nie nötig - und ohne sie kann in einem Stil auch kein
+	// url(...) stehen.
+	var SICHERER_STIL = /^[a-z0-9\s:;.,%#-]*$/i;
+	var SICHERER_NAME = /^[a-z0-9 _-]*$/i;
+
+	/**
+	 * Nur Ziele, die der Browser nicht als Skript ausführt.
+	 *
+	 * @param {string} wert Inhalt von href oder src
+	 * @return {boolean}
+	 */
+	function istSicheresZiel(wert) {
+		// Steuerzeichen zuerst entfernen, sonst versteckt sich ein Schema als
+		// "java\tscript:" - der Browser ignoriert diese Zeichen beim Auswerten.
+		var ziel = String(wert).replace(/[\u0000-\u0020]/g, '');
+		var schema = ziel.match(/^([a-z][a-z0-9+.-]*):/i);
+		if (schema === null) {
+			// relativer Pfad oder Sprungmarke
+			return true;
+		}
+		return ['http', 'https', 'mailto'].indexOf(schema[1].toLowerCase()) !== -1;
+	}
+
+	/**
+	 * @param {string} name Attributname, klein geschrieben
+	 * @param {string} wert Attributwert
+	 * @return {boolean}
+	 */
+	function istErlaubterWert(name, wert) {
+		if (name === 'href' || name === 'src') {
+			return istSicheresZiel(wert);
+		}
+		if (name === 'style') {
+			return SICHERER_STIL.test(wert);
+		}
+		if (name === 'class') {
+			return SICHERER_NAME.test(wert);
+		}
+		return true;
+	}
+
+	/**
+	 * @param {Element} knoten Elternknoten im Pufferdokument
+	 */
+	function saeubereKinder(knoten) {
+		var kinder = Array.prototype.slice.call(knoten.children);
+		var i, j, el, attribute, name;
+
+		for (i = 0; i < kinder.length; i++) {
+			el = kinder[i];
+			if (ERLAUBTE_ELEMENTE.indexOf(el.tagName) === -1) {
+				el.parentNode.replaceChild(
+					el.ownerDocument.createTextNode(el.textContent),
+					el
+				);
+				continue;
+			}
+			attribute = Array.prototype.slice.call(el.attributes);
+			for (j = 0; j < attribute.length; j++) {
+				name = attribute[j].name.toLowerCase();
+				if (ERLAUBTE_ATTRIBUTE.indexOf(name) === -1 ||
+					!istErlaubterWert(name, attribute[j].value)) {
+					el.removeAttribute(attribute[j].name);
+				}
+			}
+			saeubereKinder(el);
+		}
+	}
+
+	var wandler;
+
+	Handlebars.registerHelper('md', function (text) {
+		if (text === undefined || text === null || text === '') {
+			return new Handlebars.SafeString('');
+		}
+		if (wandler === undefined) {
+			wandler = markdownit({html: false});
+		}
+		// Lage 1: nichts Rohes kommt als Element heraus. Ohne den Zeilenumbruch
+		// am Ende: Die Vorlage setzt das Ergebnis in <pre> (white-space:
+		// pre-line), dort stünde er als Leerzeile unter der Beschreibung.
+		var html = wandler.render(String(text)).trim();
+		// Lage 2: nur die Auszeichnung, die der Wandler selbst erzeugen darf.
+		var puffer = document.implementation.createHTMLDocument('');
+		puffer.body.innerHTML = html;
+		saeubereKinder(puffer.body);
+		return new Handlebars.SafeString(puffer.body.innerHTML);
 	});
-	return new Handlebars.SafeString(
-		converter.makeHtml(text)
-	);
-});
+}());
 
 OC.Settings = OC.Settings || {};
 OC.Settings.Apps = OC.Settings.Apps || {
@@ -42,19 +169,20 @@ OC.Settings.Apps = OC.Settings.Apps || {
 		apps: null
 	},
 
+	/**
+	 * Liest die gewuenschte Kategorie aus der Adresse und laedt sie.
+	 *
+	 * Hier stand davor eine Liste aus drei Kategorien, die durch die
+	 * Handlebars-Vorlage #categories-template lief und in #apps-categories
+	 * geschrieben wurde. Beides ging ins Leere: die Vorlage stand zwar in
+	 * settings/templates/panels/admin/apps.php, den Behaelter
+	 * #apps-categories gab es in keiner einzigen Datei des Baums - das
+	 * Ergebnis landete also nirgends. Vorlage und Aufbau sind entfernt; die
+	 * Filterung macht settings/js/panels/apps-liste.js.
+	 */
 	loadCategories: function() {
-		var categories = [
-			{displayName: t('settings', 'Enabled'), ident: 'enabled', id: '0'},
-			{displayName: t('settings', 'Not enabled'), ident: 'disabled', id: '1'}
-		];
-
-		var source   = $("#categories-template").html();
-		var template = Handlebars.compile(source);
-		var html = template(categories);
-		$('#apps-categories').html(html);
-
 		var queries = {
-			category: 'enabled'
+			category: 'all'
 		};
 		if (document.location.search) {
 			$.each(document.location.search.substr(1).split('&'), function (c, q) {
@@ -79,8 +207,6 @@ OC.Settings.Apps = OC.Settings.Apps || {
 			.removeClass('hidden')
 			.html('');
 		$('#apps-list-empty').addClass('hidden');
-		$('#button-apps-enabled').hide();
-		$('#button-apps-disabled').hide();
 		OC.Settings.Apps.State.currentCategory = categoryId;
 
 		this._loading = true;
@@ -129,7 +255,6 @@ OC.Settings.Apps = OC.Settings.Apps || {
 			},
 			complete: function() {
 				$('#apps-list').removeClass('icon-loading');
-				$('#button-apps-' + (OC.Settings.Apps.State.currentCategory === 'enabled' ? 'disabled' : 'enabled')).show();
 			}
 		});
 		this._loadCategoryCall.always(function() {
@@ -168,10 +293,34 @@ OC.Settings.Apps = OC.Settings.Apps || {
 
 		var page = $('#app-' + app.id);
 
+		// Sprache der Texte auszeichnen, wenn sie nicht die der Seite ist
+		// (WCAG 3.1.2). In .oco-app-kurz steht die Kurzbeschreibung; fehlt
+		// sie, setzt settings/js/panels/apps-liste.js den ersten Satz der
+		// Beschreibung ein.
+		var textLanguages = app.textLanguages || {};
+		var descriptionLang = OC.Settings.Apps.textLanguage(textLanguages.description, app.description);
+		if (descriptionLang) {
+			page.find('.app-description').attr('lang', descriptionLang);
+		}
+		var summaryLang = descriptionLang;
+		if (app.summary) {
+			summaryLang = OC.Settings.Apps.textLanguage(textLanguages.summary, app.summary);
+			// Kurze Texte der info.xml geben der Wortprobe oft zu wenig her;
+			// sie stammen aus derselben Datei wie die Beschreibung.
+			if (summaryLang === null && !textLanguages.summary) {
+				summaryLang = descriptionLang;
+			}
+		}
+		if (summaryLang) {
+			page.find('.oco-app-kurz').attr('lang', summaryLang);
+		}
+
 		// image loading kung-fu (IE doesn't properly scale SVGs, so disable app icons)
 		if (app.preview && !OC.Util.isIE()) {
 			var currentImage = new Image();
 			currentImage.src = app.preview;
+			// Rein schmueckend: der App-Name steht direkt daneben
+			currentImage.alt = '';
 
 			currentImage.onload = function() {
 				page.find('.app-image')
@@ -185,10 +334,11 @@ OC.Settings.Apps = OC.Settings.Apps || {
 			page.find(".groups-enable").hide();
 			page.find(".groups-enable__checkbox").prop('checked', false);
 		} else {
-			page.find('#group_select').val((app.groups || []).join('|'));
+			// Klasse statt ID: jede App-Karte bringt ein eigenes Feld mit, gleiche IDs waeren doppelt (4.1.1).
+			page.find('.group_select').val((app.groups || []).join('|'));
 			if (app.active) {
 				if (app.groups.length) {
-					OC.Settings.Apps.setupGroupsSelect(page.find('#group_select'));
+					OC.Settings.Apps.setupGroupsSelect(page.find('.group_select'));
 					page.find(".groups-enable__checkbox").prop('checked', true);
 				} else {
 					page.find(".groups-enable__checkbox").prop('checked', false);
@@ -198,6 +348,80 @@ OC.Settings.Apps = OC.Settings.Apps || {
 				page.find(".groups-enable").hide();
 			}
 		}
+	},
+
+	/**
+	 * lang-Wert für einen App-Text, der nicht in der Sprache der Seite steht.
+	 *
+	 * Texte aus dem Katalog des Kerns (lib/private/App/AppTextCatalog.php)
+	 * bringen ihre Sprache mit (app.textLanguages); für Texte aus der
+	 * info.xml schätzt descriptionLanguage().
+	 *
+	 * @param {string|undefined} known Sprache laut Katalog, z. B. de_DE
+	 * @param {string} text der Text selbst
+	 * @return {string|null} Sprachkennung nach BCP 47 oder null (keine Auszeichnung)
+	 */
+	textLanguage: function (known, text) {
+		if (!known) {
+			return OC.Settings.Apps.descriptionLanguage(text);
+		}
+		var pageLang = (document.documentElement.getAttribute('lang') || '')
+			.toLowerCase().split(/[-_]/)[0];
+		// de_DE -> de-DE, sr@latin -> sr
+		var lang = String(known).replace(/@.*$/, '').replace(/_/g, '-');
+		return lang.toLowerCase().split('-')[0] === pageLang ? null : lang;
+	},
+
+	/**
+	 * Sprache einer App-Beschreibung aus der info.xml, wenn sie nicht die der
+	 * Seite ist.
+	 *
+	 * Für Apps ohne Eintrag im Katalog des Kerns kommt der Text wortgleich aus
+	 * der info.xml: InfoParser kennt kein lang-Attribut, OC_App::parseAppInfo()
+	 * verwirft alles, was kein blosser String ist. Nach der Konvention des
+	 * App-Stores ist er Englisch. Steht die Seite in einer anderen Sprache,
+	 * gehoert an den Block lang="en" (WCAG 3.1.2).
+	 *
+	 * Die Wortprobe raet keine Sprache, sie sichert die Konvention in beide
+	 * Richtungen ab: eine deutsch geschriebene Beschreibung (eigene Apps)
+	 * darf nicht als Englisch ausgezeichnet werden, und ein Text ohne
+	 * erkennbare englische Funktionswoerter bekommt lieber keine Angabe als
+	 * eine falsche. Gezaehlt werden ganze Woerter; "in" und "an" fehlen in
+	 * beiden Listen, weil sie beiden Sprachen gehoeren.
+	 *
+	 * @param {string} text Beschreibung aus der info.xml
+	 * @return {string|null} 'en' oder null (keine Auszeichnung)
+	 */
+	descriptionLanguage: function (text) {
+		var pageLang = (document.documentElement.getAttribute('lang') || '')
+			.toLowerCase().split(/[-_]/)[0];
+		if (!text || !pageLang || pageLang === 'en') {
+			return null;
+		}
+		var words = ' ' + String(text).toLowerCase().replace(/[^a-zäöüß]+/g, ' ') + ' ';
+		var ENGLISH = ['the', 'and', 'with', 'for', 'this', 'your', 'from', 'that',
+			'are', 'of', 'to', 'by', 'which', 'can', 'be', 'or', 'not', 'into',
+			'allows', 'enables', 'users', 'files', 'provides', 'application',
+			'when', 'will', 'you', 'it'];
+		var GERMAN = ['und', 'der', 'die', 'das', 'mit', 'für', 'dieser', 'diese',
+			'dieses', 'nicht', 'wird', 'werden', 'kann', 'eine', 'ein', 'einen',
+			'auf', 'von', 'zu', 'oder', 'ist', 'sind', 'dateien', 'benutzer',
+			'ermöglicht', 'anwendung', 'wenn', 'sie', 'es'];
+		function count(list) {
+			var n = 0;
+			for (var i = 0; i < list.length; i++) {
+				if (words.indexOf(' ' + list[i] + ' ') !== -1) {
+					n++;
+				}
+			}
+			return n;
+		}
+		var en = count(ENGLISH);
+		var de = count(GERMAN) + (/[äöüß]/.test(words) ? 2 : 0);
+		if (en >= 2 && en > de) {
+			return 'en';
+		}
+		return null;
 	},
 
 	/**
@@ -269,6 +493,11 @@ OC.Settings.Apps = OC.Settings.Apps || {
 		// bevor die Antwort da ist
 		var isTheme = OC.Settings.Apps.isType(OC.Settings.Apps.State.apps[appId], 'theme');
 		OC.Settings.Apps.hideErrorMessage(appId);
+		// Nur der An/Aus-Knopf ruft ohne groups-Argument. Die Gruppenwahl
+		// (Häkchen und Auswahlfeld) übergibt immer ein Array - auch ein
+		// leeres - und darf die Seite nicht neu laden: das Häkchen wäre
+		// sonst weg, bevor eine Gruppe gewählt werden kann.
+		var vomKnopf = _.isUndefined(groups);
 		groups = groups || [];
 		var appItem = $('div#app-'+appId+'');
 		element.val(t('settings','Please wait....'));
@@ -285,18 +514,11 @@ OC.Settings.Apps = OC.Settings.Apps || {
 					element.val(t('settings','Disable'));
 					appItem.addClass('appwarning');
 				} else {
-					if (isTheme) {
-						OC.Settings.Apps.reloadAfterThemeChange();
-					}
-					OC.Settings.Apps.rebuildNavigation();
-					appItem.data('active',false);
-					appItem.data('groups', '');
-					element.data('active',false);
-					appItem.removeClass('active');
-					element.val(t('settings','Enable'));
-					element.parent().find(".groups-enable").hide();
-					element.parent().find('#group_select').hide().val(null);
-					OC.Settings.Apps.State.apps[appId].active = false;
+					// Nach dem Abschalten lädt die Seite neu: Eintrag und
+					// Symbol der App müssen sofort aus der Navigation
+					// verschwinden, nicht erst beim Neuladen von Hand. Die
+					// frühere Handpflege des DOM entfällt damit.
+					location.reload();
 				}
 			},'json');
 		} else {
@@ -321,9 +543,15 @@ OC.Settings.Apps = OC.Settings.Apps || {
 							setTimeout(function() {
 								location.reload();
 							}, 5000);
+						} else if (vomKnopf) {
+							// Nach dem Anschalten lädt die Seite neu, damit
+							// Eintrag und Symbol der App sofort in der
+							// Navigation stehen.
+							location.reload();
+							return;
 						} else if (isTheme) {
-							// Nur ohne ausstehende Aktualisierung: die Weiterleitung
-							// oben lädt die Seite ohnehin neu
+							// Mit Gruppenwahl lädt die Seite oben nicht neu; ein
+							// Theme wirkt aber erst mit dem nächsten Seitenaufruf.
 							OC.Settings.Apps.reloadAfterThemeChange();
 						}
 
@@ -339,7 +567,7 @@ OC.Settings.Apps = OC.Settings.Apps || {
 							OC.Settings.Apps.isType(app, 'authentication') || OC.Settings.Apps.isType(app, 'logging')) {
 							element.parent().find(".groups-enable").prop('checked', true);
 							element.parent().find(".groups-enable").hide();
-							element.parent().find('#group_select').hide().val(null);
+							element.parent().find('.group_select').hide().val(null);
 						} else {
 							element.parent().find("#groups-enable").show();
 							if (groups) {
@@ -428,7 +656,8 @@ OC.Settings.Apps = OC.Settings.Apps || {
 					if(container.children('li[data-id="'+entry.id+'"]').length === 0){
 						var li=$('<li></li>');
 						li.attr('data-id', entry.id);
-						var img= $('<img class="app-icon"/>').attr({ src: entry.icon});
+						// Der Eintragstext steht daneben -- das Symbol bleibt fuer die Ansage leer.
+						var img= $('<img class="app-icon" alt=""/>').attr({ src: entry.icon});
 						var a=$('<a></a>').attr('href', entry.href);
 						var filename=$('<span></span>');
 						var loading = $('<div class="icon-loading-dark"></div>').css('display', 'none');
@@ -610,7 +839,7 @@ OC.Settings.Apps = OC.Settings.Apps || {
 
 	_onPopState: function(params) {
 		params = _.extend({
-			category: 'enabled'
+			category: 'all'
 		}, params);
 
 		OC.Settings.Apps.loadCategory(params.category);
@@ -624,25 +853,27 @@ OC.Settings.Apps = OC.Settings.Apps || {
 		OC.Settings.Apps.loadCategories();
 		OC.Util.History.addOnPopStateHandler(_.bind(this._onPopState, this));
 
-		$(document).on('click', '#apps-header button', function () {
-			var categoryId = $(this).data('category');
-			OC.Settings.Apps.loadCategory(categoryId);
-			OC.Util.History.pushState({
-				sectionid: 'apps',
-				category: categoryId
-			});
-			$('#searchbox').val('');
-		});
-
 		$(document).on('click', '.app-description-toggle-show', function () {
 			$(this).addClass('hidden');
-			$(this).siblings('.app-description-toggle-hide').removeClass('hidden');
+			$(this).siblings('.app-description-toggle-hide').removeClass('hidden').focus();
 			$(this).siblings('.app-description-container').slideDown();
 		});
 		$(document).on('click', '.app-description-toggle-hide', function () {
 			$(this).addClass('hidden');
-			$(this).siblings('.app-description-toggle-show').removeClass('hidden');
+			$(this).siblings('.app-description-toggle-show').removeClass('hidden').focus();
 			$(this).siblings('.app-description-container').slideUp();
+		});
+
+		// Die Umschalter sind <div role="button">. Ein solcher Knopf löst bei
+		// Enter UND bei der Leertaste aus - das tut ein echtes <button> von
+		// selbst, ein div nicht. Die Leertaste rollt sonst die Seite, deshalb
+		// preventDefault.
+		$(document).on('keydown', '.app-description-toggle-show, .app-description-toggle-hide', function (e) {
+			if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') {
+				return;
+			}
+			e.preventDefault();
+			$(this).trigger('click');
 		});
 
 		$(document).on('click', '#apps-list input.enable', function () {
@@ -667,7 +898,7 @@ OC.Settings.Apps = OC.Settings.Apps || {
 			OC.Settings.Apps.updateApp(appId, element);
 		});
 
-		$(document).on('change', '#group_select', function() {
+		$(document).on('change', '.group_select', function() {
 			var element = $(this).parent().find('input.enable');
 			var groups = $(this).val();
 			if (groups && groups !== '') {
@@ -684,7 +915,7 @@ OC.Settings.Apps = OC.Settings.Apps || {
 		});
 
 		$(document).on('change', ".groups-enable__checkbox", function() {
-			var $select = $(this).closest('.section').find('#group_select');
+			var $select = $(this).closest('.section').find('.group_select');
 			$select.val('');
 
 			if (this.checked) {

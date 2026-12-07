@@ -41,7 +41,7 @@ class Base {
 	/**
 	 * @var array
 	 */
-	private $vars;
+	protected $vars;
 
 	/**
 	 * @var \OCP\IL10N

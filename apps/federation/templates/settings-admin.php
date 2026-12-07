@@ -19,34 +19,47 @@ style('federation', 'settings-admin')
 	</p>
 
 	<h3><?php p($l->t('Trusted Servers')); ?></h3>
-	<p id="ocFederationAddServer">
-		<button id="ocFederationAddServerButton" class=""><?php p($l->t('+ Add server')); ?></button>
-		<input id="serverUrl" class="hidden" type="text" value="" placeholder="<?php p($l->t('Server')); ?>" name="server_url"/>
+	<?php /* Nach „+ Server hinzufügen“ erscheint das Feld mit sichtbarer
+			 Beschriftung darüber (Feldpaar). Vorher trug es nur den Platzhalter
+			 „Server“, der beim Tippen verschwand (WCAG 3.3.2). div statt p: ein
+			 Absatz kann kein Feldpaar enthalten. */ ?>
+	<div id="ocFederationAddServer">
+		<button id="ocFederationAddServerButton" class="oco-btn-primary"><?php p($l->t('+ Add server')); ?></button>
+		<div class="oco-feldpaar hidden">
+			<label for="serverUrl"><?php p($l->t('Server')); ?></label>
+			<input id="serverUrl" type="text" value="" name="server_url"/>
+		</div>
 		<button id="ocFederationSubmit" class="hidden"><?php p($l->t('Add')); ?></button>
-		<span class="msg"></span>
-	</p>
+		<span class="msg" role="status" aria-live="polite"></span>
+	</div>
+	<?php $lCore = \OC::$server->getL10N('core'); ?>
 	<ul id="listOfTrustedServers">
 		<?php foreach ($_['trustedServers'] as $trustedServer) {
 			?>
+			<?php
+			// Zustand als Text in einer Statusmarke, nicht nur als Farbpunkt
+			// (WCAG 1.4.1, 1.1.1).
+			$status = (int)$trustedServer['status'];
+			if ($status === TrustedServers::STATUS_OK) {
+				$statusClass = 'ok';
+				$statusText = $l->t('Connected');
+			} elseif ($status === TrustedServers::STATUS_PENDING) {
+				$statusClass = 'pending';
+				$statusText = $l->t('Connection pending');
+			} elseif ($status === TrustedServers::STATUS_ACCESS_REVOKED) {
+				$statusClass = 'revoked';
+				$statusText = $l->t('Access revoked');
+			} else {
+				$statusClass = 'error';
+				$statusText = $l->t('Connection failed');
+			} ?>
 			<li id="<?php p($trustedServer['id']); ?>">
-				<?php if ((int)$trustedServer['status'] === TrustedServers::STATUS_OK) {
-					?>
-					<span class="status success"></span>
-				<?php
-				} elseif (
-					(int)$trustedServer['status'] === TrustedServers::STATUS_PENDING ||
-					(int)$trustedServer['status'] === TrustedServers::STATUS_ACCESS_REVOKED
-				) {
-					?>
-					<span class="status indeterminate"></span>
-				<?php
-				} else {
-					?>
-					<span class="status error"></span>
-				<?php
-				} ?>
-				<?php p($trustedServer['url']); ?>
-				<span class="icon icon-delete"></span>
+				<span class="oco-fedurl"><?php p($trustedServer['url']); ?></span>
+				<span class="oco-chip oco-fedstatus oco-fedstatus--<?php p($statusClass); ?>"><?php p($statusText); ?></span>
+				<?php /* Ein Knopf statt eines span: das Löschsymbol war mit der
+						 Tastatur nicht erreichbar und hatte keinen Namen. */ ?>
+				<button type="button" class="icon icon-delete"
+					aria-label="<?php p($lCore->t('Delete') . ': ' . $trustedServer['url']); ?>"></button>
 			</li>
 		<?php
 		} ?>

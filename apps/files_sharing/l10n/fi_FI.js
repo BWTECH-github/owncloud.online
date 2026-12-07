@@ -89,7 +89,11 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Kysy lisätietoja henkilöltä, jolta sait linkin.",
     "%s is publicly shared" : "%s on jaettu julkisesti",
     "Download" : "Lataa",
-    "Download %s" : "Lataa %s",
-    "Direct link" : "Suora linkki"
+    "Direct link" : "Suora linkki",
+    "Rights" : "Oikeudet",
+    "Can edit" : "Voi muokata",
+    "Can view" : "Voi katsella",
+    "Active public links" : "Aktiiviset julkiset linkit",
+    "Revoke" : "Peruuta"
 },
 "nplurals=2; plural=(n != 1);");

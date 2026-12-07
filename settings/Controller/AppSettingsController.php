@@ -21,10 +21,16 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-11-26.
+ * Changes:
+ *   - app names, summaries, descriptions and author line in the account language
  */
 
 namespace OC\Settings\Controller;
 
+use OC\App\AppTextCatalog;
 use OC\App\DependencyAnalyzer;
 use OC\App\Platform;
 use OCP\App\IAppManager;
@@ -46,6 +52,8 @@ class AppSettingsController extends Controller {
 	private $config;
 	/** @var IAppManager */
 	private $appManager;
+	/** @var AppTextCatalog */
+	private $appTexts;
 
 	/**
 	 * @param string $appName
@@ -53,18 +61,21 @@ class AppSettingsController extends Controller {
 	 * @param IL10N $l10n
 	 * @param IConfig $config
 	 * @param IAppManager $appManager
+	 * @param AppTextCatalog|null $appTexts
 	 */
 	public function __construct(
 		$appName,
 		IRequest $request,
 		IL10N $l10n,
 		IConfig $config,
-		IAppManager $appManager
+		IAppManager $appManager,
+		?AppTextCatalog $appTexts = null
 	) {
 		parent::__construct($appName, $request);
 		$this->l10n = $l10n;
 		$this->config = $config;
 		$this->appManager = $appManager;
+		$this->appTexts = $appTexts ?? new AppTextCatalog();
 	}
 
 	/**
@@ -92,10 +103,25 @@ class AppSettingsController extends Controller {
 				break;
 				// not-installed apps
 			case 'disabled':
-				$apps = \OC_App::listAllApps();
+				$apps = $this->listAllApps();
 				$apps = \array_filter($apps, function ($app) {
 					return !$app['active'];
 				});
+				\usort($apps, function ($a, $b) {
+					$a = (string)$a['name'];
+					$b = (string)$b['name'];
+					if ($a === $b) {
+						return 0;
+					}
+					return ($a < $b) ? -1 : 1;
+				});
+				break;
+				// Alle Apps in einer Liste - aktivierte und nicht aktivierte.
+				// Der Entwurf (Screen 8e) zeigt sie zusammen mit einem Schalter je
+				// Zeile; ohne diese Kategorie muesste die Oberflaeche zwei
+				// Anfragen stellen und die Ergebnisse selbst zusammenlegen.
+			case 'all':
+				$apps = $this->listAllApps();
 				\usort($apps, function ($a, $b) {
 					$a = (string)$a['name'];
 					$b = (string)$b['name'];
@@ -123,6 +149,8 @@ class AppSettingsController extends Controller {
 			}
 			$app['groups'] = $groups;
 			$app['canUnInstall'] = !$app['active'] && $app['removable'];
+			// Kern-Apps lassen sich nicht abschalten (Ausnahmen: OC_App::canDisable).
+			$app['canDisable'] = \OC_App::canDisable($app['id']);
 
 			// fix licence vs license
 			if (isset($app['license']) && !isset($app['licence'])) {
@@ -144,10 +172,23 @@ class AppSettingsController extends Controller {
 	}
 
 	/**
+	 * Alle Apps mit Name, Kurz- und Langbeschreibung in der Sprache der Seite.
+	 * Vor dem Sortieren übersetzt, damit die Liste nach den angezeigten Namen geordnet ist.
+	 *
+	 * @return array
+	 */
+	private function listAllApps() {
+		$language = (string)($this->l10n->getLanguageCode() ?? 'en');
+		return \array_map(function (array $app) use ($language) {
+			return $this->appTexts->localize($app, $language);
+		}, \OC_App::listAllApps());
+	}
+
+	/**
 	 * @return array
 	 */
 	private function getInstalledApps() {
-		$apps = \OC_App::listAllApps();
+		$apps = $this->listAllApps();
 		$apps = \array_filter($apps, function ($app) {
 			return $app['active'];
 		});

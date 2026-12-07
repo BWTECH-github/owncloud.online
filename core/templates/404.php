@@ -12,14 +12,10 @@ if (!isset($_)) {//also provide standalone error page
 }
 // @codeCoverageIgnoreEnd
 ?>
-<?php if (isset($_['content'])): ?>
-	<?php print_unescaped($_['content']) ?>
-<?php else: ?>
-	<ul>
-		<li class="error">
-			<?php p($l->t('File not found')); ?><br/>
-			<p class="hint"><?php p($l->t('The specified document has not been found on the server.')); ?></p>
-			<p class="hint"><a href="<?php p(\OC::$server->getURLGenerator()->linkTo('', 'index.php')) ?>"><?php p($l->t('You can click here to return to %s.', [$theme->getName()])); ?></a></p>
-		</li>
-	</ul>
-<?php endif; ?>
+<?php print_unescaped($this->inc('error.part', [
+	'app' => 'core',
+	'fehler' => $_['fehler'] ?? [[
+		$l->t('File not found'),
+		$l->t('The specified document has not been found on the server.')
+	]],
+])); ?>

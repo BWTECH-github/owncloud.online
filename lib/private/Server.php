@@ -418,7 +418,8 @@ class Server extends ServerContainer implements IServerContainer, IServiceLoader
 				$c->getGroupManager(),
 				$c->getConfig(),
 				$c->getRequest(),
-				$c->getLogger()
+				$c->getLogger(),
+				$c->query('OC\Authentication\Token\IProvider')
 			);
 		});
 

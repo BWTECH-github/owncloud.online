@@ -58,7 +58,9 @@ class SharingPersonalPanelTest extends \Test\TestCase {
 	public function globalFederatedSharingConfigProvider() {
 		return [
 			[['auto_accept_trusted' => 'yes'], '<form class="section" id="federatedfilesharing_settings">'],
-			[['auto_accept_trusted' => 'no'], '<p>Nothing to configure.</p>'],
+			// Ohne Einstellung keine Karte - siehe
+			// templates/settings-personal-sharing-empty.php.
+			[['auto_accept_trusted' => 'no'], ''],
 		];
 	}
 
@@ -85,6 +87,10 @@ class SharingPersonalPanelTest extends \Test\TestCase {
 			->willReturn($globalConfigs['auto_accept_trusted']);
 		
 		$templateHtml = $this->sharingPersonalPanel->getPanel()->fetchPage();
-		$this->assertStringContainsString($expectedString, $templateHtml);
+		if ($expectedString === '') {
+			$this->assertSame('', \trim($templateHtml));
+		} else {
+			$this->assertStringContainsString($expectedString, $templateHtml);
+		}
 	}
 }

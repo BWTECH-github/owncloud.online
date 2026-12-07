@@ -6,6 +6,9 @@ script('core', [
 	'lostpassword',
 	'login',
 ]);
+// Fenstertitel „Anmelden - owncloud.online“ (WCAG 2.4.2); das Zurücksetzen auf
+// derselben Seite setzt seinen eigenen (js/lostpassword.js, openForm)
+$this->assign('pageTitle', $l->t('Login'));
 
 // Seconds left of the brute-force cooldown, 0 when the user may try right away.
 $throttleRetryAfter = (int)($_['throttleRetryAfter'] ?? 0);
@@ -15,6 +18,21 @@ $throttleRetryAfter = (int)($_['throttleRetryAfter'] ?? 0);
  * the no-JavaScript case) already reads correctly instead of showing a
  * placeholder that only JavaScript fills in.
  */
+/*
+ * Fuehrt der Zuruecksetzen-Verweis auf eine eigene Seite, ist er ein Verweis.
+ * Fehlt die Adresse, klappt er nur das Formular weiter unten auf - dann ist er
+ * ein Schalter und braucht role="button", damit auch die Leertaste ihn
+ * ausloest (Hausregel "Anker als Knopf", WCAG 2.1.1 und 4.1.2). Gemessen ohne
+ * Rolle: Enter oeffnete das Formular, die Leertaste rollte nur die Seite.
+ * Die Gastseiten laden owncloud-online-shell.js nicht - den Tastendruck
+ * liefert core/js/lostpassword.js nach.
+ *
+ * Ohne Adresse stand im href frueher ein leerer String: ein Klick lud damit
+ * dieselbe Seite neu, sobald das Skript fehlte.
+ */
+$ocoResetIstVerweis = !empty($_['resetPasswordLink']);
+$ocoResetRolle = $ocoResetIstVerweis ? '' : ' role="button"';
+
 $formatThrottleTime = function ($seconds) use ($l) {
 	if ($seconds >= 60) {
 		$minutes = (int)\floor($seconds / 60);
@@ -114,7 +132,7 @@ $formatThrottleTime = function ($seconds) use ($l) {
 						entfällt der Hinweis ganz, statt ins Leere zu zeigen. */ ?>
 					<?php if (!empty($_['canResetPassword'])) { ?>
 						<span class="login-throttle-text login-throttle-hint">
-							<a id="login-throttle-reset" href="<?php p($_['resetPasswordLink']); ?>">
+							<a id="login-throttle-reset" href="<?php p($ocoResetIstVerweis ? $_['resetPasswordLink'] : '#'); ?>"<?php print_unescaped($ocoResetRolle); ?>>
 								<?php p($l->t('Forgotten your password? Use the reset link instead of trying again.')); ?>
 							</a>
 						</span>
@@ -131,19 +149,31 @@ $formatThrottleTime = function ($seconds) use ($l) {
 		} ?>">
 	<?php
 		if ($_['strictLoginEnforced'] === true) {
-			$label = $l->t('Login');
+			$label = $l->t('Login name');
 		} else {
 			$label = $l->t('Username or email');
 		}
+/* Fehler des letzten Versuchs hängen an den Feldern (aria-describedby), das
+   Kennwortfeld gilt als ungültig (WCAG 3.3.1, 4.1.2). Vorher stand die Meldung
+   nur als Link im Tab-Weg hinter dem Kennwort; beim Laden sagte die
+   Sprachausgabe am fokussierten Feld nichts davon. */
+$ocoFehlerIds = [];
+if (!empty($_['invalidpassword'])) {
+	$ocoFehlerIds[] = !empty($_['canResetPassword']) ? 'lost-password' : 'login-error';
+}
+if (!empty($_['csrf_error'])) {
+	$ocoFehlerIds[] = 'login-csrf-error';
+}
 ?>
 			<label for="user" class=""><?php p($label); ?></label>
-			
+
 			<input type="text" name="user" id="user"
 				value="<?php p($_['loginName']); ?>"
-				aria-label="<?php $_['strictLoginEnforced'] === true ? p($l->t('Login')) : p($l->t('Username or email')); ?>"
+				aria-label="<?php p($label); ?>"
+				<?php if ($ocoFehlerIds) { ?>aria-describedby="<?php p(\implode(' ', $ocoFehlerIds)); ?>"<?php } ?>
 				<?php p($_['user_autofocus'] ? 'autofocus' : ''); ?>
 				placeholder="<?php p($label); ?>"
-				autocomplete="on" autocorrect="off" required>
+				autocomplete="username" autocorrect="off" required>
 			
 		</div>
 
@@ -155,20 +185,22 @@ $formatThrottleTime = function ($seconds) use ($l) {
 			<input type="password" name="password" id="password" value=""
 				<?php p($_['user_autofocus'] ? '' : 'autofocus'); ?>
 				aria-label="<?php p($l->t('Password')); ?>"
+				<?php if (!empty($_['invalidpassword'])) { ?>aria-invalid="true"<?php } ?>
+				<?php if ($ocoFehlerIds) { ?>aria-describedby="<?php p(\implode(' ', $ocoFehlerIds)); ?>"<?php } ?>
 				placeholder="<?php p($l->t('Password')); ?>"
-				autocomplete="off" autocorrect="off" required>
+				autocomplete="current-password" autocorrect="off" required>
 		</div>
 		
 		<div class="submit-wrap">
 			<?php if (!empty($_['invalidpassword']) && !empty($_['canResetPassword'])) {
 				?>
-				<a id="lost-password" class="warning" href="<?php p($_['resetPasswordLink']); ?>">
+				<a id="lost-password" class="warning" href="<?php p($ocoResetIstVerweis ? $_['resetPasswordLink'] : '#'); ?>"<?php print_unescaped($ocoResetRolle); ?>>
 					<?php p($l->t('Wrong password. Reset it?')); ?>
 				</a>
 				<?php
 			} elseif (!empty($_['invalidpassword'])) {
 				?>
-					<p class="warning">
+					<p id="login-error" class="warning" role="alert">
 						<?php p($l->t('Wrong password.')); ?>
 					</p>
 				<?php
@@ -176,7 +208,7 @@ $formatThrottleTime = function ($seconds) use ($l) {
 
 			<?php if (!empty($_['csrf_error'])) {
 				?>
-					<p class="warning">
+					<p id="login-csrf-error" class="warning" role="alert">
 						<?php p($l->t('You took too long to log in, please try again now')); ?>
 					</p>
 					<?php
@@ -194,6 +226,18 @@ $formatThrottleTime = function ($seconds) use ($l) {
 				<span><?php p($l->t('Login')); ?></span>
 				<div class="loading-spinner"><div></div><div></div><div></div><div></div></div>
 			</button>
+			<?php /* Der Zuruecksetzen-Link stand bisher nur da, wenn schon ein falsches
+					Passwort eingegeben war - wer sein Passwort gar nicht erst wusste, fand
+					keinen Weg. Jetzt dauerhaft unter dem Knopf, aber nur einmal: im
+					Fehlerfall rendert der Block weiter oben denselben #lost-password. */ ?>
+			<?php if (empty($_['invalidpassword']) && !empty($_['canResetPassword'])): ?>
+				<div class="lost-password-wrap">
+					<a id="lost-password" href="<?php p($ocoResetIstVerweis ? $_['resetPasswordLink'] : '#'); ?>"<?php print_unescaped($ocoResetRolle); ?>
+						aria-controls="lost-password-form" aria-expanded="false">
+						<?php p($l->t('Forgot your password?')); ?>
+					</a>
+				</div>
+			<?php endif; ?>
 		</div>
 
 		<?php if ($_['rememberLoginAllowed'] === true) : ?>
@@ -218,15 +262,42 @@ $formatThrottleTime = function ($seconds) use ($l) {
 		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']) ?>">
 
 </form>
+<?php if (!empty($_['canResetPassword'])): ?>
+	<?php /* Bewusst AUSSERHALB des Anmeldeformulars: laege das Feld darin, wuerde die
+			Eingabetaste das Anmeldeformular abschicken statt den Link anzufordern.
+			Ohne JavaScript bleibt der Bereich verborgen - der Ablauf ist auch im
+			Original rein ueber XHR geloest (js/lostpassword.js). */ ?>
+	<div id="lost-password-form" class="lost-password-form" hidden>
+		<p class="lost-password-intro">
+			<?php p($l->t('Enter your username or email address. We will send you a link to set a new password.')); ?>
+		</p>
+		<label for="lost-password-user"><?php p($l->t('Username or email')); ?></label>
+		<input type="text" id="lost-password-user" name="lost-password-user" aria-required="true"
+			autocomplete="username" autocapitalize="none" autocorrect="off"
+			placeholder="<?php p($l->t('Username or email')); ?>">
+		<button type="button" id="lost-password-submit" class="lost-password-submit">
+			<?php p($l->t('Send reset link')); ?>
+		</button>
+		<p id="lost-password-status" role="status" aria-live="polite" hidden></p>
+		<?php /* Die Rueckmeldung steht ueber dem Abbrechen-Knopf: nach dem Versand
+				verschwinden Feld und Sende-Knopf, sonst stuende "Abbrechen" ueber
+				einer Meldung, die es kommentiert. */ ?>
+		<button type="button" id="lost-password-cancel" class="lost-password-cancel">
+			<?php p($l->t('Back to login')); ?>
+		</button>
+	</div>
+<?php endif; ?>
 <?php if (!empty($_['alt_login'])) {
 	?>
 <form id="alternative-logins">
+	<?php /* legend ist nur in einem fieldset gültig (1.3.1); Rahmen nimmt styles.css (#alternative-logins fieldset) */ ?>
+	<fieldset>
 		<legend><?php p($l->t('Alternative Logins')) ?></legend>
 		<ul>
 			<?php foreach ($_['alt_login'] as $login): ?>
 				<?php if (isset($login['img'])) {
 					?>
-					<li><a href="<?php print_unescaped($login['href']); ?>" ><img src="<?php p($login['img']); ?>"/></a></li>
+					<li><a class="button" href="<?php print_unescaped($login['href']); ?>" ><img src="<?php p($login['img']); ?>" alt="<?php p($login['name'] ?? $l->t('Alternative Logins')); ?>"/></a></li>
 				<?php
 				} else {
 					?>
@@ -235,6 +306,7 @@ $formatThrottleTime = function ($seconds) use ($l) {
 				} ?>
 			<?php endforeach; ?>
 		</ul>
+	</fieldset>
 </form>
 <?php
 }

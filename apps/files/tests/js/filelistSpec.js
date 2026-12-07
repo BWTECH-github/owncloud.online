@@ -92,13 +92,17 @@ describe('OCA.Files.FileList tests', function() {
 			'<thead><tr>' +
 			'<th id="headerName" class="hidden column-name">' +
 			'<input type="checkbox" id="select_all_files" class="select-all checkbox">' +
-			'<a class="name columntitle" data-sort="name"><span>Name</span><span class="sort-indicator"></span></a>' +
+			// Sortierkoepfe und Sammelaktionen sind im Template <button> (Tastatur:
+			// Enter UND Leertaste). Das Fixture bildet dieselben Klassen und
+			// data-sort-Werte ab, sonst prueften die Tests Markup, das es im
+			// Produkt nicht mehr gibt. [OC-WCAG-046..048, OC-WCAG-181..184]
+			'<button type="button" class="name sort columntitle" data-sort="name"><span>Name</span><span class="sort-indicator"></span></button>' +
 			'<span id="selectedActionsList" class="selectedActions hidden">' +
-			'<a href class="download"><img/>Download</a>' +
-			'<a href class="delete-selected">Delete</a></span>' +
+			'<button type="button" class="download"><span class="icon icon-download"></span><span>Download</span></button>' +
+			'<button type="button" class="delete-selected"><span class="icon icon-delete"></span><span>Delete</span></button></span>' +
 			'</th>' +
-			'<th class="hidden column-size"><a class="columntitle" data-sort="size"><span class="sort-indicator"></span></a></th>' +
-			'<th class="hidden column-mtime"><a class="columntitle" data-sort="mtime"><span class="sort-indicator"></span></a></th>' +
+			'<th class="hidden column-size"><button type="button" class="size sort columntitle" data-sort="size"><span class="sort-indicator"></span></button></th>' +
+			'<th class="hidden column-mtime"><button type="button" class="columntitle" data-sort="mtime"><span class="sort-indicator"></span></button></th>' +
 			'</tr></thead>' +
 			'<tbody id="fileList"></tbody>' +
 			'<tfoot></tfoot>' +
@@ -373,7 +377,7 @@ describe('OCA.Files.FileList tests', function() {
 			expect($tr.index()).toEqual(4);
 			expect(fileList.files[4]).toEqual(fileData);
 		});
-		it('removes empty content message and shows summary when adding first file', function() {
+		it('removes empty content message and shows summary when adding first file', function(done) {
 			var $summary;
 			var fileData = {
 				type: 'file',
@@ -385,15 +389,21 @@ describe('OCA.Files.FileList tests', function() {
 			fileList.add(fileData);
 			$summary = $('#filestable .summary');
 			expect($summary.hasClass('hidden')).toEqual(false);
-			// yes, ugly...
-			expect($summary.find('.fileinfo').text()).toEqual('1 file');
-			expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
-			expect($summary.find('.connector').hasClass('hidden')).toEqual(true);
-			expect($summary.find('.fileinfo').hasClass('hidden')).toEqual(false);
-			expect($summary.find('.filesize').text()).toEqual('12 B');
 			expect($('#filestable thead th').hasClass('hidden')).toEqual(false);
 			expect($('#emptycontent').hasClass('hidden')).toEqual(true);
 			expect(fileList.isEmpty).toEqual(false);
+			// Die Zellen der Zusammenfassung folgen den sichtbaren Spalten des
+			// Kopfes (cfd82414fa). Der Kopf erscheint erst mit der ersten
+			// Zeile, sein Beobachter baut die Zellen gleich danach.
+			Promise.resolve().then(function() {
+				// yes, ugly...
+				expect($summary.find('.fileinfo').text()).toEqual('1 file');
+				expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
+				expect($summary.find('.connector').hasClass('hidden')).toEqual(true);
+				expect($summary.find('.fileinfo').hasClass('hidden')).toEqual(false);
+				expect($summary.find('.filesize').text()).toEqual('12 B');
+				done();
+			});
 		});
 		it('correctly adds the extension markup and show hidden files completely in gray', function() {
 			var $tr;
@@ -806,12 +816,14 @@ describe('OCA.Files.FileList tests', function() {
 			moveStub.restore();
 		});
 
+		// Die Ordnergröße wird nur nachgerechnet, wenn der Zielordner in
+		// dieser Liste steht (eb4935719c) - hier also /subdir/somedir.
 		it('Moves single file to target folder', function() {
-			fileList.move('One.txt', '/somedir');
+			fileList.move('One.txt', '/subdir/somedir');
 
 			expect(moveStub.calledOnce).toEqual(true);
 			expect(moveStub.getCall(0).args[0]).toEqual('/subdir/One.txt');
-			expect(moveStub.getCall(0).args[1]).toEqual('/somedir/One.txt');
+			expect(moveStub.getCall(0).args[1]).toEqual('/subdir/somedir/One.txt');
 
 			deferredMove.resolve(201);
 
@@ -821,7 +833,9 @@ describe('OCA.Files.FileList tests', function() {
 			expect(fileList.findFileEl('somedir').data('size')).toEqual(262);
 			expect(fileList.findFileEl('somedir').find('.filesize').text()).toEqual('262 B');
 
-			expect(notificationStub.notCalled).toEqual(true);
+			// eine Sammelmeldung nach der letzten Antwort (eb4935719c)
+			expect(notificationStub.calledOnce).toEqual(true);
+			expect(notificationStub.getCall(0).args[0]).toEqual('Moved 1 item to somedir');
 		});
 		it('Moves list of files to target folder', function() {
 			var deferredMove1 = $.Deferred();
@@ -829,13 +843,13 @@ describe('OCA.Files.FileList tests', function() {
 			moveStub.onCall(0).returns(deferredMove1.promise());
 			moveStub.onCall(1).returns(deferredMove2.promise());
 
-			fileList.move(['One.txt', 'Two.jpg'], '/somedir');
+			fileList.move(['One.txt', 'Two.jpg'], '/subdir/somedir');
 
 			expect(moveStub.calledTwice).toEqual(true);
 			expect(moveStub.getCall(0).args[0]).toEqual('/subdir/One.txt');
-			expect(moveStub.getCall(0).args[1]).toEqual('/somedir/One.txt');
+			expect(moveStub.getCall(0).args[1]).toEqual('/subdir/somedir/One.txt');
 			expect(moveStub.getCall(1).args[0]).toEqual('/subdir/Two.jpg');
-			expect(moveStub.getCall(1).args[1]).toEqual('/somedir/Two.jpg');
+			expect(moveStub.getCall(1).args[1]).toEqual('/subdir/somedir/Two.jpg');
 
 			deferredMove1.resolve(201);
 
@@ -853,7 +867,8 @@ describe('OCA.Files.FileList tests', function() {
 			expect(fileList.findFileEl('somedir').data('size')).toEqual(12311);
 			expect(fileList.findFileEl('somedir').find('.filesize').text()).toEqual('12 KB');
 
-			expect(notificationStub.notCalled).toEqual(true);
+			expect(notificationStub.calledOnce).toEqual(true);
+			expect(notificationStub.getCall(0).args[0]).toEqual('Moved 2 items to somedir');
 		});
 		it('Shows notification if a file could not be moved', function() {
 			fileList.move('One.txt', '/somedir');
@@ -899,7 +914,7 @@ describe('OCA.Files.FileList tests', function() {
 		});
 	});
 	describe('Update file', function() {
-		it('does not change summary', function() {
+		it('does not change summary', function(done) {
 			var $summary = $('#filestable .summary');
 			var fileData = new FileInfo({
 				type: 'file',
@@ -907,14 +922,18 @@ describe('OCA.Files.FileList tests', function() {
 			});
 			var $tr = fileList.add(fileData);
 
-			expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
-			expect($summary.find('.fileinfo').text()).toEqual('1 file');
+			// Zellen erst, wenn der Kopf sichtbar ist (cfd82414fa)
+			Promise.resolve().then(function() {
+				expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
+				expect($summary.find('.fileinfo').text()).toEqual('1 file');
 
-			var model = fileList.getModelForFile('test file');
-			model.set({size: '100'});
+				var model = fileList.getModelForFile('test file');
+				model.set({size: '100'});
 
-			expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
-			expect($summary.find('.fileinfo').text()).toEqual('1 file');
+				expect($summary.find('.dirinfo').hasClass('hidden')).toEqual(true);
+				expect($summary.find('.fileinfo').text()).toEqual('1 file');
+				done();
+			});
 		});
 	})
 	describe('List rendering', function() {
@@ -1223,6 +1242,12 @@ describe('OCA.Files.FileList tests', function() {
 			// stays at 65
 			expect($('#fileList tr').length).toEqual(65);
 		});
+		it('does not render pages of the previous directory after a directory change', function() {
+			// Wechsel angestoßen, neue Liste noch nicht da
+			fileList._setCurrentDir('/other', false);
+			expect(fileList._nextPage(true)).toEqual(false);
+			expect($('#fileList tr').length).toEqual(20);
+		});
 		it('inserts into the DOM if insertion point is in the visible page ', function() {
 			fileList.add({
 				id: 2000,
@@ -1329,6 +1354,17 @@ describe('OCA.Files.FileList tests', function() {
 				OC.TestUtil.buildAbsoluteUrl(OC.webroot + '/core/img/filetypes/folder.svg'));
 			// no preview since it's a directory
 			expect(previewLoadStub.notCalled).toEqual(true);
+		});
+		it('does not load a preview for an empty file', function() {
+			var $tr = fileList.add({
+				type: 'file',
+				name: 'Leer.txt',
+				mimetype: 'text/plain',
+				size: 0
+			});
+			// Kein Vorschaudienst liefert für eine leere Datei ein Bild (404)
+			expect(previewLoadStub.notCalled).toEqual(true);
+			expect($tr.attr('data-preview-pending')).toBeUndefined();
 		});
 		it('renders provided icon for file when provided', function() {
 			var fileData = new FileInfo({
@@ -1553,6 +1589,33 @@ describe('OCA.Files.FileList tests', function() {
 			showMaskStub.restore();
 			hideMaskStub.restore();
 		});
+		it('keeps the previous list in place but inert for a grace period before the placeholders', function() {
+			var clock = sinon.useFakeTimers();
+			fileList.showMask();
+			// Maske und hidden sitzen sofort (Leerzustand und Filter fragen danach)
+			expect(fileList.$el.find('.mask').length).toEqual(1);
+			expect(fileList.$table.hasClass('hidden')).toEqual(true);
+			expect(fileList.$el.hasClass('oco-liste-frist')).toEqual(true);
+			expect(fileList.$table.attr('inert')).toEqual('');
+			clock.tick(260);
+			expect(fileList.$el.hasClass('oco-liste-frist')).toEqual(false);
+			expect(fileList.$el.find('.mask').length).toEqual(1);
+			fileList.hideMask();
+			expect(fileList.$table.attr('inert')).not.toBeDefined();
+			expect(fileList.$table.hasClass('hidden')).toEqual(false);
+			clock.restore();
+		});
+		it('ends the grace period at once when the list arrives early', function() {
+			var clock = sinon.useFakeTimers();
+			fileList.showMask();
+			clock.tick(100);
+			fileList.hideMask();
+			expect(fileList.$el.hasClass('oco-liste-frist')).toEqual(false);
+			expect(fileList.$el.find('.mask').length).toEqual(0);
+			clock.tick(500);
+			expect(fileList.$el.hasClass('oco-liste-frist')).toEqual(false);
+			clock.restore();
+		});
 		it('triggers "changeDirectory" event when changing directory', function() {
 			var handler = sinon.stub();
 			$('#app-content-files').on('changeDirectory', handler);
@@ -1569,6 +1632,59 @@ describe('OCA.Files.FileList tests', function() {
 			expect(handler.calledOnce).toEqual(true);
 			expect(handler.getCall(0).args[0].dir).toEqual('/somedir');
 			expect(handler.getCall(0).args[0].fileId).toEqual(99);
+		});
+		it('focuses the first entry after a folder was opened from the list', function() {
+			// Fokus kam mit der Tastatur (kopflos zeigt der Browser ihn nie an)
+			var sichtbarStub = sinon.stub(fileList, '_fokusSichtbar').returns(true);
+			deferredList.resolve(200, [testRoot].concat(testFiles));
+			fileList.reload();
+			fileList.findFileEl('somedir').find('td.filename a.name').focus();
+			fileList.changeDirectory('/subdir/somedir');
+
+			expect(document.activeElement).toBe(fileList.$fileList.find('tr').first().find('td.filename a.name').get(0));
+			sichtbarStub.restore();
+		});
+		it('leaves the focus alone after a folder was opened with the mouse', function() {
+			var sichtbarStub = sinon.stub(fileList, '_fokusSichtbar').returns(false);
+			deferredList.resolve(200, [testRoot].concat(testFiles));
+			fileList.reload();
+			fileList.findFileEl('somedir').find('td.filename a.name').focus();
+			fileList.changeDirectory('/subdir/somedir');
+
+			expect(document.activeElement).toBe(document.body);
+			sichtbarStub.restore();
+		});
+		it('focuses the folder it came from after going up via the breadcrumb', function() {
+			// die Wurzel enthält den Ordner /subdir, aus dem es nach oben geht
+			var subdirInfo = new FileInfo({
+				id: 77,
+				type: 'dir',
+				name: 'subdir',
+				mimetype: 'httpd/unix-directory',
+				mtime: 134560000,
+				size: 250,
+				etag: '789',
+				permissions: OC.PERMISSION_ALL
+			});
+			var sichtbarStub = sinon.stub(fileList, '_fokusSichtbar').returns(true);
+			deferredList.resolve(200, [testRoot, subdirInfo].concat(testFiles));
+			var $crumb = $('<div class="breadcrumb"><a href="#">Alle Dateien</a></div>').appendTo('#testArea');
+			$crumb.find('a').focus();
+			fileList.changeDirectory('/');
+
+			expect(fileList.findFileEl('subdir').length).toEqual(1);
+			expect(document.activeElement).toBe(fileList.findFileEl('subdir').find('td.filename a.name').get(0));
+			$crumb.remove();
+			sichtbarStub.restore();
+		});
+		it('leaves the focus alone when the change does not come from the list', function() {
+			deferredList.resolve(200, [testRoot].concat(testFiles));
+			var $field = $('<input type="text">').appendTo('#testArea');
+			$field.focus();
+			fileList.changeDirectory('/subdir/somedir');
+
+			expect(document.activeElement).toBe($field.get(0));
+			$field.remove();
 		});
 		it('changes the directory when receiving "urlChanged" event', function() {
 			$('#app-content-files').trigger(new $.Event('urlChanged', {view: 'files', dir: '/somedir'}));
@@ -1604,7 +1720,7 @@ describe('OCA.Files.FileList tests', function() {
 		it('clicking on root breadcrumb changes directory to root', function() {
 			fileList.changeDirectory('/subdir/two/three with space/four/five');
 			deferredList.resolve(200, [testRoot].concat(testFiles));
-			var changeDirStub = sinon.stub(fileList, 'changeDirectory');
+			var changeDirStub = sinon.stub(fileList, 'changeDirectory').returns(Promise.resolve());
 			fileList.breadcrumb.$el.find('.crumb:eq(0)').trigger({type: 'click', which: 1});
 
 			expect(changeDirStub.calledOnce).toEqual(true);
@@ -1614,7 +1730,7 @@ describe('OCA.Files.FileList tests', function() {
 		it('clicking on breadcrumb changes directory', function() {
 			fileList.changeDirectory('/subdir/two/three with space/four/five');
 			deferredList.resolve(200, [testRoot].concat(testFiles));
-			var changeDirStub = sinon.stub(fileList, 'changeDirectory');
+			var changeDirStub = sinon.stub(fileList, 'changeDirectory').returns(Promise.resolve());
 			fileList.breadcrumb.$el.find('.crumb:eq(3)').trigger({type: 'click', which: 1});
 
 			expect(changeDirStub.calledOnce).toEqual(true);
@@ -1879,7 +1995,7 @@ describe('OCA.Files.FileList tests', function() {
 			expect(_.pluck(fileList.getSelectedFiles(), 'name').length).toEqual(42);
 		});
 		it('Selecting files updates selection summary', function() {
-			var $summary = $('#headerName a.name>span:first');
+			var $summary = $('#headerName .name.columntitle>span:first');
 			expect($summary.text()).toEqual('Name');
 			fileList.findFileEl('One.txt').find('input:checkbox').click();
 			fileList.findFileEl('Three.pdf').find('input:checkbox').click();
@@ -1887,7 +2003,7 @@ describe('OCA.Files.FileList tests', function() {
 			expect($summary.text()).toEqual('1 folder and 2 files');
 		});
 		it('Unselecting files hides selection summary', function() {
-			var $summary = $('#headerName a.name>span:first');
+			var $summary = $('#headerName .name.columntitle>span:first');
 			fileList.findFileEl('One.txt').find('input:checkbox').click().click();
 			expect($summary.text()).toEqual('Name');
 		});
@@ -1900,7 +2016,7 @@ describe('OCA.Files.FileList tests', function() {
 				size: 150
 			}));
 			$('.select-all').click();
-			var $summary = $('#headerName a.name>span:first');
+			var $summary = $('#headerName .name.columntitle>span:first');
 			expect($summary.text()).toEqual('2 folders and 3 files (including 1 hidden)');
 		});
 		it('Does not displays the number of hidden files in selection summary if hidden files are visible', function() {
@@ -1912,7 +2028,7 @@ describe('OCA.Files.FileList tests', function() {
 				size: 150
 			}));
 			$('.select-all').click();
-			var $summary = $('#headerName a.name>span:first');
+			var $summary = $('#headerName .name.columntitle>span:first');
 			expect($summary.text()).toEqual('2 folders and 3 files');
 		});
 		it('Toggling hidden file visibility updates selection summary', function() {
@@ -1924,7 +2040,7 @@ describe('OCA.Files.FileList tests', function() {
 				size: 150
 			}));
 			$('.select-all').click();
-			var $summary = $('#headerName a.name>span:first');
+			var $summary = $('#headerName .name.columntitle>span:first');
 			expect($summary.text()).toEqual('2 folders and 3 files (including 1 hidden)');
 			filesConfig.set('showhidden', true);
 			expect($summary.text()).toEqual('2 folders and 3 files');
@@ -2219,7 +2335,9 @@ describe('OCA.Files.FileList tests', function() {
 				expect(addDetailStub.notCalled).toEqual(true);
 			});
 		});
-		it('triggers file action when clicking on row if no details view configured', function() {
+		// Nur ein Klick auf den Namen selbst löst die Standardaktion aus,
+		// auch ohne Detailleiste (8b288133da).
+		it('triggers file action when clicking on the name if no details view configured', function() {
 			fileList.destroy();
 			fileList = new OCA.Files.FileList($('#app-content-files'), {
 				detailsViewEnabled: false
@@ -2240,6 +2358,8 @@ describe('OCA.Files.FileList tests', function() {
 			fileList.fileActions.setDefault('text/plain', 'Test');
 			var $tr = fileList.findFileEl('One.txt');
 			$tr.find('td.filename>a.name').click();
+			expect(actionStub.notCalled).toEqual(true);
+			$tr.find('td.filename .nametext').click();
 			expect(actionStub.calledOnce).toEqual(true);
 			expect(updateDetailsViewStub.notCalled).toEqual(true);
 			updateDetailsViewStub.restore();
@@ -2351,6 +2471,31 @@ describe('OCA.Files.FileList tests', function() {
 			expect(context.fileActions).toBeDefined();
 			expect(context.dir).toEqual('/subdir');
 		});
+		it('reports an opened file to the start page for "recently used"', function() {
+			var actionStub = sinon.stub();
+			OC.appswebroots.dashboard = OC.webroot + '/apps/dashboard';
+			fileList.setFiles(testFiles);
+			fileList.fileActions.registerAction({
+				mime: 'text/plain',
+				name: 'Test',
+				type: OCA.Files.FileActions.TYPE_INLINE,
+				permissions: OC.PERMISSION_ALL,
+				icon: function() {
+					return OC.imagePath('core', 'actions/history');
+				},
+				actionHandler: actionStub
+			});
+			fileList.fileActions.setDefault('text/plain', 'Test');
+			var anzahl = fakeServer.requests.length;
+			fileList.findFileEl('One.txt').find('td.filename .nametext').click();
+			var meldungen = fakeServer.requests.slice(anzahl).filter(function(r) {
+				return r.method === 'POST' && r.url.indexOf('/apps/dashboard/api/used') !== -1;
+			});
+			expect(actionStub.calledOnce).toEqual(true);
+			expect(meldungen.length).toEqual(1);
+			expect(meldungen[0].requestBody).toEqual('fileId=1');
+			delete OC.appswebroots.dashboard;
+		});
 		it('clicking on a file name will render the app drawer context menu if more than one action is default for this mime type', function() {
 			var actionStub = sinon.stub();
 			fileList.setFiles(testFiles);
@@ -2413,15 +2558,166 @@ describe('OCA.Files.FileList tests', function() {
 			$tr.find('td.filename .nametext').click();
 			expect(actionStub.calledOnce).toEqual(true);
 		});
+		// Bei Ordnern öffnet die ganze Namenszelle den Ordner; Dateien
+		// zeigen neben dem Namen weiter die Details. Auswahl (Strg, Umschalt,
+		// Kästchen), Ziehen und Tastatur bleiben unverändert.
+		describe('folder rows open on the whole name cell', function() {
+			var dirActionStub;
+			var fileActionStub;
+			var updateDetailsViewStub;
+			var $dir;
+			var $file;
+
+			beforeEach(function() {
+				dirActionStub = sinon.stub();
+				fileActionStub = sinon.stub();
+				fileList.setFiles(testFiles);
+				fileList.fileActions.registerAction({
+					mime: 'httpd/unix-directory',
+					name: 'Open dir',
+					type: 'dir',
+					permissions: OC.PERMISSION_ALL,
+					icon: function() {
+						return OC.imagePath('core', 'actions/history');
+					},
+					actionHandler: dirActionStub
+				});
+				fileList.fileActions.setDefault('httpd/unix-directory', 'Open dir');
+				fileList.fileActions.registerAction({
+					mime: 'text/plain',
+					name: 'Test',
+					type: OCA.Files.FileActions.TYPE_INLINE,
+					permissions: OC.PERMISSION_ALL,
+					icon: function() {
+						return OC.imagePath('core', 'actions/history');
+					},
+					actionHandler: fileActionStub
+				});
+				fileList.fileActions.setDefault('text/plain', 'Test');
+				updateDetailsViewStub = sinon.stub(fileList, '_updateDetailsView');
+				$dir = fileList.findFileEl('somedir');
+				$file = fileList.findFileEl('One.txt');
+			});
+			afterEach(function() {
+				updateDetailsViewStub.restore();
+			});
+
+			it('opens the folder when clicking its anchor next to the name text', function() {
+				$dir.find('td.filename>a.name').click();
+				expect(dirActionStub.calledOnce).toEqual(true);
+				expect(dirActionStub.getCall(0).args[0]).toEqual('somedir');
+				expect(updateDetailsViewStub.notCalled).toEqual(true);
+			});
+			it('opens the folder exactly once when clicking the name text', function() {
+				$dir.find('td.filename .nametext').click();
+				expect(dirActionStub.calledOnce).toEqual(true);
+			});
+			it('opens the folder when clicking the name cell itself (padding, gaps)', function() {
+				$dir.find('td.filename').click();
+				expect(dirActionStub.calledOnce).toEqual(true);
+				expect(updateDetailsViewStub.notCalled).toEqual(true);
+			});
+			it('opens the folder when clicking its icon instead of selecting the row', function() {
+				$dir.find('td.filename .thumbnail').click();
+				expect(dirActionStub.calledOnce).toEqual(true);
+				expect(dirActionStub.getCall(0).args[0]).toEqual('somedir');
+				expect($dir.find('input:checkbox').prop('checked')).toEqual(false);
+				expect(updateDetailsViewStub.notCalled).toEqual(true);
+			});
+			it('marks the clicked folder as opening until the list has loaded', function() {
+				$dir.find('td.filename .nametext').click();
+				expect($dir.hasClass('oco-oeffnet')).toEqual(true);
+				fileList.hideMask();
+				expect($dir.hasClass('oco-oeffnet')).toEqual(false);
+			});
+			it('triggers the default action of a file when clicking its icon', function() {
+				$file.find('td.filename .thumbnail').click();
+				expect(fileActionStub.calledOnce).toEqual(true);
+				expect(fileActionStub.getCall(0).args[0]).toEqual('One.txt');
+				expect($file.find('input:checkbox').prop('checked')).toEqual(false);
+			});
+			it('leaves the icon to the selection when Ctrl is held', function() {
+				var e = new $.Event('click');
+				e.ctrlKey = true;
+				$dir.find('td.filename .thumbnail').trigger(e);
+				expect(dirActionStub.notCalled).toEqual(true);
+			});
+			it('keeps the details of a folder on the size and date columns', function() {
+				$dir.find('td.filesize').click();
+				$dir.find('td.date').click();
+				expect(dirActionStub.notCalled).toEqual(true);
+				expect(updateDetailsViewStub.calledTwice).toEqual(true);
+				expect(updateDetailsViewStub.getCall(0).args[0]).toEqual('somedir');
+			});
+			it('keeps showing details for a file when clicking next to its name', function() {
+				$file.find('td.filename>a.name').click();
+				expect(fileActionStub.notCalled).toEqual(true);
+				expect(updateDetailsViewStub.calledOnce).toEqual(true);
+				expect(updateDetailsViewStub.getCall(0).args[0]).toEqual('One.txt');
+			});
+			it('shows the details of a file when clicking its name cell itself, without opening it', function() {
+				// Rückmeldung 04.12.2026: Klicks auf den Rand der Zeile kamen nicht an.
+				$file.find('td.filename').click();
+				expect(fileActionStub.notCalled).toEqual(true);
+				expect(updateDetailsViewStub.calledOnce).toEqual(true);
+				expect(updateDetailsViewStub.getCall(0).args[0]).toEqual('One.txt');
+			});
+			it('selects instead of opening when Ctrl or Shift is held', function() {
+				var e = new $.Event('click');
+				e.ctrlKey = true;
+				$dir.find('td.filename>a.name').trigger(e);
+				expect(dirActionStub.notCalled).toEqual(true);
+				expect($dir.find('input:checkbox').prop('checked')).toEqual(true);
+
+				e = new $.Event('click');
+				e.shiftKey = true;
+				$dir.find('td.filename').trigger(e);
+				e = new $.Event('click');
+				e.ctrlKey = true;
+				$dir.find('td.filename').trigger(e);
+				expect(dirActionStub.notCalled).toEqual(true);
+				// der Klick auf die Zelle mit Modifikator ändert die Auswahl nicht
+				expect($dir.find('input:checkbox').prop('checked')).toEqual(true);
+			});
+			it('selects the folder via its checkbox without opening it', function() {
+				$dir.find('td.filename input:checkbox').click();
+				expect($dir.find('input:checkbox').prop('checked')).toEqual(true);
+				expect(dirActionStub.notCalled).toEqual(true);
+			});
+			it('does not open the folder while it is being dragged', function() {
+				$dir.addClass('dragging');
+				$dir.find('td.filename>a.name').click();
+				$dir.find('td.filename').click();
+				expect(dirActionStub.notCalled).toEqual(true);
+			});
+			it('does not open a folder whose name is disabled', function() {
+				$dir.find('td.filename>a.name').addClass('disable-click');
+				$dir.find('td.filename>a.name').click();
+				$dir.find('td.filename').click();
+				expect(dirActionStub.notCalled).toEqual(true);
+				expect(updateDetailsViewStub.notCalled).toEqual(true);
+			});
+			it('does not open the folder from the row actions', function() {
+				$dir.find('td.filename .fileactions').click();
+				expect(dirActionStub.notCalled).toEqual(true);
+			});
+			it('still opens the folder with Enter on its name', function() {
+				$dir.find('td.filename>a.name').trigger($.Event('keydown', {key: 'Enter'}));
+				expect(dirActionStub.calledOnce).toEqual(true);
+			});
+		});
 		it('redisplays actions when new actions have been registered', function() {
 			var actionStub = sinon.stub();
 			var readyHandler = sinon.stub();
 			var clock = sinon.useFakeTimers();
 			var debounceStub = sinon.stub(_, 'debounce').callsFake(function(callback) {
-				return function() {
+				var deferred = function() {
 					// defer instead of debounce, to make it work with clock
 					_.defer(callback);
 				};
+				// destroy() bricht ausstehende Aufrufe ab (661d5b7e30)
+				deferred.cancel = function() {};
+				return deferred;
 			});
 
 			// need to reinit the list to make the debounce call
@@ -2456,6 +2752,144 @@ describe('OCA.Files.FileList tests', function() {
 			debounceStub.restore();
 		});
 	});
+	describe('file reference of a link from the start page (fid)', function() {
+		var ersetzen;
+
+		beforeEach(function() {
+			ersetzen = sinon.stub(fileList, '_ersetzeAdresse');
+			fileList.setFiles(testFiles);
+		});
+		afterEach(function() {
+			ersetzen.restore();
+		});
+
+		it('stays when the file is still in this folder', function() {
+			expect(fileList._sucheUeberKennung({scrollTo: 'One.txt', openFile: 'One.txt', zurueck: 'dashboard', fileRef: '1'})).toEqual(false);
+			expect(ersetzen.notCalled).toEqual(true);
+		});
+		it('looks the file up by its id when it is not in this folder any more', function() {
+			expect(fileList._sucheUeberKennung({scrollTo: 'Gone & moved.txt', openFile: 'Gone & moved.txt', zurueck: 'dashboard', fileRef: '4711'})).toEqual(true);
+			expect(ersetzen.calledOnce).toEqual(true);
+			expect(ersetzen.getCall(0).args[0]).toEqual(
+				OC.generateUrl('/apps/files/') + '?fileid=4711&openfile=Gone%20%26%20moved.txt&back=dashboard'
+			);
+		});
+		it('only jumps when the link did not ask to open the file', function() {
+			expect(fileList._sucheUeberKennung({scrollTo: 'Gone.txt', fileRef: '4711'})).toEqual(true);
+			expect(ersetzen.getCall(0).args[0]).toEqual(OC.generateUrl('/apps/files/') + '?fileid=4711');
+		});
+		it('ignores a reference that is not a file id and links without one', function() {
+			expect(fileList._sucheUeberKennung({scrollTo: 'Gone.txt', fileRef: '12&dir=/x'})).toEqual(false);
+			expect(fileList._sucheUeberKennung({scrollTo: 'Gone.txt', fileRef: '0'})).toEqual(false);
+			expect(fileList._sucheUeberKennung({scrollTo: 'Gone.txt'})).toEqual(false);
+			expect(fileList._sucheUeberKennung({fileRef: '4711'})).toEqual(false);
+			expect(ersetzen.notCalled).toEqual(true);
+		});
+		it('passes on no other way back than the start page', function() {
+			fileList._sucheUeberKennung({openFile: 'Gone.txt', zurueck: 'https://example.org/', fileRef: '4711'});
+			expect(ersetzen.getCall(0).args[0]).toEqual(OC.generateUrl('/apps/files/') + '?fileid=4711&openfile=Gone.txt');
+		});
+	});
+	describe('Zeilen bleiben an ihrem Platz', function() {
+		it('zeichnet eine geänderte Zeile bei gleichem Sortierwert an Ort und Stelle neu', function() {
+			var gleich = _.map(testFiles, function(datei) {
+				return _.extend({}, datei, {mtime: 123456000});
+			});
+			fileList.setSort('mtime', 'asc', false, false);
+			fileList.setFiles(gleich);
+			var reihe = function() {
+				return fileList.$fileList.children('tr').map(function() {
+					return $(this).attr('data-file');
+				}).get();
+			};
+			var vorher = reihe();
+			var $tr = fileList.findFileEl(vorher[2]);
+			fileList.getModelForFile($tr).set('shareTypes', [3]);
+			expect(reihe()).toEqual(vorher);
+			expect(fileList.findFileEl(vorher[2]).hasClass('appear')).toEqual(false);
+		});
+		it('ordnet bei gleicher Zeit nach dem Namen', function() {
+			var a = {name: 'b.txt', type: 'file', mtime: 5};
+			var b = {name: 'a.txt', type: 'file', mtime: 5};
+			expect(OCA.Files.FileList.Comparators.mtime(a, b)).toBeGreaterThan(0);
+			expect(OCA.Files.FileList.Comparators.size({name: 'a', size: 1, type: 'file'}, {name: 'b', size: 1, type: 'file'})).toBeLessThan(0);
+		});
+	});
+	describe('Tastatur über die Zeilen', function() {
+		beforeEach(function() {
+			fileList.setFiles(testFiles);
+		});
+		it('Tabulator auf einem Namen springt zur nächsten Zeile, Umschalt+Tab zurück', function() {
+			var $zeilen = fileList.$fileList.children('tr');
+			var $name = $zeilen.eq(0).find('td.filename>a.name');
+			$name.focus();
+			var tab = $.Event('keydown', {key: 'Tab'});
+			$name.trigger(tab);
+			expect(tab.isDefaultPrevented()).toEqual(true);
+			expect($zeilen.eq(1)[0].contains(document.activeElement)).toEqual(true);
+			var zurueck = $.Event('keydown', {key: 'Tab', shiftKey: true});
+			$(document.activeElement).trigger(zurueck);
+			expect($zeilen.eq(0)[0].contains(document.activeElement)).toEqual(true);
+		});
+		it('Pfeil runter springt wie der Tabulator, in einem Menü nicht', function() {
+			var $zeilen = fileList.$fileList.children('tr');
+			var $name = $zeilen.eq(1).find('td.filename>a.name');
+			$name.focus();
+			var runter = $.Event('keydown', {key: 'ArrowDown'});
+			$name.trigger(runter);
+			expect($zeilen.eq(2)[0].contains(document.activeElement)).toEqual(true);
+			var $menu = $('<div class="fileActionsMenu"><a href="#">x</a></div>').appendTo($zeilen.eq(2).find('td.filename'));
+			var imMenue = $.Event('keydown', {key: 'Tab'});
+			$menu.find('a').trigger(imMenue);
+			expect(imMenue.isDefaultPrevented()).toEqual(false);
+		});
+		it('am Ende der Liste verlässt der Tabulator die Liste', function() {
+			var $letzte = fileList.$fileList.children('tr').last();
+			$letzte.find('td.filename>a.name').focus();
+			var tab = $.Event('keydown', {key: 'Tab'});
+			$(document.activeElement).trigger(tab);
+			expect(tab.isDefaultPrevented()).toEqual(false);
+		});
+	});
+	describe('Detailleiste anheften', function() {
+		var breit;
+		beforeEach(function() {
+			breit = sinon.stub(window, 'matchMedia').returns({matches: true});
+		});
+		afterEach(function() {
+			breit.restore();
+			fileList._filesConfig.set('detailspinned', false);
+		});
+		it('angeheftet: Leiste zeigt nach dem Laden die erste Datei und bleibt beim Ordnerwechsel offen', function() {
+			fileList._filesConfig.set('detailspinned', true);
+			fileList.setFiles(testFiles);
+			expect($('#app-sidebar').hasClass('disappear')).toEqual(false);
+			expect(fileList._detailsView.getFileInfo().get('name')).toEqual(fileList.$fileList.children('tr').first().attr('data-file'));
+			fileList._updateDetailsView(null);
+			expect($('#app-sidebar').hasClass('disappear')).toEqual(false);
+		});
+		it('angeheftet: Auswahl per Kästchen schließt die Leiste nicht', function() {
+			fileList._filesConfig.set('detailspinned', true);
+			fileList.setFiles(testFiles);
+			fileList.findFileEl('One.txt').find('input:checkbox').click();
+			expect($('#app-sidebar').hasClass('disappear')).toEqual(false);
+		});
+		it('merkt sich das Anheften beim Benutzer, das Kreuz löst es', function() {
+			fileList.setFiles(testFiles);
+			fileList.setDetailsPinned(true);
+			var anfrage = fakeServer.requests[fakeServer.requests.length - 1];
+			expect(anfrage.url).toContain('/apps/files/api/v1/detailspinned');
+			expect(anfrage.requestBody).toContain('pin=true');
+			expect($('#app-sidebar').hasClass('disappear')).toEqual(false);
+			$('#app-sidebar a.close').click();
+			expect(fileList._filesConfig.get('detailspinned')).toEqual(false);
+		});
+		it('nicht angeheftet: alles wie bisher', function() {
+			fileList.setFiles(testFiles);
+			expect($('#app-sidebar').hasClass('disappear')).toEqual(true);
+		});
+	});
+
 	describe('Sorting files', function() {
 		var currentUserStub;
 
@@ -3165,7 +3599,7 @@ describe('OCA.Files.FileList tests', function() {
 		var fileListStub;
 
 		beforeEach(function() {
-			fileListStub = sinon.stub(OCA.Files.FileList.prototype, 'changeDirectory');
+			fileListStub = sinon.stub(OCA.Files.FileList.prototype, 'changeDirectory').returns(Promise.resolve());
 		});
 		afterEach(function() {
 			fileListStub.restore();

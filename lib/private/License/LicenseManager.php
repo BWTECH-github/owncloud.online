@@ -129,7 +129,7 @@ class LicenseManager implements ILicenseManager {
 
 		if ($includeExtras) {
 			$apps = $this->getAppComplains();
-			$demoKeyLink = $this->config->getSystemValue('grace_period.demo_key.link', 'https://owncloud.com/try-enterprise/');
+			$demoKeyLink = $this->config->getSystemValue('grace_period.demo_key.link', '');
 			return [
 				'apps' => $apps,
 				'demoKeyLink' => $demoKeyLink,

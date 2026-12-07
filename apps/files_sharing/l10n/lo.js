@@ -147,7 +147,6 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "ສຳລັບຂໍ້ມູນເພີ່ມເຕີມ, ກະລຸນາສອບຖາມຜູ້ທີ່ສົ່ງລິ້ງນີ້ໃຫ້ທ່ານ.",
     "%s is publicly shared" : "%s ຖືກແຊຣ໌ເປັນສາທາລະນະ",
     "Download" : "ດາວໂຫຼດ",
-    "Download %s" : "ດາວໂຫຼດ %s",
     "Direct link" : "ລິ້ງໂດຍກົງ",
     "Nothing to configure." : "ບໍ່ມີຫຍັງໃຫ້ຕັ້ງຄ່າ.",
     "Group Sharing Blacklist" : "ບັນຊີດຳການແຊຣ໌ກັບກຸ່ມ",

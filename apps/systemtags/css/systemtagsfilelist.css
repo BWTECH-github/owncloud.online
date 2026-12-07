@@ -7,23 +7,30 @@
  * See the COPYING-README file.
  *
  */
-#app-content-systemtagsfilter .select2-container {
-	width: 30%;
-}
-
-#app-content-systemtagsfilter .select2-choices {
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	background: #fff;
-	color: #555;
-	box-sizing: content-box;
-	border-radius: 3px;
-	border: 1px solid #ddd;
-	margin: 3px 3px 3px 0;
-	padding: 0;
-	min-height: auto;
-}
+/* Das Auswahlfeld dieser Ansicht ist kein Sonderfall mehr.
+   Es stand hier mit eigener Breite (30%), eigenem Radius (3px), eigenem
+   box-sizing (content-box) und eigenem Aussenabstand - alles mit
+   Kennungsgewicht, das jede Regel der Entwurfsblaetter still ueberstimmte.
+   Zwei Folgen waren messbar: der Kasten sah anders aus als jedes andere
+   Auswahlfeld, und die 3 Pixel Aussenabstand liessen die Aufklappliste
+   rechts um genau 3 Pixel ueberstehen (gemessen Feld 388,8 / Liste 392).
+   Gestaltet wird das Feld jetzt einmal zentral, im select2-Block von
+   core/css/owncloud-online-screens.css - dort auch Breite und Einzug
+   dieser Ansicht. */
 
 .nav-icon-systemtagsfilter {
+	background-image: url('../img/tag.svg');
+}
+
+/* Das Symbol des Leerzustands.
+ *
+ * systemtagsfilelist.js ersetzt den Inhalt von #emptycontent durch
+ * <div class="icon-systemtags"></div> - eine Klasse, die es im ganzen Baum
+ * sonst nirgends gibt. Solange der Leerzustand ein unsichtbares 32er-Feld
+ * war, fiel das nicht auf; seit die Design-Ebene daraus eine 88er-Kachel mit
+ * Rand und Schatten macht, stand dort ein leeres Viereck.
+ *
+ * Dieselbe Datei benutzt .nav-icon-systemtagsfilter bereits. */
+.icon-systemtags {
 	background-image: url('../img/tag.svg');
 }

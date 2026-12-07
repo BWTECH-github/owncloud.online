@@ -36,6 +36,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\Process;
 
 class MoveHome extends Command {
 	/**
@@ -74,19 +75,24 @@ class MoveHome extends Command {
 
 		# disable user
 		$output->writeln("Disabling user ....");
+		// Den Zustand von vorher wiederherstellen, auch wenn die Kopie
+		// scheitert: Sonst blieb das Konto gesperrt, und ein vorher gesperrtes
+		// Konto wurde am Ende entsperrt.
+		$wasEnabled = $user->isEnabled();
 		$user->setEnabled(false);
 
-		# copy files
-		$output->writeln("Syncing files from $oldHome/ to $newLocation ...");
-		$this->rsync($oldHome, $newLocation);
+		try {
+			# copy files
+			$output->writeln("Syncing files from $oldHome/ to $newLocation ...");
+			$this->rsync($oldHome, $newLocation);
 
-		# set new home folder
-		$output->writeln("Updating user home path ....");
-		$user->setHome($newLocation);
-
-		# enable user
-		$output->writeln("Enabling user ....");
-		$user->setEnabled(true);
+			# set new home folder
+			$output->writeln("Updating user home path ....");
+			$user->setHome($newLocation);
+		} finally {
+			$output->writeln($wasEnabled ? "Enabling user ...." : "User stays disabled as before ....");
+			$user->setEnabled($wasEnabled);
+		}
 
 		# notify admin about necessary LDAP change
 		$output->writeln('');
@@ -139,10 +145,17 @@ class MoveHome extends Command {
 		return (\count(scandir($dir)) === 2);
 	}
 
-	private function rsync(string $oldHome, string $newLocation): void {
-		exec("rsync -aAX $oldHome/ $newLocation", $output, $return_var);
-		if ($return_var !== 0) {
-			throw new RuntimeException("Copying files failed: \n " . implode("\n", $output));
+	/**
+	 * Kopiert mit rsync, die Pfade als eigene Argumente ohne Shell: Leerzeichen
+	 * oder Shell-Zeichen in einem Pfad (etwa aus einem LDAP-Attribut) können
+	 * weder die Kopie stören noch Befehle ausführen.
+	 */
+	protected function rsync(string $oldHome, string $newLocation): void {
+		$process = new Process(['rsync', '-aAX', '--', $oldHome . '/', $newLocation]);
+		$process->setTimeout(null);
+		$process->run();
+		if (!$process->isSuccessful()) {
+			throw new RuntimeException("Copying files failed: \n " . $process->getErrorOutput() . $process->getOutput());
 		}
 	}
 }

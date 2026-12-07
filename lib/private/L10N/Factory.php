@@ -25,10 +25,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-13.
+ * Modified by BW-Tech GmbH on 2026-11-06.
  * Changes:
  *   - don't cache the 'en' language fallback on anonymous pages (#41618) (#41663)
  *   - PHP 8.4 compatibility and owncloud.online design integration
+ *   - regional variants (de_AT, de_CH, de_DE) fall back to their base language
+ *   - apps without a catalog for the account language fall back to English
  */
 
 namespace OC\L10N;
@@ -113,8 +115,13 @@ class Factory implements IFactory {
 		$app = \OC_App::cleanAppId($app);
 		if ($lang !== null) {
 			$lang = \str_replace(['\0', '/', '\\', '..'], '', (string) $lang);
+			// Ausdrücklich verlangte Variante, die diese App nicht mitbringt
+			// (Mail an ein de_AT-Konto aus einer App ohne de_AT): erst die
+			// Basissprache - findLanguage() nähme sonst die Sprache des
+			// gerade angemeldeten Kontos, nicht die des Empfängers.
+			$lang = $this->existingLanguageOrBase($app, $lang);
 		}
-		if ($lang === null || !$this->languageExists($app, $lang)) {
+		if ($lang === null) {
 			$lang = $this->findLanguage($app);
 		}
 
@@ -137,8 +144,11 @@ class Factory implements IFactory {
 	 * @return string language If nothing works it returns 'en'
 	 */
 	public function findLanguage($app = null) {
-		if ($this->requestLanguage !== '' && $this->languageExists($app, $this->requestLanguage)) {
-			return $this->requestLanguage;
+		if ($this->requestLanguage !== '') {
+			$lang = $this->existingLanguageOrBase($app, $this->requestLanguage);
+			if ($lang !== null) {
+				return $lang;
+			}
 		}
 
 		/**
@@ -162,8 +172,26 @@ class Factory implements IFactory {
 		// Selbst gewählte Kontosprache gilt immer
 		if ($userLang && !$userLangFromBrowser) {
 			$this->requestLanguage = $userLang;
-			if ($this->languageExists($app, $userLang)) {
-				return $userLang;
+			// Eine Variante, die diese App nicht mitbringt (de_AT bei gallery,
+			// files_pdfviewer, firstrunwizard …), fällt auf ihre Basissprache
+			// zurück, bevor default_language oder die Browsersprache greifen.
+			// Ohne diesen Schritt bekam ein de_AT-Konto ohne default_language
+			// diese Apps englisch (gemessen 07.10.2026 auf 18130).
+			$lang = $this->existingLanguageOrBase($app, $userLang);
+			if ($lang !== null) {
+				return $lang;
+			}
+			// Die App hat für die Kontosprache weder Katalog noch Basissprache,
+			// der Kern kennt sie aber: Die App zeigt ihren englischen Quelltext.
+			// Sonst sah ein schwedisches Konto im SaaS (default_language de_DE)
+			// solche Apps deutsch, mitten in einer schwedischen Oberfläche.
+			// Das 'en' gilt nur für diese App und bleibt aus requestLanguage
+			// heraus: Dort steht weiter die Kontosprache, die <html lang>,
+			// OC.getLocale() und alle Apps mit Katalog bekommen. Kennt auch der
+			// Kern die Sprache nicht, geht es unten weiter, damit Kern und App
+			// dieselbe Ersatzsprache zeigen.
+			if ($app !== null && $this->existingLanguageOrBase(null, $userLang) !== null) {
+				return 'en';
 			}
 		}
 
@@ -239,6 +267,39 @@ class Factory implements IFactory {
 
 		$languages = $this->findAvailableLanguages($app);
 		return \array_search($lang, $languages) !== false;
+	}
+
+	/**
+	 * Basissprache einer Regionalvariante: de_AT -> de, pt_BR -> pt,
+	 * sr@latin -> sr. Null, wenn $lang keine Variante ist.
+	 *
+	 * @param string|null $lang
+	 * @return string|null
+	 */
+	public static function getBaseLanguage($lang): ?string {
+		if (!\is_string($lang) || $lang === '') {
+			return null;
+		}
+		$base = (string)\preg_replace('/[_@].*$/', '', $lang);
+		return ($base !== '' && $base !== $lang) ? $base : null;
+	}
+
+	/**
+	 * $lang, wenn die App ihn mitbringt, sonst seine Basissprache, sonst null.
+	 *
+	 * @param string|null $app
+	 * @param string $lang
+	 * @return string|null
+	 */
+	private function existingLanguageOrBase($app, string $lang): ?string {
+		if ($this->languageExists($app, $lang)) {
+			return $lang;
+		}
+		$base = self::getBaseLanguage($lang);
+		if ($base !== null && $this->languageExists($app, $base)) {
+			return $base;
+		}
+		return null;
 	}
 
 	/**
@@ -331,6 +392,27 @@ class Factory implements IFactory {
 	// FIXME This method is only public, until \OCP\IL10N does not need it anymore,
 	// FIXME This is also the reason, why it is not in the public interface
 	public function getL10nFilesForApp($app, $lang) {
+		// Regionalvariante: zuerst die Basissprache (de für de_AT/de_CH/de_DE),
+		// dann die Variante darüber. L10N::load() führt per array_merge
+		// zusammen, die spätere Datei gewinnt - Lücken der Variante zeigen so
+		// Deutsch statt Englisch (de_AT fehlten am 07.10.2026 z. B. 12 von 21
+		// Papierkorb-Texten, darunter „Delete permanently“).
+		// de_DE (Sie) über de (Du) greift nur für Schlüssel, die de_DE fehlen;
+		// build/pruefe-l10n.js verlangt deshalb, dass de_DE alle Schlüssel von
+		// de trägt.
+		$base = self::getBaseLanguage($lang);
+		$languageFiles = $base !== null ? $this->findL10nFiles($app, $base) : [];
+		return \array_merge($languageFiles, $this->findL10nFiles($app, $lang));
+	}
+
+	/**
+	 * Die Katalogdateien genau einer Sprache (App, dann Theme).
+	 *
+	 * @param string|null $app
+	 * @param string $lang
+	 * @return string[]
+	 */
+	private function findL10nFiles($app, $lang): array {
 		$languageFiles = [];
 
 		$i18nDir = $this->findL10nDir($app);

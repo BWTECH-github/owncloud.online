@@ -182,6 +182,11 @@
     "Storage connection error. %s" : "Erreur de connexion à l'espace stockage. %s",
     "Storage is temporarily not available" : "Espace de stockage temporairement indisponible",
     "Storage connection timeout. %s" : "Le délai d'attente pour la connexion à l'espace de stockage a été dépassé. %s",
-    "\"%s\" is locked" : "\"%s\" est verrouillé"
+    "\"%s\" is locked" : "\"%s\" est verrouillé",
+    "Profile" : "Profil",
+    "Notifications" : "Notifications",
+    "Language and region" : "Langue et région",
+    "App package must contain the app in a single folder named after its app id" : "Le paquet de l'application doit contenir l'application dans un seul dossier portant le nom de son identifiant",
+    "App cannot be installed because its app id is not valid" : "L'application ne peut pas être installée car son identifiant n'est pas valide"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

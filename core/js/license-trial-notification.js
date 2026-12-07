@@ -17,24 +17,26 @@
 
 /**
  * This gets only loaded if there is a grace period active
+ *
+ * Dialog nach MASSSTAB 3.6: Absätze, Feldpaar „Lizenzschlüssel“, Knopfreihe
+ * mit „Abbrechen“ links und „Lizenzschlüssel speichern“ als Hauptknopf; Enter
+ * im Feld speichert. Ein Verweis auf eine Demo-Seite erscheint nur, wenn die
+ * Installation einen eingetragen hat (grace_period.demo_key.link) – keine
+ * fremde Adresse als Vorgabe.
  */
 OC.License = {
 	NOTIFICATION_TEMPLATE:
 		'<div id="license_notification" title="{{title}}">' +
-		'  <div>' +
-		'    {{#each msgs}}' +
-		'    <p>' +
-		'      {{this}}' +
-		'    </p>' +
-		'    {{/each}}' +
-		'    <br/>' +
-		'    <p><a class="button" target="_blank" href="{{clickable_link}}">{{clickable_link_text}}</a></p>' +
-		'    <br/>' +
-		'    <p>{{time_remaining_msg}}</p>' +
-		'  </div>' +
-		'  <div style="display:flex">' +
-		'  <input id="license" type="text" placeholder="{{placeholder}}" style="flex:1 1 auto"/>' +
-		'  <button id="license_button">{{license_button_text}}</button>' +
+		'  {{#each msgs}}' +
+		'  <p>{{this}}</p>' +
+		'  {{/each}}' +
+		'  {{#if clickable_link}}' +
+		'  <p><a href="{{clickable_link}}" target="_blank" rel="noopener noreferrer">{{clickable_link_text}}</a></p>' +
+		'  {{/if}}' +
+		'  <p>{{time_remaining_msg}}</p>' +
+		'  <div class="oco-feldpaar">' +
+		'    <label for="license">{{label}}</label>' +
+		'    <input id="license" type="text" autocomplete="off" spellcheck="false"/>' +
 		'  </div>' +
 		'</div>',
 
@@ -52,10 +54,7 @@ OC.License = {
 					return;
 				}
 
-				var link = 'https://owncloud.com/try-enterprise/';
-				if (data.demoKeyLink) {
-					link = data.demoKeyLink;
-				}
+				var link = data.demoKeyLink || '';
 
 				// adjust moment's time thresholds for better accuracy:
 				// it will show "24 hours" instead of "a day" and "89 minutes" instead of "2 hours"
@@ -70,9 +69,11 @@ OC.License = {
 
 				var paragraphs = [
 					t('core', 'You have enabled one or more Enterprise apps but your installation does not have a valid license yet.'),
-					t('core', 'A grace period of 24 hours has started to allow you to get going right away. Once the grace period ends, all Enterprise apps will become disabled unless you supply a valid license key.'),
-					t('core', 'To try the Enterprise apps, just start a 30-day demo and enter the provided license key below.')
+					t('core', 'A grace period of 24 hours has started to allow you to get going right away. Once the grace period ends, all Enterprise apps will become disabled unless you supply a valid license key.')
 				];
+				if (link) {
+					paragraphs.push(t('core', 'To try the Enterprise apps, just start a 30-day demo and enter the provided license key below.'));
+				}
 
 				var dialog = $(tmpl({
 					title: t('core', 'Upgrade to Enterprise'),
@@ -82,33 +83,43 @@ OC.License = {
 					}),
 					clickable_link: link,
 					clickable_link_text: t('core', 'Get your demo key'),
-					placeholder: t('core', 'Enter license key'),
-					license_button_text: t('core', 'Set new key')
-				}))
-					.appendTo('body')
-					.ocdialog({
-						modal: true
-					});
-
-				self._initializeDialogEvents(dialog);
+					label: t('core', 'License key')
+				}));
+				dialog.appendTo('body').ocdialog({
+					modal: true,
+					closeOnEscape: true,
+					buttons: [{
+						text: t('core', 'Cancel'),
+						click: function() {
+							dialog.ocdialog('close');
+						}
+					}, {
+						text: t('core', 'Save license key'),
+						defaultButton: true,
+						click: function() {
+							self._speichern(dialog);
+						}
+					}],
+					close: function() {
+						dialog.ocdialog('destroy').remove();
+					}
+				});
 			});
 	},
 
-	_initializeDialogEvents: function(jqDialog) {
-		jqDialog.on("ocdialogclose", function() {
-			jqDialog.remove();
-		});
-
-		jqDialog.find('#license_button').click(function () {
-			var license = jqDialog.find('#license').val();
-			$.post(OC.generateUrl('/license/license'), {
-				licenseString: license
-			}).done(function () {
-				jqDialog.ocdialog('close');
-			})
+	_speichern: function(dialog) {
+		var feld = dialog.find('#license');
+		$.post(OC.generateUrl('/license/license'), {
+			licenseString: feld.val()
+		}).done(function() {
+			dialog.ocdialog('close');
+		}).fail(function() {
+			// Vorher geschah bei einem Fehlschlag nichts.
+			feld.attr('aria-invalid', 'true');
+			OC.Notification.show(t('core', 'An error occurred. Please try again'), {type: 'error'});
 		});
 	}
-}
+};
 
 $(document).ready(function(){
 	OC.License.showNotification();

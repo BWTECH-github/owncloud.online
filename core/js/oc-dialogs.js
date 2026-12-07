@@ -63,10 +63,66 @@ var OCdialogs = {
 	* @param text content of dialog
 	* @param title dialog title
 	* @param callback which will be triggered when user presses YES or NO
-	*        (true or false would be passed to callback respectively)
+	*        (true or false would be passed to callback respectively);
+	*        schließt der Dialog ohne Antwort (Escape, Kreuz), kommt
+	*        callback(false, true)
 	* @param modal make the dialog modal
+	* @param buttonDeclineText overwrite button decline text
+	* @param buttonConfirmText overwrite button confirm text
+	*
+	* Die beiden letzten Angaben sind neu und bewusst genauso benannt wie in
+	* prompt(), das sie seit je kennt.
+	*
+	* Warum: "Nein"/"Ja" beantwortet eine FRAGE. Die Rueckfragen der
+	* Oberflaeche sind aber meist keine - sie kuendigen eine Handlung an
+	* ("Link entfernen"). Wer dort "Ja" liest, muss aus dem Titel erraten,
+	* wozu er zustimmt; im Bestaetigungsdialog des Link-Entfernens hiess der
+	* ausloesende Knopf "Entfernen", der Text sprach von "loeschen" und die
+	* Knoepfe hiessen "Nein"/"Ja" - drei Woerter fuer eine Sache. Wo ein
+	* Aufrufer die Handlung benennen kann, soll sie auf dem Knopf stehen
+	* (WCAG 3.2.4, gleiche Bezeichnung fuer gleiche Funktion).
+	*
+	* Ohne die beiden Angaben bleibt alles wie bisher - kein Aufrufer muss
+	* angefasst werden.
 	*/
-	confirm:function(text, title, callback, modal) {
+	confirm:function(text, title, callback, modal, buttonDeclineText, buttonConfirmText) {
+		if (buttonDeclineText || buttonConfirmText) {
+			// Eigene Knopfliste statt YES_NO_BUTTONS. Das 'this' im Klick ist
+			// der Inhaltsknoten des Dialogs (siehe jquery.ocdialog: die
+			// Rueckrufe werden auf self.element[0] angewandt) - darueber
+			// schliesst sich der Dialog, ohne dass hier eine Kennung
+			// mitgefuehrt werden muss.
+			return this.message(
+				text,
+				title,
+				'notice',
+				[
+					{
+						text: buttonDeclineText ? buttonDeclineText : t('core', 'No'),
+						click: function () {
+							if (callback !== undefined) {
+								callback(false);
+							}
+							$(this).ocdialog('close');
+						}
+					},
+					{
+						text: buttonConfirmText ? buttonConfirmText : t('core', 'Yes'),
+						click: function () {
+							if (callback !== undefined) {
+								callback(true);
+							}
+							$(this).ocdialog('close');
+						},
+						defaultButton: true
+					}
+				],
+				// Die Antworten stecken schon in den Knöpfen; message()
+				// ruft ihn nur noch, wenn der Dialog ohne Antwort schließt.
+				callback,
+				modal
+			);
+		}
 		return this.message(
 			text,
 			title,
@@ -130,8 +186,40 @@ var OCdialogs = {
 			$(dialogId).ocdialog({
 				closeOnEscape: true,
 				modal        : modal,
-				buttons      : buttonlist
+				buttons      : buttonlist,
+				// Der Dialog wird beim Schliessen auch abgebaut.
+				//
+				// close() des Widgets versteckt den Rahmen nur ($dialog.hide()),
+				// und dieser Knoten hier ist ein Wegwerfstueck: prompt() haengt
+				// ihn selbst an <body>. Ohne diesen Rueckruf blieb nach jeder
+				// Rueckfrage ein unsichtbarer .oc-dialog mit altem Text und
+				// alten Knoepfen liegen; nach drei Runden lagen drei da.
+				// document.querySelector('.oc-dialog') traf danach den
+				// AELTESTEN, nicht den offenen - eine Falle fuer jede spaetere
+				// Automatisierung und fuer Vorleseprogramme, die die Reste
+				// mitlesen. Dieselbe Zeile steht seit je im Dateiwaehler und im
+				// "Datei existiert bereits"-Dialog.
+				close        : function () {
+					var $eigen = $(this);
+					// Eine Runde spaeter: close() des Widgets arbeitet nach
+					// dem Rueckruf noch mit seinem Rahmen weiter (verstecken,
+					// Fokus zuruecklegen). Wer hier sofort abbaut, zieht ihm
+					// den Boden weg.
+					window.setTimeout(function () {
+						try {
+							$eigen.ocdialog('destroy');
+						} catch (e) {}
+						$eigen.remove();
+					}, 0);
+				}
 			});
+			// Eine Eingabe-Rückfrage fragt nach der Eingabe: der Fokus gehört
+			// ins Feld. Der Rahmen setzt ihn auf den vorgemerkten Knopf - und
+			// den sperrt mancher Aufrufer, bis etwas eingetragen ist ("Server
+			// wechseln" auf der Linkseite, apps/files_sharing/js/public.js).
+			// Der Fokus fiel dann auf <body>, wer mit der Tastatur kam, stand
+			// außerhalb des Dialogs.
+			input.trigger('focus');
 			OCdialogs.dialogsCounter++;
 		});
 	},
@@ -142,9 +230,17 @@ var OCdialogs = {
 	 * @param multiselect whether it should be possible to select multiple files
 	 * @param mimetypeFilter mimetype to filter by - directories will always be included
 	 * @param modal make the dialog modal
+	 * @param {Object} [options] weitere Einstellungen
+	 * @param {Array} [options.buttons] Knöpfe der Leiste, je {text, value,
+	 * defaultButton}; der Rückruf bekommt den value des gedrückten Knopfs als
+	 * zweites Argument: callback(datapath, value). Ohne Angabe gibt es wie
+	 * bisher genau einen Knopf "Choose" (value undefined).
+	 * @param {String} [options.startDir] Ordner, in dem der Dialog öffnet
+	 * ('' oder '/' = Wurzel)
 	*/
-	filepicker:function(title, callback, multiselect, mimetypeFilter, modal) {
+	filepicker:function(title, callback, multiselect, mimetypeFilter, modal, options) {
 		var self = this;
+		options = options || {};
 		// avoid opening the picker twice
 		if (this.filepicker.loading) {
 			return;
@@ -173,18 +269,78 @@ var OCdialogs = {
 
 			$('body').append(self.$filePicker);
 
+			// Startordner: intern ohne Schluss-Schrägstrich, die Wurzel ist ''.
+			var startDir = String(options.startDir || '').replace(/\/+$/, '');
+			if (startDir && startDir.charAt(0) !== '/') {
+				startDir = '/' + startDir;
+			}
+
 			self.$filePicker.ready(function() {
 				self.$filelist = self.$filePicker.find('.filelist');
 				self.$dirTree = self.$filePicker.find('.dirtree');
-				self.$dirTree.on('click', 'span:not(:last-child)', self, self._handleTreeListSelect);
+				// Die Baumkrumen sind Knöpfe (_fillSlug), nur die aktuelle Stufe
+				// ist ein span - deshalb reicht 'button' als Auswahl.
+				self.$dirTree.on('click', 'button', self, self._handleTreeListSelect);
 				self.$filelist.on('click', 'li', function(event) {
 					self._handlePickerClick(event, $(this));
 				});
-				self._fillFilePicker('');
+				// Tastatur: Enter und Leertaste tun auf einem Eintrag oder einer
+				// Baumkrume dasselbe wie der Klick (die Einträge tragen
+				// tabindex="0"). Enter darf dabei nicht weiter zum Dokument:
+				// dort löst der Dialograhmen (jquery.ocdialog.js) auf Enter den
+				// vorgemerkten Knopf aus - der Ordnerwechsel würde sofort zum
+				// Verschieben (gemessen: Enter auf der Baum-Wurzel schloss den
+				// Dialog und verschob).
+				var istAuswahlTaste = function(event) {
+					return event.key === 'Enter' || event.key === ' ' || event.keyCode === 13 || event.keyCode === 32;
+				};
+				self.$filelist.on('keydown', 'li', function(event) {
+					if (istAuswahlTaste(event)) {
+						event.preventDefault();
+						event.stopPropagation();
+						self._handlePickerClick(event, $(this));
+						return;
+					}
+					// Die Liste ist eine listbox: Pfeiltasten, Pos1 und Ende bewegen den
+					// Fokus, Tab verlaesst sie (wandernder tabindex, WCAG 4.1.2).
+					// Sprachausgaben schalten dort in den Fokusmodus und erwarten das.
+					var $eintraege = self.$filelist.find('li[tabindex]');
+					var i = $eintraege.index(this);
+					var $ziel = null;
+					if (event.key === 'ArrowDown') {
+						$ziel = $eintraege.eq(Math.min(i + 1, $eintraege.length - 1));
+					} else if (event.key === 'ArrowUp') {
+						$ziel = $eintraege.eq(Math.max(i - 1, 0));
+					} else if (event.key === 'Home') {
+						$ziel = $eintraege.first();
+					} else if (event.key === 'End') {
+						$ziel = $eintraege.last();
+					}
+					if ($ziel && $ziel.length) {
+						event.preventDefault();
+						$ziel.focus();
+					}
+				});
+				// Nur der zuletzt fokussierte Eintrag steht im Tab-Weg
+				self.$filelist.on('focus', 'li[tabindex]', function() {
+					self.$filelist.find('li[tabindex]').attr('tabindex', '-1');
+					$(this).attr('tabindex', '0');
+				});
+				// Nur Enter: die Leertaste löst auf einem echten Knopf den Klick
+				// von selbst aus (beim Loslassen), ein zweiter Handler würde den
+				// Ordner doppelt laden.
+				self.$dirTree.on('keydown', 'button', self, function(event) {
+					if (event.key === 'Enter' || event.keyCode === 13) {
+						event.preventDefault();
+						event.stopPropagation();
+						self._handleTreeListSelect(event);
+					}
+				});
+				self._fillFilePicker(startDir);
 			});
 
 			// build buttons
-			var functionToCall = function() {
+			var functionToCall = function(value) {
 				if (callback !== undefined) {
 					var datapath;
 					if (multiselect === true) {
@@ -196,15 +352,27 @@ var OCdialogs = {
 						datapath = self.$filePicker.data('path');
 						datapath += '/' + self.$filelist.find('.filepicker_element_selected .filename').text();
 					}
-					callback(datapath);
+					callback(datapath, value);
 					self.$filePicker.ocdialog('close');
 				}
 			};
-			var buttonlist = [{
-				text: t('core', 'Choose'),
-				click: functionToCall,
-				defaultButton: true
-			}];
+			var knoepfe = options.buttons;
+			if (!_.isArray(knoepfe) || !knoepfe.length) {
+				knoepfe = [{
+					text: t('core', 'Choose'),
+					value: undefined,
+					defaultButton: true
+				}];
+			}
+			var buttonlist = _.map(knoepfe, function(knopf) {
+				return {
+					text: knopf.text,
+					defaultButton: !!knopf.defaultButton,
+					click: function() {
+						functionToCall(knopf.value);
+					}
+				};
+			});
 
 			self.$filePicker.ocdialog({
 				closeOnEscape: true,
@@ -221,14 +389,26 @@ var OCdialogs = {
 				}
 			});
 
-			// We can access primary class only from oc-dialog.
-			// Hence this is one of the approach to get the choose button.
+			// Alle Knöpfe der Leiste, nicht nur der vorgemerkte: mit mehreren
+			// Knöpfen (Verschieben/Kopieren) gälte die Sperre sonst nur für einen.
 			var getOcDialog = self.$filePicker.closest('.oc-dialog');
-			var buttonEnableDisable = getOcDialog.find('.primary');
+			var buttonEnableDisable = getOcDialog.find('.oc-dialog-buttonrow button');
 			if (self.$filePicker.data('mimetype') === "httpd/unix-directory") {
 				buttonEnableDisable.prop("disabled", false);
 			} else {
 				buttonEnableDisable.prop("disabled", true);
+			}
+
+			// Anfangsfokus: der Rahmen legt ihn beim Öffnen auf den vorgemerkten
+			// Knopf (jquery.ocdialog.js, _init). Bei einer Dateiwahl sperrt ihn
+			// die Zeile oben bis zur ersten Wahl - der Fokus fiel damit auf
+			// <body> (gemessen bei „Neues PDF-Formular erstellen“ aus
+			// onlyoffice). Escape und die Fokusfalle griffen dann nicht, beide
+			// nehmen nur Tasten aus dem Dialog an. Bis die Liste steht, hält der
+			// Rahmen selbst den Fokus (tabindex -1); _fillFilePicker legt ihn
+			// danach auf den ersten Eintrag.
+			if (!$.contains(getOcDialog.get(0), document.activeElement)) {
+				getOcDialog.focus();
 			}
 
 			if (!OC.Util.hasSVGSupport()) {
@@ -306,11 +486,54 @@ var OCdialogs = {
 				}
 			}
 
+			// Wer einen Knopf drückt, hat geantwortet. Schließt eine Rückfrage
+			// OHNE Antwort (Escape, Kreuz), gilt sie als abgelehnt: der Rückruf
+			// bekommt false und als zweites Argument true ("ohne Antwort").
+			// Vorher kam gar nichts - wer bei "Nein" einen Zustand zurückstellt,
+			// blieb inkonsistent stehen (externer Speicher: Schalter aus,
+			// Tabelle sichtbar, am Server weiter an). Wer Schließen anders
+			// behandeln muss als "Nein", prüft das zweite Argument.
+			var beantwortet = false;
+			buttonlist = _.map(buttonlist, function (knopf) {
+				var klick = knopf.click;
+				return _.extend({}, knopf, {
+					click: function () {
+						beantwortet = true;
+						return typeof klick === 'function' ? klick.apply(this, arguments) : undefined;
+					}
+				});
+			});
+			var istRueckfrage = buttons === OCdialogs.YES_NO_BUTTONS || _.isArray(buttons);
+
 			$(dialogId).ocdialog({
 				closeOnEscape: true,
 				modal: modal,
-				buttons: buttonlist
+				buttons: buttonlist,
+				// Siehe prompt(): der Knoten gehoert diesem Aufruf und wird
+				// mit ihm wieder abgeraeumt. Ueber message() laufen alert(),
+				// confirm() und confirmDestructive() - also praktisch jede
+				// Rueckfrage der Oberflaeche.
+				close: function () {
+					var $eigen = $(this);
+					if (!beantwortet && istRueckfrage && typeof callback === 'function') {
+						beantwortet = true;
+						callback(false, true);
+					}
+					window.setTimeout(function () {
+						try {
+							$eigen.ocdialog('destroy');
+						} catch (e) {}
+						$eigen.remove();
+					}, 0);
+				}
 			});
+
+			// Die Nachricht beschreibt den Dialog. Ohne das meldeten
+			// Sprachausgaben, die Dialogtext nicht selbst vorlesen, nur Titel
+			// und fokussierten Knopf ("Ja") - nicht, worauf sich das Ja bezieht.
+			// Nur hier, bei message(): die Datei- und Eingabedialoge haben
+			// eigenen, langen Inhalt, der keine Beschreibung ist.
+			$(dialogId).closest('.oc-dialog').attr('aria-describedby', dialogName);
 
 			if (cssClass != undefined) {
 				$(dialogId).addClass(cssClass);
@@ -484,14 +707,24 @@ var OCdialogs = {
 			}
 			var path = original.directory + '/' +original.name;
 
-			FileList.lazyLoadPreview({
-				path: path,
-				mime: original.mimetype,
-				etag: original.etag,
-				callback: function(url) {
-					$originalDiv.find('.icon').css('background-image', 'url("' + url + '")');
-				}
-			});
+			// Vorschau über die Liste des Uploaders. Das globale FileList taugt
+			// dafür nicht: auf Start ist es der FileList-Konstruktor des
+			// Browsers, nach einem Ansichtswechsel null - der Dialog brach dann
+			// mit "lazyLoadPreview is not a function" ab und erschien nie.
+			var liste = controller && controller.fileList;
+			if (liste && typeof liste.lazyLoadPreview === 'function') {
+				liste.lazyLoadPreview({
+					path: path,
+					mime: original.mimetype,
+					etag: original.etag,
+					callback: function(url) {
+						$originalDiv.find('.icon').css('background-image', 'url("' + url + '")');
+					}
+				});
+			} else {
+				$originalDiv.find('.icon').css('background-image',
+					'url("' + OC.MimeType.getIconUrl(original.mimetype) + '")');
+			}
 
 			getCroppedPreview(replacement).then(
 				function(path){
@@ -560,6 +793,12 @@ var OCdialogs = {
 
 			var $conflicts = $(dialogId+ ' .conflicts');
 			addConflict($conflicts, original, replacement);
+			// Ab dem zweiten Konflikt bekommen die Spaltenkoepfe ihre
+			// Kaestchen (siehe einzelkonfliktAnpassen weiter unten).
+			var nachfuehren = $(dialogId).data('oco-nachfuehren');
+			if (nachfuehren) {
+				nachfuehren();
+			}
 
 			var count = $(dialogId+ ' .conflict').length;
 			var title = n('core',
@@ -596,13 +835,49 @@ var OCdialogs = {
 					addConflict($conflicts, original, replacement);
 				}
 
+				// Ein einzelner Konflikt braucht keine Spaltenkaestchen. "Alle
+				// auswaehlen" ist erst ab zwei Dateien eine eigene Handlung.
+				// Bei einer Datei stand neben dem Kaestchen der Zeile ein
+				// zweites im Spaltenkopf, das dasselbe meinte, und nach einem
+				// Klick auf das eine erschien "(Alle ausgewaehlt)" - fuer den
+				// Tester eine Aussage ueber beide Fassungen der Datei, nicht
+				// ueber alle Dateien der Spalte (OP-249, Punkt 7). Die
+				// Beschriftungen bleiben als Spaltenkoepfe stehen; das Feld
+				// dahinter ist versteckt UND gesperrt, damit ein Klick auf den
+				// Kopf nichts Unsichtbares umschaltet. Kommt waehrend der
+				// Anzeige ein zweiter Konflikt dazu (_fileexistsshown, oben),
+				// erscheinen die Kaestchen wieder.
+				//
+				// Angepasst wird VOR dem Oeffnen: ocdialog setzt den Anfangsfokus
+				// auf das erste bedienbare Element. Das war das Kopfkaestchen,
+				// das gleich danach versteckt und gesperrt wurde - der Fokus fiel
+				// auf body, und Escape wirkte erst nach einem Tab in den Dialog.
+				// So landet er im Kaestchen der neuen Datei.
+				var $kopfKaestchen = $(dialogId).find('.allnewfiles, .allexistingfiles');
+				var einzelkonfliktAnpassen = function() {
+					var einzeln = $(dialogId + ' .conflict').length < 2;
+					$(dialogId).toggleClass('oco-einzelkonflikt', einzeln);
+					$kopfKaestchen.prop('disabled', einzeln).prop('hidden', einzeln);
+				};
+				einzelkonfliktAnpassen();
+
+				// Ob ueber einen der beiden Knoepfe entschieden wurde. Schliesst
+				// der Dialog ohne Entscheidung (Escape), gilt das als Abbrechen -
+				// sonst blieb die Datei im Upload-Feld dauerhaft auf "Wartet".
+				var entschieden = false;
+				// Mit allen Konfliktzeilen, nicht nur der ersten: jede steht fuer
+				// einen Upload, der nie abgeschickt wurde und beendet werden muss.
+				var abbrechen = function() {
+					if (typeof controller.onCancel !== 'undefined') {
+						controller.onCancel(data, $(dialogId + ' .conflict'));
+					}
+				};
 				var buttonlist = [{
 						text: t('core', 'Cancel'),
 						classes: 'cancel',
 						click: function(){
-							if ( typeof controller.onCancel !== 'undefined') {
-								controller.onCancel(data);
-							}
+							entschieden = true;
+							abbrechen();
 							$(dialogId).ocdialog('close');
 						}
 					},
@@ -610,6 +885,7 @@ var OCdialogs = {
 						text: t('core', 'Continue'),
 						classes: 'continue',
 						click: function(){
+							entschieden = true;
 							if ( typeof controller.onContinue !== 'undefined') {
 								controller.onContinue($(dialogId + ' .conflict'));
 							}
@@ -625,6 +901,9 @@ var OCdialogs = {
 					closeButton: null,
 					close: function() {
 							self._fileexistsshown = false;
+							if (!entschieden) {
+								abbrechen();
+							}
 							$(this).ocdialog('destroy').remove();
 						}
 				});
@@ -638,6 +917,33 @@ var OCdialogs = {
 					var checkedCount = $dlg.find('.conflicts .checkbox:checked').length;
 					$primaryButton.prop('disabled', checkedCount === 0);
 				}
+
+				// Kaestchen und Zusatz des Spaltenkopfs aus den Zeilen
+				// ableiten. "(Alle ausgewaehlt)" bzw. "(n ausgewaehlt)" gibt es
+				// nur ab zwei Konflikten - bei einem gibt es kein "alle".
+				var kopfNachfuehren = function(spalte, $kopf) {
+					var $alle = $(dialogId).find('.conflict .' + spalte + ' input[type="checkbox"]');
+					var gesamt = $alle.length;
+					var count = $alle.filter(':checked').length;
+					var $count = $kopf.next('label').find('.count');
+					$kopf.prop('checked', gesamt > 0 && count === gesamt);
+					if (gesamt < 2 || count === 0) {
+						$count.text('');
+					} else if (count === gesamt) {
+						$count.text(t('core', '(all selected)'));
+					} else {
+						$count.text(t('core', '({count} selected)', {count: count}));
+					}
+				};
+				var alleKoepfeNachfuehren = function() {
+					kopfNachfuehren('replacement', $(dialogId).find('.allnewfiles'));
+					kopfNachfuehren('original', $(dialogId).find('.allexistingfiles'));
+					updatePrimaryButton();
+				};
+				$(dialogId).data('oco-nachfuehren', function() {
+					einzelkonfliktAnpassen();
+					alleKoepfeNachfuehren();
+				});
 
 				//add checkbox toggling actions
 				$(dialogId).find('.allnewfiles').on('click', function() {
@@ -657,35 +963,7 @@ var OCdialogs = {
 				});
 
 				//update counters
-				$(dialogId).on('click', '.replacement,.allnewfiles', function() {
-					var count = $(dialogId).find('.conflict .replacement input[type="checkbox"]:checked').length;
-					if (count === $(dialogId+ ' .conflict').length) {
-						$(dialogId).find('.allnewfiles').prop('checked', true);
-						$(dialogId).find('.allnewfiles + label .count').text(t('core','(all selected)'));
-					} else if (count > 0) {
-						$(dialogId).find('.allnewfiles').prop('checked', false);
-						$(dialogId).find('.allnewfiles + label .count').text(t('core','({count} selected)',{count:count}));
-					} else {
-						$(dialogId).find('.allnewfiles').prop('checked', false);
-						$(dialogId).find('.allnewfiles + label .count').text('');
-					}
-					updatePrimaryButton();
-				});
-				$(dialogId).on('click', '.original,.allexistingfiles', function(){
-					var count = $(dialogId).find('.conflict .original input[type="checkbox"]:checked').length;
-					if (count === $(dialogId+ ' .conflict').length) {
-						$(dialogId).find('.allexistingfiles').prop('checked', true);
-						$(dialogId).find('.allexistingfiles + label .count').text(t('core','(all selected)'));
-					} else if (count > 0) {
-						$(dialogId).find('.allexistingfiles').prop('checked', false);
-						$(dialogId).find('.allexistingfiles + label .count')
-							.text(t('core','({count} selected)',{count:count}));
-					} else {
-						$(dialogId).find('.allexistingfiles').prop('checked', false);
-						$(dialogId).find('.allexistingfiles + label .count').text('');
-					}
-					updatePrimaryButton();
-				});
+				$(dialogId).on('click', '.replacement,.original,.allnewfiles,.allexistingfiles', alleKoepfeNachfuehren);
 
 				dialogDeferred.resolve();
 			})
@@ -767,6 +1045,12 @@ var OCdialogs = {
 		var dirs = [];
 		var others = [];
 		var self = this;
+		// Lag der Fokus auf einem Eintrag oder einer Baumkrume, verliert ihn
+		// die Tastatur beim Neuaufbau (beide werden ausgetauscht). Dann wird er
+		// nach dem Füllen auf den ersten Eintrag des neuen Ordners gesetzt.
+		var fokusWeg = this.$filePicker.length
+			&& document.activeElement
+			&& $.contains(this.$filePicker.get(0), document.activeElement);
 		this.$filelist.empty().addClass('icon-loading');
 		this.$filePicker.data('path', dir);
 		$.when(this._getFileList(dir, this.$filePicker.data('mimetype'))).then(function(response) {
@@ -807,21 +1091,56 @@ var OCdialogs = {
 				}
 				self.$filelist.append($li);
 			});
+			// Wandernder tabindex: nur der erste Eintrag im Tab-Weg, die
+			// uebrigen per Pfeiltaste (keydown oben)
+			self.$filelist.find('li[tabindex]').attr('tabindex', '-1').first().attr('tabindex', '0');
+
+			// Ein Ordner ohne Eintraege blieb eine leere weisse Flaeche - wer
+			// aus einem Unterordner ohne Unterordner verschieben wollte, sah
+			// nicht, dass der Weg ueber die Pfadleiste darueber fuehrt. Der
+			// Hinweis ist kein Eintrag: ohne data-type ignoriert ihn
+			// _handlePickerClick.
+			if (!sorted.length) {
+				var nurOrdner = self.$filePicker.data('mimetype') === 'httpd/unix-directory';
+				self.$filelist.append($('<li class="filepicker-leer"></li>').text(nurOrdner
+					? t('core', 'No subfolders here - pick a folder from the path above.')
+					: t('core', 'This folder is empty')));
+			}
 
 			self.$filelist.removeClass('icon-loading');
 			if (!OC.Util.hasSVGSupport()) {
 				OC.Util.replaceSVG(self.$filePicker.find('.dirtree'));
 			}
+			// Hält der Rahmen den Fokus noch vom Öffnen (filepicker), gehört er
+			// jetzt ebenfalls auf den ersten Eintrag.
+			var rahmen = self.$filePicker && self.$filePicker.closest('.oc-dialog').get(0);
+			var aufRahmen = !!rahmen && document.activeElement === rahmen;
+			if ((fokusWeg || aufRahmen) && self.$filePicker
+				&& !$.contains(self.$filePicker.get(0), document.activeElement)) {
+				// Nur echte Einträge: der Hinweis im leeren Ordner ist keiner
+				// und nimmt keinen Fokus an.
+				var $weiter = self.$filelist.find('li[tabindex]').first();
+				if (!$weiter.length) {
+					// Leerer Ordner: zurück auf die letzte anklickbare Baumkrume.
+					$weiter = self.$dirTree.find('button').last();
+				}
+				$weiter.focus();
+			}
 		});
 	},
 	/**
 	 * fills the tree list with directories
+	 *
+	 * Jede Stufe, die man anwählen kann, ist ein Knopf - damit die Tastatur
+	 * sie erreicht (gemessen: als span waren die Krumen nur mit der Maus zu
+	 * bedienen). Die aktuelle Stufe ist keine Aktion und bleibt ein span.
 	*/
 	_fillSlug: function() {
 		this.$dirTree.empty();
 		var self = this;
 		var path = this.$filePicker.data('path');
-		var $template = $('<span data-dir="{dir}">{name}</span>');
+		var $knopf = $('<button type="button" data-dir="{dir}">{name}</button>');
+		var $aktuell = $('<span data-dir="{dir}" aria-current="location">{name}</span>');
 		if(path) {
 			var paths = path.split('/');
 			$.each(paths, function(index, dir) {
@@ -829,27 +1148,39 @@ var OCdialogs = {
 				if(dir === '') {
 					return false;
 				}
-				self.$dirTree.prepend($template.octemplate({
+				// Der erste Durchlauf ist die tiefste Stufe = der Ordner, in
+				// dem der Dialog gerade steht.
+				self.$dirTree.prepend((index === 0 ? $aktuell : $knopf).octemplate({
 					dir: paths.join('/') + '/' + dir,
 					name: dir
 				}));
 			});
 		}
-		$template.octemplate({
+		// Die Wurzel: Symbol UND Name - dieselben Worte wie die Krume der
+		// Kopfleiste. Vorher stand hier nur ein 16-Pixel-Haus bei halber
+		// Deckkraft mit fuenf geschuetzten Leerzeichen als Text; aus einem
+		// Unterordner ohne Unterordner sah der Dialog damit wie eine
+		// Sackgasse aus (Nutzerbefund 08.09.: "keine Moeglichkeit, ins
+		// Hauptverzeichnis zurueckzuverschieben").
+		(path ? $knopf : $aktuell).octemplate({
 			dir: '',
-			name: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' // Ugly but works ;)
-		}, {escapeFunction: null}).addClass('home svg').prependTo(this.$dirTree);
+			name: t('core', 'All files')
+		}).addClass('home svg').prependTo(this.$dirTree);
 	},
 	/**
 	 * handle selection made in the tree list
 	*/
 	_handleTreeListSelect:function(event) {
+		// Der Handler ist mit event.data = OC.dialogs gebunden; 'this' ist der
+		// angeklickte Knopf. Vorher stand hier this.$filePicker - ein TypeError
+		// bei jedem Klick auf die Wurzel - und der Vergleich mit dem Tippfehler
+		// 'http/unix-directory' traf nie.
 		var self = event.data;
-		var dir = $(event.target).data('dir');
+		var dir = $(event.currentTarget).data('dir');
 		self._fillFilePicker(dir);
-		var getOcDialog = this.closest('.oc-dialog');
-		var buttonEnableDisable = $('.primary', getOcDialog);
-		if (this.$filePicker.data('mimetype') === "http/unix-directory") {
+		var getOcDialog = self.$filePicker.closest('.oc-dialog');
+		var buttonEnableDisable = getOcDialog.find('.oc-dialog-buttonrow button');
+		if (self.$filePicker.data('mimetype') === "httpd/unix-directory") {
 			buttonEnableDisable.prop("disabled", false);
 		} else {
 			buttonEnableDisable.prop("disabled", true);
@@ -860,12 +1191,15 @@ var OCdialogs = {
 	*/
 	_handlePickerClick:function(event, $element) {
 		var getOcDialog = this.$filePicker.closest('.oc-dialog');
-		var buttonEnableDisable = getOcDialog.find('.primary');
+		var buttonEnableDisable = getOcDialog.find('.oc-dialog-buttonrow button');
 		if ($element.data('type') === 'file') {
 			if (this.$filePicker.data('multiselect') !== true || !event.ctrlKey) {
-				this.$filelist.find('.filepicker_element_selected').removeClass('filepicker_element_selected');
+				this.$filelist.find('.filepicker_element_selected')
+					.removeClass('filepicker_element_selected')
+					.attr('aria-selected', 'false');
 			}
 			$element.toggleClass('filepicker_element_selected');
+			$element.attr('aria-selected', $element.hasClass('filepicker_element_selected') ? 'true' : 'false');
 			buttonEnableDisable.prop("disabled", false);
 		} else if ( $element.data('type') === 'dir' ) {
 			this._fillFilePicker(this.$filePicker.data('path') + '/' + $element.data('entryname'));

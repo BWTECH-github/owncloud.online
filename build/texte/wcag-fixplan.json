@@ -1,0 +1,16 @@
+{
+  "(opens in a new window)": {
+    "de": "(öffnet in neuem Fenster)", "de_AT": "(öffnet in neuem Fenster)",
+    "de_CH": "(öffnet in neuem Fenster)", "de_DE": "(öffnet in neuem Fenster)"
+  },
+  "No search results.": {
+    "de": "Keine Suchergebnisse.", "de_AT": "Keine Suchergebnisse.",
+    "de_CH": "Keine Suchergebnisse.", "de_DE": "Keine Suchergebnisse."
+  },
+  "_%n result is available, use up and down arrow keys to navigate._::_%n results are available, use up and down arrow keys to navigate._": {
+    "de": ["%n Ergebnis verfügbar, mit Pfeil auf/ab auswählen.", "%n Ergebnisse verfügbar, mit Pfeil auf/ab auswählen."],
+    "de_AT": ["%n Ergebnis verfügbar, mit Pfeil auf/ab auswählen.", "%n Ergebnisse verfügbar, mit Pfeil auf/ab auswählen."],
+    "de_CH": ["%n Ergebnis verfügbar, mit Pfeil auf/ab auswählen.", "%n Ergebnisse verfügbar, mit Pfeil auf/ab auswählen."],
+    "de_DE": ["%n Ergebnis verfügbar, mit Pfeil auf/ab auswählen.", "%n Ergebnisse verfügbar, mit Pfeil auf/ab auswählen."]
+  }
+}

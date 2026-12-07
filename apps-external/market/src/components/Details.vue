@@ -9,7 +9,7 @@
 					div.bwt-detail__hero-meta
 						span.bwt-tile__category(v-if="application.categories && application.categories[0]")
 							span(uk-icon="icon: tag; ratio: 0.7")
-							| {{ primaryCategoryLabel }}
+							span(:lang="primaryCategoryLang") {{ primaryCategoryLabel }}
 						h1.bwt-detail__title {{ application.name }}
 						.bwt-detail__rating(v-if="application.rating")
 							rating(:rating="application.rating")
@@ -46,7 +46,7 @@
 
 						td {{ details.version }}
 
-						td(v-if="details.created") {{ details.created | formatDate }}
+						td(v-if="details.created") {{ formatDate(details.created) }}
 
 						td {{ license }}
 
@@ -54,7 +54,7 @@
 					button.uk-alert-close(type="button", uk-close, :aria-label="t('Close')")
 					div(v-for="update in releases")
 						strong {{ t('Version %{version} available', {version: update.version}) }}&nbsp;
-						span {{ t('published on ') }} {{ update.created | formatDate }}.&nbsp;
+						span {{ t('published on ') }} {{ formatDate(update.created) }}.&nbsp;
 						a(:href="application.marketplace", target="_blank") {{ t('Get more info') }}
 						.bwt-update-changelog(v-if="update.changelog", v-html="markdown(update.changelog)")
 						.uk-alert.uk-alert-danger(v-if="!update.canInstall")
@@ -106,7 +106,13 @@
 							div(uk-dropdown='mode: click; boundary: ! .uk-button-group; boundary-align: true; pos: top-center;')._multiupdate-uikit-element
 								ul.uk-nav.uk-dropdown-nav
 									li(v-for="(release, rid) in releases")
-										a(@click="setUpdateVersion(rid)") {{ t('version') }} {{ release.version }}
+										//- Ohne href war dieser Eintrag überhaupt nicht ansteuerbar: weder mit
+										//- der Tabtaste noch für eine Sprachausgabe. Er führt nirgendwohin,
+										//- sondern wählt eine Fassung - deshalb role="button". Den Druck auf
+										//- die Leertaste ergänzt der Kern zentral (OCO.wireButtonAnchors); der
+										//- Handler hängt am document und greift damit auch für diesen erst
+										//- später von Vue erzeugten Knoten.
+										a(href="#", role="button", @click.prevent="setUpdateVersion(rid)") {{ t('version') }} {{ release.version }}
 
 					div(v-else-if="updateable && releases.length === 1")
 						button.uk-button.uk-button-primary.uk-align-right.uk-margin-remove-bottom.uk-margin-small-left.uk-position-relative(:disabled="processing", @click="update")
@@ -230,6 +236,11 @@
 				const category = this.$store.getters.category(id) || { id };
 				return this.categoryLabel(category);
 			},
+			primaryCategoryLang () {
+				const categories = this.application && this.application.categories;
+				const id = Array.isArray(categories) && categories.length ? categories[0] : '';
+				return this.categoryLang(this.$store.getters.category(id) || { id });
+			},
 			publisher () {
 				const publisher = this.application && this.application.publisher;
 				if (publisher) {
@@ -338,19 +349,19 @@
 				});
 			}
 		},
-		filters: {
+		methods: {
 			formatDate (unixtime) {
 				return moment(unixtime).format('ll');
-			}
-		},
-		methods: {
+			},
 			install () {
 				this.$store.dispatch('PROCESS_APPLICATION', [this.application.id, 'install'])
 			},
 			uninstall () {
 				UIkit.modal.confirm(this.t('Are you sure you want to remove <strong>%{appName}</strong> from your system?', {appName : this.application.name }), {
 					center : true,
-					escClose : true
+					escClose : true,
+					// Der Knopf nennt, was er tut, statt „OK“
+					i18n : { ok : this.t('Remove') }
 				}).then(() => {
 					this.$store.dispatch('PROCESS_APPLICATION', [this.application.id, 'uninstall'])
 				}, function () {
@@ -367,20 +378,6 @@
 			setUpdateVersion (version) {
 				UIkit.dropdown('._multiupdate-uikit-element').hide();
 				this.updateVersion = parseInt(version);
-			},
-			categoryLabel (category) {
-				if (!category) {
-					return ''
-				}
-				if (category.translations) {
-					const locale = (typeof OC !== 'undefined' && OC.getLocale) ? OC.getLocale().slice(0, 2) : 'en';
-					const translated = category.translations[locale] || category.translations.en;
-					if (translated && translated.name) {
-						return translated.name;
-					}
-				}
-				const label = category.name || category.displayName || category.label || category.id || '';
-				return String(label).replace(/[-_]+/g, ' ');
 			}
 		}
 	}
@@ -404,7 +401,7 @@
 		padding: 1.75rem 2rem 1.5rem !important;
 	}
 
-	::v-deep .uk-card-footer {
+	:deep(.uk-card-footer) {
 		padding: 1.25rem 2rem 1.5rem;
 		display: flex;
 		justify-content: flex-end;
@@ -417,7 +414,7 @@
 			padding: 1.25rem 1rem 1rem !important;
 		}
 
-		::v-deep .uk-card-footer {
+		:deep(.uk-card-footer) {
 			padding: 1rem 1rem 1.25rem;
 		}
 	}
@@ -500,16 +497,16 @@
 		line-height: 1.7;
 		color: var(--bwt-text);
 
-		::v-deep h2,
-		::v-deep h3,
-		::v-deep h4 {
+		:deep(h2),
+		:deep(h3),
+		:deep(h4) {
 			margin: 1.6rem 0 0.75rem;
 			letter-spacing: 0;
 		}
 
-		::v-deep p,
-		::v-deep ul,
-		::v-deep ol {
+		:deep(p),
+		:deep(ul),
+		:deep(ol) {
 			margin-top: 0.75rem;
 			margin-bottom: 0.75rem;
 		}

@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "No entries found in this folder",
     "Select all" : "Select all",
     "Name" : "Name",
-    "Deleted" : "Deleted"
+    "Deleted" : "Deleted",
+    "Original location" : "Original location",
+    "Deleted in" : "Deleted in",
+    "Empty trash" : "Empty trash",
+    "Delete all files in the trash permanently?" : "Delete all files in the trash permanently?"
 },
 "nplurals=2; plural=(n != 1);");

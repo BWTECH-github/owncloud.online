@@ -145,6 +145,11 @@
     "No favorites" : "No favourites",
     "Files and folders you mark as favorite will show up here" : "Files and folders you mark as favourite will show up here",
     "Text file" : "Text file",
-    "New text file.txt" : "New text file.txt"
+    "New text file.txt" : "New text file.txt",
+    "This folder is still empty" : "This folder is still empty",
+    "Open" : "Open",
+    "Folder \"{name}\" created" : "Folder \"{name}\" created",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" created in \"All files\"",
+    "Uploaded to \"All files\"" : "Uploaded to \"All files\""
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

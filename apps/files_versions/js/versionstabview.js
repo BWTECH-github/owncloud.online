@@ -28,12 +28,12 @@
 		'<li data-revision="{{versionId}}" class="current-version">' +
 		'<div>' +
 		'<div class="preview-container">' +
-		'<img class="preview" src="{{previewUrl}}"/>' +
+		'<img class="preview" alt="" src="{{previewUrl}}"/>' +
 		'<span class="has-tooltip" title="{{versionTag}}">{{versionTag}}</span>' +
 		'</div>' +
 		'<div class="version-container">' +
 		'<div class="version-headline">' +
-		'<a href="{{downloadUrl}}" class="downloadVersion"><img src="{{downloadIconUrl}}" />' +
+		'<a href="{{downloadUrl}}" class="downloadVersion"><img alt="" src="{{downloadIconUrl}}" />' +
 		'<span class="versiondate has-tooltip" title="{{formattedTimestamp}}">{{relativeTimestamp}}</span>' +
 		'<span class="versionstatus"> · {{currentVersionLabel}}</span>' +
 		'</a>' +
@@ -47,7 +47,8 @@
 		'</div>' +
 		'<div class="action-container">' +
 		'{{#canPublish}}' +
-		'<a href="#" class="publishVersion" title="{{publishLabel}}"><img src="{{publishIconUrl}}" /></a>' +
+		// Symbol-Anker: Name an den Anker, das Bild ist Schmuck.
+		'<a href="#" class="publishVersion" role="button" aria-label="{{publishLabel}}" title="{{publishLabel}}"><img alt="" src="{{publishIconUrl}}" /></a>' +
 		'{{/canPublish}}' +
 		'</div>' +
 		'</div>' +
@@ -57,12 +58,12 @@
 		'<li data-revision="{{versionId}}">' +
 		'<div>' +
 		'<div class="preview-container">' +
-		'<img class="preview" src="{{previewUrl}}"/>' +
+		'<img class="preview" alt="" src="{{previewUrl}}"/>' +
 		'<span class="has-tooltip" title="{{versionTag}}">{{versionTag}}</span>' +
 		'</div>' +
 		'<div class="version-container">' +
 		'<div class="version-headline">' +
-		'<a href="{{downloadUrl}}" class="downloadVersion"><img src="{{downloadIconUrl}}" />' +
+		'<a href="{{downloadUrl}}" class="downloadVersion"><img alt="" src="{{downloadIconUrl}}" />' +
 		'<span class="versiondate has-tooltip" title="{{formattedTimestamp}}">{{relativeTimestamp}}</span>' +
 		'<span class="versionstatus">{{#isMajorVersion}} · {{/isMajorVersion}}{{majorVersionlabel}}</span>' +
 		'</a>' +
@@ -76,7 +77,7 @@
 		'</div>' +
 		'<div class="action-container">' +
 		'{{#canRevert}}' +
-		'<a href="#" class="revertVersion" title="{{revertLabel}}"><img src="{{revertIconUrl}}" /></a>' +
+		'<a href="#" class="revertVersion" role="button" aria-label="{{revertLabel}}" title="{{revertLabel}}"><img alt="" src="{{revertIconUrl}}" /></a>' +
 		'{{/canRevert}}' +
 		'</div>' +
 		'</div>' +
@@ -152,6 +153,7 @@
 			versionModel.revert({
 				success: function() {
 					// reset and re-fetch the updated collection
+					self._fokusMerken();
 					self.$versionsContainer.empty();
 
 					self.versionsRoot.setFileInfo(fileInfoModel);
@@ -213,8 +215,9 @@
 
 			this.versionsRoot.publish({
 				success: function() {
-					// reset and re-fetch the updated root for publishing metadata, 
+					// reset and re-fetch the updated root for publishing metadata,
 					// and collection just in case new version got generated in the meanwhile by other process
+					self._fokusMerken();
 					self.$versionsContainer.empty();
 
 					self.versionsRoot.setFileInfo(fileInfoModel);
@@ -232,6 +235,18 @@
 					OC.Notification.show(t('files_versions', 'Failed to publish version'),{type: 'error'});
 				}
 			});
+		},
+
+		/**
+		 * Merkt vor dem Neuaufbau der Liste, ob der Fokus in diesem Reiter
+		 * stand. Der aktivierte Knopf (Wiederherstellen, Veröffentlichen)
+		 * verschwindet mit der Liste, und der Fokus fiel auf body
+		 * (WCAG 2.4.3). Er geht danach an die neue aktuelle Fassung - aber
+		 * nur, wenn er vorher hier war: wer inzwischen woanders weiterarbeitet,
+		 * behält seinen Platz.
+		 */
+		_fokusMerken: function() {
+			this._fokusNachNeuaufbau = $.contains(this.el, document.activeElement);
 		},
 
 		_toggleLoading: function(state) {
@@ -261,6 +276,10 @@
 			var $el = $(this.currentTemplate(this._formatCurrent(model)));
 			this.$versionsContainer.prepend($el);
 			$el.find('.has-tooltip').tooltip();
+			if (this._fokusNachNeuaufbau) {
+				this._fokusNachNeuaufbau = false;
+				$el.find('.downloadVersion').focus();
+			}
 		},
 
 		template: function(data) {
@@ -288,6 +307,8 @@
 		},
 
 		setFileInfo: function(fileInfo) {
+			// Eine andere Datei: ein noch offener Fokuswunsch gilt nicht mehr.
+			this._fokusNachNeuaufbau = false;
 			if (fileInfo) {
 				this.render();
 

@@ -1,7 +1,9 @@
 <div class="quota">
 	<!-- Default storage -->
-	<span><?php p($l->t('Default Quota'));?></span>
+	<?php /* Das select gibt es nur im Admin-Zweig - nur dort ist ein label sinnvoll;
+			 im Lesezweig bleibt dieselbe Beschriftung ein span (3.3.2). */ ?>
 	<?php if ((bool) $_['isAdmin']): ?>
+		<label for="default_quota"><?php p($l->t('Default Quota'));?></label>
 		<select id='default_quota'
 				data-inputtitle="<?php p($l->t('Please enter storage quota (ex: "512 MB" or "12 GB")')) ?>"
 				data-tooltip-placement="top">
@@ -29,9 +31,9 @@
 				...
 			</option>
 		</select>
-	<?php endif; ?>
-	<?php if ((bool) !$_['isAdmin']): ?>
-		: 
+	<?php else: ?>
+		<span><?php p($l->t('Default Quota'));?></span>
+		:
 		<?php if ($_['default_quota'] === 'none'): ?>
 			<?php p($l->t('Unlimited'));?>
 		<?php else: ?>

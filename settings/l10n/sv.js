@@ -332,6 +332,21 @@ OC.L10N.register(
     "change full name" : "ändra hela namnet",
     "set new password" : "ange nytt lösenord",
     "change email address" : "ändra e-postadress",
-    "Default" : "Förvald"
+    "Default" : "Förvald",
+    "Rating: {score}/5" : "Betyg: {score}/5",
+    "Full" : "Full",
+    "No entries" : "Inga poster",
+    "More" : "Mer",
+    "Profile" : "Profil",
+    "Notifications" : "Aviseringar",
+    "Language and region" : "Språk och region",
+    "Change picture" : "Byt bild",
+    "Upgrade storage" : "Utöka lagring",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s ytterligare i papperskorgen, räknas inte mot din kvot",
+    "Active" : "Aktiv",
+    "Inactive" : "Inaktiv",
+    "This session" : "Denna session",
+    "Access from other websites" : "Åtkomst från andra webbplatser",
+    "Quota of {uid} set to {quota}" : "Kvot för {uid} satt till {quota}"
 },
 "nplurals=2; plural=(n != 1);");

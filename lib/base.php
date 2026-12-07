@@ -342,6 +342,11 @@ class OC {
 			if ($group->inGroup($user)) {
 				return;
 			}
+			// „Abmelden“ ist die einzige Handlung der Einzelbenutzerseite: die Abmelde-Route
+			// läuft durch, sonst antwortete auch sie mit dieser Seite und die Sitzung bliebe.
+			if (\OC::$server->getRequest()->getPathInfo() === '/logout') {
+				return;
+			}
 		} else {
 			if (!$lockIfNoUserLoggedIn) {
 				return;

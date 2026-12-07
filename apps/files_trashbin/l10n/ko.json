@@ -14,6 +14,10 @@
     "No entries found in this folder" : "이 폴더에 항목 없음",
     "Select all" : "모두 선택",
     "Name" : "이름",
-    "Deleted" : "삭제됨"
+    "Deleted" : "삭제됨",
+    "Original location" : "원래 위치",
+    "Deleted in" : "삭제까지",
+    "Empty trash" : "휴지통 비우기",
+    "Delete all files in the trash permanently?" : "휴지통의 모든 파일을 영구적으로 삭제하시겠습니까?"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

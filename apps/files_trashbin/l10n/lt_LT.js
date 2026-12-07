@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Nerasta įrašų šiame aplanke",
     "Select all" : "Pažymėti viską",
     "Name" : "Pavadinimas",
-    "Deleted" : "Ištrinti"
+    "Deleted" : "Ištrinti",
+    "Original location" : "Pradinė vieta",
+    "Deleted in" : "Bus ištrinta po",
+    "Empty trash" : "Išvalyti šiukšlinę"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

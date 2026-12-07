@@ -52,6 +52,7 @@ use OCP\AppFramework\Controller;
 use OCP\IUserSession;
 use OCP\Util;
 use OC\AppFramework\Middleware\Security\Exceptions\SecurityException;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 
 /**
  * Used to do all the authentication and checking stuff for a controller method
@@ -191,6 +192,17 @@ class SecurityMiddleware extends Middleware {
 	 */
 	public function afterException($controller, $methodName, \Exception $exception) {
 		$headers = [];
+
+		// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu legen
+		// (siehe OCO\Security\Bruteforce\Throttler::rejectIfThrottled). Hier
+		// wird ihre Ausnahme in die einzige richtige Antwort uebersetzt: 429
+		// mit Retry-After, damit der Aufrufer weiss, wann er wiederkommen darf.
+		// Zentral in der Middleware, weil sie fuer JEDEN Controller laeuft -
+		// Anmeldeformular, OCS, Token-Endpunkt und die Passwortseite eines
+		// oeffentlichen Links gleichermassen.
+		if ($exception instanceof TooManyAttemptsException) {
+			return $this->tooManyAttemptsResponse($controller, $exception);
+		}
 		if ($controller instanceof OCSController) {
 			if ($this->request->getHeader('OC-RequestAppPassword') === 'true'
 					&& ($exception instanceof NotLoggedInException || $exception instanceof LoginException)) {
@@ -241,7 +253,10 @@ class SecurityMiddleware extends Middleware {
 					);
 					return $controller->showLoginForm(null, null, null);
 				} else {
-					$response = new TemplateResponse('core', '403', ['file' => $exception->getMessage()], 'guest');
+					// Angemeldet in der Schale mit Weg zu Start; die Ausnahmemeldung (englisch,
+					// für Entwickler) steht nur im Protokoll, die Seite sagt es in der Oberflächensprache.
+					$schale = $this->session->isLoggedIn();
+					$response = new TemplateResponse('core', '403', ['schale' => $schale], $schale ? 'user' : 'guest');
 					$response->setStatus($exception->getCode());
 				}
 			}
@@ -251,5 +266,49 @@ class SecurityMiddleware extends Middleware {
 		}
 
 		throw $exception;
+	}
+
+	/**
+	 * Baut die 429-Antwort der Bremse - passend zur Art des Aufrufers.
+	 *
+	 * @param Controller $controller
+	 * @param TooManyAttemptsException $exception
+	 * @return Response
+	 */
+	private function tooManyAttemptsResponse($controller, TooManyAttemptsException $exception) {
+		$retryAfter = $exception->getRetryAfter();
+		$this->logger->debug(
+			'Throttled ' . $exception->getAction() . ' request rejected, retry after ' . $retryAfter . 's',
+			['app' => 'core']
+		);
+
+		if ($controller instanceof OCSController) {
+			// OCS traegt seinen Zustand im Rumpf; buildResponse setzt bei v2
+			// daraus auch den HTTP-Status.
+			return $controller->buildResponse(new Result(
+				null,
+				429,
+				$exception->getMessage(),
+				['Retry-After' => (string)$retryAfter]
+			));
+		}
+
+		$accept = $this->request->getHeader('Accept') ?? '';
+		if ($accept !== '*/*' && \stripos($accept, 'html') === false) {
+			$response = new JSONResponse(
+				['message' => $exception->getMessage()],
+				\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS
+			);
+		} else {
+			$response = new TemplateResponse(
+				'core',
+				'error',
+				['errors' => [['error' => $exception->getMessage()]]],
+				'guest'
+			);
+			$response->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
+		}
+		$response->addHeader('Retry-After', (string)$retryAfter);
+		return $response;
 	}
 }

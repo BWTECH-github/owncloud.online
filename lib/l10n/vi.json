@@ -30,6 +30,9 @@
     "Imprint" : "Đánh dấu",
     "Application is not enabled" : "Ứng dụng không được BẬT",
     "Authentication error" : "Lỗi xác thực",
-    "Token expired. Please reload page." : "Mã Token đã hết hạn. Hãy tải lại trang."
+    "Token expired. Please reload page." : "Mã Token đã hết hạn. Hãy tải lại trang.",
+    "Profile" : "Hồ sơ",
+    "Notifications" : "Thông báo",
+    "Language and region" : "Ngôn ngữ và khu vực"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

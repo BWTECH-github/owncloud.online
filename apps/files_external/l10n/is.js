@@ -106,6 +106,11 @@ OC.L10N.register(
     "Delete" : "Eyða",
     "Allow users to mount external storage" : "Leyfa notendum að tengja ytri gagnageymslur í skráakerfi",
     "Allow users to mount the following external storage" : "Leyfa notendum að tengja eftirfarandi ytri gagnageymslu í skráakerfi",
-    "Allow sharing on user-mounted external storages" : "Leyfa deilingu á utanáliggjandi gagnageymslum sem notandinn hefur tengt"
+    "Allow sharing on user-mounted external storages" : "Leyfa deilingu á utanáliggjandi gagnageymslum sem notandinn hefur tengt",
+    "Storage with id \"%d\" not found" : "Gagnageymsla með auðkennið \"%d\" fannst ekki",
+    "Do you want to review the mount point configuration in the admin settings?" : "Viltu skoða stillingar tengipunktsins í stjórnunarstillingum?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Viltu skoða stillingar tengipunktsins í þínum persónulegu stillingum?",
+    "Connected" : "Tengt",
+    "Checking connection …" : "Athuga tengingu …"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

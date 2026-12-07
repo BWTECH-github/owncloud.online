@@ -18,6 +18,11 @@ OC.L10N.register(
     "Folder name" : "ឈ្មោះ​ថត",
     "Configuration" : "ការ​កំណត់​សណ្ឋាន",
     "Add storage" : "បន្ថែម​ឃ្លាំងផ្ទុក",
-    "Delete" : "លុប"
+    "Delete" : "លុប",
+    "Storage with id \"%d\" not found" : "រកមិនឃើញឃ្លាំងផ្ទុកដែលមានលេខសម្គាល់ \"%d\" ទេ",
+    "Do you want to review the mount point configuration in the admin settings?" : "តើអ្នកចង់ពិនិត្យការកំណត់ចំណុចម៉ោនក្នុងការកំណត់អ្នកគ្រប់គ្រងទេ?",
+    "Do you want to review the mount point configuration in your personal settings?" : "តើអ្នកចង់ពិនិត្យការកំណត់ចំណុចម៉ោនក្នុងការកំណត់ផ្ទាល់ខ្លួនរបស់អ្នកទេ?",
+    "Connected" : "បានភ្ជាប់",
+    "Checking connection …" : "កំពុងពិនិត្យការតភ្ជាប់ …"
 },
 "nplurals=1; plural=0;");

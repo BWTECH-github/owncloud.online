@@ -171,28 +171,51 @@ OCA.External.StatusManager = {
 	 * @param {string} name MountPoint Name
 	 */
 
+	/**
+	 * Der erste Satz des Fehlerdialogs: Einleitung und Meldung des Servers.
+	 *
+	 * Die Einleitung ist ein eigener Text mit Doppelpunkt am Ende; das
+	 * Leerzeichen danach verlieren manche Übersetzungen (de: „Meldung:Leere
+	 * Antwort …“), und eine Meldung mit eigenem Punkt ergab „..“. Ohne Meldung
+	 * steht der allgemeine Verbindungsfehler da.
+	 *
+	 * @param {string} error Meldung des Servers
+	 * @return {string}
+	 */
+	_errorSentence: function (error) {
+		var meldung = String(error || '').trim().replace(/[.\s]+$/, '');
+		if (!meldung) {
+			return t('files_external', 'Storage connection error. See server log for details.');
+		}
+		return t('files_external', 'There was an error with message: ').trim() + ' ' + meldung + '.';
+	},
+
 	manageMountPointError: function (name) {
 		this.getMountStatus($.proxy(function (allMountStatus) {
 			if (allMountStatus.hasOwnProperty(name) && allMountStatus[name].status > 0 && allMountStatus[name].status < 7) {
 				var mountData = allMountStatus[name];
+				var fehler = this._errorSentence(mountData.error);
 				if (mountData.type === "system") {
-					if (mountData.userProvided) {
-						// personal mount whit credentials problems
+					// Die Kennwortabfrage nur, wenn Anmeldedaten fehlen (2) oder
+					// abgelehnt wurden (4). Ist der Server nicht erreichbar (5, 6),
+					// hilft ein neues Passwort nicht: dann die Fehlermeldung.
+					if (mountData.userProvided && (mountData.status === 2 || mountData.status === 4)) {
 						this.showCredentialsDialog(name, mountData);
+					} else if (!OC.isUserAdmin()) {
+						// Eine System-Einhängung ändert nur die Verwaltung. Die
+						// Frage nach der „admin settings page“ führte hier auf die
+						// persönliche Seite, wo es nichts zu ändern gibt.
+						OC.dialogs.alert(fehler + ' ' + t('core', 'Please contact your administrator.'),
+							t('files_external', 'External mount error'), undefined, true);
 					} else {
-						OC.dialogs.confirm(t('files_external', 'There was an error with message: ') + mountData.error + '. Do you want to review mount point config in admin settings page?', t('files_external', 'External mount error'), function (e) {
+						OC.dialogs.confirm(fehler + ' ' + t('files_external', 'Do you want to review the mount point configuration in the admin settings?'), t('files_external', 'External mount error'), function (e) {
 							if (e === true) {
-								if (OC.isUserAdmin()) {
-									OC.redirect(OC.generateUrl('/settings/admin?sectionid=storage'));
-								}
-								else {
-									OC.redirect(OC.generateUrl('/settings/personal?sectionid=storage'));
-								}
+								OC.redirect(OC.generateUrl('/settings/admin?sectionid=storage'));
 							}
 						}, true);
 					}
 				} else {
-					OC.dialogs.confirm(t('files_external', 'There was an error with message: ') + mountData.error + '. Do you want to review mount point config in personal settings page?', t('files_external', 'External mount error'), function (e) {
+					OC.dialogs.confirm(fehler + ' ' + t('files_external', 'Do you want to review the mount point configuration in your personal settings?'), t('files_external', 'External mount error'), function (e) {
 						if (e === true) {
 							OC.redirect(OC.generateUrl('/settings/personal?sectionid=storage'));
 						}
@@ -212,12 +235,8 @@ OCA.External.StatusManager = {
 
 		var mountPoint = mountData.mount_point;
 		if (mountStatus.status > 0) {
-			var trElement = FileList.findFileEl(OCA.External.StatusManager.Utils.jqSelEscape(mountPoint));
-
-			var route = OCA.External.StatusManager.Utils.getIconRoute(trElement) + '-error';
-
 			if (OCA.External.StatusManager.Utils.isCorrectViewAndRootFolder()) {
-				OCA.External.StatusManager.Utils.showIconError(mountPoint, $.proxy(OCA.External.StatusManager.manageMountPointError, OCA.External.StatusManager), route);
+				OCA.External.StatusManager.Utils.showIconError(mountPoint, $.proxy(OCA.External.StatusManager.manageMountPointError, OCA.External.StatusManager));
 			}
 			return false;
 		} else {
@@ -236,26 +255,30 @@ OCA.External.StatusManager = {
 	 */
 
 	processMountList: function (mountList) {
+		var mountStatus = OCA.External.StatusManager.mountStatus;
 		var elementList = null;
+		var ungeprueft = $();
 		$.each(mountList, function (name, value) {
 			var trElement = $('#fileList tr[data-file=\"' + OCA.External.StatusManager.Utils.jqSelEscape(value.mount_point) + '\"]'); //FileList.findFileEl(OCA.External.StatusManager.Utils.jqSelEscape(value.mount_point));
-			trElement.attr('data-external-backend', value.backend);
 			if (elementList) {
 				elementList = elementList.add(trElement);
 			} else {
 				elementList = trElement;
 			}
+			// Nur wer wirklich auf den Server wartet, zeigt „wird geprüft“: ein
+			// Ergebnis aus dem Zwischenspeicher steht sofort fest, die Marke
+			// blitzte sonst bei jedem Laden der Liste kurz auf.
+			if (!mountStatus || !mountStatus[value.mount_point]) {
+				ungeprueft = ungeprueft.add(trElement);
+			}
 		});
 
 		if (elementList instanceof $) {
 			if (OCA.External.StatusManager.Utils.isCorrectViewAndRootFolder()) {
-				// Put their custom icon
-				OCA.External.StatusManager.Utils.changeFolderIcon(elementList);
-				// Save default view
-				OCA.External.StatusManager.Utils.storeDefaultFolderIconAndBgcolor(elementList);
 				// Disable row until check status
 				elementList.addClass('externalDisabledRow');
 				OCA.External.StatusManager.Utils.toggleLink(elementList.find('a.name'), false, false);
+				OCA.External.StatusManager.Utils.setStatusChip(ungeprueft, 'pruefung');
 			}
 		}
 	},
@@ -266,15 +289,10 @@ OCA.External.StatusManager = {
 
 	launchFullConnectivityCheckOneByOne: function () {
 		var self = this;
+		// getMountPointList ruft nur mit einer Liste zurück (bei einem Fehler gar
+		// nicht); der frühere Zweig für eine fehlende Liste mit der Meldung über
+		// „Windows-Netzlaufwerke“ war unerreichbar.
 		this.getMountPointList(function (list) {
-			// check if we have a list first
-			if (list === undefined && !self.emptyWarningShown) {
-				self.emptyWarningShown = true;
-				OC.Notification.show(t('files_external', 'Couldn\'t get the list of Windows network drive mount points: empty response from the server'), 
-					{type: 'error'}
-				);
-				return;
-			}
 			if (list && list.length > 0) {
 				self.processMountList(list);
 
@@ -296,7 +314,10 @@ OCA.External.StatusManager = {
 					if (!self.notificationHasShown) {
 						var showNotification = false;
 						$.each(self.mountStatus, function (key, value) {
-							if (value.status === 1) {
+							// Jeder Fehlerstatus (1 bis 6), nicht nur der allgemeine:
+							// Bei abgelehnter Anmeldung oder nicht erreichbarem
+							// Server fehlte der Hinweis sonst.
+							if (value.status > 0) {
 								self.notificationHasShown = true;
 								showNotification = true;
 							}
@@ -382,40 +403,122 @@ OCA.External.StatusManager = {
 
 	credentialsDialogTemplate:
 		'<div id="files_external_div_form"><div>' +
-		'<div>{{credentials_text}}</div>' +
-		'<form>' +
-		'<input type="text" name="username" placeholder="{{placeholder_username}}"/>' +
-		'<input type="password" name="password" placeholder="{{placeholder_password}}" autocomplete="off"/>' +
+		'<p>{{credentials_text}}</p>' +
+		'<form novalidate>' +
+		// Beschriftung sichtbar über jedem Feld (Feldpaar). Vorher trugen die
+		// Felder nur Platzhalter, die beim Tippen verschwanden (WCAG 3.3.2).
+		'<div class="oco-feldpaar">' +
+		'<label for="{{id}}-username">{{label_username}}</label>' +
+		'<input type="text" id="{{id}}-username" name="username" aria-required="true" autocomplete="username"/>' +
+		'</div>' +
+		'<div class="oco-feldpaar">' +
+		'<label for="{{id}}-password">{{label_password}}</label>' +
+		'<input type="password" id="{{id}}-password" name="password" aria-required="true" autocomplete="off"/>' +
+		'</div>' +
 		'</form>' +
 		'</div></div>',
 
 	/**
-	 * Function to display custom dialog to enter credentials
-	 * @param mountPoint
-	 * @param mountData
+	 * Fragt die Anmeldedaten eines Speichers ab, dessen Anmeldeart der
+	 * Benutzer selbst ausfüllt (bei uns die Netzlaufwerke).
+	 *
+	 * Der Server speichert und prüft die Verbindung in derselben Anfrage
+	 * (UserGlobalStoragesController::update) und antwortet mit dem Ergebnis.
+	 * Das wird hier ausgewertet: Vorher schloss der Dialog immer, meldete
+	 * „gespeichert“ als Fehler und stieß eine zweite Prüfung an. Jede
+	 * Fehleingabe waren so zwei abgelehnte SMB-Anmeldungen, und nach zwei
+	 * Fehleingaben war das Konto für alle gesperrt.
+	 *
+	 * @param {string} mountPoint
+	 * @param {Object} mountData
 	 */
 	showCredentialsDialog: function (mountPoint, mountData) {
+		var self = this;
+		var id = _.uniqueId('files-external-credentials-');
 		var template = Handlebars.compile(OCA.External.StatusManager.credentialsDialogTemplate);
 		var dialog = $(template({
+			// Handlebars maskiert selbst; t() hätte „&“ im Namen ein zweites
+			// Mal maskiert („Vertrieb &amp; Marketing“).
 			credentials_text: t('files_external', 'Please enter the credentials for the {mount} mount', {
 				'mount': mountPoint
-			}),
-			placeholder_username: t('files_external', 'Username'),
-			placeholder_password: t('files_external', 'Password')
+			}, undefined, {escape: false}),
+			id: id,
+			label_username: t('files_external', 'Username'),
+			label_password: t('files_external', 'Password')
 		}));
 
 		$('body').append(dialog);
 
+		var $form = dialog.find('form');
+		var $username = dialog.find('[name=username]');
+		var $password = dialog.find('[name=password]');
+		var laeuft = false;
+
+		// Fehler am Feld (MASSSTAB 3.2): Text unter dem Feld, aria-invalid,
+		// role=alert. Ohne Feld (Server nicht erreichbar) steht er unter dem
+		// Formular.
+		var fehlerWeg = function () {
+			$form.find('.oco-feldfehler').remove();
+			$form.find('input').removeAttr('aria-invalid aria-describedby');
+		};
+		var fehlerZeigen = function ($feld, text) {
+			fehlerWeg();
+			var $text = $('<p class="oco-feldfehler" role="alert"></p>')
+				.attr('id', id + '-fehler')
+				.text(text);
+			if ($feld) {
+				$feld.attr({'aria-invalid': 'true', 'aria-describedby': id + '-fehler'})
+					.after($text)
+					.focus();
+			} else {
+				$form.append($text.addClass('oco-feldfehler--zeile'));
+			}
+		};
+		$form.on('input', 'input', function () {
+			if ($(this).attr('aria-invalid')) {
+				fehlerWeg();
+			}
+		});
+
+		// Während der Prüfung (bis zur Zeitgrenze des Servers) sind Felder,
+		// Knöpfe und das eigene Kreuz gesperrt; jeder weitere Klick hätte
+		// erneut gesendet und als Fehlversuch gezählt. Nur das Kreuz dieses
+		// Dialogs: $('.oc-dialog-close') traf die Kreuze aller Dialoge.
+		var sperren = function (an) {
+			var $rahmen = dialog.ocdialog('widget');
+			$rahmen.find('.oc-dialog-buttonrow button, .oc-dialog-close').prop('disabled', an);
+			$form.find('input').prop('disabled', an);
+			$rahmen.attr('aria-busy', an ? 'true' : null);
+			dialog.ocdialog('option', 'closeOnEscape', !an);
+		};
+
+		var zeileAktualisieren = function (status) {
+			var element = self.getMountPointListElement(mountPoint);
+			if (element && OCA.External.StatusManager.Utils.isCorrectViewAndRootFolder()) {
+				self.processMountStatusIndividual(element, status);
+			}
+		};
+
 		var apply = function () {
-			var username = dialog.find('[name=username]').val();
-			var password = dialog.find('[name=password]').val();
-			var endpoint = OC.generateUrl('apps/files_external/userglobalstorages/{id}', {
-				id: mountData.id
-			});
-			$('.oc-dialog-close').hide();
+			if (laeuft) {
+				return false;
+			}
+			var username = $.trim($username.val());
+			var password = $password.val();
+			// Leere Felder gar nicht erst senden: jede Prüfung ist eine
+			// Anmeldung am Server und zählt bei einer Ablehnung mit.
+			if (!username || !password) {
+				fehlerZeigen(username ? $password : $username,
+					t('files_external', 'Enter user name and password.'));
+				return false;
+			}
+			laeuft = true;
+			sperren(true);
 			$.ajax({
 				type: 'PUT',
-				url: endpoint,
+				url: OC.generateUrl('apps/files_external/userglobalstorages/{id}', {
+					id: mountData.id
+				}),
 				data: {
 					backendOptions: {
 						user: username,
@@ -423,82 +526,102 @@ OCA.External.StatusManager = {
 					}
 				},
 				success: function (data) {
-					OC.Notification.show(t('files_external', 'Credentials saved'), {type: 'error'});
-					dialog.ocdialog('close');
-					/* Trigger status check again */
-					OCA.External.StatusManager.recheckConnectivityForMount([OC.basename(data.mountPoint)], true);
+					var status = (data && typeof data.status === 'number') ? data.status : 1;
+					if (status === 0) {
+						self.mountStatus[mountPoint] = data;
+						laeuft = false;
+						dialog.ocdialog('close');
+						OC.Notification.showTemporary(t('files_external', 'Credentials saved'));
+						zeileAktualisieren(data);
+						return;
+					}
+					// Der Server nennt den Grund mit festem Text je Status
+					// (StoragesController::statusMessage), nie mit Netzdetails.
+					var text = (data && data.statusMessage)
+						|| t('files_external', 'Storage connection error. See server log for details.');
+					var ergebnis = {
+						type: mountData.type,
+						status: status,
+						id: mountData.id,
+						error: text,
+						userProvided: true
+					};
+					self.mountStatus[mountPoint] = ergebnis;
+					zeileAktualisieren(ergebnis);
+					// Abgelehnt oder unvollständig: am Passwort, der Benutzername
+					// bleibt stehen. Server nicht erreichbar: unter dem Formular,
+					// an den Feldern ist nichts falsch.
+					fehlerZeigen((status === 2 || status === 4) ? $password : null, text);
 				},
-				error: function () {
-					$('.oc-dialog-close').show();
-					OC.Notification.show(t('files_external', 'Credentials saving failed'), {type: 'error'});
+				error: function (xhr) {
+					var antwort = xhr && xhr.responseJSON;
+					var text = (antwort && antwort.message)
+						|| t('files_external', 'Credentials saving failed');
+					fehlerZeigen((xhr && xhr.status === 400) ? $username : null, text);
+				},
+				complete: function () {
+					if (!laeuft) {
+						return;
+					}
+					laeuft = false;
+					sperren(false);
+					// Nach dem Entsperren: ein gesperrtes Feld nimmt keinen Fokus,
+					// und der gesperrte Knopf hatte ihn verloren.
+					var $ziel = $form.find('[aria-invalid="true"]').first();
+					if (!$ziel.length) {
+						$ziel = dialog.ocdialog('widget').find('.oc-dialog-buttonrow button.primary');
+					}
+					$ziel.focus();
 				}
 			});
 			return false;
 		};
 
-		var ocdialogParams = {
+		dialog.ocdialog({
 			modal: true,
 			title: t('files_external', 'Credentials required'),
 			buttons: [{
+				text: t('core', 'Cancel'),
+				click: function () {
+					dialog.ocdialog('close');
+				}
+			}, {
 				text: t('files_external', 'Save'),
 				click: apply,
-				closeOnEscape: true
+				defaultButton: true
 			}],
-			closeOnExcape: true
-		};
-
-		dialog.ocdialog(ocdialogParams)
-			.bind('ocdialogclose', function () {
-				dialog.ocdialog('destroy').remove();
-			});
-
-		dialog.find('form').on('submit', apply);
-		dialog.find('form input:first').focus();
-		dialog.find('form input').keyup(function (e) {
-			if ((e.which && e.which === 13) || (e.keyCode && e.keyCode === 13)) {
-				$(e.target).closest('form').submit();
-				return false;
-			} else {
-				return true;
-			}
+			closeOnEscape: true
+		}).bind('ocdialogclose', function () {
+			dialog.ocdialog('destroy').remove();
 		});
+
+		// Eingabetaste im Feld löst über den Dialog „Speichern“ aus
+		// (defaultButton); das Absenden des Formulars bleibt nur als Rückfall.
+		$form.on('submit', apply);
+		$username.focus();
 	}
 };
 
 OCA.External.StatusManager.Utils = {
 
-	showIconError: function (folder, clickAction, errorImageUrl) {
-		var imageUrl = "url(" + errorImageUrl + ")";
-		var trFolder = $('#fileList tr[data-file=\"' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '\"]'); //FileList.findFileEl(OCA.External.StatusManager.Utils.jqSelEscape(folder));
-		this.changeFolderIcon(folder, imageUrl);
-		this.toggleLink(folder, false, clickAction);
-		trFolder.addClass('externalErroredRow');
-	},
-
 	/**
-	 * @param folder string with the folder or jQuery element pointing to the tr element
+	 * Markiert die Zeile eines nicht verbundenen Speichers und hängt den
+	 * Fehlerdialog an den Verweis.
+	 *
+	 * Vorher sollte hier ein Fehlersymbol erscheinen: Das Bild kam als zweiter
+	 * Parameter, den changeFolderIcon() nie annahm, und hätte ohnehin auf
+	 * einen Pfad „…dir-external.svg-error“ gezeigt. Erkennbar war die Zeile
+	 * nur an einer blassen Fläche (1,14:1). Jetzt trägt sie die Marke
+	 * „Nicht verbunden“ (WCAG 1.4.1).
+	 *
+	 * @param {string} folder Name des Einhängepunkts
+	 * @param {Function} clickAction öffnet den Fehlerdialog
 	 */
-	storeDefaultFolderIconAndBgcolor: function (folder) {
-		var trFolder;
-		if (folder instanceof $) {
-			trFolder = folder;
-		} else {
-			trFolder = $('#fileList tr[data-file=\"' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '\"]'); //FileList.findFileEl(OCA.External.StatusManager.Utils.jqSelEscape(folder)); //$('#fileList tr[data-file=\"' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '\"]');
-		}
-		trFolder.each(function () {
-			var thisElement = $(this);
-			if (thisElement.data('oldbgcolor') === undefined) {
-				thisElement.data('oldbgcolor', thisElement.css('background-color'));
-			}
-		});
-
-		var icon = trFolder.find('td:first-child div.thumbnail');
-		icon.each(function () {
-			var thisElement = $(this);
-			if (thisElement.data('oldImage') === undefined) {
-				thisElement.data('oldImage', thisElement.css('background-image'));
-			}
-		});
+	showIconError: function (folder, clickAction) {
+		var trFolder = $('#fileList tr[data-file="' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '"]');
+		this.toggleLink(folder, false, clickAction);
+		trFolder.removeClass('externalDisabledRow').addClass('externalErroredRow');
+		this.setStatusChip(trFolder, 'fehler');
 	},
 
 	/**
@@ -510,61 +633,44 @@ OCA.External.StatusManager.Utils = {
 			trFolder = folder;
 		} else {
 			// can't use here FileList.findFileEl(OCA.External.StatusManager.Utils.jqSelEscape(folder)); return incorrect instance of filelist
-			trFolder = $('#fileList tr[data-file=\"' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '\"]');
+			trFolder = $('#fileList tr[data-file="' + OCA.External.StatusManager.Utils.jqSelEscape(folder) + '"]');
 		}
 		trFolder.removeClass('externalErroredRow').removeClass('externalDisabledRow');
-		tdChilds = trFolder.find("td:first-child div.thumbnail");
-		tdChilds.each(function () {
-			var thisElement = $(this);
-			thisElement.css('background-image', thisElement.data('oldImage'));
+		this.setStatusChip(trFolder, null);
+	},
+
+	/**
+	 * Statusmarke am Namen der Zeile (MASSSTAB: Statusmarke .oco-chip).
+	 *
+	 * Sie steht im Verweis und gehört damit zu seinem Namen: Eine
+	 * Sprachausgabe liest „Projekte Nicht verbunden“, und ein Klick darauf
+	 * öffnet wie bisher den Fehlerdialog. Solange die Prüfung läuft, ist der
+	 * Verweis stumm (toggleLink) – die Marke sagt warum, aria-busy meldet es.
+	 *
+	 * @param {jQuery} $tr Zeilen der Dateiliste
+	 * @param {string|null} zustand 'pruefung', 'fehler' oder null (entfernen)
+	 */
+	setStatusChip: function ($tr, zustand) {
+		$tr.each(function () {
+			var $zeile = $(this);
+			var $link = $zeile.find('td.filename a.name').first();
+			$link.children('.oco-extstatus').remove();
+			$zeile.removeAttr('aria-busy');
+			if (!zustand) {
+				return;
+			}
+			var text = (zustand === 'pruefung')
+				? t('files_external', 'Checking connection …')
+				: t('files_external', 'Not connected');
+			// Führendes Leerzeichen: Name und Marke bleiben getrennte Wörter
+			// (WCAG 2.5.3, wie die Marke „Geteilt“ in counters.js)
+			$link.append($('<span></span>')
+				.addClass('oco-chip oco-extstatus oco-extstatus--' + zustand)
+				.text(' ' + text));
+			if (zustand === 'pruefung') {
+				$zeile.attr('aria-busy', 'true');
+			}
 		});
-	},
-
-	/**
-	 * @param folder string with the folder or jQuery element pointing to the first td element
-	 * of the tr matching the folder name
-	 */
-	changeFolderIcon: function (filename) {
-		var file;
-		var route;
-		if (filename instanceof $) {
-			//trElementList
-			$.each(filename, function (index) {
-				route = OCA.External.StatusManager.Utils.getIconRoute($(this));
-				$(this).attr("data-icon", route);
-				$(this).find('td:first-child div.thumbnail').css('background-image', "url(" + route + ")").css('display', 'none').css('display', 'inline');
-			});
-		} else {
-			file = $("#fileList tr[data-file=\"" + this.jqSelEscape(filename) + "\"] > td:first-child div.thumbnail");
-			parentTr = file.parents('tr:first');
-			route = OCA.External.StatusManager.Utils.getIconRoute(parentTr);
-			parentTr.attr("data-icon", route);
-			file.css('background-image', "url(" + route + ")").css('display', 'none').css('display', 'inline');
-		}
-	},
-
-	/**
-	 * @param backend string with the name of the external storage backend
-	 * of the tr matching the folder name
-	 */
-	getIconRoute: function (tr) {
-		var icon = OC.MimeType.getIconUrl('dir-external');
-		var backend = null;
-
-		if (tr instanceof $) {
-			backend = tr.attr('data-external-backend');
-		}
-
-		switch (backend) {
-			case 'windows_network_drive':
-				icon = OC.imagePath('windows_network_drive', 'folder-windows');
-				break;
-			case 'sharepoint':
-				icon = OC.imagePath('sharepoint', 'folder-sharepoint');
-				break;
-		}
-
-		return icon;
 	},
 
 	toggleLink: function (filename, active, action) {
@@ -576,7 +682,13 @@ OCA.External.StatusManager.Utils = {
 		}
 		if (active) {
 			link.off('click.connectivity');
-			OCA.Files.App.fileList.fileActions.display(link.parent(), true, OCA.Files.App.fileList);
+			// Außerhalb von "Alle Dateien" gibt es OCA.Files.App.fileList
+			// nicht (eine Dateitabelle für alle Ansichten); dort gehört die
+			// Zeile der Liste "Externer Speicher".
+			var fileList = OCA.Files.App.fileList || (OCA.External.App && OCA.External.App.fileList);
+			if (fileList && fileList.fileActions) {
+				fileList.fileActions.display(link.parent(), true, fileList);
+			}
 		} else {
 			// .fileactions sits beside a.name (link.parent() is td.filename), not inside it - OC-WCAG-286
 			link.parent().find('.fileactions, .nametext .action').remove();  // from files/js/fileactions (display)

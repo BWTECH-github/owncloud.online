@@ -175,6 +175,9 @@
     "Storage incomplete configuration. %s" : "Ófullgerð uppsetning gagnageymslu. %s",
     "Storage connection error. %s" : "Villa í tengingu við gagnageymslu. %s",
     "Storage is temporarily not available" : "Gagnageymsla ekki tiltæk í augnablikinu",
-    "Storage connection timeout. %s" : "Gagnageymsla féll á tíma. %s"
+    "Storage connection timeout. %s" : "Gagnageymsla féll á tíma. %s",
+    "Profile" : "Notandasnið",
+    "Notifications" : "Tilkynningar",
+    "Language and region" : "Tungumál og svæði"
 },"pluralForm" :"nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);"
 }

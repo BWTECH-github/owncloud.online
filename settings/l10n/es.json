@@ -431,6 +431,21 @@
     "change full name" : "cambiar el nombre completo",
     "set new password" : "establecer nueva contraseña",
     "change email address" : "cambiar dirección de correo electrónico",
-    "Default" : "Predeterminado"
+    "Default" : "Predeterminado",
+    "Rating: {score}/5" : "Valoración: {score}/5",
+    "Full" : "Lleno",
+    "No entries" : "Sin entradas",
+    "More" : "Más",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificaciones",
+    "Language and region" : "Idioma y región",
+    "Change picture" : "Cambiar imagen",
+    "Upgrade storage" : "Ampliar almacenamiento",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s adicionales en la papelera, no se cuentan en tu cuota",
+    "Active" : "Activa",
+    "Inactive" : "Inactiva",
+    "This session" : "Esta sesión",
+    "Access from other websites" : "Acceso desde otros sitios web",
+    "Quota of {uid} set to {quota}" : "Cupo de {uid} establecido en {quota}"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

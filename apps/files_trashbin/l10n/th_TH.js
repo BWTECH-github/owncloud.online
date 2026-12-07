@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "ไม่พบรายการในโฟลเดอร์นี้",
     "Select all" : "เลือกทั้งหมด",
     "Name" : "ชื่อ",
-    "Deleted" : "ลบเมื่อ"
+    "Deleted" : "ลบเมื่อ",
+    "Original location" : "ตำแหน่งเดิม",
+    "Deleted in" : "จะลบใน",
+    "Empty trash" : "ล้างถังขยะ"
 },
 "nplurals=1; plural=0;");

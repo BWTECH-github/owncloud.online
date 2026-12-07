@@ -154,6 +154,9 @@
     "Storage incomplete configuration. %s" : "Neúplná konfigurácia úložiska. %s",
     "Storage connection error. %s" : "Chyba pripojenia k úložisku. %s",
     "Storage is temporarily not available" : "Úložisko je dočasne nedostupné",
-    "Storage connection timeout. %s" : "Čas na nadviazanie pripojenia k úložisku vypršal. %s"
+    "Storage connection timeout. %s" : "Čas na nadviazanie pripojenia k úložisku vypršal. %s",
+    "Profile" : "Profil",
+    "Notifications" : "Oznámenia",
+    "Language and region" : "Jazyk a oblasť"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);"
 }

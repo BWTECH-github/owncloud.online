@@ -110,6 +110,11 @@ OC.L10N.register(
     "No favorites" : "Ei suosikkeja",
     "Files and folders you mark as favorite will show up here" : "Suosikeiksi merkitsemäsi tiedostot ja kansiot näkyvät täällä",
     "Text file" : "Tekstitiedosto",
-    "New text file.txt" : "Uusi tekstitiedosto.txt"
+    "New text file.txt" : "Uusi tekstitiedosto.txt",
+    "This folder is still empty" : "Tämä kansio on vielä tyhjä",
+    "Open" : "Avaa",
+    "Folder \"{name}\" created" : "Kansio \"{name}\" luotu",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" luotu kohteeseen \"Kaikki tiedostot\"",
+    "Uploaded to \"All files\"" : "Lähetetty kohteeseen \"Kaikki tiedostot\""
 },
 "nplurals=2; plural=(n != 1);");

@@ -251,15 +251,73 @@ class OC_Response {
 		 * is used everywhere.
 		 * @see \OCP\AppFramework\Http\Response::getHeaders
 		 */
-		$policy = 'default-src \'self\'; '
-			. 'script-src \'self\' \'unsafe-eval\'; '
-			. 'style-src \'self\' \'unsafe-inline\'; '
-			. 'frame-src *; '
-			. 'img-src * data: blob:; '
-			. 'font-src \'self\' data:; '
-			. 'media-src *; '
-			. 'connect-src *';
+		// form-action gehoert mit in diesen Kopf: Sie faellt als einzige
+		// Direktive nicht auf default-src zurueck, das 'self' unten deckt sie
+		// also nicht mit ab. Alle eigenen Formulare senden an die eigene
+		// Herkunft - der Installateur an index.php.
+		//
+		// STAND: Dieser Kopf war bis hierher deutlich lockerer als die
+		// Richtlinie des AppFramework - frame-src *, img-src *, media-src *
+		// und connect-src * erlaubten JEDE fremde Herkunft. Er gilt fuer alles,
+		// was ueber base.php laeuft und KEINE AppFramework-Antwort erzeugt,
+		// namentlich den Installateur: also ausgerechnet fuer die Seite, auf
+		// der die erste Administratorkennung getippt wird.
+		//
+		// JETZT: dieselbe Enge wie im AppFramework. Alle Quellen sind die
+		// eigene Herkunft; data:/blob: bleiben nur fuer Bilder und Schriften,
+		// weil Vorschauen und eingebettete Schriften sie brauchen.
+		//
+		// Dazu die drei Direktiven, die in beiden Fassungen gefehlt haben:
+		//   base-uri 'self'        - ein eingeschleustes <base> kann nicht mehr
+		//                            alle relativen Verweise der Seite auf einen
+		//                            fremden Server umbiegen.
+		//   frame-ancestors 'self' - moderner Ersatz fuer X-Frame-Options: kein
+		//                            Clickjacking aus einem fremden Rahmen.
+		//   object-src 'none'      - <object>/<embed> sind hier nie noetig, aber
+		//                            ein bekannter Weg, Plugin-Inhalte
+		//                            einzuschleusen. Sie faellt nicht auf
+		//                            default-src zurueck, wenn dort 'self' steht.
+		$policy = "default-src 'self'; "
+			. "script-src 'self' 'unsafe-eval'; "
+			. "style-src 'self' 'unsafe-inline'; "
+			. "frame-src 'self' blob:; "
+			. "img-src 'self' data: blob:; "
+			. "font-src 'self' data:; "
+			. "media-src 'self'; "
+			. "form-action 'self'; "
+			. "base-uri 'self'; "
+			. "frame-ancestors 'self'; "
+			. "object-src 'none'; "
+			. "connect-src 'self'";
 		\header('Content-Security-Policy:' . $policy);
+
+		// Diese drei fehlten bisher ganz - und zwar in JEDER Antwort, egal ob
+		// der Webserver Kopfzeilen setzen kann. Sie werden deshalb ausserhalb
+		// der Ersatzlogik unten gesetzt.
+		//
+		// Referrer-Policy: Bisher stand als einziger Schutz
+		// <meta name="referrer" content="never"> in der Seitenvorlage. Ein
+		// meta-Element wirkt aber nur in einer Antwort MIT Seitenrumpf - bei
+		// einer Umleitung, einem Download oder einer JSON-Antwort wirkt es
+		// nicht. Genau dort stecken aber Kennungen und Dateinamen im Pfad, die
+		// sonst als Referer an fremde Server gehen.
+		\header('Referrer-Policy: strict-origin-when-cross-origin');
+
+		// Permissions-Policy: schaltet Geraetezugriffe ab, die diese Anwendung
+		// nirgends braucht - fuer die eigene Seite und fuer jeden Rahmen, den
+		// sie einbettet. Damit kann auch eingeschleustes Markup sie nicht
+		// erfragen.
+		\header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+
+		// HSTS NUR ueber eine verschluesselte Verbindung. Ueber http gesetzt
+		// waere die Kopfzeile laut Norm wirkungslos, und auf einer Aufstellung
+		// ohne TLS (wie der Testinstanz) wuerde sie beim ersten versehentlich
+		// erreichten https-Aufruf die Instanz fuer ein halbes Jahr unerreichbar
+		// machen. getServerProtocol() beruecksichtigt overwriteprotocol und
+		// vertrauenswuerdige Proxys, taugt also auch hinter einem TLS-Abschluss.
+		if (self::isHttps()) {
+			\header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+		}
 
 		// Send fallback headers for installations that don't have the possibility to send
 		// custom headers on the webserver side
@@ -271,6 +329,31 @@ class OC_Response {
 			\header('X-Download-Options: noopen'); // https://msdn.microsoft.com/en-us/library/jj542450(v=vs.85).aspx
 			\header('X-Permitted-Cross-Domain-Policies: none'); // https://www.adobe.com/devnet/adobe-media-server/articles/cross-domain-xml-for-streaming.html
 		}
+	}
+
+	/**
+	 * Laeuft diese Anfrage ueber eine verschluesselte Verbindung?
+	 *
+	 * Ueber den Request des Servers, damit overwriteprotocol und ein
+	 * vertrauenswuerdiger Proxy beruecksichtigt werden. Faellt auf die reinen
+	 * Server-Variablen zurueck, falls der Container noch nicht steht - diese
+	 * Methode laeuft sehr frueh im Aufbau.
+	 *
+	 * @return bool
+	 */
+	private static function isHttps() {
+		try {
+			$request = \OC::$server->getRequest();
+			if ($request !== null) {
+				return $request->getServerProtocol() === 'https';
+			}
+		} catch (\Throwable $e) {
+			// Container noch nicht bereit - unten weiter
+		}
+		if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && \strtolower($_SERVER['HTTPS']) !== 'off') {
+			return true;
+		}
+		return (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 	}
 
 	/**

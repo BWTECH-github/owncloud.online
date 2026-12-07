@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "在此資料夾中沒有任何項目",
     "Select all" : "全選",
     "Name" : "名稱",
-    "Deleted" : "已刪除"
+    "Deleted" : "已刪除",
+    "Original location" : "原始位置",
+    "Deleted in" : "將於此後刪除",
+    "Empty trash" : "清空回收筒"
 },
 "nplurals=1; plural=0;");

@@ -15,20 +15,44 @@
 jQuery.fn.keyUpDelayedOrEnter = function (callback, allowEmptyValue) {
 	var cb = callback;
 	var that = this;
+	// Der offene Zeitgeber des letzten Tastendrucks. Er muss ausserhalb beider
+	// Handler liegen, damit Enter ihn abraeumen kann.
+	var wartet = null;
 
-	this.on('input', _.debounce(function (event) {
-		// enter is already handled in keypress
-		if (event.keyCode === 13) {
-			return;
+	function abraeumen() {
+		if (wartet !== null) {
+			window.clearTimeout(wartet);
+			wartet = null;
 		}
-		if (allowEmptyValue || that.val() !== '') {
-			cb();
-		}
-	}, 1000));
+	}
+
+	// Der Waechter im input-Handler hiess frueher `if (event.keyCode === 13)
+	// return;` - "Enter wird schon von keypress erledigt". Er lief ins Leere:
+	// input-Ereignisse tragen ueberhaupt kein keyCode (undefined === 13 ist
+	// nie wahr). Wer tippte und dann Enter drueckte, loeste deshalb ZWEI
+	// Aufrufe aus: sofort den aus keypress und eine Sekunde spaeter den noch
+	// offenen aus dem Zeitgeber. Beim vollstaendigen Namen ging der zweite mit
+	// dem bereits gespeicherten Wert hinaus, der Server meldete "unveraendert"
+	// als Fehler - und stehen blieb die rote Meldung fuer einen Namen, der
+	// gespeichert war.
+	//
+	// Statt eines nicht abbrechbaren _.debounce steht hier ein eigener
+	// Zeitgeber: nur so laesst sich der offene Aufruf beim Absenden per Enter
+	// wirklich zuruecknehmen.
+	this.on('input', function () {
+		abraeumen();
+		wartet = window.setTimeout(function () {
+			wartet = null;
+			if (allowEmptyValue || that.val() !== '') {
+				cb();
+			}
+		}, 1000);
+	});
 
 	this.keypress(function (event) {
 		if (event.keyCode === 13 && (allowEmptyValue || that.val() !== '')) {
 			event.preventDefault();
+			abraeumen();
 			cb();
 		}
 	});

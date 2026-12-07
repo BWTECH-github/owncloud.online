@@ -93,14 +93,18 @@ class Cron extends Command {
 		$this->tempManager->cleanOld();
 
 		// Exit if background jobs are disabled!
-		$appMode = $this->config->getAppValue('core', 'backgroundjobs_mode', 'ajax');
+		$appMode = $this->config->getAppValue('core', 'backgroundjobs_mode', '');
 		if ($appMode === 'none') {
 			$output->writeln('Background Jobs are disabled!');
 			return 1;
 		}
 
-		// We call ownCloud from the CLI (aka cron)
-		if ($appMode !== 'cron') {
+		// We call ownCloud from the CLI (aka cron). Ist noch keine Betriebsart
+		// gewählt, gilt damit ab jetzt Cron. Eine gewählte (Verwaltung oder
+		// occ background:*) bleibt: Bisher stellte jeder Lauf sie auf Cron
+		// zurück, die Auswahl in der Verwaltung hielt nur bis zum nächsten
+		// Lauf. Die Aufgaben arbeitet der Lauf in jeder Betriebsart ab.
+		if ($appMode === '') {
 			$this->config->setAppValue('core', 'backgroundjobs_mode', 'cron');
 		}
 

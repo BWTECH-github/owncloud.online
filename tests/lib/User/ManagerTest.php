@@ -15,6 +15,8 @@ use OC\User\Database;
 use OC\User\Manager;
 use OC\User\SyncService;
 use OC\User\DeletedUser;
+use OCO\Security\Bruteforce\Throttler;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\IConfig;
@@ -198,6 +200,65 @@ class ManagerTest extends TestCase {
 		$this->manager->registerBackend($backend);
 
 		$this->assertFalse($this->manager->checkPassword($loginName, $password));
+	}
+
+	public function providesStoredPasswords() {
+		return [
+			'Kennwort gilt' => ['foo', true],
+			'Kennwort geändert' => [false, false],
+		];
+	}
+
+	/**
+	 * Das hinterlegte Kennwort eines Tokens wird an den Backends geprüft, ohne
+	 * die Anmeldebremse: Sie weist nicht ab, zählt nichts und setzt nichts zurück.
+	 * checkPassword() beachtet sie weiter.
+	 *
+	 * @dataProvider providesStoredPasswords
+	 * @param string|false $uid
+	 * @param bool $valid
+	 */
+	public function testCheckStoredPasswordBypassesBruteForceCooldown($uid, $valid) {
+		$throttler = $this->createMock(Throttler::class);
+		$throttler->method('rejectIfThrottled')->willThrowException(new TooManyAttemptsException('login', 120));
+		$throttler->expects($this->never())->method('registerAttempt');
+		$throttler->expects($this->never())->method('resetDelay');
+		$this->overwriteService(Throttler::class, $throttler);
+
+		/** @var Database | \PHPUnit\Framework\MockObject\MockObject $backend */
+		$backend = $this->createMock(Database::class);
+		$backend->method('implementsActions')->willReturn(true);
+		$backend->expects($this->once())->method('checkPassword')
+			->with($this->identicalTo('foo'), $this->identicalTo('bar'))
+			->willReturn($uid);
+		$this->syncService->expects($valid ? $this->once() : $this->never())
+			->method('createOrSyncAccount')
+			->willReturn($this->createMock(Account::class));
+		$this->manager->registerBackend($backend);
+
+		try {
+			$result = $this->manager->checkStoredPassword("fo\0o", 'bar');
+			$this->assertSame($valid, $result !== false);
+			try {
+				$this->manager->checkPassword('foo', 'bar');
+				$this->fail('checkPassword() muss die Bremse weiter beachten');
+			} catch (TooManyAttemptsException $ex) {
+				$this->addToAssertionCount(1);
+			}
+		} finally {
+			$this->restoreService(Throttler::class);
+		}
+	}
+
+	public function testCheckStoredPasswordRejectsArrays() {
+		/** @var Database | \PHPUnit\Framework\MockObject\MockObject $backend */
+		$backend = $this->createMock(Database::class);
+		$backend->method('implementsActions')->willReturn(true);
+		$backend->expects($this->never())->method('checkPassword');
+		$this->manager->registerBackend($backend);
+
+		$this->assertFalse($this->manager->checkStoredPassword(['foo'], 'bar'));
+		$this->assertFalse($this->manager->checkStoredPassword('foo', ['bar']));
 	}
 
 	public function testGetAccountExists() {

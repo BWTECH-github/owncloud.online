@@ -35,6 +35,13 @@
     "Settings" : "ការកំណត់",
     "WebDAV" : "WebDAV",
     "Upload too large" : "ផ្ទុក​ឡើង​ធំ​ពេក",
-    "Text file" : "ឯកសារ​អក្សរ"
+    "Text file" : "ឯកសារ​អក្សរ",
+    "_%n byte_::_%n bytes_" : ["%n បៃ"],
+    "_%n file_::_%n files_" : ["ឯកសារ %n"],
+    "_%n folder_::_%n folders_" : ["ថត %n"],
+    "_Uploading %n file_::_Uploading %n files_" : ["កំពុងផ្ទុកឡើងឯកសារ %n"],
+    "_including %n hidden_::_including %n hidden_" : ["រួមទាំង %n ដែលលាក់"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["ត្រូវនឹង '{filter}'"],
+    "This folder is still empty" : "ថតនេះនៅទទេ"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

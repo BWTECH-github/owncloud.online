@@ -23,23 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-03.
+ * Modified by BW-Tech GmbH on 2026-12-07.
  * Changes:
- *   - prepare 11.0.30
- *   - prepare 11.0.31
- *   - prepare 11.0.32
- *   - prepare 11.0.33
- *   - prepare 11.0.34
- *   - prepare 11.0.29
- *   - prepare 11.0.28
- *   - prepare 11.0.27
- *   - prepare 11.0.26
- *   - prepare 11.0.25
- *   - prepare 11.0.24
- *   - prepare 11.0.23
- *   - prepare 11.0.22
- *   - prepare 11.0.21
- *   - prepare 11.0.20
+ *   - 11.1.1: die neue Oberfläche (siehe CHANGELOG.md)
  *   - prepare 11.0.13
  *   - prepare 11.0.12
  *   - 11.0.11
@@ -49,10 +35,10 @@
 // We only can count up. The 4. digit is only for the internal patch-level to trigger DB upgrades
 // between betas, final and RCs. This is _not_ the public version number. Reset minor/patch-level
 // when updating major/minor version number.
-$OC_Version = [11, 0, 34, 0];
+$OC_Version = [11, 1, 1, 0];
 
 // The human-readable string
-$OC_VersionString = '11.0.34';
+$OC_VersionString = '11.1.1';
 
 $OC_VersionCanBeUpgradedFrom = [[8, 2, 11],[9, 0, 9],[9, 1]];
 

@@ -1,0 +1,20 @@
+{
+	"Copy": {
+		"de": "Kopieren",
+		"de_AT": "Kopieren",
+		"de_CH": "Kopieren",
+		"de_DE": "Kopieren"
+	},
+	"Copied": {
+		"de": "Kopiert",
+		"de_AT": "Kopiert",
+		"de_CH": "Kopiert",
+		"de_DE": "Kopiert"
+	},
+	"Could not copy - please select and copy manually": {
+		"de": "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren",
+		"de_AT": "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren",
+		"de_CH": "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren",
+		"de_DE": "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren"
+	}
+}

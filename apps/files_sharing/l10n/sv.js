@@ -110,8 +110,12 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "För mer information, kontakta den person som skickade den här länken.",
     "%s is publicly shared" : "%s är publikt delad",
     "Download" : "Ladda ner",
-    "Download %s" : "Ladda ner %s",
     "Direct link" : "Direktlänk",
-    "Nothing to configure." : "Inget att konfigurera."
+    "Nothing to configure." : "Inget att konfigurera.",
+    "Rights" : "Rättigheter",
+    "Can edit" : "Kan redigera",
+    "Can view" : "Kan visa",
+    "Active public links" : "Aktiva publika länkar",
+    "Revoke" : "Återkalla"
 },
 "nplurals=2; plural=(n != 1);");

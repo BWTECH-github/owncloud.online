@@ -67,6 +67,7 @@ class AdminTest extends \Test\TestCase {
 	}
 
 	public function testGetPanel() {
+		$this->storagesService->method('getStorages')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getAuthMechanisms')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getBackends')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getAvailableBackends')->willReturn([]);

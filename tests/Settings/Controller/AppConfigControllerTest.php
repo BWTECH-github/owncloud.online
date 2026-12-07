@@ -176,7 +176,7 @@ class AppConfigControllerTest extends TestCase {
 	/**
 	 * The read guard must not over-block either: a canonical, non-service key on
 	 * core still has to be readable, otherwise a future tightening to a bare
-	 * isCoreApp() check would pass the suite while breaking admins.
+	 * isCoreAppId() check would pass the suite while breaking admins.
 	 */
 	public function testGetValueAllowedOnCoreForNonServiceKey(): void {
 		$this->appConfig->expects($this->once())
@@ -229,7 +229,7 @@ class AppConfigControllerTest extends TestCase {
 	/**
 	 * The core guards must not over-block: a canonical, non-service key on core
 	 * still has to be deletable, otherwise a future "simplification" of the guard
-	 * to a bare isCoreApp() check would pass the suite while breaking admins.
+	 * to a bare isCoreAppId() check would pass the suite while breaking admins.
 	 */
 	public function testDeleteKeyAllowedOnCoreForNonServiceKey(): void {
 		$this->appConfig->expects($this->once())
@@ -290,7 +290,7 @@ class AppConfigControllerTest extends TestCase {
 			['CORE', 'remote_key1'],
 			['core/', 'public_key1'],
 			// a non-canonical app id may only have a plainly harmless key deleted:
-			// isCoreApp() cannot see a spelling only the collation folds onto
+			// isCoreAppId() cannot see a spelling only the collation folds onto
 			// "core", so these would remove core's registered handler on an
 			// accent-insensitive collation
 			// PAD SPACE plus varchar(32) truncation needs no exotic collation at all,

@@ -36,7 +36,9 @@ OC.L10N.register(
     "the link expired" : "liên kết đã hết hạn",
     "sharing is disabled" : "việc chia sẻ bị cấm",
     "Download" : "Tải về",
-    "Download %s" : "Tải về %s",
-    "Direct link" : "Link trực tiếp"
+    "Direct link" : "Link trực tiếp",
+    "Rights" : "Quyền",
+    "Can edit" : "Có thể sửa",
+    "Can view" : "Có thể xem"
 },
 "nplurals=1; plural=0;");

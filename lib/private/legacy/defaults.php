@@ -340,6 +340,11 @@ class OC_Defaults {
 			\OCP\Constants::DOCS_ADMIN_DB_CONVERSION => '/administration/database/',
 			// keys used outside the Constants class
 			'admin-marketplace-apps' => '/administration/apps-market/',
+			// user_ldap: „Hilfe“ in der LDAP-Karte
+			'admin-ldap' => '/administration/ldap/',
+			// Erstanmeldungs-Assistent (firstrunwizard): Knopf „Dokumentation“
+			'user-manual' => '/user/',
+			'user_manual' => '/user/',
 			'developer-manual' => '/developer/',
 			'use-https' => '/administration/security-hardening/',
 			'enable-http-strict-transport-security' => '/administration/security-hardening/',

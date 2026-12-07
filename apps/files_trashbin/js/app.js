@@ -16,23 +16,40 @@ OCA.Trashbin = {};
  * @namespace OCA.Trashbin.App
  */
 OCA.Trashbin.App = {
-	_initialized: false,
+	fileList: null,
 
+	/**
+	 * Baut die Liste des Papierkorbs auf.
+	 *
+	 * Bei JEDEM Zeigen, nicht nur beim ersten: der Ansichtsbehaelter wird beim
+	 * Wechsel geleert und neu gefuellt, eine ueberlebende Liste haengte danach
+	 * an Markup, das nicht mehr im Dokument steht.
+	 *
+	 * @param $el Ansichtsbehaelter
+	 */
 	initialize: function($el) {
-		if (this._initialized) {
+		if (this.fileList) {
 			return;
 		}
-		this._initialized = true;
 		var urlParams = OC.Util.History.parseUrlQuery();
 		this.fileList = new OCA.Trashbin.FileList(
-			$('#app-content-trashbin'), {
-				scrollContainer: $('#app-content'),
+			$el, {
 				fileActions: this._createFileActions(),
 				detailsViewEnabled: false,
 				scrollTo: urlParams.scrollto,
 				config: OCA.Files.App.getFilesConfig()
 			}
 		);
+	},
+
+	/**
+	 * Baut die Liste des Papierkorbs ab.
+	 */
+	destroy: function() {
+		if (this.fileList) {
+			this.fileList.destroy();
+			this.fileList = null;
+		}
 	},
 
 	_createFileActions: function() {
@@ -68,7 +85,14 @@ OCA.Trashbin.App = {
 
 		fileActions.registerAction({
 			name: 'Delete',
-			displayName: t('files_trashbin', 'Delete'),
+			// "Endgueltig loeschen", nicht "Loeschen": im Papierkorb entfernt
+			// dieser Eintrag unwiederbringlich. Der richtige Wortlaut stand
+			// bisher nur in render() - und render() ruft fileactions.js
+			// ausschliesslich fuer TYPE_INLINE auf. Diese Aktion hat keinen
+			// Typ, landet also im Zeilenmenue, und dort stand der displayName:
+			// dasselbe "Loeschen" wie in der normalen Dateiliste, wo es nur in
+			// den Papierkorb verschiebt.
+			displayName: t('files_trashbin', 'Delete permanently'),
 			mime: 'all',
 			permissions: OC.PERMISSION_READ,
 			iconClass: 'icon-delete',
@@ -99,11 +123,9 @@ OCA.Trashbin.App = {
 };
 
 $(document).ready(function() {
-	$('#app-content-trashbin').one('show', function() {
-		var App = OCA.Trashbin.App;
-		App.initialize($('#app-content-trashbin'));
-		// force breadcrumb init
-		// App.fileList.changeDirectory(App.fileList.getCurrentDirectory(), false, true);
-	});
+	OCA.Files.registerView('trashbin', {
+		show: function($el) { OCA.Trashbin.App.initialize($el); },
+		hide: function() { OCA.Trashbin.App.destroy(); }
+	}, '.app-trashbin');
 });
 

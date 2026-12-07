@@ -41,7 +41,10 @@ class NotFoundResponse extends Response {
 	 * @since 8.1.0
 	 */
 	public function render() {
-		$template = new Template('core', '404', 'guest');
+		// Angemeldet in der Schale mit Weg zu Start, sonst als Gastseite.
+		$schale = \OC::$server->getUserSession()->isLoggedIn();
+		$template = new Template('core', '404', $schale ? 'user' : 'guest');
+		$template->assign('schale', $schale);
 		return $template->fetchPage();
 	}
 }

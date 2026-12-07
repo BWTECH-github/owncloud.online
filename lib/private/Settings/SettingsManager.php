@@ -46,10 +46,13 @@ use OCP\IGroupManager;
 use OCP\Defaults;
 use OCP\IURLGenerator;
 
+use OC\Settings\Panels\Personal\Locale;
+use OC\Settings\Panels\Personal\Password;
 use OC\Settings\Panels\Personal\Profile;
 use OC\Settings\Panels\Personal\Legacy as LegacyPersonal;
 use OC\Settings\Panels\Admin\Legacy as LegacyAdmin;
 use OC\Settings\Panels\Personal\Clients;
+use OC\Settings\Panels\Personal\Files;
 use OC\Settings\Panels\Personal\Version;
 use OC\Settings\Panels\Personal\Tokens;
 use OC\Settings\Panels\Personal\Cors;
@@ -57,6 +60,7 @@ use OC\Settings\Panels\Personal\Quota;
 use OC\Settings\Panels\Admin\Enforce2fa;
 use OC\Settings\Panels\Admin\BackgroundJobs;
 use OC\Settings\Panels\Admin\Certificates;
+use OC\Settings\Panels\Admin\Clients as AdminClients;
 use OC\Settings\Panels\Admin\Encryption;
 use OC\Settings\Panels\Admin\FileSharing;
 use OC\Settings\Panels\Admin\Legal;
@@ -67,6 +71,7 @@ use OC\Settings\Panels\Admin\PersistentLocking;
 use OC\Settings\Panels\Admin\SecurityWarning;
 use OC\Settings\Panels\Admin\Tips;
 use OC\Settings\Panels\Admin\Status;
+use OC\Settings\Panels\Admin\Version as AdminVersion;
 
 /*
  * @since 10.0
@@ -203,30 +208,173 @@ class SettingsManager implements ISettingsManager {
 	}
 
 	/**
+	 * Wohin ein zusammengelegter Bereich zeigt, oder null.
+	 *
+	 * Apps verweisen in ihrer Navigation auf ihre EIGENE Sektionskennung -
+	 * die App customgroups etwa auf `?sectionid=customgroups`. Wird diese
+	 * Sektion hier mit einer anderen zusammengelegt, fuehrt der Verweis auf
+	 * eine Seite, die es nicht mehr gibt: der Aufruf landet auf einer leeren
+	 * Kategorie mit Platzhaltertext. Der Controller fragt deshalb vor dem
+	 * Rendern hier nach und leitet weiter.
+	 *
+	 * @param string $type 'personal' oder 'admin'
+	 * @param string $sectionID
+	 * @return string|null Zielsektion oder null, wenn nichts umgelenkt wird
+	 */
+	public function getMergedSection($type, $sectionID) {
+		$umlenkung = self::BEREICH_ZUSAMMENGELEGT[$type] ?? [];
+		return $umlenkung[$sectionID] ?? null;
+	}
+
+	/**
+	 * Ergebnis von sectionShowsContent() je Anfrage: [$type][$sectionID] => bool
+	 *
+	 * @var array
+	 */
+	private $sectionShowsContent = [];
+
+	/**
+	 * Zeigt mindestens ein Panel des Bereichs diesem Nutzer etwas an?
+	 *
+	 * Die Einstellungsnavigation fragt hier, bevor sie einen Bereich aufführt.
+	 * Ein Bereich, in dem jedes Panel null oder nur Leerraum liefert, stünde
+	 * sonst mit dem Hinweis „keine Einstellungen verfügbar“ im Menü - so
+	 * „Verschlüsselung“ beim Kunden-Admin im SaaS: Das Kern-Panel sperrt der
+	 * Betrieb, und das Panel von files_primary_s3 liefert ohne Objektspeicher
+	 * null.
+	 *
+	 * Geprüft werden dieselben Panels wie auf der Seite (get*Panels(), also nur
+	 * die, die loadPanels() für diesen Nutzer geladen hat; im SaaS fehlen dort
+	 * die gesperrten) nach derselben Regel (renderPanel()). Die Probe endet
+	 * beim ersten Panel mit Inhalt; das Ergebnis gilt für die ganze Anfrage,
+	 * in der die Navigation zweimal entsteht (Spalte und Fenstertitel).
+	 *
+	 * @param string $type 'personal' oder 'admin'
+	 * @param string $sectionID
+	 * @return bool
+	 */
+	public function sectionShowsContent($type, $sectionID) {
+		if (!isset($this->sectionShowsContent[$type][$sectionID])) {
+			// Vorläufig sichtbar: Rendert ein Panel eine ganze Seite samt
+			// Navigation, fragt diese während der Probe erneut hier an - ohne
+			// Vormerkung endlos.
+			$this->sectionShowsContent[$type][$sectionID] = true;
+			$panels = $type === 'admin'
+				? $this->getAdminPanels($sectionID)
+				: $this->getPersonalPanels($sectionID);
+			$shows = false;
+			foreach ($panels as $panel) {
+				if ($this->panelShowsContent($panel)) {
+					$shows = true;
+					break;
+				}
+			}
+			$this->sectionShowsContent[$type][$sectionID] = $shows;
+		}
+		return $this->sectionShowsContent[$type][$sectionID];
+	}
+
+	/**
+	 * HTML eines Panels oder null, wenn es nichts anzeigt.
+	 *
+	 * Eine Regel für die Einstellungsseite (SettingsPageController) und die
+	 * Navigation: Zählt nur, was als Template oder TemplateResponse kommt und
+	 * mehr als Leerraum enthält.
+	 *
+	 * @param ISettings $panel
+	 * @return string|null
+	 */
+	public static function renderPanel(ISettings $panel) {
+		$template = $panel->getPanel();
+		if ($template instanceof \OCP\Template) {
+			$content = $template->fetchPage();
+		} elseif ($template instanceof \OCP\AppFramework\Http\TemplateResponse) {
+			$content = $template->render();
+		} else {
+			return null;
+		}
+		return \trim($content) === '' ? null : $content;
+	}
+
+	/**
+	 * Probelauf eines Panels für die Navigation.
+	 *
+	 * Vorlagen melden beim Rendern Skripte, Stile und Kopfzeilen für die
+	 * laufende Seite an. Die Listen stehen danach wieder wie vorher - sonst
+	 * lüde jede Einstellungsseite das JavaScript aller Bereiche.
+	 *
+	 * Ohne Text, aber mit angemeldetem Skript zählt ein Panel als sichtbar:
+	 * Sein Inhalt kann per JavaScript kommen. Scheitert der Probelauf, zählt es
+	 * ebenfalls - der Bereich bleibt erreichbar, und der Fehler zeigt sich auf
+	 * seiner eigenen Seite statt auf jeder.
+	 *
+	 * @param ISettings $panel
+	 * @return bool
+	 */
+	private function panelShowsContent(ISettings $panel) {
+		$scripts = \OC_Util::$scripts;
+		$styles = \OC_Util::$styles;
+		$headers = \OC_Util::$headers;
+		// Wirft eine Vorlage mitten im Rendern einen \Error, schließt Base::load()
+		// seinen Ausgabepuffer nicht (es fängt nur \Exception). Ohne Aufräumen
+		// stünde halbes Panel-HTML auf jeder Einstellungsseite.
+		$bufferLevel = \ob_get_level();
+		\OC_Util::$scripts = [];
+		try {
+			return self::renderPanel($panel) !== null || \OC_Util::$scripts !== [];
+		} catch (\Throwable $e) {
+			$this->log->logException($e, ['app' => 'settings', 'level' => \OCP\Util::DEBUG]);
+			return true;
+		} finally {
+			while (\ob_get_level() > $bufferLevel) {
+				\ob_end_clean();
+			}
+			\OC_Util::$scripts = $scripts;
+			\OC_Util::$styles = $styles;
+			\OC_Util::$headers = $headers;
+		}
+	}
+
+	/**
 	 * Returns the default set of ISections used in core
 	 * @param string $type the type of sections to return
 	 * @return array of ISection
 	 */
 	private function getBuiltInSections($type) {
+		// Die Bereiche und ihre Reihenfolge stehen wie im Kern.
+		//
+		// Hier war die Liste auf sechs Punkte je Seite gekuerzt: Speicher,
+		// Anmeldeverfahren, Verschluesselung, Ablaeufe und Suche fehlten in
+		// der Verwaltung. Ihre Panels blieben im System, waren aber nur noch
+		// ueber Umwege erreichbar - und wer eine Einstellung dort suchte, wo
+		// sie immer stand, fand sie nicht mehr.
+		//
+		// Zwei Bereiche gehen ueber den Kern hinaus: Benachrichtigungen und
+		// Sprache und Region. An ihnen haengen Panels dieser Oberflaeche; sie
+		// bleiben deshalb stehen und reihen sich in die Prioritaeten des
+		// Kerns ein.
 		if ($type === 'admin') {
 			return [
 				new Section('apps', $this->l->t('Apps'), 105, 'list'),
 				new Section('general', $this->l->t('General'), 100),
-				new Section('storage', $this->l->t('Storage'), 95, 'folder'),
 				new Section('security', $this->l->t('Security'), 90, 'shield'),
 				new Section('authentication', $this->l->t('User Authentication'), 87, 'user'),
 				new Section('encryption', $this->l->t('Encryption'), 85, 'password'),
-				new Section('workflow', $this->l->t('Workflows & Tags'), 85, 'workflows'),
 				new Section('sharing', $this->l->t('Sharing'), 80, 'shared'),
-				new Section('search', $this->l->t('Search'), 75, 'search'),
+				new Section('storage', $this->l->t('Storage'), 75, 'folder'),
+				new Section('workflow', $this->l->t('Workflows & Tags'), 70, 'workflows'),
+				new Section('search', $this->l->t('Search'), 65, 'search'),
 				new Section('help', $this->l->t('Help & Tips'), -5, 'info'),
 				new Section('additional', $this->l->t('Additional'), -10, 'more'),
 			];
 		} elseif ($type === 'personal') {
 			return [
-				new Section('general', $this->l->t('General'), 100, 'user'),
-				new Section('storage', $this->l->t('Storage'), 50, 'folder'),
-				new Section('security', $this->l->t('Security'), 30, 'shield'),
+				new Section('general', $this->l->t('Profile'), 100, 'user'),
+				new Section('security', $this->l->t('Security'), 90, 'shield'),
+				new Section('notifications', $this->l->t('Notifications'), 80, 'notifications'),
+				new Section('sharing', $this->l->t('Sharing'), 70, 'shared'),
+				new Section('storage', $this->l->t('Storage'), 60, 'folder'),
+				new Section('locale', $this->l->t('Language and region'), 50, 'settings'),
 				new Section('encryption', $this->l->t('Encryption'), 20),
 				new Section('additional', $this->l->t('Additional'), -10, 'more'),
 			];
@@ -248,10 +396,9 @@ class SettingsManager implements ISettingsManager {
 				Logging::class,
 				Tips::class,
 				SecurityWarning::class,
-				// CORS-Domain-Whitelist ("Add Domain"): aus Persoenlich -> Sicherheit
-				// nach Admin -> Sicherheit verschoben, damit nur Admins sie pflegen.
-				Cors::class,
 				Mail::class,
+				AdminVersion::class,
+				AdminClients::class,
 				FileSharing::class,
 				Encryption::class,
 				Certificates::class,
@@ -264,7 +411,19 @@ class SettingsManager implements ISettingsManager {
 		} elseif ($type === 'personal') {
 			return [
 				Profile::class,
+				Password::class,
+				// Die CORS-Domainliste ist benutzereigen: der Controller liest
+				// und schreibt getUserValue('core','domains') und traegt an
+				// allen Methoden @NoAdminRequired. Unter Administration stand
+				// sie zwar, pflegte dort aber die Domains des angemeldeten
+				// Kontos - eine Kontrolle ueber die Instanz war das nicht.
+				// Wer instanzweit freigeben will, setzt 'cors.allowed-domains'
+				// in der config.php; response.php prueft diesen Wert vor den
+				// benutzereigenen (Audit G1).
+				Cors::class,
+				Locale::class,
 				Clients::class,
+				Files::class,
 				LegacyPersonal::class,
 				Version::class,
 				Tokens::class,
@@ -289,16 +448,34 @@ class SettingsManager implements ISettingsManager {
 				$this->lfactory,
 				new \OC\Helper\LocaleHelper()
 			),
+			Password::class => new Password($this->userSession),
+			Locale::class => new Locale(
+				$this->config,
+				$this->userSession,
+				$this->lfactory,
+				$this->l
+			),
 			LegacyPersonal::class => new LegacyPersonal($this->helper),
 			Clients::class => new Clients($this->config, $this->defaults),
 			Version::class => new Version(),
+			Files::class => new Files($this->config, $this->urlGenerator, $this->userSession),
 			Tokens::class => new Tokens(),
 			Cors::class => new Cors(
 				$this->userSession,
 				$this->urlGenerator,
 				$this->config
 			),
-			Quota::class => new Quota($this->helper),
+			// Die Speicheranzeige braucht mehr als den Helfer: den Benutzer
+			// (fuer die Groesse des Papierkorbs), den App-Verwalter (ist
+			// files_trashbin ueberhaupt an?) und die Konfiguration (die
+			// Adresse hinter "Speicher erweitern").
+			Quota::class => new Quota(
+				$this->helper,
+				$this->userSession,
+				$this->appManager,
+				$this->config,
+				$this->dbconnection
+			),
 			// Admin
 			BackgroundJobs::class => new BackgroundJobs($this->config),
 			Certificates::class => new Certificates(
@@ -310,6 +487,8 @@ class SettingsManager implements ISettingsManager {
 			FileSharing::class => new FileSharing($this->config, $this->helper, $this->lfactory),
 			Logging::class => new Logging($this->config, $this->urlGenerator, $this->helper),
 			Mail::class => new Mail($this->config, $this->helper, $this->userSession),
+			AdminVersion::class => new AdminVersion($this->config, $this->defaults),
+			AdminClients::class => new AdminClients($this->config, $this->defaults),
 			PersistentLocking::class => new PersistentLocking($this->config),
 			SecurityWarning::class => new SecurityWarning(
 				$this->l,
@@ -417,6 +596,49 @@ class SettingsManager implements ISettingsManager {
 	}
 
 	/**
+	 * Wohin die zusammengelegten Bereiche wandern.
+	 *
+	 * Der Entwurf führt zehn Bereiche: fünf persönliche und fünf für die
+	 * Administration. Die Anwendung hat mehr — und an jedem hängen Panels,
+	 * auch solche fremder Apps. Entfernt wird deshalb nichts: die Panels der
+	 * entfallenden Bereiche werden auf ihren Zielbereich umgelenkt.
+	 *
+	 * Ohne diese Umlenkung wäre „Verschlüsselung" nicht verschwunden, sondern
+	 * unerreichbar — der Bereich stünde nicht mehr in der Navigation, seine
+	 * Panels aber weiter im System.
+	 */
+	private const BEREICH_ZUSAMMENGELEGT = [
+		// Leer: die Bereiche stehen dort, wo die Anwendung sie anlegt.
+		//
+		// Hier wurden zehn Entwurfsbereiche erzwungen, indem die uebrigen
+		// umgelenkt wurden - benutzerdefinierte Gruppen ins Profil, Ablaeufe,
+		// Suche und der Markt zu den Apps, Speicher nach Allgemein,
+		// Verschluesselung und Anmeldeverfahren zur Sicherheit. Wer eine
+		// Einstellung an ihrem gewohnten Platz suchte, fand sie nicht mehr;
+		// zugleich blieben in der Verwaltung Punkte stehen, hinter denen
+		// nichts lag. Die Anordnung folgt jetzt wieder dem Kern.
+		'personal' => [],
+		'admin' => [],
+	];
+	/**
+	 * Einzelne Panels, die woanders hingehören als ihr Bereich.
+	 *
+	 * Die Tabelle darüber verschiebt ganze Bereiche. Diese hier verschiebt
+	 * einzelne Karten: der Entwurf ordnet sie anders zu, als die Anwendung sie
+	 * angelegt hat. Der Hinweis auf die Client-Anwendungen und die
+	 * Versionsangabe standen im persönlichen Profil, gehören aber in die
+	 * Administration — sie betreffen die Installation, nicht das Konto.
+	 *
+	 * Schlüssel ist der Klassenname, Wert die Zielsektion.
+	 */
+	private const PANEL_ZUORDNUNG = [
+		'OCA\Activity\PersonalPanel' => 'notifications',
+		'OCA\Notifications\Panels\Personal\NotificationsPanel' => 'notifications',
+		'OC\Settings\Panels\Personal\Clients' => 'additional',
+		'OC\Settings\Panels\Personal\Version' => 'additional',
+	];
+
+	/**
 	 * Find and return ISettings for the given type
 	 * @param string $type of panels to load
 	 * @return array of ISettings
@@ -437,7 +659,17 @@ class SettingsManager implements ISettingsManager {
 			try {
 				$panel = $this->loadPanel($panelClassName);
 				if ($panel !== false) {
-					$section = $this->loadSection($type, $panel->getSectionID());
+					$kennung = $panel->getSectionID();
+					$umlenkung = self::BEREICH_ZUSAMMENGELEGT[$type] ?? [];
+					if (isset($umlenkung[$kennung])) {
+						$kennung = $umlenkung[$kennung];
+					}
+					// Einzelne Karten stehen woanders als ihr Bereich.
+					$klasse = \get_class($panel);
+					if (isset(self::PANEL_ZUORDNUNG[$klasse])) {
+						$kennung = self::PANEL_ZUORDNUNG[$klasse];
+					}
+					$section = $this->loadSection($type, $kennung);
 					$this->panels[$type][$section->getID()][] = $panel;
 					$this->sections[$type][$section->getID()] = $section;
 				}

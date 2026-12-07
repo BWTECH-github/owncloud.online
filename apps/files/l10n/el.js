@@ -139,6 +139,7 @@ OC.L10N.register(
     "No favorites" : "Δεν υπάρχουν αγαπημένα",
     "Files and folders you mark as favorite will show up here" : "Τα αρχεία και οι φάκελοι που σημειώνονται ως αγαπημένα  θα εμφανιστούν εδώ",
     "Text file" : "Αρχείο κειμένου",
-    "New text file.txt" : "Νέο αρχείο κειμένου.txt"
+    "New text file.txt" : "Νέο αρχείο κειμένου.txt",
+    "This folder is still empty" : "Αυτός ο φάκελος είναι ακόμη άδειος"
 },
 "nplurals=2; plural=(n != 1);");

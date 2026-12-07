@@ -180,7 +180,9 @@ class LicenseTest extends \Test\TestCase {
 		// bedienen: so wirkt die Eingabetaste im Feld, und bei leerer Eingabe meldet
 		// der Browser den Fehler selbst, statt dass er stillschweigend verschluckt
 		// wird (SC 3.3.1).
-		$this->assertStringContainsString('<input id="license_input_button" type="submit"', $templateHtml);
+		// Geprüft wird nur, dass es ein Absendeknopf ist: die Klasse für das
+		// Aussehen (oco-btn-primary seit 09157380ff) gehört nicht zur Zusage.
+		$this->assertMatchesRegularExpression('/<input id="license_input_button"[^>]*\btype="submit"/', $templateHtml);
 		$this->assertStringContainsString('<form id="license_form">', $templateHtml);
 		$this->assertStringContainsString('id="license_input_text" type="text" required', $templateHtml);
 		$this->assertStringContainsString("<div id=\"license_message_div\" $expectedDivClass>", $templateHtml);

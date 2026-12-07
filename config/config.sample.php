@@ -218,9 +218,10 @@ $CONFIG = [
  * Use the app names as they appear in the URL after clicking them in the Apps menu,
  * such as files, documents or calendar etc. You can use a comma-separated list of app names,
  * so if the first app is not enabled for a user then ownCloud will try the second one, and so
- * on. If no enabled apps are found it defaults to the Files app.
+ * on. If none of the listed apps is enabled for a user, the built-in start page is used: the
+ * dashboard, or the Files app when the dashboard is not enabled.
  */
-'defaultapp' => 'files',
+'defaultapp' => 'dashboard,files',
 
 /**
  * Enable or disable avatars or user profile photos
@@ -1867,9 +1868,9 @@ $CONFIG = [
  * The admin will be directed to that web page when they click on the "get a demo key"
  * link in the grace period popup. It's expected that the web page contains instructions
  * on how to get a valid demo key to be used in the ownCloud server.
- * If this key isn't present, ownCloud's default will be used.
+ * If this key isn't present, the popup shows no link.
  */
-'grace_period.demo_key.link' => 'https://owncloud.com/try-enterprise/',
+'grace_period.demo_key.link' => '',
 
 /**
  * Order of login policies

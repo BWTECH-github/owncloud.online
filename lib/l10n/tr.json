@@ -199,6 +199,11 @@
     "Storage connection error. %s" : "Depolama bağlantı hatası. %s",
     "Storage is temporarily not available" : "Depolama geçiçi olarak müsait değil",
     "Storage connection timeout. %s" : "Depolama bağlantı zaman aşımı. %s",
-    "\"%s\" is locked" : "\"%s\" kilitlenmiş"
+    "\"%s\" is locked" : "\"%s\" kilitlenmiş",
+    "Profile" : "Profil",
+    "Notifications" : "Bildirimler",
+    "Language and region" : "Dil ve bölge",
+    "App package must contain the app in a single folder named after its app id" : "Uygulama paketi, uygulamayı uygulama kimliğiyle aynı adı taşıyan tek bir klasörde içermelidir",
+    "App cannot be installed because its app id is not valid" : "Uygulama kimliği geçersiz olduğundan uygulama yüklenemiyor"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

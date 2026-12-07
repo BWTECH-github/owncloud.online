@@ -408,6 +408,18 @@ OC.L10N.register(
     "change full name" : "Cambiar o nome completo",
     "set new password" : "estabelecer un novo contrasinal",
     "change email address" : "cambiar o enderezo de correo",
-    "Default" : "Predeterminado"
+    "Default" : "Predeterminado",
+    "Rating: {score}/5" : "Valoración: {score}/5",
+    "Full" : "Cheo",
+    "No entries" : "Sen entradas",
+    "More" : "Máis",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificacións",
+    "Language and region" : "Idioma e rexión",
+    "Change picture" : "Cambiar imaxe",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s adicionais no lixo, non contan para a súa cota",
+    "Active" : "Activa",
+    "Inactive" : "Inactiva",
+    "This session" : "Esta sesión"
 },
 "nplurals=2; plural=(n != 1);");

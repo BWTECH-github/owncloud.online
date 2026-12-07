@@ -35,6 +35,10 @@ if (\class_exists('OCA\Files\App')) {
 			'id' => 'trashbin',
 			'appname' => 'files_trashbin',
 			'script' => 'list.php',
+			// Was die Ansicht braucht, steht am Eintrag: der list.php-Einstieg
+			// laeuft nur noch, wenn die Ansicht gezeigt wird.
+			'styles' => ['trash'],
+			'scripts' => ['app', 'filelist'],
 			'order' => 50,
 			'name' => $l->t('Deleted files'),
 		];

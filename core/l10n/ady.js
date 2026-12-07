@@ -1,10 +1,28 @@
 OC.L10N.register(
     "core",
     {
-    "Request again" : "Джыри зэ лъэIу",
-    "The update was unsuccessful. Please check the server log or contact your administrator." : "ГъэкIэжьыныр къыдэхъугъэп. Серверым ижурнал еплъ е уиадминистратор зэпхыныгъэ дыриI.",
     "_{count} file conflict_::_{count} file conflicts_" : ["",""],
     "_download %n file_::_download %n files_" : ["",""],
-    "_{count} search result in other places_::_{count} search results in other places_" : ["",""]
+    "_{count} search result in other places_::_{count} search results in other places_" : ["",""],
+    "A trademark of" : "Товарнэ тамыгъ",
+    "Best regards," : "Лъытэныгъэ хэлъэу,",
+    "Memcached is configured as distributed cache, but the wrong PHP module \"memcache\" is installed. \\\\OC\\\\Memcache\\\\Memcached only supports \"memcached\" and not \"memcache\". See the <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki about both modules</a>." : "Memcached гощыгъэ кэш фэдэу гъэпсыгъэ, ау PHP модулэу мытэрэзэу \"memcache\" агъэуцугъ. \\\\OC\\\\Memcache\\\\Memcached зыдэлажьэрэр \"memcached\" ныӏэп, \"memcache\" арэп. Еплъ <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">модулитӏумкӏэ memcached вики</a>.",
+    "Personal note from the sender: \\n %s." : "Къэзгъэхьырэм ишъхьаф тхыгъ: \\n %s.",
+    "Search files and folders" : "Файлхэмрэ папкэхэмрэ къэлъыхъун",
+    "Search files and folders …" : "Файлхэмрэ папкэхэмрэ къэлъыхъун …",
+    "Skip to content" : "Купкӏым екӏун",
+    "The update was unsuccessful. " : "Гъэкӏэрэкӏэжьыныр къыдэхъугъэп. ",
+    "owncloud.online start page" : "owncloud.online-м икъэублапӏэ нэкӏубгъу",
+    "your %s Team" : "о уи %s Куп",
+    "_%n minute_::_%n minutes_" : ["такъикъ %n", "такъикъ %n"],
+    "_%n second_::_%n seconds_" : ["секунд %n", "секунд %n"],
+    "_Please enter at least {chars} character for suggestions_::_Please enter at least {chars} characters for suggestions_" : ["Чэнджэшхэр къэпфэгъотынхэм пае нахь макӏэу символ {chars} хэгъэхь", "Чэнджэшхэр къэпфэгъотынхэм пае нахь макӏэу символ {chars} хэгъэхь"],
+    "_{count} search result in another folder_::_{count} search results in other folders_" : ["нэмыкӏ папкэм щыӏэ къэгъотыгъэ {count}", "нэмыкӏ папкэхэм ащыӏэ къэгъотыгъэ {count}"],
+    "More" : "НахьыбэжI",
+    "Back" : "КъэгъэзэжьыгъуĖ",
+    "Main navigation" : "ЛъэпкъышхуэмкIэ навигацие",
+    "Move to the trash?" : "Пхъэнтlэкlум хэлъхьэн?",
+    "This cannot be undone." : "Мыр къэбгъэзэжьын плъэкӀыщтэп.",
+    "Request again" : "Джыри зэ лъэIу"
 },
 "nplurals=2; plural=(n != 1);");

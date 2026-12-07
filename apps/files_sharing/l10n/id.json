@@ -64,7 +64,9 @@
     "sharing is disabled" : "berbagi dinonaktifkan",
     "For more info, please ask the person who sent this link." : "Untuk info lebih lanjut, silakan tanyakan orang yang mengirim tautan ini.",
     "Download" : "Unduh",
-    "Download %s" : "Unduh %s",
-    "Direct link" : "Tautan langsung"
+    "Direct link" : "Tautan langsung",
+    "Rights" : "Hak akses",
+    "Can edit" : "Dapat mengedit",
+    "Can view" : "Dapat melihat"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

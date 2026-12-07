@@ -25,7 +25,18 @@ describe('OCA.Files.FileSummary tests', function() {
 	var $container;
 
 	beforeEach(function() {
-		$container = $('<table><tr></tr></table>').find('tr');
+		// Die Zusammenfassung baut ihre Zellen nach den sichtbaren Spalten
+		// der Kopfzeile (cfd82414fa) - ohne Kopf gäbe es keine Zellen.
+		var $table = $('<table>' +
+			'<thead><tr>' +
+			'<th class="column-name"></th>' +
+			'<th class="column-size"></th>' +
+			'<th class="column-mtime"></th>' +
+			'</tr></thead>' +
+			'<tfoot><tr></tr></tfoot>' +
+			'</table>');
+		$('#testArea').append($table);
+		$container = $table.find('tfoot tr');
 	});
 	afterEach(function() {
 		$container = null;

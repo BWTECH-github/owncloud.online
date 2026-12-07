@@ -303,9 +303,15 @@ class Users {
 					if (\is_numeric($quota)) {
 						$quota = \floatval($quota);
 					} else {
-						$quota = Util::computerFileSize($quota);
+						$quota = Util::computerFileSize(\trim((string)$quota));
 					}
-					if ($quota === false) {
+					// Negative Werte wurden bisher durchgereicht:
+					// humanFileSize(-5) ergibt "?", und genau das landete als
+					// Kontingent in der Datenbank. Seit User::setQuota solche
+					// Werte ablehnt (InvalidArgumentException), muss das hier
+					// als saubere Fehlermeldung enden statt als Ausnahme.
+					// "0" bleibt zulaessig (siehe providesQuota in den Tests).
+					if ($quota === false || $quota < 0) {
 						return new Result(null, 103, "Invalid quota value {$parameters['_put']['value']}");
 					}
 					$quota = Util::humanFileSize($quota);

@@ -11,11 +11,13 @@
 (function() {
 
 	var TEMPLATE_MENU =
-		'<ul>' +
+		'<ul role="menu">' +
 		'{{#each items}}' +
-		'<li>' +
-		'<a href="#" class="menuitem action action-{{nameLowerCase}} permanent" data-action="{{name}}">' +
-			'{{#if icon}}<img class="icon" src="{{icon}}"/>' +
+		'<li role="none">' +
+		// Anker ohne Ziel ist ein Knopf; das Symbol ist Schmuck, der Name steht
+		// als Text daneben.
+		'<a href="#" class="menuitem action action-{{nameLowerCase}} permanent" role="menuitem" data-action="{{name}}">' +
+			'{{#if icon}}<img class="icon" alt="" src="{{icon}}"/>' +
 			'{{else}}'+
 				'{{#if iconClass}}' +
 				'<span class="icon {{iconClass}}"></span>' +

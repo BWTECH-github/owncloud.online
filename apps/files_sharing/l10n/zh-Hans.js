@@ -146,7 +146,6 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "請詢問告訴您此連結的人以瞭解更多",
     "%s is publicly shared" : "%s公開已分享的",
     "Download" : "下载",
-    "Download %s" : "下载 %s",
     "Direct link" : "直接連結",
     "Nothing to configure." : "無需配置。",
     "Group Sharing Blacklist" : "群組分享黑名單",

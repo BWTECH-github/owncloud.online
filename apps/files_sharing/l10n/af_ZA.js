@@ -24,7 +24,9 @@ OC.L10N.register(
     "the item was removed" : "die item is verwyder",
     "sharing is disabled" : "deling is gedeaktiveer",
     "Download" : "Laai Af",
-    "Download %s" : "Laai %s Af",
-    "Nothing to configure." : "niks om te  verander nie"
+    "Nothing to configure." : "niks om te  verander nie",
+    "Rights" : "Regte",
+    "Can edit" : "Kan wysig",
+    "Can view" : "Kan sien"
 },
 "nplurals=2; plural=(n != 1);");

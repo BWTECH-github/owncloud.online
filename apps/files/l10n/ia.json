@@ -37,6 +37,13 @@
     "Upload (max. %s)" : "Incargar (max. %s)",
     "Settings" : "Configurationes",
     "Upload too large" : "Incargamento troppo longe",
-    "Text file" : "File de texto"
+    "Text file" : "File de texto",
+    "_%n byte_::_%n bytes_" : ["%n byte", "%n bytes"],
+    "_%n file_::_%n files_" : ["%n file", "%n files"],
+    "_%n folder_::_%n folders_" : ["%n dossier", "%n dossieres"],
+    "_Uploading %n file_::_Uploading %n files_" : ["Incargamento de %n file", "Incargamento de %n files"],
+    "_including %n hidden_::_including %n hidden_" : ["includente %n celate", "includente %n celate"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["corresponde a '{filter}'", "corresponde a '{filter}'"],
+    "This folder is still empty" : "Iste dossier es ancora vacue"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

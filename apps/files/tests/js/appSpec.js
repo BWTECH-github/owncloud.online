@@ -26,22 +26,33 @@ describe('OCA.Files.App tests', function() {
 	var parseUrlQueryStub;
 	var oldLegacyFileActions;
 
+	// Es gibt nur EINEN Ansichtsbehälter (#app-content-view, 06270bf2f9). Der
+	// Server legt die Startansicht hinein (data-view), jede weitere holt die
+	// Navigation über /apps/files/views/{view} - hier vom fakeServer.
+	function respondView(viewId) {
+		fakeServer.respondWith(
+			'GET',
+			OC.generateUrl('/apps/files/views/{view}', {view: viewId}),
+			[200, {'Content-Type': 'application/json'},
+				JSON.stringify({markup: '<div class="view-' + viewId + '"></div>'})]
+		);
+	}
+
 	beforeEach(function() {
 		$('#testArea').append(
 			'<div id="content" class="app-files">' +
 			'<div id="app-navigation">' +
 			'<ul><li data-id="files"><a>Files</a></li>' +
-			'<li data-id="other"><a>Other</a></li>' +
+			'<li data-id="other"><a>Other</a></li></ul>' +
 			'</div>' +
 			'<div id="app-content">' +
-			'<div id="app-content-files" class="hidden">' +
-			'</div>' +
-			'<div id="app-content-other" class="hidden">' +
-			'</div>' +
+			'<div id="app-content-view" data-view="files">' +
 			'</div>' +
 			'</div>' +
 			'</div>'
 		);
+		respondView('files');
+		respondView('other');
 
 		oldLegacyFileActions = window.FileActions;
 		window.FileActions = new OCA.Files.FileActions();
@@ -69,7 +80,7 @@ describe('OCA.Files.App tests', function() {
 		it('initializes the default file list with the default file actions', function() {
 			expect(App.fileList).toBeDefined();
 			expect(App.fileList.fileActions.actions.all).toBeDefined();
-			expect(App.fileList.$el.is('#app-content-files')).toEqual(true);
+			expect(App.fileList.$el.is('#app-content-view')).toEqual(true);
 		});
 		it('merges the legacy file actions with the default ones', function() {
 			var legacyActionStub = sinon.stub();
@@ -109,6 +120,9 @@ describe('OCA.Files.App tests', function() {
 					actionStub
 			);
 
+			// Eine stehende Liste bleibt beim zweiten 'show' stehen
+			// (_buildFileList) - für einen frischen Aufbau erst abbauen.
+			App.destroy();
 			App.initialize();
 
 			var actions = App.fileList.fileActions.actions;
@@ -121,24 +135,38 @@ describe('OCA.Files.App tests', function() {
 	});
 
 	describe('URL handling', function() {
+		beforeEach(function() {
+			// Eine Adresse ohne Ordner wird ersetzt statt ergänzt
+			// (c2407f6d27) - hier geht es um den Wechsel aus einem Ordner.
+			parseUrlQueryStub.returns({dir: '/'});
+		});
 		it('pushes the state to the URL when current app changed directory', function() {
-			$('#app-content-files').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
+			$('#app-content-view').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
 			expect(pushStateStub.calledOnce).toEqual(true);
 			var params = OC.parseQueryString(pushStateStub.getCall(0).args[0]);
 			expect(params.dir).toEqual('sub dir');
 			expect(params.view).not.toBeDefined();
 
 			$('li[data-id=other]>a').click();
+			fakeServer.respond();
 			pushStateStub.reset();
 
-			$('#app-content-other').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
+			$('#app-content-view').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
 			expect(pushStateStub.calledOnce).toEqual(true);
 			params = OC.parseQueryString(pushStateStub.getCall(0).args[0]);
 			expect(params.dir).toEqual('sub dir');
 			expect(params.view).toEqual('other');
 		});
+		it('replaces the state when the address has no folder yet', function() {
+			parseUrlQueryStub.returns({});
+			$('#app-content-view').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
+			expect(pushStateStub.notCalled).toEqual(true);
+			expect(replaceStateStub.calledOnce).toEqual(true);
+			var params = OC.parseQueryString(replaceStateStub.getCall(0).args[0]);
+			expect(params.dir).toEqual('sub dir');
+		});
 		it('replaces the state to the URL when fileid is known', function() {
-			$('#app-content-files').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
+			$('#app-content-view').trigger(new $.Event('changeDirectory', {dir: 'sub dir'}));
 			expect(pushStateStub.calledOnce).toEqual(true);
 			var params = OC.parseQueryString(pushStateStub.getCall(0).args[0]);
 			expect(params.dir).toEqual('sub dir');
@@ -147,7 +175,7 @@ describe('OCA.Files.App tests', function() {
 
 			parseUrlQueryStub.returns({dir: 'sub dir'});
 
-			$('#app-content-files').trigger(new $.Event('afterChangeDirectory', {dir: 'sub dir', fileId: 123}));
+			$('#app-content-view').trigger(new $.Event('afterChangeDirectory', {dir: 'sub dir', fileId: 123}));
 
 			expect(pushStateStub.calledOnce).toEqual(true);
 			expect(replaceStateStub.calledOnce).toEqual(true);
@@ -157,28 +185,38 @@ describe('OCA.Files.App tests', function() {
 			expect(params.fileid).toEqual('123');
 		});
 		describe('onpopstate', function() {
+			var showHandlerFiles, showHandlerOther, hideHandlerFiles, hideHandlerOther;
+
+			beforeEach(function() {
+				showHandlerFiles = sinon.stub();
+				showHandlerOther = sinon.stub();
+				hideHandlerFiles = sinon.stub();
+				hideHandlerOther = sinon.stub();
+				OCA.Files.registerView('files', {show: showHandlerFiles, hide: hideHandlerFiles}, '.appspec');
+				OCA.Files.registerView('other', {show: showHandlerOther, hide: hideHandlerOther}, '.appspec');
+			});
+			afterEach(function() {
+				OCA.Files.unregisterView('.appspec');
+			});
 			it('sends "urlChanged" event to current app', function() {
 				var handler = sinon.stub();
-				$('#app-content-files').on('urlChanged', handler);
+				$('#app-content-view').on('urlChanged', handler);
 				App._onPopState({view: 'files', dir: '/somedir'});
 				expect(handler.calledOnce).toEqual(true);
 				expect(handler.getCall(0).args[0].view).toEqual('files');
 				expect(handler.getCall(0).args[0].dir).toEqual('/somedir');
 			});
 			it('sends "show" event to current app and sets navigation', function() {
-				var showHandlerFiles = sinon.stub();
-				var showHandlerOther = sinon.stub();
-				var hideHandlerFiles = sinon.stub();
-				var hideHandlerOther = sinon.stub();
-				$('#app-content-files').on('show', showHandlerFiles);
-				$('#app-content-files').on('hide', hideHandlerFiles);
-				$('#app-content-other').on('show', showHandlerOther);
-				$('#app-content-other').on('hide', hideHandlerOther);
 				App._onPopState({view: 'other', dir: '/somedir'});
+				// das Markup der Ansicht kommt erst vom Server
+				expect(showHandlerOther.notCalled).toEqual(true);
+				fakeServer.respond();
 				expect(showHandlerFiles.notCalled).toEqual(true);
 				expect(hideHandlerFiles.calledOnce).toEqual(true);
 				expect(showHandlerOther.calledOnce).toEqual(true);
 				expect(hideHandlerOther.notCalled).toEqual(true);
+				expect($('#app-content-view').attr('data-view')).toEqual('other');
+				expect($('#app-content-view .view-other').length).toEqual(1);
 
 				showHandlerFiles.reset();
 				showHandlerOther.reset();
@@ -186,28 +224,24 @@ describe('OCA.Files.App tests', function() {
 				hideHandlerOther.reset();
 
 				App._onPopState({view: 'files', dir: '/somedir'});
+				fakeServer.respond();
 				expect(showHandlerFiles.calledOnce).toEqual(true);
 				expect(hideHandlerFiles.notCalled).toEqual(true);
 				expect(showHandlerOther.notCalled).toEqual(true);
 				expect(hideHandlerOther.calledOnce).toEqual(true);
 
 				expect(App.navigation.getActiveItem()).toEqual('files');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(false);
-				expect($('#app-content-other').hasClass('hidden')).toEqual(true);
+				expect($('#app-content-view').attr('data-view')).toEqual('files');
 			});
 			it('does not send "show" or "hide" event to current app when already visible', function() {
-				var showHandler = sinon.stub();
-				var hideHandler = sinon.stub();
-				$('#app-content-files').on('show', showHandler);
-				$('#app-content-files').on('hide', hideHandler);
 				App._onPopState({view: 'files', dir: '/somedir'});
-				expect(showHandler.notCalled).toEqual(true);
-				expect(hideHandler.notCalled).toEqual(true);
+				expect(showHandlerFiles.notCalled).toEqual(true);
+				expect(hideHandlerFiles.notCalled).toEqual(true);
 			});
 			it('state defaults to files app with root dir', function() {
 				var handler = sinon.stub();
 				parseUrlQueryStub.returns({});
-				$('#app-content-files').on('urlChanged', handler);
+				$('#app-content-view').on('urlChanged', handler);
 				App._onPopState();
 				expect(handler.calledOnce).toEqual(true);
 				expect(handler.getCall(0).args[0].view).toEqual('files');
@@ -217,73 +251,96 @@ describe('OCA.Files.App tests', function() {
 				App._onPopState({view: 'invalid', dir: '/somedir'});
 
 				expect(App.navigation.getActiveItem()).toEqual('files');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(false);
+				expect($('#app-content-view').attr('data-view')).toEqual('files');
 			});
 		});
 		describe('navigation', function() {
-			it('switches the navigation item and panel visibility when onpopstate', function() {
+			it('switches the navigation item and the view when onpopstate', function() {
 				App._onPopState({view: 'other', dir: '/somedir'});
+				fakeServer.respond();
 				expect(App.navigation.getActiveItem()).toEqual('other');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(true);
-				expect($('#app-content-other').hasClass('hidden')).toEqual(false);
+				expect($('#app-content-view').attr('data-view')).toEqual('other');
 				expect($('li[data-id=files]').hasClass('active')).toEqual(false);
 				expect($('li[data-id=other]').hasClass('active')).toEqual(true);
+				expect($('li[data-id=other]>a').attr('aria-current')).toEqual('page');
 
 				App._onPopState({view: 'files', dir: '/somedir'});
+				fakeServer.respond();
 
 				expect(App.navigation.getActiveItem()).toEqual('files');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(false);
-				expect($('#app-content-other').hasClass('hidden')).toEqual(true);
+				expect($('#app-content-view').attr('data-view')).toEqual('files');
 				expect($('li[data-id=files]').hasClass('active')).toEqual(true);
 				expect($('li[data-id=other]').hasClass('active')).toEqual(false);
+				expect($('li[data-id=other]>a').attr('aria-current')).not.toBeDefined();
 			});
-			it('clicking on navigation switches the panel visibility', function() {
+			it('clicking on navigation switches the view', function() {
 				$('li[data-id=other]>a').click();
+				fakeServer.respond();
 				expect(App.navigation.getActiveItem()).toEqual('other');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(true);
-				expect($('#app-content-other').hasClass('hidden')).toEqual(false);
+				expect($('#app-content-view').attr('data-view')).toEqual('other');
 				expect($('li[data-id=files]').hasClass('active')).toEqual(false);
 				expect($('li[data-id=other]').hasClass('active')).toEqual(true);
 
 				$('li[data-id=files]>a').click();
+				fakeServer.respond();
 				expect(App.navigation.getActiveItem()).toEqual('files');
-				expect($('#app-content-files').hasClass('hidden')).toEqual(false);
-				expect($('#app-content-other').hasClass('hidden')).toEqual(true);
+				expect($('#app-content-view').attr('data-view')).toEqual('files');
 				expect($('li[data-id=files]').hasClass('active')).toEqual(true);
 				expect($('li[data-id=other]').hasClass('active')).toEqual(false);
 			});
 			it('clicking on navigation sends "show" and "urlChanged" event', function() {
 				var handler = sinon.stub();
 				var showHandler = sinon.stub();
-				$('#app-content-other').on('urlChanged', handler);
-				$('#app-content-other').on('show', showHandler);
+				$('#app-content-view').on('urlChanged', handler);
+				OCA.Files.registerView('other', {show: showHandler}, '.appspec');
 				$('li[data-id=other]>a').click();
+				fakeServer.respond();
 				expect(handler.calledOnce).toEqual(true);
 				expect(handler.getCall(0).args[0].view).toEqual('other');
 				expect(handler.getCall(0).args[0].dir).toEqual('/');
 				expect(showHandler.calledOnce).toEqual(true);
+				OCA.Files.unregisterView('.appspec');
 			});
 			it('clicking on activate navigation only sends "urlChanged" event', function() {
 				var handler = sinon.stub();
 				var showHandler = sinon.stub();
-				$('#app-content-files').on('urlChanged', handler);
-				$('#app-content-files').on('show', showHandler);
+				$('#app-content-view').on('urlChanged', handler);
+				OCA.Files.registerView('files', {show: showHandler}, '.appspec');
 				$('li[data-id=files]>a').click();
 				expect(handler.calledOnce).toEqual(true);
 				expect(handler.getCall(0).args[0].view).toEqual('files');
 				expect(handler.getCall(0).args[0].dir).toEqual('/');
 				expect(showHandler.notCalled).toEqual(true);
+				OCA.Files.unregisterView('.appspec');
+			});
+			it('clicking on the active item after a switch to a cached view sends "urlChanged"', function() {
+				// Beim zweiten Besuch liegt das Markup von "other" schon vor,
+				// der Wechsel läuft synchron durch. Danach muss der Klick auf
+				// den angewählten Eintrag wieder in dessen Wurzel führen.
+				$('li[data-id=other]>a').click();
+				fakeServer.respond();
+				$('li[data-id=files]>a').click();
+				fakeServer.respond();
+				$('li[data-id=other]>a').click();
+				expect($('#app-content-view').attr('data-view')).toEqual('other');
+
+				var handler = sinon.stub();
+				$('#app-content-view').on('urlChanged', handler);
+				$('li[data-id=other]>a').click();
+				expect(handler.calledOnce).toEqual(true);
+				expect(handler.getCall(0).args[0].view).toEqual('other');
+				expect(handler.getCall(0).args[0].dir).toEqual('/');
 			});
 		});
 		describe('viewer mode', function() {
 			it('toggles the sidebar when viewer mode is enabled', function() {
-				$('#app-content-files').trigger(
+				$('#app-content-view').trigger(
 					new $.Event('changeViewerMode', {viewerModeEnabled: true}
 				));
 				expect($('#app-navigation').hasClass('hidden')).toEqual(true);
 				expect($('.app-files').hasClass('viewer-mode no-sidebar')).toEqual(true);
 
-				$('#app-content-files').trigger(
+				$('#app-content-view').trigger(
 					new $.Event('changeViewerMode', {viewerModeEnabled: false}
 				));
 

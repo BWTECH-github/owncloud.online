@@ -433,6 +433,21 @@ OC.L10N.register(
     "change full name" : "изменить полное имя",
     "set new password" : "установить новый пароль",
     "change email address" : "изменить адрес почты",
-    "Default" : "По умолчанию"
+    "Default" : "По умолчанию",
+    "Rating: {score}/5" : "Оценка: {score}/5",
+    "Full" : "Заполнено",
+    "No entries" : "Нет записей",
+    "More" : "Ещё",
+    "Profile" : "Профиль",
+    "Notifications" : "Уведомления",
+    "Language and region" : "Язык и регион",
+    "Change picture" : "Изменить изображение",
+    "Upgrade storage" : "Увеличить хранилище",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s дополнительно в корзине, не учитывается в квоте",
+    "Active" : "Активный",
+    "Inactive" : "Неактивный",
+    "This session" : "Текущий сеанс",
+    "Access from other websites" : "Доступ с других сайтов",
+    "Quota of {uid} set to {quota}" : "Квота пользователя {uid} установлена: {quota}"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

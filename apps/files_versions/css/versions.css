@@ -13,22 +13,39 @@
 	border-bottom: none;
 }
 
+/* Ohne Deckkraft: gedämpft auf .5 kamen Datum und „· aktuell“ als #7cbcb2 auf
+   #f8f8f8 heraus (2,03:1), die Größe als #8c9096 (3,02:1) – beides Text, der
+   4,5:1 braucht (WCAG 1.4.3). Datum und Status tragen die volle Linkfarbe,
+   Größe, Bearbeiter und Versionsmarke die Nebenfarbe. */
 .versionsTabView a,
 .versionsTabView div > span {
 	vertical-align: middle;
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=50)";
-	filter: alpha(opacity=50);
-	opacity: .5;
+}
+
+.versionsTabView div > span {
+	color: var(--oco-text-secondary, #5b6675);
 }
 
 .versionsTabView li a{
 	padding: 15px 10px 11px;
 }
 
-.versionsTabView a:hover,
-.versionsTabView a:focus {
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=100)";
-	filter: alpha(opacity=100);
+.versionsTabView .downloadVersion:hover .versiondate,
+.versionsTabView .downloadVersion:focus .versiondate {
+	text-decoration: underline;
+}
+
+/* Die Symbolknöpfe Wiederherstellen und Veröffentlichen bleiben gedämpft, bis
+   man auf sie zeigt: .55 hält das schwarze Symbol bei 4,7:1. */
+.versionsTabView .revertVersion,
+.versionsTabView .publishVersion {
+	opacity: .55;
+}
+
+.versionsTabView .revertVersion:hover,
+.versionsTabView .revertVersion:focus,
+.versionsTabView .publishVersion:hover,
+.versionsTabView .publishVersion:focus {
 	opacity: 1;
 }
 

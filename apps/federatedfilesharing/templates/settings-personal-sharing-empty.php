@@ -22,7 +22,13 @@
 /** @var \OCP\IL10N $l */
 ?>
 
-<div class="section" id="files_sharing_settings">
-	<h2 class="app-name"><?php p($l->t('Federated Cloud Sharing'));?></h2>
-	<p><?php p($l->t('Nothing to configure.')); ?></p>
-</div>
+<?php /* Wenn der Betreiber das automatische Annehmen von Freigaben
+		 vertrauter Server nicht freigegeben hat, gibt es hier nichts
+		 einzustellen. Dann steht hier auch keine Karte: eine Karte, die nur
+		 mitteilt, dass sie leer ist, kostet den Lesenden eine Zeile und gibt
+		 ihm nichts dafuer. Die Ueberschrift der Karte bliebe sonst als
+		 einziger Inhalt stehen.
+
+		 Der Endpunkt und das Panel bleiben, damit sich nichts an der
+		 Reihenfolge der Abschnitte aendert, sobald der Betreiber die
+		 Einstellung freigibt. */ ?>

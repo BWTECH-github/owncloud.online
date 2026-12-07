@@ -1,6 +1,9 @@
 OC.L10N.register(
     "settings",
     {
+    "Valid until" : "Valid until",
+    "Version" : "Version",
+    "Rating: {score}/5" : "Hodnocení: {score}/5",
     "Log entries" : "Záznamy protokolu",
     "Level" : "Úroveň",
     "App" : "Aplikace",
@@ -30,8 +33,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Příliš mnoho požadavků. Zkuste to prosím znovu za %n sekundu.","Příliš mnoho požadavků. Zkuste to prosím znovu za %n sekundy.","Příliš mnoho požadavků. Zkuste to prosím znovu za %n sekundy.","Příliš mnoho požadavků. Zkuste to prosím znovu za %n sekund."],
     "Only administrators can read the log." : "Protokol mohou číst pouze administrátoři.",
     "The log file is not available." : "Soubor protokolu není k dispozici.",
-    "Trace (cause {number})" : "Trasa (příčina {number})",
-    "Valid until" : "Valid until",
-    "Version" : "Version"
+    "Trace (cause {number})" : "Trasa (příčina {number})"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

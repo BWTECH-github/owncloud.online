@@ -292,7 +292,13 @@ class Upgrade extends Command {
 			return self::ERROR_MAINTENANCE_MODE;
 		} else {
 			$output->writeln('<info>owncloud.online is already at the latest version</info>');
-			return self::ERROR_UP_TO_DATE;
+			// Nichts zu tun ist kein Fehler. Werkzeuge, die jeden Rückgabewert
+			// ungleich 0 als gescheitertes Update werten, schalten sonst den
+			// Wartungsmodus wieder ein und nehmen eine intakte Instanz vom
+			// Netz - bei jedem Wiederholungslauf und jeder Reparatur auf dem
+			// aktuellen Stand. ERROR_UP_TO_DATE bleibt für Aufrufer definiert,
+			// die die Konstante kennen.
+			return self::ERROR_SUCCESS;
 		}
 	}
 

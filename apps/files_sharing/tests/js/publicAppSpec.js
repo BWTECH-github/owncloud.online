@@ -33,7 +33,10 @@ describe('OCA.Sharing.PublicApp tests', function() {
 		$preview.append(
 			'<div id="mimetype"></div>' +
 			'<div id="mimetypeIcon"></div>' +
-			'<input type="hidden" id="sharingToken" value="sh4tok"></input>'
+			'<input type="hidden" id="sharingToken" value="sh4tok"></input>' +
+			// Der Startordner steht wie in templates/public.php in #publicDir;
+			// #dir gehört der Dateiliste (a851ecffb7).
+			'<input type="hidden" id="publicDir" value="/subdir"></input>'
 		);
 	});
 

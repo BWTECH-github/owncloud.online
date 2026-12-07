@@ -1,12 +1,15 @@
 <template lang="pug">
 	li
-		a(href="#", @click.prevent="open") {{ t('Support contract') }}
+		//- role="button": der Anker führt nirgendwohin, er öffnet einen Dialog.
+		//- Ohne die Rolle meldet eine Sprachausgabe "Verweis" und die Leertaste tut
+		//- nichts (den Tastendruck ergänzt der Kern, OCO.wireButtonAnchors).
+		a(href="#", role="button", @click.prevent="open") {{ t('Support contract') }}
 
 		#support-contract(uk-modal='center: true')
-			.uk-modal-dialog
+			.uk-modal-dialog(aria-labelledby="support-contract-title")
 				button.uk-modal-close-default(type='button', uk-close='', :aria-label="t('Close')")
 				.uk-modal-header
-					h2.uk-modal-title {{ t('Support contract') }}
+					h2#support-contract-title.uk-modal-title {{ t('Support contract') }}
 				.uk-modal-body
 					template(v-if="changeable")
 						label.bwt-contract__label(for="support-contract-key") {{ t('Support contract key') }}
@@ -78,8 +81,26 @@
 		},
 		methods : {
 			open () {
+				// Beim Schließen (Escape, „Schließen“, Kreuz) stand der Fokus sonst auf dem
+				// Dokument (WCAG 2.4.3): er geht an den Auslöser zurück.
+				const ausloeser = document.activeElement;
+				const dialog = document.getElementById('support-contract');
+				if (ausloeser && dialog) {
+					// Erst nach UIkit: es setzt den Fokus nach „hidden“ selbst noch einmal
+					// auf den Dialog, der dann verschwindet (gemessen: Fokus auf body)
+					UIkit.util.once(dialog, 'hidden', () => setTimeout(() => {
+						if (document.contains(ausloeser)) {
+							ausloeser.focus();
+						}
+					}, 0));
+				}
 				UIkit.modal('#support-contract').show();
 				this.$store.dispatch('FETCH_SUPPORT');
+				// Ohne gespeicherten Schlüssel gibt es nichts zu prüfen: den Stand
+				// („Kein Schlüssel hinterlegt“, mit Anfrage) gleich vom Server holen.
+				if (!this.hasKey && !this.status && !this.checking) {
+					this.$store.dispatch('FETCH_KEY_STATUS');
+				}
 			},
 			save () {
 				if (!this.dirty || this.loading) {

@@ -56,7 +56,11 @@
     "the link expired" : "linkul a expirat",
     "sharing is disabled" : "Partajare este oprită",
     "Download" : "Descarcă",
-    "Download %s" : "Descarcă %s",
-    "Direct link" : "Legătură directă"
+    "Direct link" : "Legătură directă",
+    "Rights" : "Drepturi",
+    "Can edit" : "Poate edita",
+    "Can view" : "Poate vizualiza",
+    "Active public links" : "Linkuri publice active",
+    "Revoke" : "Revocă"
 },"pluralForm" :"nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));"
 }

@@ -54,6 +54,14 @@ class HttpService {
 
 	/** Stand des Support-Vertrags zu einem Schlüssel; nie aus dem Cache. */
 	public const KEY_STATUS_URL = '/api/v1/key/status';
+	/** Kennung des Katalogs beim Marktplatz, siehe syncCatalogStamp() */
+	public const STAMP_URL = '/api/v1/stamp.json';
+	/** Zwischenspeicher: Stempel, zu dem der gespeicherte Katalog gehört */
+	private const STAMP_KEY = 'stamp';
+	/** Zwischenspeicher: Ergebnis der letzten Nachfrage beim Marktplatz */
+	private const STAMP_ASKED_KEY = 'stamp_asked';
+	private const STAMP_ASKED_TTL = 5;
+	private const STAMP_FAILED_TTL = 60;
 
 	/**
 	 * Sentinel value for `appstoreurl` which forces the bundled local catalog
@@ -229,11 +237,66 @@ class HttpService {
 	}
 
 	/**
+	 * Fragt den Marktplatz nach dem Stempel seines Katalogs und verwirft den
+	 * zwischengespeicherten Katalog, wenn er sich geändert hat. So zeigt der
+	 * Markt eine neue App oder Version beim nächsten Seitenaufruf und nicht
+	 * erst, wenn der Zwischenspeicher abläuft.
+	 *
+	 * @return string|null der Stempel; null, wenn der Marktplatz keinen nennt
+	 *                     (ältere Fassung, nicht erreichbar) oder gar nichts
+	 *                     zwischengespeichert wird
+	 */
+	public function syncCatalogStamp(): ?string {
+		if ($this->isLocalCatalog() || !$this->cacheFactory->isAvailable()) {
+			return null;
+		}
+		$cache = $this->cacheFactory->create(self::CACHE_KEY);
+		// Ein Seitenaufruf holt Apps, Kategorien und Bündel kurz nacheinander:
+		// dafür nur einmal nachfragen.
+		$asked = $cache->get(self::STAMP_ASKED_KEY);
+		if (\is_string($asked)) {
+			return $asked === '' ? null : $asked;
+		}
+		$stamp = $this->fetchCatalogStamp();
+		if ($stamp === null) {
+			// Länger warten: Ein hängender Marktplatz soll nicht jede Seite bremsen.
+			$cache->set(self::STAMP_ASKED_KEY, '', self::STAMP_FAILED_TTL);
+			return null;
+		}
+		if ($cache->get(self::STAMP_KEY) !== $stamp) {
+			$cache->clear();
+			$cache->set(self::STAMP_KEY, $stamp, 60 * 60 * 24);
+		}
+		$cache->set(self::STAMP_ASKED_KEY, $stamp, self::STAMP_ASKED_TTL);
+		return $stamp;
+	}
+
+	/**
+	 * Der Stempel des Katalogs direkt vom Marktplatz, ohne Zwischenspeicher.
+	 * Öffentlich abrufbar: Schlüssel und Kennung dieser Instanz gehen nicht mit.
+	 */
+	public function fetchCatalogStamp(): ?string {
+		if ($this->isLocalCatalog() || $this->config->getSystemValue('has_internet_connection', true) !== true) {
+			return null;
+		}
+		try {
+			// Kurze Fristen: Die Nachfrage steht vor jedem Abruf des Katalogs.
+			$response = $this->httpGet($this->getAbsoluteUrl(self::STAMP_URL), ['connect_timeout' => 3, 'timeout' => 5], null);
+			$data = self::decodeObject((string) $response->getBody());
+		} catch (\Exception) {
+			return null;
+		}
+		$stamp = $data['stamp'] ?? null;
+		return \is_string($stamp) && \preg_match('/^[A-Za-z0-9._-]{4,64}$/D', $stamp) === 1 ? $stamp : null;
+	}
+
+	/**
 	 * @throws AppManagerException
 	 */
 	public function queryData(string $key, string $uri): mixed {
 		// read from cache
 		if ($this->cacheFactory->isAvailable()) {
+			$this->syncCatalogStamp();
 			$cache = $this->cacheFactory->create(self::CACHE_KEY);
 			$data = $cache->get($key);
 			if ($data !== null) {
@@ -322,8 +385,12 @@ class HttpService {
 		$client = $this->httpClientService->newClient();
 		$sendKey = !empty($apiKey);
 		for ($redirects = 0; ; $redirects++) {
-			$marketHeaders = $this->getMarketHeaders($url, $sendKey);
-			$headers = $sendKey ? ['Authorization' => "apikey: $apiKey"] + $marketHeaders : $marketHeaders;
+			// Der Schlüssel geht nur verschlüsselt an den Marktplatz selbst
+			// (isKeyTarget), nie an eine fremde Download-Adresse aus dem
+			// Katalog und nie im Klartext über http.
+			$withKey = $sendKey && $this->isKeyTarget($url);
+			$marketHeaders = $this->getMarketHeaders($url, $withKey);
+			$headers = $withKey ? ['Authorization' => "apikey: $apiKey"] + $marketHeaders : $marketHeaders;
 			$requestOptions = $headers !== [] ? \array_merge(['headers' => $headers], $options) : $options;
 			if ($marketHeaders === []) {
 				// Kein Marktplatz-Ziel: Guzzle folgt Weiterleitungen wie bisher
@@ -345,9 +412,10 @@ class HttpService {
 					(string) $this->l10n->t('No marketplace connection: %s', ['too many redirects'])
 				);
 			}
-			// Wie Guzzle: Der Schlüssel geht nicht über eine Herkunftsgrenze mit
-			// (auch nicht von http auf https desselben Hosts).
-			if (self::getOrigin($next) !== self::getOrigin($url)) {
+			// Wie Guzzle: Der Schlüssel geht nicht über eine Herkunftsgrenze mit.
+			// Ausnahme ist nur der Wechsel von http auf https beim Marktplatz
+			// selbst: Erst dort darf er überhaupt mit.
+			if (!\in_array(self::getOrigin($next), $this->getMarketOrigins(), true)) {
 				$sendKey = false;
 			}
 			$url = $next;
@@ -432,8 +500,8 @@ class HttpService {
 	 * @return array<string, string>
 	 */
 	private function getMarketHeaders(string $url, bool $withInstance): array {
-		$storeOrigin = self::getOrigin((string) $this->config->getSystemValue('appstoreurl', self::DEFAULT_STORE_URL));
-		if ($storeOrigin === null || self::getOrigin($url) !== $storeOrigin) {
+		$origin = self::getOrigin($url);
+		if ($origin === null || !\in_array($origin, $this->getMarketOrigins(), true)) {
 			return [];
 		}
 
@@ -458,6 +526,50 @@ class HttpService {
 			$headers[self::HEADER_SERVER_HOST] = $host;
 		}
 		return $headers;
+	}
+
+	/**
+	 * Herkünfte des Marktplatzes: die von `appstoreurl` und, wenn diese http
+	 * ist, dieselbe Adresse über https (dorthin leitet der Marktplatz um).
+	 *
+	 * @return string[]
+	 */
+	private function getMarketOrigins(): array {
+		$storeUrl = (string) $this->config->getSystemValue('appstoreurl', self::DEFAULT_STORE_URL);
+		$origin = self::getOrigin($storeUrl);
+		if ($origin === null) {
+			return [];
+		}
+		$https = self::getHttpsOrigin($storeUrl);
+		return $https !== null && $https !== $origin ? [$origin, $https] : [$origin];
+	}
+
+	/**
+	 * Darf der Schlüssel an $url? Nur über https und nur an den Host (und
+	 * Port) von `appstoreurl`.
+	 */
+	private function isKeyTarget(string $url): bool {
+		$target = self::getHttpsOrigin((string) $this->config->getSystemValue('appstoreurl', self::DEFAULT_STORE_URL));
+		return $target !== null
+			&& \str_starts_with($url, 'https://')
+			&& self::getOrigin($url) === $target;
+	}
+
+	/**
+	 * https-Herkunft zu einer Adresse: gleicher Host; Port wie angegeben,
+	 * sonst 443. Null bei unbrauchbarer Adresse.
+	 */
+	private static function getHttpsOrigin(string $url): ?string {
+		try {
+			$uri = new Uri($url);
+		} catch (\InvalidArgumentException) {
+			return null;
+		}
+		$scheme = $uri->getScheme();
+		if (($scheme !== 'http' && $scheme !== 'https') || $uri->getHost() === '') {
+			return null;
+		}
+		return 'https://' . $uri->getHost() . ':' . ($uri->getPort() ?? 443);
 	}
 
 	/** Eigene Version aus appinfo/info.xml oder null, wenn sie nicht lesbar ist. */

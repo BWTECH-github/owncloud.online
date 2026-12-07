@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "No hi ha entrades en aquesta carpeta",
     "Select all" : "Seleccionar tot",
     "Name" : "Nom",
-    "Deleted" : "Eliminat"
+    "Deleted" : "Eliminat",
+    "Original location" : "Ubicació original",
+    "Deleted in" : "S'esborra d'aquí a",
+    "Empty trash" : "Buida la paperera"
 },
 "nplurals=2; plural=(n != 1);");

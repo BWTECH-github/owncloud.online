@@ -72,14 +72,15 @@ describe('OCA.Files.TagsPlugin tests', function() {
 			expect($tr.attr('data-favorite')).toEqual('true');
 		});
 		it('adds has-favorites class on table', function() {
-			expect(fileList.$el.hasClass('has-favorites')).toEqual(true);
+			expect(fileList.$table.hasClass('has-favorites')).toEqual(true);
 		});
 		it('renders the star as a toggle button', function() {
 			fileList.setFiles(testFiles);
 			var $action = fileList.findFileEl('One.txt').find('.action-favorite');
-			expect($action.prop('tagName')).toEqual('BUTTON');
-			expect($action.attr('type')).toEqual('button');
-			expect($action.attr('href')).not.toBeDefined();
+			// Im Redesign ein Anker mit Ziel und role="button"
+			expect($action.prop('tagName')).toEqual('A');
+			expect($action.attr('role')).toEqual('button');
+			expect($action.attr('href')).toEqual('#');
 			expect($action.attr('aria-pressed')).toEqual('false');
 			expect($action.find('.hidden-visually').text()).toEqual('Favorite');
 			// das Label ist Geschwister des Icons, nicht sein Kind

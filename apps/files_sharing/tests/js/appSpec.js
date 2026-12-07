@@ -116,7 +116,10 @@ describe('OCA.Sharing.App tests', function() {
 			// dummy new list to make sure it exists
 			OCA.Files.App.fileList = new OCA.Files.FileList($('<table><thead></thead><tbody></tbody></table>'));
 
-			var setActiveViewStub = sinon.stub(OCA.Files.App, 'setActiveView');
+			// Der Wechsel liefert ein Versprechen; die Dateiliste der Zielansicht
+			// gibt es erst danach (06270bf2f9).
+			var setActiveViewStub = sinon.stub(OCA.Files.App, 'setActiveView')
+				.returns($.Deferred().resolve(true).promise());
 			// create dummy table so we can click the dom
 			var $table = '<table><thead></thead><tbody id="fileList"></tbody></table>';
 			$('#app-content-sharingin').append($table);

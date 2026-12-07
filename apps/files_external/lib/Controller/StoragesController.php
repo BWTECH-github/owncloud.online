@@ -237,6 +237,17 @@ abstract class StoragesController extends Controller {
 	}
 
 	/**
+	 * Besitzer, wenn die Einhängung die eigene eines Benutzers ist und ihr
+	 * Speicher damit eine eigene Speicher-ID bekommt; sonst leer.
+	 *
+	 * @param IStorageConfig $storage
+	 * @return string
+	 */
+	protected function personalOwner(IStorageConfig $storage) {
+		return \OC\Files\External\PersonalStorageId::ownerOf($storage);
+	}
+
+	/**
 	 * Check whether the given storage is available / valid.
 	 *
 	 * Note that this operation can be time consuming depending
@@ -257,7 +268,8 @@ abstract class StoragesController extends Controller {
 					$backend->getStorageClass(),
 					$storage->getBackendOptions(),
 					false,
-					$testOnly
+					$testOnly,
+					$this->personalOwner($storage)
 				)
 			);
 			// SEC-26: Die rohe Exception-Meldung darf nicht an den Client zurueck.
@@ -278,7 +290,7 @@ abstract class StoragesController extends Controller {
 			$this->logger->logException($e, ['app' => 'files_external']);
 			$storage->setStatus(
 				$e->getCode(),
-				$this->l10n->t('Storage connection error. See server log for details.')
+				$this->statusMessage($e)
 			);
 		} catch (\Exception $e) {
 			// FIXME: convert storage exceptions to StorageNotAvailableException
@@ -287,6 +299,44 @@ abstract class StoragesController extends Controller {
 				StorageNotAvailableException::STATUS_ERROR,
 				$this->l10n->t('Storage connection error. See server log for details.')
 			);
+		}
+	}
+
+	/**
+	 * Fester, übersetzter Text je Status für die Oberfläche (Statuspunkt der
+	 * Einstellungen, Fehlerdialog und Kennwortabfrage der Dateien).
+	 *
+	 * Nie die Meldung der Ausnahme (SEC-26, siehe oben). Vorher stand für
+	 * jeden Status derselbe Satz da: abgelehnte Anmeldung, Zeitüberschreitung
+	 * und nicht erreichbarer Server sahen gleich aus.
+	 *
+	 * Die Anmeldesperre der Netzlaufwerke (wnd, PasswordLockoutException)
+	 * trägt denselben Status wie ein falsches Passwort. Ihr eigener Text nennt
+	 * Benutzer, Server und Freigabe und geht nur ins Protokoll; hier steht ein
+	 * fester Satz, damit niemand weiter Passwörter probiert, die gar nicht
+	 * mehr geprüft werden. Die Klasse steht als Zeichenkette da: der Kern
+	 * kennt die App nicht, is_a() lädt nichts nach.
+	 *
+	 * @param StorageNotAvailableException $e
+	 * @return string
+	 */
+	protected function statusMessage(StorageNotAvailableException $e) {
+		for ($ursache = $e; $ursache !== null; $ursache = $ursache->getPrevious()) {
+			if (\is_a($ursache, 'OCA\WND_Custom\Exception\PasswordLockoutException')) {
+				return (string)$this->l10n->t('This account is locked after too many failed sign-ins. Try again later or contact your administrator.');
+			}
+		}
+		switch ($e->getCode()) {
+			case StorageNotAvailableException::STATUS_INCOMPLETE_CONF:
+				return (string)$this->l10n->t('The configuration is incomplete.');
+			case StorageNotAvailableException::STATUS_UNAUTHORIZED:
+				return (string)$this->l10n->t('Sign-in rejected. Check user name and password.');
+			case StorageNotAvailableException::STATUS_TIMEOUT:
+				return (string)$this->l10n->t('The server does not respond.');
+			case StorageNotAvailableException::STATUS_NETWORK_ERROR:
+				return (string)$this->l10n->t('The server cannot be reached.');
+			default:
+				return (string)$this->l10n->t('Storage connection error. See server log for details.');
 		}
 	}
 

@@ -2,14 +2,20 @@
 	div
 		.uk-position-fixed.uk-position-center(v-show="loading", uk-spinner, uk-icon="icon: spinner")
 
+		//- Trefferzahl der Suche für Sprachausgaben (WCAG 4.1.3); die Liste ändert sich
+		//- beim Tippen, der Fokus bleibt im Suchfeld
+		p.hidden-visually(role="status") {{ searchStatus }}
+
 		header.bwt-page-head(v-if="!loading && !failed")
 			div
-				h1.bwt-page-head__title {{ pageTitle }}
+				h1.bwt-page-head__title(:lang="pageTitleLang") {{ pageTitle }}
 				p.bwt-page-head__subtitle(v-if="searchQuery") {{ t('Showing results for "%{query}"', { query: searchQuery }) }}
 				p.bwt-page-head__subtitle(v-else-if="category") {{ t('Apps in %{category}', { category: categoryDisplayName }) }}
 				p.bwt-page-head__subtitle(v-else) {{ t('Browse and install apps for your owncloud.online') }}
 
-		ul.bwt-app-grid(v-if="!loading && !failed && applications.length")
+		//- Kacheln blenden aus und ein, wenn Suche oder Kategorie die Liste ändern -
+		//- nicht beim ersten Aufbau der Ansicht (appear erst danach).
+		transition-group.bwt-app-grid(v-if="!loading && !failed && applications.length", name="fade", tag="ul", :appear="mounted")
 			Tile(v-for="application in applications", :application="application", :key="application.id")
 
 		transition(name="fade")
@@ -26,6 +32,14 @@
 		mixins: [Mixins],
 		components: {
 			Tile
+		},
+		data () {
+			return {
+				mounted: false
+			}
+		},
+		mounted () {
+			this.mounted = true
 		},
 		computed: {
 			loading() {
@@ -60,28 +74,17 @@
 			},
 			categoryDisplayName () {
 				return this.categoryLabel(this.categoryRecord || { id: this.category })
-			}
-		},
-		methods: {
-			categoryLabel (category) {
-				if (!category) {
+			},
+			pageTitleLang () {
+				return (this.category && !this.searchQuery) ? this.categoryLang(this.categoryRecord || { id: this.category }) : undefined
+			},
+			searchStatus () {
+				if (!this.searchQuery || this.loading || this.failed) {
 					return ''
 				}
-				if (category.translations) {
-					const locale = (typeof OC !== 'undefined' && OC.getLocale) ? OC.getLocale().slice(0, 2) : 'en';
-					const translated = category.translations[locale] || category.translations.en;
-					if (translated && translated.name) {
-						return translated.name;
-					}
-				}
-				const label = category.name || category.displayName || category.label || category.id || '';
-				return String(label)
-					.replace(/[-_]+/g, ' ')
-					.replace(/\b\w/g, function (character) {
-						return character.toUpperCase();
-					});
+				return this.t('Results: %{count}', { count: this.applications.length })
 			}
-		}
+		},
 	}
 </script>
 

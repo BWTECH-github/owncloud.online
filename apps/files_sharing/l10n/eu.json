@@ -62,8 +62,10 @@
     "sharing is disabled" : "elkarbanatzea ez dago gaituta",
     "For more info, please ask the person who sent this link." : "Informazio gehiagorako, mesedez eskatu lotura hau bidali zuen pertsonari",
     "Download" : "Deskargatu",
-    "Download %s" : "Deskargatu %s",
     "Direct link" : "Lotura zuzena",
-    "Nothing to configure." : "Konfiguratzeko ezer"
+    "Nothing to configure." : "Konfiguratzeko ezer",
+    "Rights" : "Eskubideak",
+    "Can edit" : "Edita dezake",
+    "Can view" : "Ikus dezake"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

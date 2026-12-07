@@ -16,7 +16,10 @@ script('settings', 'panels/cors');
 
 <div class="section" id="cors">
 	<h2 class="app-name">CORS</h2>
-	<span class="app-name">Cross-Origin Resource Sharing</span>
+	<?php /* Die Unterzeile stand fest auf Englisch („Cross-Origin Resource
+			 Sharing“) – auch in der deutschen Oberfläche. Sie sagt jetzt in
+			 der Kontosprache, worum es geht. */ ?>
+	<span class="app-name"><?php p($l->t('Access from other websites')); ?></span>
 
 	<h3><?php p($l->t('White-listed Domains')); ?></h3>
 	<p id="noDomains" <?php if (!empty($_['domains'])) { ?>class="hidden"<?php } ?>>
@@ -32,7 +35,9 @@ script('settings', 'panels/cors');
 		<thead>
 		<tr>
 			<th id="headerName" scope="col"><?php p($l->t('Domain')); ?></th>
-			<th id="headerRemove">&nbsp;</th>
+			<?php /* Wie in der Benutzerliste: scope und ein Name fuer die Aktionsspalte,
+					 sichtbar bleibt sie leer (1.3.1). */ ?>
+			<th id="headerRemove" scope="col"><span class="hidden-visually"><?php p($l->t('Delete')); ?></span>&nbsp;</th>
 		</tr>
 		</thead>
 		<tbody>
@@ -53,9 +58,14 @@ script('settings', 'panels/cors');
 			 und die Eingabetaste im Domainfeld loeste nichts aus: der einzige
 			 Handler haengt am Klick. Mit einer echten Form gilt wieder die
 			 uebliche Erwartung. */ ?>
+	<?php /* Die Beschriftung steht sichtbar über dem Feld (Feldpaar). Vorher
+			 trug es nur den Platzhalter „Domain“, der beim Tippen verschwand
+			 (WCAG 3.3.2). */ ?>
 	<form id="corsAddDomain">
-		<label for="domain" class="hidden-visually"><?php p($l->t('Domain')); ?></label>
-		<input id="domain" name="domain" type="text" placeholder="<?php p($l->t('Domain')); ?>">
-		<input id="corsAddNewDomain" type="submit" class="button" value="<?php p($l->t('Add')); ?>">
+		<div class="oco-feldpaar">
+			<label for="domain"><?php p($l->t('Domain')); ?></label>
+			<input id="domain" name="domain" type="text">
+		</div>
+		<input id="corsAddNewDomain" type="submit" class="button oco-btn-primary" value="<?php p($l->t('Add')); ?>">
 	</form>
 </div>

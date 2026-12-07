@@ -19,6 +19,11 @@ OC.L10N.register(
     "Folder name" : "ფოლდერის სახელი",
     "Configuration" : "კონფიგურაცია",
     "Add storage" : "საცავის დამატება",
-    "Delete" : "წაშლა"
+    "Delete" : "წაშლა",
+    "Storage with id \"%d\" not found" : "საცავი იდენტიფიკატორით \"%d\" ვერ მოიძებნა",
+    "Do you want to review the mount point configuration in the admin settings?" : "გსურთ მიმაგრების წერტილის კონფიგურაციის შემოწმება ადმინისტრატორის პარამეტრებში?",
+    "Do you want to review the mount point configuration in your personal settings?" : "გსურთ მიმაგრების წერტილის კონფიგურაციის შემოწმება თქვენს პირად პარამეტრებში?",
+    "Connected" : "დაკავშირებულია",
+    "Checking connection …" : "კავშირის შემოწმება …"
 },
 "nplurals=2; plural=(n!=1);");

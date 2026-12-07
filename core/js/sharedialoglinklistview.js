@@ -19,8 +19,44 @@
 		'{{#each shares}}' +
 		'<li class="link-entry" data-id="{{id}}">' +
 			'<span class="link-entry--icon icon-public-white"></span>' +
-			'<span class="link-entry--title">{{linkTitle}}</span>' +
-			'<div class="minify"><input id="linkText-{{../cid}}-{{id}}" class="linkText" type="text" readonly="readonly" tabindex="-1" aria-hidden="true" value="{{link}}" /></div>' +
+			// title tragt den VOLLEN Namen. Die Zelle ist im Detailbereich
+			// nur rund 100 px breit (bei 375 px sogar 75 px) und schneidet mit
+			// Ellipse ab: aus "jt-link-passwort" wurde "jt-link-passw...",
+			// aus vier aehnlich benannten Links vier ununterscheidbare
+			// Eintraege. Ein title-Attribut gab es nicht, also auch keinen
+			// Tooltip - der Name war schlicht nicht mehr zu erfahren. Die
+			// Tooltip-Bindung unten (find('[title]')) greift ihn automatisch
+			// auf.
+			'<span class="link-entry--title" title="{{linkTitle}}">{{linkTitle}}</span>' +
+			// Merkmale des Links: Passwort und Ablaufdatum.
+			//
+			// Ohne sie sahen alle Eintraege gleich aus - ob ein Link ein
+			// Passwort hat oder wann er ablaeuft, erfuhr man erst, wenn man ihn
+			// einzeln ueber das Zahnrad oeffnete. Die Daten lagen laengst im
+			// Modell (encryptedPassword, expireDate), sie wurden nur nirgends
+			// gezeigt.
+			//
+			// Bewusst als <img> mit width/height statt als Symbolklasse: die
+			// .icon-*-Klassen liefern nur ein Hintergrundbild, ihre Groesse
+			// kaeme aus einer Regel, die es fuer diese Stelle nicht gibt - ein
+			// leerer <span> waere 0x0 gross und unsichtbar geblieben.
+			'{{#if hasPassword}}' +
+			'<img class="link-entry--flag" style="flex:0 0 auto;margin-right:6px" width="16" height="16" src="{{../passwordIcon}}" alt="{{../passwordLabel}}" title="{{../passwordLabel}}" />' +
+			'{{/if}}' +
+			'{{#if expireLabel}}' +
+			'<img class="link-entry--flag" style="flex:0 0 auto;margin-right:6px" width="16" height="16" src="{{../expireIcon}}" alt="{{expireLabel}}" title="{{expireLabel}}" />' +
+			'{{/if}}' +
+			// Das Feld traegt die Freigabe-Adresse. Es steht ausserhalb des
+			// Bildes (.minify in apps/files_sharing/css/sharetabview.css) und
+			// ist die Vorlage fuer den Kopieren-Knopf. Frueher stand hier
+			// aria-hidden="true" - damit war die Adresse fuer eine
+			// Sprachausgabe NIRGENDS zu lesen: der Kopieren-Knopf legt sie in
+			// die Zwischenablage, zu sehen ist sie nicht. Jetzt hat sie einen
+			// Namen ({{urlLabel}} = "Link"; der wurde ohnehin schon in die
+			// Vorlage gereicht und blieb ungenutzt) und ist im Lesemodus
+			// erreichbar. tabindex="-1" bleibt: ein Halt ausserhalb des Bildes
+			// waere ein Fokus, den niemand sieht.
+			'<div class="minify"><input id="linkText-{{../cid}}-{{id}}" class="linkText" type="text" readonly="readonly" tabindex="-1" aria-label="{{../urlLabel}}" value="{{link}}" /></div>' +
 			// OC-WCAG-276: die vier Aktionen sind <button type="button">, nicht <div> -
 			// sonst sind sie per Tastatur gar nicht erreichbar (SC 2.1.1). Der Name
 			// steht als aria-label: das title-Attribut wird vom Tooltip-Plugin zur
@@ -122,15 +158,30 @@
 				return;
 			}
 
+			// Die Rueckfrage sprach drei Sprachen fuer eine Handlung: der
+			// ausloesende Knopf hiess "Entfernen", der Rumpf sagte
+			// "<Name> loeschen" (Katalogschluessel "Delete {link}") und die
+			// Knoepfe hiessen "Nein"/"Ja". Wer "Ja" liest, muss aus dem Titel
+			// erraten, wozu er zustimmt - und "loeschen" klingt endgueltiger
+			// als das, was hier geschieht (der Link geht weg, die Datei
+			// bleibt).
+			//
+			// Jetzt steht die Handlung im Titel UND auf dem Knopf, mit
+			// demselben Wort wie am ausloesenden Knopf (WCAG 3.2.4). Der
+			// Rumpf nennt nur noch, WORUM es geht - genau wie die Rueckfrage
+			// vor dem Verschieben in den Papierkorb, die die Dateinamen
+			// auffuehrt und die Handlung im Titel traegt.
 			OCdialogs.confirm(
-				t('core', 'Delete {link}', { link: linkTitle }),
+				linkTitle,
 				t('core', 'Remove link'),
 				function(cb) {
 					if (cb) {
 						linkModel.destroy();
 					}
 				},
-				true
+				true,
+				t('core', 'Cancel'),
+				t('core', 'Remove')
 			);
 
 		},
@@ -216,9 +267,21 @@
 		},
 
 		_formatItem: function(model) {
+			// Ablaufdatum in der Sprache des Nutzers. Gespeichert wird es als
+			// 'YYYY-MM-DD' (siehe sharemodel.js, parse) - so, wie es die
+			// Ablaufansicht bereits liest.
+			var ablauf = model.get('expireDate');
+			var ablaufText = '';
+			if (ablauf) {
+				var m = moment(ablauf, 'YYYY-MM-DD');
+				ablaufText = t('core', 'Expiration') + ': '
+					+ (m.isValid() ? m.format('L') : String(ablauf));
+			}
 			return _.extend(model.toJSON(), {
 				linkTitle: model.get('name') || model.get('token'),
-				link: this._makeLink(model)
+				link: this._makeLink(model),
+				hasPassword: !!model.get('encryptedPassword'),
+				expireLabel: ablaufText
 			});
 		},
 
@@ -239,9 +302,16 @@
 		},
 
 		render: function () {
+			// Fokus ueber das Neuzeichnen retten; ohne Treffer (Link entfernt)
+			// auf "Link erstellen"
+			var restoreFocus = OC.Util.holdFocus(this.$el, '.link-entry .clipboardButton, .addLink');
+			this.$el.attr('data-focus-fallback', '.addLink');
 			this.$el.html(this.template({
 				cid: this.cid,
 				urlLabel: t('core', 'Link'),
+				passwordIcon: OC.imagePath('core', 'actions/password'),
+				passwordLabel: t('core', 'Password'),
+				expireIcon: OC.imagePath('core', 'actions/time'),
 				addLinkText: t('core', 'Create public link'),
 				editLinkText: t('core', 'Edit'),
 				removeLinkText: t('core', 'Remove'),
@@ -302,6 +372,7 @@
 			});
 
 			this.delegateEvents();
+			restoreFocus();
 
 			return this;
 		},

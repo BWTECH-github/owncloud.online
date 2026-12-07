@@ -18,7 +18,7 @@ OC.L10N.register(
     "Cancel" : "منصرف شدن",
     "You can upload into this folder" : "می‌توانید در این پوشه آپلود کنید",
     "Add" : "افزودن",
-    "No compatible server installation found at {remote}" : "هیچ نصبinstallation (7 or higher) در  {remote} پیدا نشد.",
+    "No compatible server installation found at {remote}" : "هیچ نصب سازگاری در {remote} پیدا نشد.",
     "Invalid server url" : "آدرس نمونه owncloud.online  غیر معتبر است",
     "Share" : "اشتراک گذاری",
     "Create public link" : "ساخت لینک عمومی",
@@ -100,7 +100,9 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "برای اطلاعات بیشتر، لطفا از شخصی که این پیوند را ارسال کرده سوال بفرمایید.",
     "%s is publicly shared" : "%s به اشتراک عمومی گذاشته شده است",
     "Download" : "دانلود",
-    "Download %s" : "دانلود %s",
-    "Direct link" : "پیوند مستقیم"
+    "Direct link" : "پیوند مستقیم",
+    "Rights" : "دسترسی‌ها",
+    "Can edit" : "می‌تواند ویرایش کند",
+    "Can view" : "می‌تواند ببیند"
 },
 "nplurals=2; plural=(n > 1);");

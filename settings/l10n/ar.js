@@ -423,6 +423,20 @@ OC.L10N.register(
     "change full name" : "تغيير الاسم الكامل",
     "set new password" : "تعيين كلمة مرور جديدة",
     "change email address" : "تغيير عنوان البريد الإلكتروني",
-    "Default" : "الإعداد الافتراضي"
+    "Default" : "الإعداد الافتراضي",
+    "Rating: {score}/5" : "التقييم: {score}/5",
+    "Full" : "ممتلئ",
+    "No entries" : "لا توجد إدخالات",
+    "More" : "المزيد",
+    "Profile" : "الملف الشخصي",
+    "Notifications" : "الإشعارات",
+    "Language and region" : "اللغة والمنطقة",
+    "Change picture" : "تغيير الصورة",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s إضافية في سلة المهملات، لا تُحتسب ضمن حصتك",
+    "Active" : "نشط",
+    "Inactive" : "غير نشط",
+    "This session" : "هذه الجلسة",
+    "Access from other websites" : "الوصول من مواقع ويب أخرى",
+    "Quota of {uid} set to {quota}" : "تم تعيين الحصة النسبية لـ {uid} إلى {quota}"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

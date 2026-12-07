@@ -23,33 +23,12 @@
 				return;
 			}
 
+			// Lange Kommentare werden nicht mehr eingeklappt: der eingeklappte
+			// Text war unten abgeschnitten und nur per Klick ohne sichtbaren
+			// Hinweis aufzuklappen. Der Kommentar steht jetzt vollständig da.
 			if (view === 'ActivityTabView') {
 				$el.addClass('comment');
-				if (this._isLong(model.get('message_prepared'))) {
-					$el.addClass('collapsed');
-					var $overlay = $('<div>').addClass('message-overlay');
-					$el.find('.activitymessage').after($overlay);
-					$el.on('click', this._onClickCollapsedComment);
-				}
 			}
-		},
-
-		/*
-		 * Copy of CommentsTabView._onClickComment()
-		 */
-		_onClickCollapsedComment: function(ev) {
-			var $row = $(ev.target);
-			if (!$row.is('.comment')) {
-				$row = $row.closest('.comment');
-			}
-			$row.removeClass('collapsed');
-		},
-
-		/*
-		 * Copy of CommentsTabView._isLong()
-		 */
-		_isLong: function(message) {
-			return message.length > 250 || (message.match(/\n/g) || []).length > 1;
 		}
 	};
 

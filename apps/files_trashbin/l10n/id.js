@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Tidak ada entri yang ditemukan dalam folder ini",
     "Select all" : "Pilih Semua",
     "Name" : "Nama",
-    "Deleted" : "Dihapus"
+    "Deleted" : "Dihapus",
+    "Original location" : "Lokasi asli",
+    "Deleted in" : "Dihapus dalam",
+    "Empty trash" : "Kosongkan sampah"
 },
 "nplurals=1; plural=0;");

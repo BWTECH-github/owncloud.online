@@ -1,4 +1,5 @@
 { "translations": {
-    "Versions" : "අනුවාද"
+    "Versions" : "අනුවාද",
+    "_%n byte_::_%n bytes_" : ["%n බයිටයක්", "%n බයිට්"]
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

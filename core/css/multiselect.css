@@ -31,19 +31,34 @@ ul.multiselectoptions.up {
 ul.multiselectoptions>li {
 	overflow: hidden;
 	white-space: nowrap;
+	/* Eine Zeile je Eintrag, mindestens 40 hoch, Kästchen und Name auf
+	   derselben Mitte (Befund U1, Bild 48). */
+	display: flex;
+	align-items: center;
+	min-height: 40px;
 }
 
+/* Das gezeichnete Kästchen hielt nur links Abstand - der Name klebte mit
+   0 Pixeln daran (Gruppenwahl der Benutzerverwaltung, Ausnahmen der
+   Zwei-Faktor-Anmeldung). Der Abstand gehört an das Kästchen selbst, dann
+   gilt er für jede Mehrfachauswahl, ob die Beschriftung ein Flexkasten
+   ist oder nicht. */
 ul.multiselectoptions > li > input[type="checkbox"]+label:before {
 	margin-left: 7px;
+	margin-right: 10px;
+	vertical-align: middle;
 }
+/* Ein langer Gruppenname bricht um, statt abgeschnitten zu werden. In der
+   Benutzerliste liegt die Liste in einer Tabellenzelle und erbt deren
+   nowrap (core/css/styles.css) - deshalb white-space ausdrücklich. */
 ul.multiselectoptions > li input[type='checkbox']+label {
 	font-weight: normal;
 	display: inline-block;
 	width: 100%;
 	padding: 5px 27px;
 	margin-left: -27px; /* to have area around checkbox clickable as well */
-	text-overflow: ellipsis;
-	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 ul.multiselectoptions > li input[type='checkbox']:checked+label {
 	font-weight: bold;

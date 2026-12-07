@@ -104,6 +104,11 @@ OC.L10N.register(
     "Advanced settings" : "Paramètres avancés",
     "Delete" : "Supprimer",
     "Allow users to mount external storage" : "Autoriser les utilisateurs à monter des espaces de stockage externes",
-    "Allow users to mount the following external storage" : "Autoriser les utilisateurs à monter les stockages externes suivants"
+    "Allow users to mount the following external storage" : "Autoriser les utilisateurs à monter les stockages externes suivants",
+    "Storage with id \"%d\" not found" : "Stockage avec l'identifiant \"%d\" introuvable",
+    "Do you want to review the mount point configuration in the admin settings?" : "Voulez-vous vérifier la configuration du point de montage dans les paramètres d'administration ?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Voulez-vous vérifier la configuration du point de montage dans vos paramètres personnels ?",
+    "Connected" : "Connecté",
+    "Checking connection …" : "Vérification de la connexion …"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

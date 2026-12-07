@@ -62,4 +62,26 @@ describe('groups tests', function() {
 		expect($li.length).toEqual(1);
 		expect($('#usergrouplist li').length).toEqual(4);
 	});
+
+	describe('closing the add group form', function() {
+		beforeEach(function() {
+			// Formular offen, „Gruppe hinzufügen“ versteckt
+			$('#newgroup-init').hide();
+			$('#newgroup-form').show();
+		});
+
+		it('returns the focus to "Add Group" when it was in the form', function() {
+			$('#newgroupname').focus();
+			groupList.toggleAddGroup();
+			expect($('#newgroup-form').is(':visible')).toEqual(false);
+			expect(document.activeElement).toBe($('#newgroup-init a').get(0));
+		});
+
+		it('keeps the focus where it went after leaving the form', function() {
+			var $ziel = $userGroupList.find('li.isgroup a');
+			$ziel.focus();
+			groupList.toggleAddGroup();
+			expect(document.activeElement).toBe($ziel.get(0));
+		});
+	});
 });

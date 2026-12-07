@@ -165,6 +165,18 @@ OC.L10N.register(
     "Quota" : "Hạn ngạch",
     "change full name" : "Đổi họ và t",
     "set new password" : "đặt mật khẩu mới",
-    "Default" : "Mặc định"
+    "Default" : "Mặc định",
+    "Rating: {score}/5" : "Đánh giá: {score}/5",
+    "Full" : "Đầy",
+    "No entries" : "Không có mục nào",
+    "More" : "Thêm",
+    "Profile" : "Hồ sơ",
+    "Notifications" : "Thông báo",
+    "Language and region" : "Ngôn ngữ và khu vực",
+    "Change picture" : "Đổi ảnh",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s bổ sung trong thùng rác, không tính vào hạn mức của bạn",
+    "Active" : "Đang hoạt động",
+    "Inactive" : "Không hoạt động",
+    "This session" : "Phiên này"
 },
 "nplurals=1; plural=0;");

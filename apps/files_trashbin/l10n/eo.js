@@ -15,6 +15,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Neniu enigo troviĝis en ĉi tiu dosierujo",
     "Select all" : "Elekti ĉion",
     "Name" : "Nomo",
-    "Deleted" : "Forigita"
+    "Deleted" : "Forigita",
+    "Original location" : "Originala loko",
+    "Deleted in" : "Forigita post",
+    "Empty trash" : "Malplenigi rubujon"
 },
 "nplurals=2; plural=(n != 1);");

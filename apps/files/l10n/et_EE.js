@@ -96,6 +96,9 @@ OC.L10N.register(
     "No favorites" : "Lemmikuid pole",
     "Files and folders you mark as favorite will show up here" : "Siin kuvatakse faile ja kaustasid, mille oled märkinud lemmikuteks",
     "Text file" : "Tekstifail",
-    "New text file.txt" : "Uus tekstifail.txt"
+    "New text file.txt" : "Uus tekstifail.txt",
+    "_including %n hidden_::_including %n hidden_" : ["sh %n peidetud", "sh %n peidetud"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["vastab filtrile '{filter}'", "vastavad filtrile '{filter}'"],
+    "This folder is still empty" : "See kaust on veel tühi"
 },
 "nplurals=2; plural=(n != 1);");

@@ -36,6 +36,13 @@ OC.L10N.register(
     "WebDAV" : "WebDAV",
     "Upload too large" : "ასატვირთი ფაილი ძალიან დიდია",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "ფაილის ზომა რომლის ატვირთვასაც თქვენ აპირებთ, აჭარბებს სერვერზე დაშვებულ მაქსიმუმს.",
-    "Text file" : "ტექსტური ფაილი"
+    "Text file" : "ტექსტური ფაილი",
+    "_%n byte_::_%n bytes_" : ["%n ბაიტი", "%n ბაიტი"],
+    "_%n file_::_%n files_" : ["%n ფაილი", "%n ფაილი"],
+    "_%n folder_::_%n folders_" : ["%n საქაღალდე", "%n საქაღალდე"],
+    "_Uploading %n file_::_Uploading %n files_" : ["იტვირთება %n ფაილი", "იტვირთება %n ფაილი"],
+    "_including %n hidden_::_including %n hidden_" : ["მათ შორის %n დამალული", "მათ შორის %n დამალული"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["ემთხვევა '{filter}'-ს", "ემთხვევა '{filter}'-ს"],
+    "This folder is still empty" : "ეს საქაღალდე ჯერ ცარიელია"
 },
 "nplurals=2; plural=(n!=1);");

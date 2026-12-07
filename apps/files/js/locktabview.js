@@ -16,7 +16,7 @@
 		'<div class="lock-entry" data-index="{{index}}">' +
 		'<div style="display: inline;">{{displayText}}</div>' +
 		// TODO: no inline css
-		'<a href="#" class="unlock has-tooltip" style="float: right" title="{{unlockLabel}}">' +
+		'<a href="#" class="unlock has-tooltip" role="button" aria-label="{{unlockLabel}}" style="float: right" title="{{unlockLabel}}">' +
 		'<span class="icon icon-lock-open" style="display: block" /></a>' +
 		'</div>' +
 		'{{else}}' +

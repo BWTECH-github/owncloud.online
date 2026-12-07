@@ -1,0 +1,23 @@
+{
+	"Disconnect": {
+		"az": "Bağlantını kəs",
+		"be": "Адключыць",
+		"bn_BD": "সংযোগ বিচ্ছিন্ন করুন",
+		"bs": "Prekini vezu",
+		"ca": "Desconnecta",
+		"cy_GB": "Datgysylltu",
+		"de_AT": "Trennen",
+		"eo": "Malkonekti",
+		"es_419": "Desconectar",
+		"es_CL": "Desconectar",
+		"es_ES": "Desconectar",
+		"hi": "डिस्कनेक्ट करें",
+		"hr": "Prekini vezu",
+		"id": "Putuskan",
+		"ka_GE": "გათიშვა",
+		"nn_NO": "Kople frå",
+		"sk_SK": "Odpojiť",
+		"sr": "Прекини везу",
+		"uk": "Від’єднати"
+	}
+}

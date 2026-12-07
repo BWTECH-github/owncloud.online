@@ -1,0 +1,266 @@
+{
+  "language": "nb_NO",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "de opprinnelige forfatterne",
+    "modifiedBy": "%1$s, endret av %2$s",
+    "basedOn": "%1$s, basert på arbeid av %2$s"
+  },
+  "apps": {
+    "activity": {
+      "name": "Aktivitet",
+      "summary": "Hold oversikt over hendelser med aktivitetsstrømmen og e-postvarsler",
+      "description": "Viser i én strøm hva som skjer med filer og mapper: nye, endrede, slettede og gjenopprettede filer, delinger, kommentarer, stikkord og nedlastinger via offentlige lenker. Hver bruker bestemmer i sine personlige innstillinger hvilke hendelser som vises i strømmen, og hvilke som i tillegg sendes på e-post – hver time, daglig eller ukentlig. Filtre og en visning begrenset til favoritter holder strømmen oversiktlig."
+    },
+    "announcementcenter": {
+      "name": "Kunngjøringer",
+      "summary": "Send varsler til alle brukere",
+      "description": "Administratorer sender kunngjøringer til alle brukere, for eksempel om planlagt vedlikehold eller endrede funksjoner. Brukerne ser dem under bjella i nettgrensesnittet og i skrivebords- og mobilappene; aktivitets-e-poster inneholder dem også."
+    },
+    "audit_log": {
+      "name": "Revisjonslogg",
+      "summary": "Registrer brukeres og administratorers handlinger for revisjon",
+      "description": "Registrerer handlinger fra brukere og administratorer: innlogginger og utlogginger, filhandlinger, deling, bruker- og gruppeadministrasjon, stikkord, kommentarer, appadministrasjon og kall fra kommandolinjen. Loggen skrives som JSON og kan evalueres med Splunk, ELK og andre SIEM-verktøy. Passord og hemmeligheter i loggførte kommandoer maskeres."
+    },
+    "brute_force_protection": {
+      "name": "Beskyttelse mot brute force",
+      "summary": "Hindre angripere i å gjette brukernes passord",
+      "description": "Gjør det mye vanskeligere å gjette passord. Etter et konfigurerbart antall mislykkede innlogginger på en konto fra samme IP-adresse blokkeres ytterligere påloggingsforsøk fra den adressen i en konfigurerbar tid. Kontoer er enda bedre beskyttet sammen med sterke passord (Passordpolitikk) og en andre faktor (Tofaktorautentisering)."
+    },
+    "calendar": {
+      "name": "Kalender",
+      "summary": "Kalenderapp med CalDAV-synkronisering for owncloud.online",
+      "description": "Nettgrensesnittet til CalDAV-serveren som er innebygd i owncloud.online. Måneds-, uke- og dagsvisning med dra og slipp, deltakere og påminnelser. Kalendere kan deles med brukere og grupper og publiseres via en offentlig lenke eller innbyggingskode, og eksterne kalendere kan abonneres på (WebCal). Hendelser synkroniseres med dine egne enheter via CalDAV.\n\nBasert på appen Kalender av Georg Ehrke, Raghu Nayyar, Bernhard Fröhler, Julian Müller og andre (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Administratorens konfigurasjonsrapport",
+      "summary": "Generer en konfigurasjonsrapport",
+      "description": "Lager et øyeblikksbilde av dette systemet med et knappetrykk: versjon, aktive apper med versjonene deres, databasetype og tabellstørrelser, PHP-versjon og utvidelser, tilkoblet ekstern lagring, totaler for deling og lagring og innholdet i config.php. Ment for støttesaker: i stedet for et dusin spørsmål fram og tilbake svarer én fil på dem.\n\nPassord og hemmeligheter fjernes: `passwordsalt`, `secret`, `dbpassword` og påloggingsopplysningene til eksterne lagringer erstattes med en plassholder før rapporten skrives. Les den likevel gjennom før du gir den videre: stier, vertsnavn og kontonavn blir stående i den.\n\nDet finnes to måter å få den på: i administratorinnstillingene under Generelt eller på kommandolinjen med `occ configreport:generate`. Kommandolinjen er den mest pålitelige, fordi den fungerer også når nettgrensesnittet ikke gjør det. I motsetning til den opprinnelige appen sender denne versjonen aldri data til en server på egen hånd; rapporten forlater systemet først når du gir den videre."
+    },
+    "customgroups": {
+      "name": "Tilpassede grupper",
+      "summary": "Styrk samarbeidet med brukerdefinerte delingsgrupper",
+      "description": "Brukere oppretter egne grupper for deling uten å spørre en administrator – i innstillingene under Tilpassede grupper. Medlemmer deler med gruppen, ser hvem som tilhører den og kan forlate den; gruppeadministratorer kan i tillegg legge til og fjerne medlemmer, gi gruppen nytt navn eller slette den og tildele roller. En tilpasset gruppe er bare synlig for medlemmene sine; administratorer ser og endrer alle. Deling med disse gruppene fungerer i nettgrensesnittet og i skrivebords- og mobilappene."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "Ende-til-ende-krypterte mapper og delinger",
+      "description": "Kryptering på enheten for mapper og delinger: filer krypteres på brukerens enhet og lagres på serveren bare som chiffertekst. Kompatibel med filformatet E2EE v1 (Outlook-tillegg, E2eeReader, nøkkelserver)."
+    },
+    "encryption": {
+      "name": "Standard krypteringsmodul",
+      "summary": "Lagre filer kryptert på serveren",
+      "description": "Kryptering på serversiden lagrer filer som chiffertekst på lagringen. Alle som kan lese lagringen – en vertstilbyder, en stjålet disk, et sikkerhetskopibånd, en S3-bøtte – ser AES-256-chiffertekst i stedet for dokumentene dine. Den beskytter ikke mot en angriper som kontrollerer den kjørende serveren, fordi nøkkelen oppbevares der.\n\nFiler krypteres ved skriving og dekrypteres ved lesing. Deling, versjoner, slettede filer og skrivebords- og mobilappene fortsetter å fungere; brukerne merker ingenting. To moduser er tilgjengelige: én hovednøkkel for hele systemet (anbefalt, ingen brukerinteraksjon) eller nøkler per konto, utledet fra innloggingspassordet.\n\nÅ slå den på er i praksis endelig. `occ encryption:decrypt-all` melder suksess, men lar filversjoner og slettede filer være krypterte, og `occ encryption:disable` nekter så lenge det finnes en kryptert fil. Å gå tilbake betyr derfor først å slette alle filversjoner og tømme alle papirkurver. Bestem deg før du aktiverer den, ikke etterpå.\n\nEksisterende filer krypteres ikke automatisk – bruk `occ encryption:encrypt-all` til det. Ta sikkerhetskopi av nøkkellageret (`data/files_encryption`): uten det er krypterte filer tapt for alltid."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Regelbasert tilgangskontroll for filer",
+      "description": "Tillater eller nekter filhandlinger basert på regler. Mulige vilkår: brukergruppe, opplastingsstørrelse, klientenhet, IP-adresse, tid på døgnet, filtype (MIME-type), systemstikkord, offentlige lenker, forespørselstype og forespørselsadresse samt regulære uttrykk. Reglene administreres i administratorinnstillingene, med occ-kommandoer eller via REST API. Utviklet av BW-Tech GmbH for owncloud.online."
+    },
+    "files_antivirus": {
+      "name": "Antivirus",
+      "summary": "Beskytt brukere mot virus og annen skadelig programvare",
+      "description": "Kontrollerer filer for virus og annen skadelig programvare når de lastes opp, før de lagres. Infiserte filer kan loggføres og avvises. Fungerer med ClamAV og med alle skannere som støtter ICAP, slik at kontrollen kan kjøre på en egen server. I avansert modus avgjør regler hvordan skanneresultater håndteres. Hver opplasting koster ekstra behandlingstid, særlig når skanneren kjører på samme server, og virusdefinisjonene må holdes oppdatert. Innstillingene finnes i administratorinnstillingene under Sikkerhet."
+    },
+    "files_external_s3": {
+      "name": "Ekstern lagring: S3",
+      "summary": "Integrer S3-objektlagre som eksterne lagre",
+      "description": "Monterer S3-kompatibel objektlagring (S3 HTTP API) som ekstern lagring. Administratorer – og brukere, hvis det er tillatt – setter den opp i innstillingene under Lager. Bøtta vises deretter som en mappe, kan synkroniseres med skrivebordsappen og deles som enhver annen mappe; filene blir værende i objektlagringen."
+    },
+    "files_mediaviewer": {
+      "name": "Mediavisning",
+      "summary": "Utforsk, vis og del mediesamlingene dine",
+      "description": "Åpner bilder og videoer fra filoversikten og fra offentlige lenker i fullskjermvisning: zoom, lysbildefremvisning, rotering av bilder, sortering etter navn eller dato og nedlasting rett fra visningen. Støtter mange bilde- og videoformater (avhengig av serveroppsettet), SVG og mobile enheter."
+    },
+    "files_pdfviewer": {
+      "name": "PDF-visning",
+      "summary": "Visning av PDF-filer",
+      "description": "Viser PDF-filer direkte i nettleseren uten at de først må lastes ned – også i offentlige lenker. Basert på PDF.js fra Mozilla; krever en oppdatert nettleser."
+    },
+    "files_primary_s3": {
+      "name": "Primær S3-objektlagring",
+      "summary": "Bruk objektlagring via S3 som primær lagring",
+      "description": "Bruker S3-kompatibel objektlagring (for eksempel Ceph eller Scality RING) som primær lagring for owncloud.online i stedet for det lokale filsystemet. Objektlagring vokser med datamengden og gir replikering og høy tilgjengelighet. Støtter opplasting i flere deler (filer større enn 5 GB) og S3-versjonering.\n\nEn fork av en åpen kildekode-app (GPL-2.0), tilpasset for owncloud.online av BW-Tech GmbH."
+    },
+    "files_texteditor": {
+      "name": "Tekstredigerer",
+      "summary": "Rediger tekstfiler direkte",
+      "description": "Åpner og redigerer tekstfiler direkte i filoversikten: et klikk på en tekstfil åpner den i redigeringsprogrammet, og nye tekstfiler opprettes fra menyen for nye filer. Delte filer kan også redigeres hvis delingen tillater det."
+    },
+    "firstrunwizard": {
+      "name": "Førstegangsveiviser",
+      "summary": "Ønsk nye brukere velkommen ved første innlogging",
+      "description": "Viser et velkomstvindu ved første innlogging, med lenker til skrivebords- og mobilappene og WebDAV-adressen. Brukere kan åpne det igjen når som helst fra de personlige innstillingene sine."
+    },
+    "gallery": {
+      "name": "Galleri",
+      "summary": "Utforsk, vis og del bildesamlingene dine",
+      "description": "Viser bilder fra filoversikten og fra offentlige lenker som et album med bilderutenett, samt fullskjermvisning og lysbildefremvisning. Sorter etter navn eller dato, legg til en beskrivelse og en opphavsrettsmerknad per album, last ned bilder direkte og bytt mellom galleri og filoversikt. Mapper som inneholder en fil med navnet «.nomedia», hoppes over."
+    },
+    "guests": {
+      "name": "Gjester",
+      "summary": "Del enkelt med eksterne via e-postadresse",
+      "description": "Deling med personer utenfor organisasjonen: e-postadressen deres i delingsdialogen er nok. De får en e-post med en aktiveringslenke, velger et passord og logger inn med e-postadressen sin – også i skrivebords- og mobilappene. Gjester kan bare bruke appene en administrator tillater (under Deling i administratorinnstillingene), og er oppført i en egen gruppe i brukeradministrasjonen. Ellers er de vanlige kontoer og får serverens standardkvote."
+    },
+    "impersonate": {
+      "name": "Imitere",
+      "summary": "Gi hjelp ved å logge inn som en annen bruker",
+      "description": "Administratorer og gruppeadministratorer logger inn som en annen bruker for å hjelpe med problemer og for å se nøyaktig hva den brukeren ser. Det gjøres fra brukerens meny i brukeradministrasjonen; en linje viser hvilken konto som brukes og leder når som helst tilbake til egen konto. For hvilke grupper dette er tillatt, kan begrenses i administratorinnstillingene under Bruker autentisering."
+    },
+    "notifications": {
+      "name": "Varsler",
+      "summary": "Varslingssystem for interne hendelser",
+      "description": "Gir owncloud.online varsler: apper som Kunngjøringer eller Tilpassede grupper sender dem, og de vises under bjella i toppen av nettgrensesnittet. Skrivebords- og mobilappene leser dem via API-et. Hver bruker setter opp e-postvarsler i sine personlige innstillinger under Varsler."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "OAuth2-tokenbasert autorisasjonsgrensesnitt",
+      "description": "Kobler skrivebords- og mobilappene og tredjepartsprogrammer til via OAuth2-standarden i stedet for passordet. Brukere logger inn én gang i nettleseren; appen får sitt eget tilgangstoken og ser aldri passordet. Hver enhet og hvert program får sitt eget token, som brukerne kan se og slette i de personlige innstillingene – for eksempel når en enhet er mistet."
+    },
+    "oco_expire": {
+      "name": "Automatisk utløp",
+      "summary": "Flytt gamle filer automatisk til papirkurven etter et konfigurerbart antall dager",
+      "description": "Én gang om dagen flyttes filer til papirkurven som ble lastet opp og sist endret for mer enn det konfigurerte antallet dager siden; brukerne kan fortsatt gjenopprette dem derfra. Oppbevaringstiden settes under Arbeidsflyt og stikkord i administratorinnstillingene, og grupper som administratorer kan utelates. Mapper, eksterne lagre og mottatte delinger berøres aldri. En prøvekjøring lister filene først: `occ oco_expire:run --dry-run`. Hvis en utelatt gruppe ikke blir funnet, slettes ingenting."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Rediger dokumenter, regneark og presentasjoner i nettleseren med Collabora Online – med SecureView for konfidensielle delinger",
+      "description": "Åpner og redigerer tekstdokumenter, regneark og presentasjoner (ODF- og Microsoft Office-formater) i nettleseren med Collabora Online. Dokumentene blir værende på din egen server; ved lagring opprettes versjoner som vanlig.\n\nSecureView for delinger med brukere og grupper: mottakerne kan bare vise dokumentet, med vannmerke; nedlasting, synkronisering og kopiering er blokkert. Utskrift, tekstkopiering og redigering kan tillates per deling.\n\nOppsett: skriv inn adressen til Collabora Online-serveren under Flere i administratorinnstillingene. Krever Redis og en Collabora Online-server; ikke kjør en annen kontorapp samtidig når SecureView brukes."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Lenke til selvbetjeningsportalen",
+      "description": "Legger til en lenke til selvbetjeningsportalen for owncloud.online."
+    },
+    "oco_webtools": {
+      "name": "Nettverktøy",
+      "summary": "Kobler owncloud.online til nettverktøy som Moodle og WebUntis",
+      "description": "Legger til lenker til eksterne nettverktøy, hver med sitt eget ikon, i menyen i owncloud.online. Administratorer setter dem opp i administratorinnstillingene under Generelt; hver innlogget bruker finner dem deretter i menyen og åpner dem i en ny fane."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "ONLYOFFICE-kobling",
+      "description": "Kobler owncloud.online til en ONLYOFFICE Docs-server: opprett og rediger tekstdokumenter, regneark og presentasjoner i nettleseren – også sammen i sanntid, med sporing av endringer, versjonshistorikk og kommentarer. Fyll ut PDF-skjemaer, kommenter PDF-filer og konverter eldre formater til DOCX, XLSX og PPTX; mer enn 50 filformater støttes. Serveradressen skrives inn i administratorinnstillingene."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Autentisering og SSO med OpenID Connect (OIDC)",
+      "description": "Brukere logger inn via en ekstern identitetsleverandør som støtter OpenID Connect, for eksempel Keycloak, Microsoft Entra ID eller ADFS. Det gir enkel pålogging og leverandørens sikkerhetsfunksjoner – for eksempel flerfaktorautentisering – og styrer klienter sentralt hos leverandøren.\n\nEn fork av åpen kildekode-appen openidconnect, tilpasset for owncloud.online av BW-Tech GmbH."
+    },
+    "password_policy": {
+      "name": "Passordpolitikk",
+      "summary": "Definer passordpolitikk for brukerpassord og passord til offentlige lenker",
+      "description": "Setter regler for passord til brukerkontoer og offentlige lenker: minimumslengde, sifre, store og små bokstaver og spesialtegn. Kan også hindre gjenbruk av tidligere passord, kreve nytt passord ved første innlogging, la passord utløpe etter en periode (med en påminnelse på forhånd) og sette en seneste utløpsdato for offentlige lenker, avhengig av om de har passord. Gjelder lokale kontoer og gjester, ikke kontoer fra LDAP eller andre brukerkataloger. Innstillingene finnes i administratorinnstillingene under Sikkerhet."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Rediger kontordokumenter direkte i nettleseren.",
+      "description": "Åpner og redigerer kontordokumenter direkte i nettleseren med en Collabora Online-server; owncloud.online lagrer filene (WOPI). Dokumenter kan også redigeres frakoblet med appen Collabora Office for Android og iOS."
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online-tema",
+      "summary": "Utseendet til owncloud.online",
+      "description": "Gir owncloud.online utseendet sitt og lenken til selvbetjeningsportalen."
+    },
+    "twofactor_totp": {
+      "name": "Tofaktorautentisering",
+      "summary": "Øk tilgangssikkerheten med 2FA/TOTP",
+      "description": "Legger til en andre faktor ved innlogging: i tillegg til passordet skrives det inn en sekssifret kode fra en autentiseringsapp (TOTP), for eksempel på en telefon. Et stjålet passord alene er da ikke lenger nok. Administratorer kan slå av den andre faktoren for enkeltbrukere, for eksempel når en telefon er mistet."
+    },
+    "user_ldap": {
+      "name": "LDAP-integrasjon",
+      "summary": "Integrer LDAP-brukerkataloger",
+      "description": "Kobler owncloud.online til en eller flere LDAP-kataloger eller Active Directory. Brukere logger inn med katalogkontoen sin; passord blir i katalogen og lagres ikke. Grupper og attributter som e-postadresse, kvote og profilbilde kan overtas fra katalogen med filtre."
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO-integrasjon",
+      "summary": "Enkel pålogging med en SAML 2.0-identitetsleverandør via Shibboleth-tjenesteleverandøren",
+      "description": "Innlogging via organisasjonens SAML 2.0-identitetsleverandør. Shibboleth-tjenesteleverandøren i Apache-webserveren sjekker hvem noen er; appen tilordner dem en konto – en som den oppretter ved første innlogging, eller en fra en annen brukerkatalog som LDAP. Den forespurte siden beholdes gjennom innloggingen, utlogging kan også avslutte økten hos tjenesteleverandøren, og occ-kommandoer hjelper med modus, tilordning og kontroller. Fungerer med PHP-FPM og mod_php."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "Integrasjon av SMB/CIFS Windows-nettverksstasjoner",
+      "description": "Monterer Windows-nettverksstasjoner (SMB/CIFS) som ekstern lagring. Støtter endringsvarsler, Windows-tillatelser (ACL-er) sammen med LDAP, innlogging via Kerberos, en samarbeidsmodus med delte fil-ID-er og beskyttelse mot kontosperring forårsaket av feil passord. Endringer vises i aktivitetsstrømmen. Utviklet av BW-Tech GmbH for owncloud.online."
+    },
+    "workflow": {
+      "name": "Workflow",
+      "summary": "Automatiserte filhandlinger basert på samarbeidsstikkord",
+      "description": "Automatiserer håndteringen av filer med stikkord. Automatisk merking: administratorer definerer vilkår – som filstørrelse, filtype eller gruppemedlemskap – der opplastede filer automatisk får et stikkord. Oppbevaring: hvert stikkord kan ha en frist, og etter den sletter en bakgrunnsjobb filer og mapper som har stikkordet selv eller på en overordnet mappe."
+    },
+    "comments": {
+      "name": "Kommentarer",
+      "summary": "Kommenter filer",
+      "description": "Legger til kommentarer på filer og mapper. De vises i en fils detaljer i filoversikten og er synlige for alle som har tilgang til filen."
+    },
+    "dashboard": {
+      "name": "Start",
+      "summary": "Startside etter innlogging",
+      "description": "Startsiden etter innlogging: nylig brukte filer, festede mapper, filoversikten og aktivitetsstrømmen på ett blikk."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Tilgang via WebDAV, CalDAV og CardDAV",
+      "description": "Tilbyr WebDAV-grensesnittet til owncloud.online, som skrivebords- og mobilappene og andre WebDAV-programmer bruker, samt CalDAV og CardDAV for kalendere og kontakter."
+    },
+    "federatedfilesharing": {
+      "name": "Forent sky-deling",
+      "summary": "Del filer med brukere på andre servere",
+      "description": "Brukere deler filer og mapper med brukere på andre servere via sin Federated Cloud-ID (bruker@server)."
+    },
+    "federation": {
+      "name": "Føderasjon",
+      "summary": "Koble til pålitelige servere",
+      "description": "Kobler owncloud.online til andre pålitelige servere for å utveksle brukerkatalogene deres. Ved deling på tvers av servere kan brukere deretter finne personer på disse serverne med navn."
+    },
+    "files": {
+      "name": "Filer",
+      "summary": "Filbehandling",
+      "description": "Filbehandlingen i owncloud.online: last opp, organiser og del filer og mapper i nettleseren."
+    },
+    "files_external": {
+      "name": "Ekstern lagringsplass",
+      "summary": "Koble til ekstern lagring som SMB, SFTP eller WebDAV",
+      "description": "Administratorer kobler til ekstern lagring – for eksempel Windows-ressurser (SMB/CIFS), SFTP, WebDAV eller andre owncloud.online-servere – for enkeltbrukere, grupper eller alle; hvis det er tillatt, kan brukere også legge til sin egen. Hver lagring vises som en mappe i filoversikten og kan deles som enhver annen mappe. Den settes opp i innstillingene under Lager eller på kommandolinjen."
+    },
+    "files_sharing": {
+      "name": "Deling",
+      "summary": "Del filer og mapper med brukere, grupper og offentlige lenker",
+      "description": "Brukere deler filer og mapper med andre brukere og grupper og – hvis administratorene tillater det – med hvem som helst via en offentlig lenke. Administratorer avgjør hvilke grupper som kan dele, og kan kreve passord og utløpsdato for lenker. Hvis appen slås av, forsvinner alle eksisterende delinger for alle mottakere."
+    },
+    "files_trashbin": {
+      "name": "Slettede filer",
+      "summary": "Gjenopprett slettede filer",
+      "description": "Slettede filer havner først i papirkurven. Der kan de gjenopprettes sammen med versjonene sine eller slettes permanent. Filer slettet fra en deling kan også gjenopprettes, men er da ikke lenger delt. Som standard blir filer værende i papirkurven i 30 dager; den tar aldri mer enn halvparten av en brukers ledige lagringsplass, ellers fjernes de eldste filene først."
+    },
+    "files_versions": {
+      "name": "Versjoner",
+      "summary": "Behold eldre versjoner av endrede filer",
+      "description": "Beholder eldre versjoner av filer når de endres. Brukere kan når som helst gjenopprette en tidligere versjon; den erstattede filen blir selv en versjon. Gamle versjoner tynnes automatisk ut og tar aldri mer enn halvparten av en brukers ledige lagringsplass – ellers fjernes de eldste først."
+    },
+    "market": {
+      "name": "Marked",
+      "summary": "Bla gjennom, installer og oppdater apper fra markedsplassen eller en lokal katalog i owncloud.online",
+      "description": "Finn, installer og oppdater apper direkte i owncloud.online. Kobler som standard til markedsplassen for owncloud.online; en lokal katalog fungerer også uten internettilgang. Administratorrettigheter kreves.\n\nBasert på åpen kildekode fra de opprinnelige forfatterne, tilpasset av BW-Tech GmbH."
+    },
+    "oco_mcp": {
+      "name": "MCP Connector",
+      "summary": "Model Context Protocol-server – gjør owncloud.online tilgjengelig for KI-assistenter",
+      "description": "Gjør owncloud.online til en Model Context Protocol-server (MCP). KI-assistenter kan liste, lese, søke i, skrive, dele og merke filer med stikkord og – for administratorer – administrere brukere og grupper, alltid som den innloggede brukeren og med de samme tillatelsene. Skrivebeskyttet som standard; skriving krever appinnstillingene `enable_write` og `write_groups` (minst én gruppe). Innlogging med et appassord; nettleserøkter avvises. Endepunktet er `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "Provisioning API",
+      "summary": "Administrer brukere, grupper og apper via et API",
+      "description": "Eksterne systemer administrerer owncloud.online via et HTTP-grensesnitt: opprett, endre, slett og spør etter brukere, administrer grupper og kvoter, spør etter brukt lagring og slå apper på eller av. Gruppeadministratorer kan gjøre det samme for gruppene de administrerer."
+    },
+    "systemtags": {
+      "name": "Felles stikkord",
+      "summary": "Merk filer med stikkord sammen med andre",
+      "description": "Brukere legger stikkord på filer og mapper. Stikkordene gjelder for alle brukere – nyttig for team og for regler i appen Workflow. På systemer som deles av flere organisasjoner er det bedre å slå av denne appen, fordi stikkordnavn er synlige for alle."
+    },
+    "updatenotification": {
+      "name": "Oppdateringsvarsel",
+      "summary": "Informer administratorer om oppdateringer",
+      "description": "Viser administratorer når en ny versjon av owncloud.online er tilgjengelig, og håndterer innloggingen for oppdateringsverktøyet."
+    }
+  }
+}

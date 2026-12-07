@@ -433,6 +433,7 @@ OC.L10N.register(
     "change full name" : "تولۇق ئاتىنى ئۆزگەرت",
     "set new password" : "يېڭى پارول بېكىتىش",
     "change email address" : "ئېلخەت ئادرېسىنى ئۆزگەرت",
-    "Default" : "كۆڭۈلدىكى"
+    "Default" : "كۆڭۈلدىكى",
+    "Rating: {score}/5" : "باھالاش: {score}/5"
 },
 "nplurals=2; plural=(n != 1);");

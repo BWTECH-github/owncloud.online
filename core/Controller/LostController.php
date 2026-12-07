@@ -146,11 +146,17 @@ class LostController extends Controller {
 		try {
 			$this->checkPasswordResetToken($token, $userId);
 		} catch (\Exception $e) {
+			// Rückweg: neuen Link anfordern (Anmeldung mit offenem Bereich) oder zur Anmeldung.
+			$login = $this->urlGenerator->linkToRoute('core.login.showLoginForm');
 			return new TemplateResponse(
 				'core',
 				'error',
 				[
-					"errors" => [["error" => $e->getMessage()]]
+					"errors" => [["error" => $e->getMessage()]],
+					'wege' => [
+						[$login . '#request-reset', $this->l10n->t('Request new link')],
+						[$login, $this->l10n->t('Go to login')],
+					],
 				],
 				'guest'
 			);

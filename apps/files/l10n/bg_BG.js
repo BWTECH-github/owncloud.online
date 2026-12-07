@@ -146,6 +146,7 @@ OC.L10N.register(
     "No favorites" : "Няма любими",
     "Files and folders you mark as favorite will show up here" : "Файловете и папките, които сте маркирали като любими ще се покажат тук",
     "Text file" : "Текстов файл",
-    "New text file.txt" : "Нов текстови file.txt"
+    "New text file.txt" : "Нов текстови file.txt",
+    "This folder is still empty" : "Тази папка все още е празна"
 },
 "nplurals=2; plural=(n != 1);");

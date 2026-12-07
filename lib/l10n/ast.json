@@ -155,6 +155,9 @@
     "Storage unauthorized. %s" : "Almacenamientu desautorizáu. %s",
     "Storage incomplete configuration. %s" : "Configuración d'almacenamientu incompleta. %s",
     "Storage connection error. %s" : "Fallu de conexón al almacenamientu. %s",
-    "Storage connection timeout. %s" : "Tiempu escosao de conexón al almacenamientu. %s"
+    "Storage connection timeout. %s" : "Tiempu escosao de conexón al almacenamientu. %s",
+    "Profile" : "Perfil",
+    "Notifications" : "Avisos",
+    "Language and region" : "Llingua y rexón"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

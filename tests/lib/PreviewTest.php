@@ -161,6 +161,34 @@ class PreviewTest extends TestCase {
 		$this->assertFalse($this->rootView->file_exists($thumbCacheFile));
 	}
 
+	/**
+	 * Schreibt eine App im Namen eines anderen Kontos (ONLYOFFICE-Rückruf:
+	 * angemeldet ist die Empfängerin, eingerichtet das Dateisystem der
+	 * Eigentümerin), gehört der Hook-Pfad zum Dateisystem der Eigentümerin.
+	 * post_write suchte ihn bisher im Home der Empfängerin (NotFoundException),
+	 * die Vorschau der Eigentümerin blieb stehen.
+	 */
+	public function testPostWriteFindsTheFileOfTheMountedFilesystem() {
+		$sampleFile = '/' . self::TEST_PREVIEW_USER1 . '/files/test.txt';
+		$this->rootView->file_put_contents($sampleFile, 'dummy file data');
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('test.txt');
+		$preview = new Preview(self::TEST_PREVIEW_USER1, '', $file, 50, 50);
+		$preview->getPreview();
+		$thumbCacheFile = $this->buildCachePath($file->getId(), 50, 50, true);
+		$this->assertTrue($this->rootView->file_exists($thumbCacheFile));
+
+		$empfaengerin = self::getUniqueID();
+		$this->createUser($empfaengerin, 'pass');
+		\OC_User::setUserId($empfaengerin);
+		try {
+			Preview::post_write(['path' => '/test.txt']);
+		} finally {
+			\OC_User::setUserId(self::TEST_PREVIEW_USER1);
+		}
+
+		$this->assertFalse($this->rootView->file_exists($thumbCacheFile));
+	}
+
 	public function txtBlacklist() {
 		$txt = 'random text file';
 

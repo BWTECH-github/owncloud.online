@@ -184,4 +184,18 @@ class ApiController extends Controller {
 		$this->config->setUserValue($this->userSession->getUser()->getUID(), 'files', 'show_hidden', (int) $show);
 		return new Response();
 	}
+
+	/**
+	 * Detailleiste anheften: Sie bleibt bei diesem Benutzer offen, auch nach
+	 * dem Wechsel des Ordners und beim nächsten Besuch.
+	 *
+	 * @NoAdminRequired
+	 *
+	 * @param bool $pin
+	 * @return Response
+	 */
+	public function pinDetails($pin) {
+		$this->config->setUserValue($this->userSession->getUser()->getUID(), 'files', 'details_pinned', (int) $pin);
+		return new Response();
+	}
 }

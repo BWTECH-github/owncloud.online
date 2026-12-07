@@ -31,6 +31,11 @@ OC.L10N.register(
     "Authentication" : "Autentifikācija",
     "Configuration" : "Konfigurācija",
     "Add storage" : "Pievienot krātuvi",
-    "Delete" : "Dzēst"
+    "Delete" : "Dzēst",
+    "Storage with id \"%d\" not found" : "Krātuve ar ID \"%d\" nav atrasta",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vai vēlaties pārskatīt montēšanas punkta konfigurāciju administratora iestatījumos?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vai vēlaties pārskatīt montēšanas punkta konfigurāciju savos personīgajos iestatījumos?",
+    "Connected" : "Savienots",
+    "Checking connection …" : "Pārbauda savienojumu …"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

@@ -9,6 +9,9 @@ OC.L10N.register(
     "Delete permanently" : "Dileu'n barhaol",
     "Error" : "Gwall",
     "Name" : "Enw",
-    "Deleted" : "Wedi dileu"
+    "Deleted" : "Wedi dileu",
+    "Original location" : "Lleoliad gwreiddiol",
+    "Deleted in" : "Dilëir ymhen",
+    "Empty trash" : "Gwagio'r bin"
 },
 "nplurals=4; plural=(n==1) ? 0 : (n==2) ? 1 : (n != 8 && n != 11) ? 2 : 3;");

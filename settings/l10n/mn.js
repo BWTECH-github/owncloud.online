@@ -51,6 +51,7 @@ OC.L10N.register(
     "Password" : "Нууц үг",
     "Done" : "Болсон",
     "Settings" : "Тохиргоо",
-    "Group" : "Грүпп"
+    "Group" : "Грүпп",
+    "Rating: {score}/5" : "Үнэлгээ: {score}/5"
 },
 "nplurals=2; plural=(n != 1);");

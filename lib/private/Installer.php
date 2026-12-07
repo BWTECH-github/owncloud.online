@@ -372,7 +372,7 @@ class Installer {
 			|| !OC_App::isCanonicalAppId($appId)
 			|| OC_App::cleanAppId($appId) !== $appId
 			|| $appId[0] === '.'
-			|| OC_App::isCoreApp($appId)
+			|| OC_App::isCoreAppId($appId)
 		) {
 			$reject($l->t('App cannot be installed because its app id is not valid'));
 		}

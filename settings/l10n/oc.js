@@ -270,6 +270,7 @@ OC.L10N.register(
     "change full name" : "Modificar lo nom complet",
     "set new password" : "Cambiar lo senhal",
     "change email address" : "cambiar l'adreça email",
-    "Default" : "Defaut"
+    "Default" : "Defaut",
+    "Rating: {score}/5" : "Nòta: {score}/5"
 },
 "nplurals=2; plural=(n > 1);");

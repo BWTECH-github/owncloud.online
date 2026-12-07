@@ -134,7 +134,7 @@ class RolesController extends OCSController {
 		$event->addRole(
 			[
 				'id' => 'core.uploader',
-				'displayName' => $this->l10n->t('Upload only') . ' (File Drop)',
+				'displayName' => $this->l10n->t('Upload only (File Drop)'),
 				'context' => [
 					'publicLinks' => [
 						'displayDescription' => $this->l10n->t('Receive files from multiple recipients without revealing the contents of the folder.'),

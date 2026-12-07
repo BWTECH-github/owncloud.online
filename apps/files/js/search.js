@@ -30,8 +30,10 @@
 
 			var self = this;
 
+			// Auch die Dateiliste prüfen: nach dem Abbau einer Liste steht hier
+			// null, bis die nächste sich über setFileList() einträgt.
 			this.fileAppLoaded = function() {
-				return !!OCA.Files && !!OCA.Files.App;
+				return !!OCA.Files && !!OCA.Files.App && !!self.fileList;
 			};
 			function inFileList($row, result) {
 				if (! self.fileAppLoaded()) {
@@ -47,18 +49,10 @@
 					result.mime = result.mime_type;
 				}
 			}
-			function hideNoFilterResults() {
-				var $nofilterresults = $('.nofilterresults');
-				if ( ! $nofilterresults.hasClass('hidden') ) {
-					$nofilterresults.addClass('hidden');
-				}
-			}
-
 			this.renderFolderResult = function($row, result) {
 				if (inFileList($row, result)) {
 					return null;
 				}
-				hideNoFilterResults();
 				/*render folder icon, show path beneath filename,
 				 show size and last modified date on the right */
 				this.updateLegacyMimetype(result);
@@ -75,7 +69,6 @@
 				if (inFileList($row, result)) {
 					return null;
 				}
-				hideNoFilterResults();
 				/*render preview icon, show path beneath filename,
 				 show size and last modified date on the right */
 				this.updateLegacyMimetype(result);
@@ -167,13 +160,27 @@
 			var self = this;
 			search.setFilter('files', function (query) {
 				if (self.fileAppLoaded()) {
-					self.fileList.setFilter(query);
-					if (query.length > 2) {
-						//search is not started until 500msec have passed
-						window.setTimeout(function() {
-							$('.nofilterresults').addClass('hidden');
-						}, 500);
-					}
+					// Die Meldung "Keine Eintraege in diesem Ordner stimmen mit
+					// ... ueberein" wurde hier nach 500 ms bedingungslos wieder
+					// ausgeblendet - genauso in den Ergebnis-Renderern oben. Das
+					// stammt aus dem alten Aufbau, in dem die Trefferliste UEBER
+					// der Dateiliste lag: dort haette die Meldung unter den
+					// Treffern gestanden. Im Entwurf steht die Trefferliste als
+					// eigene Karte UNTER der Dateiliste, die obere Karte blieb
+					// deshalb als leere weisse Flaeche ohne jeden Hinweis stehen.
+					// Wann die Meldung zu sehen ist, entscheidet jetzt allein
+					// FileList.hideIrrelevantUIWhenNoFilesMatch - also der
+					// Umstand, ob in DIESEM Ordner etwas passt.
+					//
+					// Die Chips (Art, Zeitraum, nur Freigaben) gehen mit. Bei
+					// leerem Begriff ausdruecklich ohne: filterLeeren
+					// (core/search/js/search.js) ruft mit '' - sonst bliebe
+					// die Liste nach dem Schliessen der Suche still nach
+					// Bildern gefiltert, obwohl keine Leiste mehr zu sehen ist.
+					var criteria = (query && OC.Search
+						&& typeof OC.Search.getSearchFilters === 'function')
+						? OC.Search.getSearchFilters() : null;
+					self.fileList.setFilter(query, criteria);
 				}
 			});
 

@@ -58,6 +58,10 @@ OC.L10N.register(
     "No entries found in this folder" : "Պանակում մուտքին համապատասխանող ոչինչ չգտնվեց",
     "Select all" : "Նշել բոլորը",
     "Text file" : "Տեքստ ֆայլ",
-    "New text file.txt" : "Նոր տեքստ ֆայլ.txt"
+    "New text file.txt" : "Նոր տեքստ ֆայլ.txt",
+    "_Uploading %n file_::_Uploading %n files_" : ["Բեռնվում է %n ֆայլ", "Բեռնվում է %n ֆայլ"],
+    "_including %n hidden_::_including %n hidden_" : ["ներառյալ %n թաքնված", "ներառյալ %n թաքնված"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["համընկնում է '{filter}'-ի հետ", "համընկնում են '{filter}'-ի հետ"],
+    "This folder is still empty" : "Այս թղթապանակը դեռ դատարկ է"
 },
 "nplurals=2; plural=(n != 1);");

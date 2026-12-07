@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "Sil",
     "Allow users to mount external storage" : "Kullanıcılara harici depolama bağlamalarına izin ver",
     "Allow users to mount the following external storage" : "Kullanıcıların aşağıdaki harici depolamayı bağlamalarına izin ver",
-    "Allow sharing on user-mounted external storages" : "Kullanıcı tarafından bağlanmış harici depolamalarda, paylaşıma izin ver"
+    "Allow sharing on user-mounted external storages" : "Kullanıcı tarafından bağlanmış harici depolamalarda, paylaşıma izin ver",
+    "Storage with id \"%d\" not found" : "\"%d\" kimlikli depolama alanı bulunamadı",
+    "Do you want to review the mount point configuration in the admin settings?" : "Bağlama noktası yapılandırmasını yönetici ayarlarında gözden geçirmek ister misiniz?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Bağlama noktası yapılandırmasını kişisel ayarlarınızda gözden geçirmek ister misiniz?",
+    "Connected" : "Bağlandı",
+    "Checking connection …" : "Bağlantı denetleniyor …"
 },
 "nplurals=2; plural=(n > 1);");

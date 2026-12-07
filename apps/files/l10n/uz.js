@@ -23,6 +23,13 @@ OC.L10N.register(
     "Cancel" : "Bekor qilish",
     "Upload" : "Yuklash",
     "Settings" : "Sozlamalar",
-    "Select all" : "Barchasini belgilash"
+    "Select all" : "Barchasini belgilash",
+    "_%n byte_::_%n bytes_" : ["%n bayt"],
+    "_%n file_::_%n files_" : ["%n ta fayl"],
+    "_%n folder_::_%n folders_" : ["%n ta papka"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n ta fayl yuklanmoqda"],
+    "_including %n hidden_::_including %n hidden_" : ["shu jumladan %n ta yashirin"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}' ga mos keladi"],
+    "This folder is still empty" : "Bu jild hozircha bo'sh"
 },
 "nplurals=1; plural=0;");

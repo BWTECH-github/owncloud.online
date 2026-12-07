@@ -34,6 +34,8 @@
             
             // Inputs
             $inpServerUrl   = $wrapper.find("#serverUrl"),
+            // Feld samt Beschriftung: gezeigt und versteckt wird beides
+            $fldServerUrl   = $inpServerUrl.closest('.oco-feldpaar'),
             $inpAutoAddServers = $wrapper.find("#autoAddServers"),
 
             // misc
@@ -46,9 +48,8 @@
 
         $btnAddServer.on('click', function() {
             $btnAddServer.addClass('hidden');
-            $inpServerUrl
-                .removeClass('hidden')
-                .focus();
+            $fldServerUrl.removeClass('hidden');
+            $inpServerUrl.focus();
         });
 
         // trigger server removal
@@ -85,12 +86,19 @@
             else
                 $btnSubmit.addClass("hidden")
 
-            if (e.keyCode === 13) { // add server on "enter"
+            // Enter fügt hinzu, nur nicht bei leerem Feld: Wer „+ Server
+            // hinzufügen“ mit der Eingabetaste auslöst, hat den Fokus beim
+            // Loslassen der Taste schon im Feld. Dieses keyup schickte eine
+            // leere Adresse ab, gleich nach dem Öffnen stand eine Fehlermeldung da.
+            if (e.keyCode === 13 && url.length > 0) { // add server on "enter"
                 addServer(url);
             } else if (e.keyCode === 27) { // hide input filed again in ESC
                 $btnAddServer.removeClass('hidden');
-                $inpServerUrl.val("").addClass('hidden');
+                $inpServerUrl.val("");
+                $fldServerUrl.addClass('hidden');
                 $btnSubmit.addClass('hidden');
+                // Der Fokus stand im Feld, das jetzt verschwindet: zurück an den Auslöser
+                $btnAddServer.focus();
             }
         });
     };
@@ -108,12 +116,19 @@
             }
         ).done(function (data) {
             $("#serverUrl").attr('value', '');
+            // Die Adresse als Text, nicht als HTML: sie kommt so zurück, wie
+            // sie eingegeben wurde. Löschen ist ein Knopf wie in der Vorlage
+            // (templates/settings-admin.php).
             $("#listOfTrustedServers").prepend(
                 $('<li>')
                     .attr('id', data.id)
-                    .html('<span class="status indeterminate"></span>' +
-                        data.url +
-                        '<span class="icon icon-delete"></span>')
+                    .append($('<span class="oco-fedurl"></span>').text(data.url))
+                    .append(document.createTextNode(' '))
+                    .append($('<span class="oco-chip oco-fedstatus oco-fedstatus--pending"></span>')
+                        .text(t('federation', 'Connection pending')))
+                    .append(document.createTextNode(' '))
+                    .append($('<button type="button" class="icon icon-delete"></button>')
+                        .attr('aria-label', t('core', 'Delete') + ': ' + data.url))
             );
             OC.msg.finishedSuccess('#ocFederationAddServer .msg', data.message);
         })
@@ -127,7 +142,23 @@
             url: OC.generateUrl('/apps/federation/trusted-servers/' + id),
             type: 'DELETE',
             success: function(response) {
-                $("#ocFederationSettings").find("#" + id).remove();
+                var $zeile = $("#ocFederationSettings").find("#" + id);
+                // Der Fokus stand auf dem Löschknopf der Zeile, die jetzt
+                // verschwindet: weiter zur nächsten Zeile, sonst zur
+                // vorigen, sonst zum Knopf „+ Server hinzufügen“ - nicht
+                // an den Anfang der Seite (WCAG 2.4.3).
+                var hatteFokus = $zeile.find('.icon-delete').is(':focus');
+                var $ziel = $zeile.next('li').find('.icon-delete');
+                if (!$ziel.length) {
+                    $ziel = $zeile.prev('li').find('.icon-delete');
+                }
+                if (!$ziel.length) {
+                    $ziel = $("#ocFederationAddServerButton:visible, #serverUrl:visible").first();
+                }
+                $zeile.remove();
+                if (hatteFokus) {
+                    $ziel.focus();
+                }
             }
         });
     }

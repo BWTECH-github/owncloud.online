@@ -19,6 +19,7 @@
     "You commented" : "Okomentoval(a) jsi",
     "%1$s commented" : "%1$s okomentován",
     "You commented on %2$s" : "Okomentoval(a) jsi %2$s",
-    "%1$s commented on %2$s" : "%1$s okomentoval %2$s"
+    "%1$s commented on %2$s" : "%1$s okomentoval %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n nepřečtený komentář","%n nepřečtené komentáře","%n nepřečteného komentáře","%n nepřečtených komentářů"]
 },"pluralForm" :"nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;"
 }

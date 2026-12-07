@@ -208,7 +208,8 @@ class Server {
 			$this->server->addPlugin(new DAV\Sharing\Plugin($authBackend, OC::$server->getRequest()));
 			$this->server->addPlugin(new PublishPlugin(
 				OC::$server->getConfig(),
-				OC::$server->getURLGenerator()
+				OC::$server->getURLGenerator(),
+				new CalDAV\Publishing\PublicLinkPolicy(OC::$server->getShareManager())
 			));
 		}
 

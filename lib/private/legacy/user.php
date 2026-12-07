@@ -433,7 +433,21 @@ class OC_User {
 	 */
 	public static function checkPassword($uid, $password) {
 		$manager = \OC::$server->getUserManager();
-		$username = $manager->checkPassword($uid, $password);
+		try {
+			$username = $manager->checkPassword($uid, $password);
+		} catch (\OCO\Security\Bruteforce\TooManyAttemptsException $e) {
+			// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu legen
+			// (siehe OCO\Security\Bruteforce\Throttler::rejectIfThrottled).
+			// Diese Altfassung hat nur "richtig/falsch" als Antwortraum und
+			// wird von Apps aus jedem Zusammenhang gerufen - eine
+			// durchgereichte Ausnahme wuerde dort zu einem 500 fuehren. Also
+			// wird abgewiesen wie bei einem falschen Kennwort, aber sofort.
+			\OC::$server->getLogger()->debug(
+				'OC_User::checkPassword rejected, brute force cooldown is running',
+				['app' => 'core']
+			);
+			return false;
+		}
 		if ($username !== false) {
 			return $username->getUID();
 		}

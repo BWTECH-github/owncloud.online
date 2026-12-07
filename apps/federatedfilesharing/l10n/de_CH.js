@@ -28,6 +28,10 @@ OC.L10N.register(
     "Add to your website" : "Zu deiner Webseite hinzufügen",
     "Share with me via owncloud.online" : "Teile mit mir über owncloud.online",
     "HTML Code:" : "HTML-Code:",
-    "Nothing to configure." : "Nichts zu konfigurieren. "
+    "Nothing to configure." : "Nichts zu konfigurieren. ",
+    "Copy" : "Kopieren",
+    "Copied" : "Kopiert",
+    "Could not copy - please select and copy manually" : "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren",
+    "Add to your cloud" : "Zu meiner Cloud hinzufügen"
 },
 "nplurals=2; plural=(n != 1);");

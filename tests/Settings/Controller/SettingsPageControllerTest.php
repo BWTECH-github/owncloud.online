@@ -24,7 +24,6 @@ namespace Test;
 use OC\Helper\LocaleHelper;
 use OC\Settings\Controller\SettingsPageController;
 use OC\Settings\Panels\Personal\Profile;
-use OC\Settings\Section;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IRequest;
@@ -34,6 +33,14 @@ use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Settings\ISettingsManager;
 
+/**
+ * Der Controller liefert nur noch Panels und den Bereich.
+ *
+ * Die Navigationsdaten baut seit dem Markt-Umbau OC\Settings\NavigationBuilder:
+ * sie muessen auch auf der Marktseite erreichbar sein, und die haengt nicht an
+ * diesem Controller. Was hier darueber geprueft wurde, steht jetzt in
+ * tests/Settings/NavigationBuilderTest.php.
+ */
 class SettingsPageControllerTest extends TestCase {
 	protected $settingsManager;
 	protected $userSession;
@@ -62,30 +69,11 @@ class SettingsPageControllerTest extends TestCase {
 			'settings',
 			$this->request,
 			$this->settingsManager,
-			$this->urlGenerator,
-			$this->groupManager,
-			$this->userSession
+			$this->urlGenerator
 		);
 	}
 
-	public function testGetPersonalAsUser() {
-		$this->user
-			->expects($this->once())
-			->method('getUID')
-			->willReturn('testUser');
-		$this->userSession
-			->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-		$this->groupManager
-			->expects($this->once())
-			->method('isAdmin')
-			->with('testUser')
-			->willReturn(false);
-		$this->settingsManager
-			->expects($this->once())
-			->method('getPersonalSections')
-			->willReturn([new Section('testSectionID', 'testSectionID', 1, 'list')]);
+	public function testGetPersonal() {
 		$this->settingsManager
 			->expects($this->once())
 			->method('getPersonalPanels')
@@ -100,57 +88,30 @@ class SettingsPageControllerTest extends TestCase {
 				)
 			);
 		$response = $this->pageController->getPersonal('general');
-		$this->assertArrayHasKey('personalNav', $response->getParams());
-		$this->assertArrayHasKey('adminNav', $response->getParams());
-		$this->assertEmpty($response->getParams()['adminNav']);
-		$this->assertArrayHasKey('panels', $response->getParams());
-		$this->assertStringContainsString('testSectionID', $response->getParams()['personalNav'][0]['id']);
+		$params = $response->getParams();
+		$this->assertArrayHasKey('panels', $params);
+		// 'type' und 'sectionid' bleiben: das Blatt braucht den Bereich fuer
+		// die Spaltigkeit der Karten, und die Teilvorlage
+		// settings/templates/settingsNavigation.php erkennt daran, welcher
+		// Eintrag hervorzuheben ist.
+		$this->assertSame('personal', $params['type']);
+		$this->assertSame('general', $params['sectionid']);
+		$this->assertArrayNotHasKey('personalNav', $params);
+		$this->assertArrayNotHasKey('adminNav', $params);
 	}
 
-	public function testGetPersonalAsAdmin() {
-		$this->user
-			->expects($this->once())
-			->method('getUID')
-			->willReturn('testUser');
-		$this->userSession
-			->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-		$this->groupManager
-			->expects($this->once())
-			->method('isAdmin')
-			->with('testUser')
-			->willReturn(true);
+	public function testGetAdmin() {
 		$this->settingsManager
 			->expects($this->once())
-			->method('getPersonalSections')
-			->willReturn([new Section('testSectionID', 'testSectionID', 1, 'list')]);
-		$this->settingsManager
-			->expects($this->once())
-			->method('getAdminSections')
-			->willReturn([new Section('testAdminSectionID', 'testAdminSectionID', 1, 'list')]);
-		$this->settingsManager
-			->expects($this->once())
-			->method('getPersonalPanels')
-			->with('general')
-			->willReturn(
-				new Profile(
-					$this->config,
-					$this->groupManager,
-					$this->userSession,
-					$this->lfactory,
-					new LocaleHelper()
-				)
-			);
-		$response = $this->pageController->getPersonal('general');
-		$this->assertArrayHasKey('personalNav', $response->getParams());
-		$this->assertArrayHasKey('adminNav', $response->getParams());
-		$this->assertNotEmpty($response->getParams()['adminNav']);
-		$this->assertArrayHasKey('panels', $response->getParams());
-		$this->assertArrayHasKey('icon', $response->getParams()['personalNav'][0]);
-		$this->assertArrayHasKey('link', $response->getParams()['personalNav'][0]);
-		$this->assertArrayHasKey('id', $response->getParams()['personalNav'][0]);
-		$this->assertStringContainsString('testSectionID', $response->getParams()['personalNav'][0]['id']);
-		$this->assertStringContainsString('testAdminSectionID', $response->getParams()['adminNav'][0]['id']);
+			->method('getAdminPanels')
+			->with('sharing')
+			->willReturn([]);
+		$response = $this->pageController->getAdmin('sharing');
+		$params = $response->getParams();
+		$this->assertSame('admin', $params['type']);
+		$this->assertSame('sharing', $params['sectionid']);
+		$this->assertSame([], $params['panels']);
+		$this->assertArrayNotHasKey('personalNav', $params);
+		$this->assertArrayNotHasKey('adminNav', $params);
 	}
 }

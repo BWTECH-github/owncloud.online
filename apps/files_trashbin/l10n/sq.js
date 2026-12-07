@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Në këtë dosje s’u gjetën zëra",
     "Select all" : "Përzgjidhi krejt",
     "Name" : "Emër",
-    "Deleted" : "U fshi"
+    "Deleted" : "U fshi",
+    "Original location" : "Vendndodhja origjinale",
+    "Deleted in" : "Fshihet për",
+    "Empty trash" : "Zbraz koshin"
 },
 "nplurals=2; plural=(n != 1);");

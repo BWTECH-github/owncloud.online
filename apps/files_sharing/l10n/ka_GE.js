@@ -14,6 +14,9 @@ OC.L10N.register(
     "Name" : "სახელი",
     "Expiration date" : "ვადის გასვლის დრო",
     "Download" : "ჩამოტვირთვა",
-    "Direct link" : "პირდაპირი ბმული"
+    "Direct link" : "პირდაპირი ბმული",
+    "Rights" : "უფლებები",
+    "Can edit" : "შეუძლია რედაქტირება",
+    "Can view" : "შეუძლია ნახვა"
 },
 "nplurals=2; plural=(n!=1);");

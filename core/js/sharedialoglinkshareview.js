@@ -15,12 +15,85 @@
 
 	var PASSWORD_PLACEHOLDER_STARS = '**********';
 	var PASSWORD_PLACEHOLDER_MESSAGE = t('core', 'Choose a password - password policy may apply');
+
+	// --- Passwort erzeugen ---------------------------------------------------
+	// Wie bei einem Passwortverwalter: ein Klick, ein starkes Passwort im
+	// Feld, sichtbar und kopierbar. Erzeugt wird im Browser mit
+	// crypto.getRandomValues - der Server kennt nur den Hash, ein spaeteres
+	// "Anzeigen" ist deshalb nur VOR dem Speichern moeglich.
+	var PASSWORD_LENGTH = 20;
+	// Sonderzeichen ohne Anfuehrungszeichen, Backslash und Leerzeichen:
+	// Diktieren und Einfuegen in Mails bleiben damit gefahrlos.
+	var PASSWORD_SPECIAL = '!#$%&()*+,-./:;=?@[]^_{}~';
+
+	// Gleichverteilter Index 0..n-1 per Verwerfungsmethode: ein nacktes
+	// `% n` auf 32-Bit-Zufall bevorzugt kleine Indizes.
+	function randomIndex(n) {
+		var grenze = Math.floor(0x100000000 / n) * n;
+		var puffer = new Uint32Array(1);
+		do {
+			window.crypto.getRandomValues(puffer);
+		} while (puffer[0] >= grenze);
+		return puffer[0] % n;
+	}
+
+	// Zeichensaetze und Mindestzahlen kommen aus den Capabilities der
+	// password_policy-App (sonst Standardwerte), damit das erzeugte Passwort
+	// die Richtlinie besteht, die der Server gleich prueft. Laenge wie dort
+	// Engine::generatePassword: Mindestlaenge + 1, nie unter PASSWORD_LENGTH.
+	function generatePassword() {
+		var faehigkeiten = (OC.getCapabilities() || {}).password_policy;
+		var anforderungen = (faehigkeiten && faehigkeiten.password_requirements) || {};
+		var einstellung = anforderungen.configuration || {};
+		var gruppe = function (schluessel, vorgabe) {
+			var eintrag = einstellung[schluessel] || {};
+			var quelle = eintrag.generate_from || {};
+			return {
+				zeichen: quelle.characters || vorgabe,
+				minimum: Math.max(parseInt(eintrag.minimum, 10) || 0, 1)
+			};
+		};
+		var gruppen = [
+			gruppe('lower_case', 'abcdefghijklmnopqrstuvwxyz'),
+			gruppe('upper_case', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+			gruppe('numbers', '0123456789'),
+			gruppe('special_characters', PASSWORD_SPECIAL)
+		];
+		var laenge = Math.max(PASSWORD_LENGTH, (parseInt(anforderungen.minimum_characters, 10) || 0) + 1);
+		var alle = '';
+		var zeichen = [];
+		gruppen.forEach(function (g) {
+			alle += g.zeichen;
+			for (var i = 0; i < g.minimum; i++) {
+				zeichen.push(g.zeichen.charAt(randomIndex(g.zeichen.length)));
+			}
+		});
+		while (zeichen.length < laenge) {
+			zeichen.push(alle.charAt(randomIndex(alle.length)));
+		}
+		// Mischen (Fisher-Yates), sonst staenden die Pflichtzeichen vorn.
+		for (var j = zeichen.length - 1; j > 0; j--) {
+			var k = randomIndex(j + 1);
+			var tausch = zeichen[j];
+			zeichen[j] = zeichen[k];
+			zeichen[k] = tausch;
+		}
+		return zeichen.join('');
+	}
 	var TEMPLATE =
-		'<div class="error-message-global hidden"></div>' +
+		// role="alert" macht den Kasten zu einem Meldebereich: was hier
+		// nachtraeglich hineingeschrieben wird, sagt die Sprachausgabe von
+		// sich aus an. Ohne das erschien die rote Box zwar sichtbar, blieb
+		// aber vollkommen stumm - wer nicht hinsah, hielt den Dialog fuer
+		// hakelig und drueckte erneut auf "Teilen". Der Bereich steht
+		// bewusst schon in der Vorlage (nur leer): ein erst im Fehlerfall
+		// eingehaengter Bereich wird von vielen Sprachausgaben nicht mehr
+		// angesagt.
+		'<div class="error-message-global hidden" role="alert"></div>' +
 		'<div class="public-link-modal">'+
 			'<div class="public-link-modal--item">' +
-				'<label class="public-link-modal--label">{{linkNameLabel}}</label>' +
-				'<input class="public-link-modal--input" type="text" name="linkName" placeholder="{{namePlaceholder}}" value="{{name}}" maxlength="64" />' +
+				'<label class="public-link-modal--label" for="linkName-{{cid}}">{{linkNameLabel}}</label>' +
+				'<input class="public-link-modal--input" type="text" id="linkName-{{cid}}" name="linkName" placeholder="{{namePlaceholder}}" value="{{name}}" maxlength="64" />' +
 			'</div>' +
 			'<div id="allowPublicRead-{{cid}}" class="public-link-modal--item">' +
 				'<input type="radio" value="{{publicReadValue}}" name="publicPermissions" id="sharingDialogAllowPublicRead-{{cid}}" class="checkbox publicPermissions" {{#if publicReadSelected}}checked{{/if}} />' +
@@ -53,7 +126,18 @@
 			'{{/if}}' +
 			'<div id="linkPass-{{cid}}" class="public-link-modal--item linkPass">' +
 				'<label class="public-link-modal--label" for="linkPassText-{{cid}}">{{passwordLabel}}</label>' +
-				'<input class="public-link-modal--input linkPassText" id="linkPassText-{{cid}}" type="password" autocomplete="off" placeholder="{{passwordPlaceholder}}" />' +
+				// Feld und drei Knoepfe in einer Zeile: Anzeigen/Verbergen,
+				// Kopieren, Erzeugen. Der Vorlesename der Knoepfe steht als
+				// aria-label, der Tooltip als title.
+				'<div class="linkPass--row">' +
+					'<input class="public-link-modal--input linkPassText" id="linkPassText-{{cid}}" type="password" autocomplete="off" spellcheck="false" placeholder="{{passwordPlaceholder}}" />' +
+					'<button type="button" class="linkPass--knopf linkPassToggle" aria-controls="linkPassText-{{cid}}" aria-pressed="false" aria-label="{{showPasswordText}}" title="{{showPasswordText}}" data-label-show="{{showPasswordText}}" data-label-hide="{{hidePasswordText}}"><span class="linkPass--symbol icon-toggle"></span></button>' +
+					'<button type="button" class="linkPass--knopf linkPassCopy" aria-label="{{copyPasswordText}}" title="{{copyPasswordText}}"><span class="linkPass--symbol icon-clippy-dark"></span></button>' +
+					'<button type="button" class="linkPass--knopf linkPassGenerate" aria-label="{{generatePasswordText}}" title="{{generatePasswordText}}"><span class="linkPass--symbol icon-history"></span></button>' +
+				'</div>' +
+				// Rueckmeldung ("Passwort kopiert"): kurz sichtbar unter der Zeile,
+				// als Statuszeile auch fuer Sprachausgaben.
+				'<span class="linkPass--status" role="status" aria-live="polite" aria-atomic="true"></span>' +
 				'<span class="error-message hidden"></span>' +
 			'</div>' +
 			'<div class="expirationDateContainer"></div>' +
@@ -78,6 +162,13 @@
 		id: 'shareDialogLinkShare',
 
 		className: 'shareDialogLinkShare',
+
+		events: {
+			'click .linkPassToggle': '_onClickTogglePassword',
+			'click .linkPassCopy': '_onClickCopyPassword',
+			'click .linkPassGenerate': '_onClickGeneratePassword',
+			'input .linkPassText': '_onPasswordInput'
+		},
 
 		/** @type {OC.Share.ShareConfigModel} **/
 		configModel: undefined,
@@ -194,7 +285,9 @@
 
 			if (!(password || this.model.get('encryptedPassword')) && this._shouldRequirePassword()) {
 				$password.addClass('error');
-				$password.next('.error-message').removeClass('hidden').text(t('core', 'Password required'));
+				// Nicht .next(): das Feld steht in der Zeile mit den Knoepfen,
+				// die Meldung darunter.
+				$el.find('.linkPass .error-message').removeClass('hidden').text(t('core', 'Password required'));
 				validates = false;
 			}
 
@@ -202,6 +295,18 @@
 				$loading.addClass('hidden');
 				$formElements.removeAttr('disabled');
 				$select2Elements.removeClass('hidden');
+				// Der Fokus geht auf das erste bemaengelte Feld.
+				//
+				// Bisher blieb er auf dem Knopf "Teilen" stehen. Die
+				// Fehlermeldung stand dann irgendwo im Formular, und wer mit
+				// der Tastatur oder einer Sprachausgabe arbeitet, musste sie
+				// suchen - beim Ablaufdatum war ueberhaupt nichts markiert.
+				// Erst nach dem Freigeben der Felder ($formElements), sonst
+				// nimmt ein noch gesperrtes Feld den Fokus nicht an.
+				var $erstesFehlerfeld = $el.find('.error').filter('input, select, textarea').first();
+				if ($erstesFehlerfeld.length) {
+					$erstesFehlerfeld.focus();
+				}
 				return deferred.reject(this.model);
 			}
 
@@ -228,20 +333,47 @@
 				attrs: attributes,
 				success: function() {
 					if (self.mailView) {
-						// also send out email first
-						// do not resolve on errors
-						self.mailView.sendEmails().then(done);
+						// Erst die Mail, dann fertig. Das Passwort geht nur
+						// mit, wenn es in DIESEM Dialog eingegeben wurde -
+						// gespeichert ist nur sein Hash. Auch bei einem
+						// Mailfehler wird aufgeraeumt: der Link ist angelegt,
+						// die Fehlermeldung zeigt die Mailansicht selbst; ein
+						// haengender Dialog mit gesperrten Feldern hilft
+						// niemandem.
+						self.mailView.sendEmails(attributes.password).then(done, done);
 					} else {
 						done();
 					}
 					self.model.unset("resetPassword");
 				},
 				error: function (model, xhr) {
-					var msg = xhr.responseJSON.ocs.meta.message;
-					// destroy old tooltips
+					// Erst die Oberflaeche zurueckgeben, dann den Text suchen.
+					//
+					// Vorher stand das Auslesen der Meldung in der ersten
+					// Zeile - und es griff blind bis xhr.responseJSON.ocs.meta
+					// durch. Bricht die Anfrage ab, bevor eine Antwort da ist
+					// (Netz weg, Server nicht erreichbar), gibt es kein
+					// responseJSON: die Zeile warf "Cannot read properties of
+					// undefined (reading 'ocs')", und alles darunter lief nie.
+					// Der Dialog blieb ausgegraut stehen, ohne Meldung und ohne
+					// zweiten Versuch - der Link war nicht angelegt, und
+					// niemand erfuhr es.
 					$loading.addClass('hidden');
 					$formElements.removeAttr('disabled');
 					$select2Elements.removeClass('hidden');
+
+					var msg = '';
+					if (xhr && xhr.responseJSON && xhr.responseJSON.ocs
+						&& xhr.responseJSON.ocs.meta) {
+						msg = xhr.responseJSON.ocs.meta.message || '';
+					}
+					if (!msg) {
+						// Ohne Antwort des Servers gibt es keinen Grund zu
+						// nennen. Der vorhandene Katalogtext sagt wenigstens,
+						// dass es schiefging und dass ein zweiter Versuch
+						// sinnvoll ist.
+						msg = t('core', 'An error occurred. Please try again');
+					}
 					$errorMessageGlobal.removeClass('hidden').text(msg);
 					deferred.reject(self.model);
 				}
@@ -284,11 +416,15 @@
 
 				fileNameLabel              : t('core', 'Filename'),
 				passwordLabel              : t('core', 'Password'),
+				showPasswordText           : t('core', 'Show password'),
+				hidePasswordText           : t('core', 'Hide password'),
+				copyPasswordText           : t('core', 'Copy password to clipboard'),
+				generatePasswordText       : t('core', 'Generate password'),
 
 				publicUploadFolderPossible : this._isPublicFolderUploadPossible(),
 				publicUploadFilePossible   : this._isPublicFileUploadPossible(),
 
-				publicUploadLabel          : t('core', 'Upload only') + ' (File Drop)',
+				publicUploadLabel          : t('core', 'Upload only (File Drop)'),
 				publicUploadDescription    : t('core', 'Receive files from multiple recipients without revealing the contents of the folder.'),
 				publicUploadValue          : OC.PERMISSION_CREATE,
 				publicUploadSelected       : this.model.get('permissions') === OC.PERMISSION_CREATE,
@@ -326,6 +462,9 @@
 				});
 				this.mailView.render();
 				this.$('.mailView').append(this.mailView.$el);
+				// Sobald Adressen eingetragen sind, sagt der Hauptknopf, dass
+				// er auch sendet.
+				this.listenTo(this.mailView, 'addresses', this._onAddressesChanged);
 			} else {
 				this.mailView = null;
 			}
@@ -333,14 +472,147 @@
 			this.expirationView.render();
 			this.$('.expirationDateContainer').append(this.expirationView.$el);
 
+			// Ohne Zufallsquelle kein Erzeugen-Knopf - Anzeigen und Kopieren
+			// bleiben.
+			if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') {
+				this.$('.linkPassGenerate').remove();
+			}
+
 			this.delegateEvents();
 
 			return this;
 		},
 
+		/**
+		 * Anzeigen/Verbergen: Typwechsel am Feld, Zustand am Knopf.
+		 */
+		_onClickTogglePassword: function (e) {
+			var $knopf = $(e.currentTarget);
+			var $feld = this.$('.linkPassText');
+			var zeigen = $feld.attr('type') === 'password';
+			$feld.attr('type', zeigen ? 'text' : 'password');
+			$knopf.attr('aria-pressed', zeigen ? 'true' : 'false');
+			var beschriftung = zeigen ? $knopf.data('label-hide') : $knopf.data('label-show');
+			$knopf.attr({ 'aria-label': beschriftung, title: beschriftung });
+			$feld.focus();
+		},
+
+		/**
+		 * Kopieren in die Zwischenablage.
+		 *
+		 * navigator.clipboard braucht einen sicheren Kontext (https,
+		 * localhost); sonst der alte Weg: Feld kurz auf Text stellen,
+		 * markieren, execCommand - aus einem Passwortfeld kopiert
+		 * execCommand naemlich nichts, meldet aber Erfolg (gemessen).
+		 */
+		_onClickCopyPassword: function (e) {
+			var self = this;
+			var knopf = e.currentTarget;
+			var $feld = this.$('.linkPassText');
+			var wert = $feld.val();
+			if (!wert) {
+				this._passwortMeldung(t('core', 'Enter or generate a password first'), knopf);
+				return;
+			}
+			var geschafft = function () {
+				self._passwortMeldung(t('core', 'Password copied'), knopf);
+			};
+			var notweg = function () {
+				var typ = $feld.attr('type');
+				$feld.attr('type', 'text');
+				$feld[0].select();
+				var ok = false;
+				try {
+					ok = document.execCommand('copy');
+				} catch (fehler) {
+					ok = false;
+				}
+				if (ok) {
+					$feld.attr('type', typ);
+					if (window.getSelection) {
+						window.getSelection().removeAllRanges();
+					}
+					geschafft();
+				} else {
+					// Das Feld bleibt sichtbar und markiert - Strg-C geht dann.
+					self._passwortMeldung(t('core', 'Press Ctrl-C to copy.'), knopf);
+				}
+			};
+			if (navigator.clipboard && window.isSecureContext) {
+				navigator.clipboard.writeText(wert).then(geschafft, notweg);
+			} else {
+				notweg();
+			}
+		},
+
+		/**
+		 * Ein neues Passwort ins Feld - sichtbar, damit man es abschreiben
+		 * oder kopieren kann, bevor es gespeichert wird.
+		 */
+		_onClickGeneratePassword: function (e) {
+			var $feld = this.$('.linkPassText');
+			$feld.val(generatePassword()).removeClass('error');
+			this.$('.linkPass .error-message').addClass('hidden');
+			if ($feld.attr('type') === 'password') {
+				this._onClickTogglePassword({ currentTarget: this.$('.linkPassToggle')[0] });
+			}
+			$feld.trigger('input');
+			this._passwortMeldung(t('core', 'Password generated'), e.currentTarget);
+			$feld.focus();
+		},
+
+		/** Die Mailansicht erfaehrt, ob ein Passwort im Feld steht. */
+		_onPasswordInput: function () {
+			if (this.mailView) {
+				this.mailView.setPassword(this.$('.linkPassText').val());
+			}
+		},
+
+		/**
+		 * Rueckmeldung unter der Passwortzeile: sichtbar fuer zweieinhalb
+		 * Sekunden, als Statuszeile auch fuer Sprachausgaben. Kein Tooltip:
+		 * bootstrap nimmt fuer den Text das title-Attribut des Knopfes, nicht
+		 * die Option - gezeigt wurde "Passwort in die Zwischenablage
+		 * kopieren" statt "Passwort kopiert", und zwei Knoepfe nacheinander
+		 * ergaben zwei Blasen uebereinander (Sichtbefund 08.09.).
+		 * Gleicher Text zweimal wird nicht angesagt - deshalb erst leeren.
+		 */
+		_passwortMeldung: function (text) {
+			var $status = this.$('.linkPass--status');
+			window.clearTimeout(this._meldungTimer);
+			$status.text('').removeClass('linkPass--status-sichtbar');
+			window.setTimeout(function () {
+				$status.text(text).addClass('linkPass--status-sichtbar');
+			}, 50);
+			this._meldungTimer = window.setTimeout(function () {
+				$status.removeClass('linkPass--status-sichtbar');
+			}, 2500);
+		},
+
+		/**
+		 * "Teilen" wird zu "Teilen & senden", sobald Adressen eingetragen sind
+		 * - der Versand haengt am selben Knopf, das soll man sehen.
+		 */
+		_onAddressesChanged: function (anzahl) {
+			if (!this.$dialog) {
+				return;
+			}
+			var $knopf = this.$dialog.closest('.oc-dialog').find('.oc-dialog-buttonrow button.primary');
+			if (!$knopf.length) {
+				return;
+			}
+			var neu = this.model.isNew();
+			if (anzahl > 0) {
+				$knopf.text(neu ? t('core', 'Share & send') : t('core', 'Save & send'));
+			} else {
+				$knopf.text(neu ? t('core', 'Share') : t('core', 'Save'));
+			}
+		},
+
 		_onClickReset: function () {
 			if (this._shouldRequirePassword()) {
-				this.$el.find('.linkPassText').addClass('error').next('.error-message').removeClass('hidden').text(t('core', 'Can not remove required password'));
+				this.$el.find('.linkPassText').addClass('error');
+				this.$el.find('.linkPass .error-message').removeClass('hidden').text(t('core', 'Can not remove required password'));
 				return false;
 			}
 			var $dialog        = $('.oc-dialog:visible'),
@@ -429,6 +701,32 @@
 				self.$dialog = $dialogShell.find('.oc-dialog-content');
 				self.$dialog.html(self.$el);
 				self.$el.find('input:first').focus();
+
+				// Beim Schliessen wird auch die Ansicht abgeraeumt.
+				//
+				// _showPopupForShare baut bei JEDEM Klick eine neue
+				// ShareDialogLinkShareView samt Unteransichten. Der Rahmen
+				// verschwindet inzwischen (oc-dialogs raeumt ihn ab), die
+				// Ansichten aber blieben am Modell haengen: sie horchten
+				// weiter auf dessen Aenderungen und schrieben in Knoten, die
+				// niemand mehr sieht. Ausserdem tragen sie feste Kennungen
+				// (shareDialogLinkShare, shareDialogLinkExpirationView) - so
+				// lange zwei davon lebten, war getElementById mehrdeutig und
+				// jede label-for-Zuordnung traf den falschen Knoten.
+				//
+				// 'ocdialogclose' ist das Ereignis, das das Widget beim
+				// Schliessen auf seinem Inhaltsknoten ausloest (jQuery-UI
+				// setzt den Namen aus Widgetnamen und Ereignis zusammen). Es
+				// kommt auf jedem Weg an: Knopf, Kreuz und Escape.
+				self.$dialog.one('ocdialogclose', function () {
+					if (self.expirationView) {
+						self.expirationView.remove();
+					}
+					if (self.mailView) {
+						self.mailView.remove();
+					}
+					self.remove();
+				});
 			});
 		},
 

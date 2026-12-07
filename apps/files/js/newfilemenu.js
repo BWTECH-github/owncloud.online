@@ -12,19 +12,24 @@
 
 (function() {
 
+	// role="menu"/"menuitem" gehoeren zusammen mit dem aria-haspopup="menu"
+	// des Knopfes (core/js/owncloud-online-screens.js). Der Knopf kuendigte
+	// ein Menue an, im Baum stand aber eine gewoehnliche Liste - eine
+	// Sprachausgabe sagte "Menue" an und fand danach keins. Die Liste traegt
+	// die Rolle jetzt, die Eintraege ihre.
 	var TEMPLATE_MENU =
-		'<ul>' +
-		'<li>' +
+		'<ul role="menu">' +
+		'<li role="none">' +
 		// Ein <button> statt des frueheren <label for="file_upload_start">: ein
 		// Label ist nicht fokussierbar, der Eintrag war also per Tastatur nicht
 		// bedienbar. Das Weiterreichen des Klicks an das Dateifeld, das der
 		// Browser beim Label uebernommen hat, macht jetzt _onClickAction.
 		// [OC-WCAG-270]
-		'<button type="button" class="menuitem" data-action="upload" title="{{uploadMaxHumanFilesize}}"><span class="svg icon icon-upload"></span><span class="displayname">{{uploadLabel}}</span></button>' +
+		'<button type="button" role="menuitem" class="menuitem" data-action="upload" title="{{uploadMaxHumanFilesize}}"><span class="svg icon icon-upload"></span><span class="displayname">{{uploadLabel}}</span></button>' +
 		'</li>' +
 		'{{#each items}}' +
-		'<li>' +
-		'<a href="#" class="menuitem" data-templatename="{{templateName}}" data-filetype="{{fileType}}" data-action="{{id}}"><span class="icon {{iconClass}} svg"></span><span class="displayname">{{displayName}}</span></a>' +
+		'<li role="none">' +
+		'<a href="#" class="menuitem" role="menuitem" data-templatename="{{templateName}}" data-filetype="{{fileType}}" data-action="{{id}}"><span class="icon {{iconClass}} svg"></span><span class="displayname">{{displayName}}</span></a>' +
 		'</li>' +
 		'{{/each}}' +
 		'</ul>';
@@ -59,11 +64,26 @@
 		 */
 		fileList: null,
 
+		/**
+		 * Ereignis-Namensraum dieser Instanz für die Bindung am Upload-Feld.
+		 * @type String
+		 */
+		_uploadEventNamespace: null,
+
 		initialize: function(options) {
 			var self = this;
-			var $uploadEl = $('#file_upload_start');
+			// Das Dateifeld, an das „Hochladen“ den Klick weiterreicht. Ohne
+			// Angabe das der Dateiliste; „Neu“ außerhalb eines Ordners
+			// (apps/files/js/neu.js) bringt ein eigenes mit, das in den
+			// Stammordner lädt.
+			this._uploadElement = (options && options.uploadElement) || '#file_upload_start';
+			var $uploadEl = $(this._uploadElement);
 			if ($uploadEl.length) {
-				$uploadEl.on('fileuploadstart', function() {
+				// Das Upload-Feld liegt außerhalb des Menüs und überlebt es.
+				// Ohne eigenen Namensraum bliebe die Bindung samt Verweis auf das
+				// Menü (und darüber auf die Dateiliste) nach remove() bestehen.
+				this._uploadEventNamespace = '.newfilemenu-' + this.cid;
+				$uploadEl.on('fileuploadstart' + this._uploadEventNamespace, function() {
 					self.trigger('actionPerformed', 'upload');
 				});
 			} else {
@@ -84,6 +104,19 @@
 		        }];
 
 			OC.Plugins.attach('OCA.Files.NewFileMenu', this);
+		},
+
+		/**
+		 * Entfernt das Menü und löst alle Bindungen, die es außerhalb seines
+		 * eigenen Elements gesetzt hat.
+		 */
+		remove: function() {
+			if (this._uploadEventNamespace) {
+				$(this._uploadElement).off(this._uploadEventNamespace);
+				this._uploadEventNamespace = null;
+			}
+			OC.Plugins.detach('OCA.Files.NewFileMenu', this);
+			return OC.Backbone.View.prototype.remove.apply(this, arguments);
 		},
 
 		template: function(data) {
@@ -118,7 +151,7 @@
 			// Betriebssystems oeffnet sich. Die Upload-Logik selbst liegt
 			// weiterhin in file-upload.js und filelist.js. [OC-WCAG-270]
 			if (action === 'upload') {
-				var uploadField = document.getElementById('file_upload_start');
+				var uploadField = $(this._uploadElement).get(0);
 				if (uploadField) {
 					uploadField.click();
 				}
@@ -163,6 +196,11 @@
 
 			// here comes the OLD code
 			var $input = $form.find('input[type=text]');
+			// Fehler am Namen werden angesagt (WCAG 4.1.3): der Kasten unter dem
+			// Feld haengt zwar per aria-describedby am Feld, Sprachausgaben lesen
+			// ihn aber nur beim Betreten des Feldes - der Fokus bleibt darin.
+			var $ansage = $('<span class="hidden-visually" role="status" aria-live="polite"></span>');
+			$form.append($ansage);
 
 			var lastPos;
 			var checkInput = function () {
@@ -177,30 +215,52 @@
 					}
 				} catch (error) {
 					$input.attr('title', error);
-					$input.tooltip({placement: 'right', trigger: 'manual'});
+					// placement 'bottom' + container 'body' statt 'right':
+					// das Menue "+ Neu" sitzt rechtsbuendig in der Kopfzeile,
+					// rechts vom Eingabefeld war kein Platz mehr. Der Kasten
+					// wurde dort auf Wortbreite gequetscht (gemessen 67 px
+					// breit, 109 px hoch, jedes Wort in einer eigenen Zeile)
+					// und ragte ueber den rechten Fensterrand hinaus. Unter dem
+					// Feld ist Platz; container 'body' nimmt den Kasten
+					// ausserdem aus dem Menue heraus, sodass Bootstrap ihn am
+					// Sichtfenster ausrichten und nicht abschneiden kann.
+					$input.tooltip({placement: 'bottom', container: 'body', trigger: 'manual'});
 					$input.tooltip('fixTitle');
 					$input.tooltip('show');
-					$input.addClass('error');
+					$input.addClass('error').attr('aria-invalid', 'true');
+					if ($ansage.text() !== String(error)) {
+						$ansage.text(String(error));
+					}
 				}
 				return false;
 			};
 
 			var closeForm = function (){
+				// destroy statt nichts: mit container 'body' steht der
+				// Fehlerkasten im Dokumentrumpf und bliebe nach dem Entfernen
+				// des Formulars als Leiche stehen.
+				$input.tooltip('destroy');
 				$form.remove();
 				$target.find('.displayname').removeClass('hidden');
 			};
 
 
 			// verify filename on typing
-			$input.keyup(function(e) {
-				if(e.key === 'Escape'){
+			//
+			// 'input' zusaetzlich zu 'keyup': beim Einfuegen ueber das
+			// Kontextmenue oder per Drag&Drop feuert kein keyup - ein so
+			// eingesetzter Name (etwa mit "/" oder "\\") blieb bis zum Enter
+			// unbeanstandet, obwohl der getippte sofort gemeldet wird.
+			$input.on('keyup input', function(e) {
+				if (e.type === 'keyup' && e.key === 'Escape') {
 					closeForm();
 					return;
 				}
 
 				if (checkInput()) {
 					$input.tooltip('hide');
-					$input.removeClass('error');
+					$input.removeClass('error').removeAttr('aria-invalid');
+					$ansage.text('');
 				}
 			});
 
@@ -228,8 +288,9 @@
 					}).pop();
 					action.actionHandler(newname);
 
-					$form.remove();
-					$target.find('.displayname').removeClass('hidden');
+					// Denselben Weg nehmen wie beim Abbrechen, damit auch hier
+					// kein Fehlerkasten im Dokumentrumpf zurueckbleibt.
+					closeForm();
 					OC.hideMenus();
 				}
 			});

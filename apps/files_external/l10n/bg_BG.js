@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "Изтриване",
     "Allow users to mount external storage" : "Разрешаване на потребителите да монтират външно хранилище",
     "Allow users to mount the following external storage" : "Разрешаване на потребителите да монтират следното външно хранилище",
-    "Allow sharing on user-mounted external storages" : "Разрешаване на споделянето на монтирани от потребителя външни хранилища"
+    "Allow sharing on user-mounted external storages" : "Разрешаване на споделянето на монтирани от потребителя външни хранилища",
+    "Storage with id \"%d\" not found" : "Хранилището с идентификатор \"%d\" не е намерено",
+    "Do you want to review the mount point configuration in the admin settings?" : "Искате ли да прегледате настройките на точката на монтиране в администраторските настройки?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Искате ли да прегледате настройките на точката на монтиране в личните си настройки?",
+    "Connected" : "Свързано",
+    "Checking connection …" : "Проверка на връзката …"
 },
 "nplurals=2; plural=(n != 1);");

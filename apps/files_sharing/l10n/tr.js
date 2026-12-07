@@ -146,12 +146,16 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Daha fazla bilgi için bu bağlantıyı aldığınız kişi ile iletişime geçin.",
     "%s is publicly shared" : "%s herkesle paylaşılmaktadır. ",
     "Download" : "İndir",
-    "Download %s" : "İndir: %s",
     "Direct link" : "Doğrudan bağlantı",
     "Nothing to configure." : "Yapılandırılacak birşey yok.",
     "Group Sharing Blacklist" : "Grup Paylaşımı Kara Liste",
     "Exclude groups from receiving shares" : "Grupları paylaşma eyleminden hariç tut",
     "These groups will not be available to share with. Members of the group are not restricted in initiating shares and receiving personal shares/invitations. Furthermore they can receive shares addressed to other groups they are members of as usual." : "Bu gruplar ile paylaşım yapılamaz. Grup üyelerinin paylaşım başlatma ve kişisel paylaşım/davet alma konusunda herhangi bir kısıtlaması yoktur. Ayrıca her zamanki gibi üyesi oldukları diğer gruplara yönelik paylaşımlar alabilmektedir.",
-    "Only certain groups are allowed to create public links" : "Yalnızca belirli grupların herkese açık bağlantılar oluşturmasına izin verilir"
+    "Only certain groups are allowed to create public links" : "Yalnızca belirli grupların herkese açık bağlantılar oluşturmasına izin verilir",
+    "Rights" : "Yetkiler",
+    "Can edit" : "Düzenleyebilir",
+    "Can view" : "Görüntüleyebilir",
+    "Active public links" : "Etkin herkese açık bağlantılar",
+    "Revoke" : "Geri al"
 },
 "nplurals=2; plural=(n > 1);");

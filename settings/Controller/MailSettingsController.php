@@ -112,7 +112,12 @@ class MailSettingsController extends Controller {
 			$configs[$key] = (empty($value)) ? null : $value;
 		}
 
-		if (!$this->mailer->validateMailAddress($mail_from_address . '@' . $mail_domain)) {
+		// Geprüft wird nur, was auch eingetragen ist. Das Formular schickt bei
+		// jeder Änderung alle Felder - wer nur den Sendemodus umstellte, bekam
+		// „Ungültige E-Mail-Adresse" für zwei leere Felder. Leer heißt: beide
+		// Schlüssel werden gelöscht, der Kern nimmt seine Vorgabe.
+		$absenderGesetzt = \trim((string)$mail_from_address) !== '' || \trim((string)$mail_domain) !== '';
+		if ($absenderGesetzt && !$this->mailer->validateMailAddress($mail_from_address . '@' . $mail_domain)) {
 			return ['data' =>
 				['message' =>
 					(string) $this->l10n->t('Invalid email address')
@@ -170,11 +175,18 @@ class MailSettingsController extends Controller {
 
 		if (!empty($email)) {
 			try {
+				// Die Testmail traegt denselben Rahmen wie jede andere Mail der
+				// Instanz. Vorher ging hier eine Zeile unuebersetzten Klartexts
+				// hinaus - sie zeigte damit gerade nicht, wie die Mails der
+				// Instanz beim Empfaenger ankommen.
+				$html = new \OC_Template('core', 'testmail');
+				$text = new \OC_Template('core', 'alttestmail');
 				$message = $this->mailer->createMessage();
 				$message->setTo([$email => $this->userSession->getUser()->getDisplayName()]);
 				$message->setFrom([$this->defaultMailAddress]);
 				$message->setSubject($this->l10n->t('test email settings'));
-				$message->setPlainBody('If you received this email, the settings seem to be correct.');
+				$message->setPlainBody($text->fetchPage());
+				$message->setHtmlBody($html->fetchPage());
 				$this->mailer->send($message);
 			} catch (\Exception $e) {
 				return [

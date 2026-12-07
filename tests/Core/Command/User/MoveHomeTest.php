@@ -93,4 +93,62 @@ class MoveHomeTest extends TestCase {
 		# assert the user has a new home set
 		self::assertEquals("{$this->newLocation}/test-user", $this->user->getHome());
 	}
+
+	/**
+	 * Pfade mit Leerzeichen und Shell-Zeichen gehen als eigene Argumente an
+	 * rsync; aus einem Pfad wird nie ein Befehl.
+	 */
+	public function testPathWithSpacesAndShellCharacters(): void {
+		\OC::$server->getUserSession()->login('test-user', 'test-user');
+		$file = \OC::$server->getUserFolder($this->user->getUID())->newFile('hello.txt');
+		$file->putContent('1234567890');
+		if ($file->getStorage()->instanceOfStorage(ObjectStoreStorage::class)) {
+			$this->markTestSkipped('not on object storage');
+		}
+		// Vorher machte die Shell daraus zwei Befehle („rsync … neuer“ und
+		// „touch pwned-marker …“).
+		$target = $this->newLocation . '/neuer ort;touch pwned-marker';
+		$marker = \getcwd() . '/pwned-marker';
+		mkdir($target);
+
+		$exitCode = $this->commandTester->execute([
+			'user_id' => 'test-user',
+			'new_location' => $target
+		]);
+		self::assertEquals(0, $exitCode, $this->commandTester->getDisplay());
+		self::assertFileExists("$target/test-user/files/hello.txt");
+		self::assertFileDoesNotExist($marker);
+		self::assertTrue($this->user->isEnabled());
+
+		// Aufräumen innerhalb von newLocation (tearDown löscht nur den leeren Ordner)
+		\OC_Helper::rmdirr($target);
+	}
+
+	/**
+	 * Scheitert die Kopie, hat das Konto danach denselben Zustand wie vorher.
+	 */
+	public function testFailedCopyRestoresTheAccountState(): void {
+		$command = new class(\OC::$server->getUserManager()) extends MoveHome {
+			protected function rsync(string $oldHome, string $newLocation): void {
+				throw new \RuntimeException('Copying files failed');
+			}
+		};
+		$tester = new CommandTester($command);
+		\OC::$server->getUserSession()->login('test-user', 'test-user');
+		$file = \OC::$server->getUserFolder($this->user->getUID())->newFile('hello.txt');
+		if ($file->getStorage()->instanceOfStorage(ObjectStoreStorage::class)) {
+			$this->markTestSkipped('not on object storage');
+		}
+		$oldHome = $this->user->getHome();
+
+		try {
+			$tester->execute(['user_id' => 'test-user', 'new_location' => $this->newLocation]);
+			self::fail('copy failure must be reported');
+		} catch (\RuntimeException $e) {
+			self::assertSame('Copying files failed', $e->getMessage());
+		}
+		self::assertTrue($this->user->isEnabled());
+		self::assertSame($oldHome, $this->user->getHome());
+		@\rmdir($this->newLocation . '/test-user');
+	}
 }

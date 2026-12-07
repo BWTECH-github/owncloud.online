@@ -48,12 +48,16 @@ class CheckUpdateBackgroundJob extends TimedJob {
 		private readonly MarketService $marketService,
 		private readonly IURLGenerator $urlGenerator,
 	) {
-		// Run daily
-		$this->setInterval(60 * 60 * 24);
+		// Alle 15 Minuten nachsehen, ob sich der Katalog geändert hat. Die
+		// eigentliche Prüfung läuft nur dann - und sonst wie bisher einmal am Tag.
+		$this->setInterval(60 * 15);
 	}
 
 	#[\Override]
 	protected function run($argument) {
+		if (!$this->isCheckDue()) {
+			return;
+		}
 		$updates = $this->marketService->getUpdates();
 
 		foreach ($updates as $appId => $appInfo) {
@@ -66,6 +70,29 @@ class CheckUpdateBackgroundJob extends TimedJob {
 				$this->createNotifications($appId, $version, $url);
 			}
 		}
+	}
+
+	/**
+	 * Fällig ist die Prüfung, wenn der Marktplatz einen anderen Katalog meldet
+	 * als beim letzten Mal - so erfahren die Administratoren von einer neuen
+	 * Version binnen Minuten - oder wenn die letzte Prüfung einen Tag her ist
+	 * (ältere Marktplätze nennen keinen Stempel, und auch hier installierte
+	 * Apps ändern sich).
+	 */
+	protected function isCheckDue(): bool {
+		$now = $this->timeFactory->getTime();
+		$stamp = $this->marketService->fetchCatalogStamp();
+		$changed = $stamp !== null && $stamp !== $this->config->getAppValue('market', 'job_checked_stamp', '');
+		if (!$changed && $now - (int) $this->config->getAppValue('market', 'job_checked_at', '0') < 60 * 60 * 24) {
+			return false;
+		}
+		if ($changed) {
+			// Der zwischengespeicherte Katalog ist der alte.
+			$this->marketService->invalidateCache();
+			$this->config->setAppValue('market', 'job_checked_stamp', $stamp);
+		}
+		$this->config->setAppValue('market', 'job_checked_at', (string) $now);
+		return true;
 	}
 
 	protected function createNotifications(string $app, string $version, string $url): void {

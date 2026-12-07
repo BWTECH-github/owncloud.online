@@ -48,23 +48,31 @@ class Controller {
 		$password = isset($_POST['personal-password']) ? $_POST['personal-password'] : null;
 		$oldPassword = isset($_POST['oldpassword']) ? $_POST['oldpassword'] : '';
 
+		// 'field' nennt das Feld, das der Fehler meint (Name im Formular); die
+		// Passwortkarte hängt die Meldung genau daran (WCAG 3.3.1).
 		if (!\OC_User::checkPassword($username, $oldPassword)) {
 			$l = \OC::$server->getL10NFactory()->get('settings');
-			\OC_JSON::error(["data" => ["message" => $l->t("Wrong current password")]]);
+			\OC_JSON::error(["data" => ["message" => $l->t("Wrong current password"), "field" => "oldpassword"]]);
 			exit();
 		}
 		if ($oldPassword === $password) {
 			$l = \OC::$server->getL10NFactory()->get('settings');
-			\OC_JSON::error(["data" => ["message" => $l->t("The new password cannot be the same as the previous one")]]);
+			\OC_JSON::error(["data" => ["message" => $l->t("The new password cannot be the same as the previous one"), "field" => "personal-password"]]);
 			exit();
 		}
 		try {
 			if ($password !== null && \OC_User::setPassword($username, $password)) {
 				\OC::$server->getUserSession()->updateSessionTokenPassword($password);
 
-				self::sendNotificationMail($username);
+				// Der Hinweis auf eine nicht zugestellte Benachrichtigung haengt
+				// jetzt an der Erfolgsmeldung - er dreht sie nicht mehr um.
+				$mailHinweis = self::sendNotificationMail($username);
 
-				\OC_JSON::success();
+				if ($mailHinweis !== '') {
+					\OC_JSON::success(['data' => ['message' => $mailHinweis]]);
+				} else {
+					\OC_JSON::success();
+				}
 			} else {
 				\OC_JSON::error();
 			}
@@ -177,15 +185,21 @@ class Controller {
 				} elseif (!$result && !$recoveryEnabledForUser) {
 					\OC_JSON::error(["data" => ["message" => $l->t("Unable to change password")]]);
 				} else {
-					self::sendNotificationMail($username);
-					\OC_JSON::success(["data" => ["username" => $username]]);
+					$mailHinweis = self::sendNotificationMail($username);
+					\OC_JSON::success(["data" => \array_filter([
+						'username' => $username,
+						'message' => $mailHinweis,
+					])]);
 				}
 			}
 		} else { // if encryption is disabled, proceed
 			try {
 				if ($password !== null && \OC_User::setPassword($username, $password)) {
-					self::sendNotificationMail($username);
-					\OC_JSON::success(['data' => ['username' => $username]]);
+					$mailHinweis = self::sendNotificationMail($username);
+					\OC_JSON::success(['data' => \array_filter([
+						'username' => $username,
+						'message' => $mailHinweis,
+					])]);
 				} else {
 					\OC_JSON::error(['data' => ['message' => $l->t('Unable to change password')]]);
 				}
@@ -195,8 +209,29 @@ class Controller {
 		}
 	}
 
+	/**
+	 * Verschickt die Benachrichtigung ueber die Passwortaenderung.
+	 *
+	 * Frueher warf diese Methode bei einem Mailfehler eine Exception. Der
+	 * Aufruf steht VOR \OC_JSON::success(), der aeussere catch machte
+	 * daraus \OC_JSON::error() - und der Administrator las "Die E-Mail
+	 * zum Zuruecksetzen konnte nicht versendet werden", obwohl das Passwort
+	 * laengst gesetzt war. Er musste annehmen, die Aenderung sei
+	 * fehlgeschlagen, und gab womoeglich ein falsches Passwort heraus.
+	 *
+	 * Der Mailversand ist eine Nebenwirkung der Passwortaenderung, nicht ihr
+	 * Kern: er darf ihr Ergebnis nicht umdrehen. Statt zu werfen wird der
+	 * Fehler protokolliert und als Zusatzhinweis zurueckgegeben, den der
+	 * Aufrufer der Erfolgsmeldung beilegt.
+	 *
+	 * @param string $username
+	 * @return string Leerer String bei Erfolg, sonst der Hinweistext
+	 */
 	private static function sendNotificationMail($username) {
 		$userObject = \OC::$server->getUserManager()->get($username);
+		if ($userObject === null) {
+			return '';
+		}
 		$email = $userObject->getEMailAddress();
 		$defaults = new \OC_Defaults();
 		$from = \OCP\Util::getDefaultEmailAddress('lostpassword-noreply');
@@ -218,10 +253,15 @@ class Controller {
 				$message->setFrom([$from => $defaults->getName()]);
 				$mailer->send($message);
 			} catch (\Exception $e) {
-				throw new \Exception($l10n->t(
-					'Couldn\'t send reset email. Please contact your administrator.'
-				));
+				\OC::$server->getLogger()->logException($e, [
+					'app' => 'settings',
+					'message' => "Could not send the password change notification to $username",
+				]);
+				return (string)$l10n->t(
+					'The password was changed, but the notification email could not be sent.'
+				);
 			}
 		}
+		return '';
 	}
 }

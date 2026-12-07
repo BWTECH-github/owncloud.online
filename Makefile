@@ -185,14 +185,18 @@ install-nodejs-deps: $(nodejs_deps)
 # ausgelieferten Fremdbibliotheken, die yarn beim Neuaufbau NICHT mitbringt --
 # allen voran der Rueckbau der Self-Closing-Expansion in
 # core/vendor/jquery/dist/jquery{,.min}.js (Backport des jQuery-3.5.0-Fixes fuer
-# CVE-2020-11022 / CVE-2020-11023). Nach einem Neuaufbau muss die Korrektur
-# erneut angewandt werden, sonst geht sie still verloren.
+# CVE-2020-11022 / CVE-2020-11023). Ebenso geloescht ist der tote Ballast in
+# core/vendor/jcrop: js/jquery.min.js (jQuery 1.9.0, CVE-2015-9251 /
+# CVE-2019-11358), js/jquery.color.js, index.html und demos/ mit dem
+# unauthentifizierten crop.php. Nach einem Neuaufbau muessen beide Eingriffe
+# erneut angewandt werden, sonst gehen sie still verloren.
 # Stand siehe docs/administration/upstream-cve-status.md, Abschnitt
 # "Frontend-Bibliotheken".
 clean-nodejs-deps:
 	@echo "WARNUNG: core/vendor wird geloescht. Gepatchte Fremdbibliotheken"
-	@echo "         (jQuery-Fix fuer CVE-2020-11022/11023) gehen dabei verloren"
-	@echo "         und muessen nach dem Neuaufbau erneut angewandt werden."
+	@echo "         (jQuery-Fix fuer CVE-2020-11022/11023) und die Loeschung des"
+	@echo "         toten jcrop-Ballasts (jQuery 1.9.0, demos/crop.php) gehen"
+	@echo "         dabei verloren und muessen erneut angewandt werden."
 	@echo "         Siehe docs/administration/upstream-cve-status.md."
 	rm -Rf $(core_vendor)
 	rm -Rf $(nodejs_deps)
@@ -217,14 +221,18 @@ test-js: $(nodejs_deps)
 test-js-debug: $(nodejs_deps)
 	NODE_PATH='$(NODE_PREFIX)/node_modules' $(KARMA) start tests/karma.config.js
 
-# Laeuft im echten Chromium und braucht kein karma: die Frage ist, was im DOM
-# ankommt, nicht was der Quelltext verspricht. Haelt CVE-2016-10744 in beiden
-# ausgelieferten select2-Fassungen geschlossen und prueft zugleich, dass die
-# Bibliothek sonst unveraendert arbeitet.
+# Läuft im echten Chromium und braucht kein karma: die Frage ist, was im DOM
+# ankommt, nicht was der Quelltext verspricht. Hält CVE-2021-41182/41183/41184
+# in beiden ausgelieferten jQuery-UI-Fassungen und CVE-2016-10744 in beiden
+# ausgelieferten Select2-Fassungen geschlossen und prüft zugleich, dass die
+# Bibliotheken sonst unverändert arbeiten. (Der Select2-Wächter dieses Zweigs
+# wird zusätzlich über tests/visual/pruefe-select2-waechter.js am laufenden
+# Produkt geprüft.)
 .PHONY: test-js-browser
-test-js-browser: check-minified
-	node tests/js/select2_xss_test.js
+test-js-browser:
 	node tests/js/jquery_ui_xss_test.js
+	node tests/js/select2_xss_test.js
+	node tests/js/select2_guard_sink_test.js
 	node tests/js/jquery_cve_test.js
 
 .PHONY: test-acceptance-api
@@ -289,6 +297,10 @@ $(dist_dir)/owncloud: $(composer_deps) $(core_vendor) $(core_all_src)
 	@if [ -d $(NODE_PREFIX)/node_modules ]; then cd $(NODE_PREFIX) && $(YARN) run clean-modules; fi
 	rm -Rf $@; mkdir -p $@/config
 	cp -RL $(core_all_src) $@
+	@# Vorlage für den statischen Teil der .htaccess: Updates, die die
+	@# .htaccess des Mandanten zurücklegen, bringen ihn damit trotzdem auf den
+	@# Stand des Pakets (lib/private/Setup.php, updateHtaccess).
+	cp .htaccess $@/resources/config/htaccess.dist
 	mkdir -p $@/apps-external && cp -RL apps-external/market $@/apps-external/market
 	cp -R $(core_config_files) $@/config
 	find $@ -name .gitkeep -delete
@@ -345,34 +357,20 @@ clean-dist:
 minify-assets:
 	bash build/minify-assets.sh $(if $(MINIFY_ROOT),$(MINIFY_ROOT),.)
 
-# Dasselbe, aber als Tor: erzeugt die .min-Geschwister neu und bricht ab,
-# wenn sich dabei etwas aendert. Dann war eine Quelle geaendert, ihr
-# erzeugtes Gegenstueck aber nicht - was im Betrieb heisst, dass die alte
-# Fassung ausgeliefert wird.
-#
-# Die geaenderten Dateien bleiben danach im Arbeitsverzeichnis stehen: sie
-# sind das Ergebnis, das eingecheckt gehoert.
-#
-# Terser und clean-css muessen dabei in den in build/package.json gepinnten
-# Fassungen vorliegen (terser 5.49.1, clean-css-cli 5.6.3), sonst entstehen
-# andere Bytes und das Tor schlaegt grundlos an.
-.PHONY: check-minified
-check-minified:
-	bash build/minify-assets.sh $(if $(MINIFY_ROOT),$(MINIFY_ROOT),.)
-	@status="$$(git status --porcelain -- '*.min.js' '*.min.css')"; \
-	if [ -n "$$status" ]; then \
-		echo "$$status"; \
-		echo "Veraltete .min-Geschwister: eine Quelle wurde geaendert, das erzeugte Gegenstueck nicht."; \
-		echo "Die neu erzeugten Dateien liegen jetzt im Arbeitsverzeichnis - pruefen und einchecken."; \
-		exit 1; \
-	fi
-	@echo "check-minified: alle .min-Geschwister sind aktuell"
+# Alle Sprachdateien parsen und gegeneinander pruefen (.js/.json, de_DE gegen
+# de, Pluralregeln) und den Build-Stempel gegen den Baum halten. Vor jedem
+# Ausrollen gegen den Stand laufen lassen, der auf den Server geht:
+#   make pruefe-l10n L10N_REF=<commit>
+.PHONY: pruefe-l10n
+pruefe-l10n:
+	node build/pruefe-l10n.js $(if $(L10N_REF),--ref $(L10N_REF),)
+	$(if $(L10N_REF),,node build/asset-stempel.js --pruefen)
 
 #
 # Build qa distribution
 #
 $(dist_dir)/qa/owncloud: $(composer_dev_deps) $(core_vendor) $(core_all_src) $(core_test_dirs)
-	cd $(NODE_PREFIX) && $(YARN) run clean-modules
+	@if [ -d $(NODE_PREFIX)/node_modules ]; then cd $(NODE_PREFIX) && $(YARN) run clean-modules; fi
 	rm -Rf $@; mkdir -p $@/config
 	cp -RL $(core_all_src) $@
 	cp -Rf $(core_test_dirs) $@

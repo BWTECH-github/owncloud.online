@@ -195,6 +195,9 @@
     "Storage connection error. %s" : "Σφάλμα σύνδεσης αποθηκευτικού χώρου. %s",
     "Storage is temporarily not available" : "Ο αποθηκευτικός χώρος είναι προσωρινά μη διαθέσιμος",
     "Storage connection timeout. %s" : "Λήξη χρόνου αναμονής σύνδεσης αποθηκευτικού χώρου. %s",
-    "\"%s\" is locked" : "Το «%s» είναι κλειδωμένο"
+    "\"%s\" is locked" : "Το «%s» είναι κλειδωμένο",
+    "Profile" : "Προφίλ",
+    "Notifications" : "Ειδοποιήσεις",
+    "Language and region" : "Γλώσσα και περιοχή"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

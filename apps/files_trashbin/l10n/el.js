@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Δεν βρέθηκαν καταχωρήσεις σε αυτόν το φάκελο",
     "Select all" : "Επιλογή όλων",
     "Name" : "Όνομα",
-    "Deleted" : "Διαγραμμένα"
+    "Deleted" : "Διαγραμμένα",
+    "Original location" : "Αρχική τοποθεσία",
+    "Deleted in" : "Διαγράφεται σε",
+    "Empty trash" : "Άδειασμα κάδου"
 },
 "nplurals=2; plural=(n != 1);");

@@ -102,7 +102,10 @@ describe('OCA.Files.FileActions tests', function() {
 		it('renders inline file actions as buttons beside the name link, not inside it', function() {
 			// OC-WCAG-286: a button inside an anchor is no more valid than an
 			// anchor inside an anchor - the actions moved out of a.name
-			expect($tr.find('.action.action-testinline').prop('tagName')).toEqual('BUTTON');
+			// Im Redesign bleibt die Aktion ein Anker mit role="button": die
+			// Gestaltung der Zeile hängt an a.action (wcag-Anker-Regel).
+			expect($tr.find('.action.action-testinline').prop('tagName')).toEqual('A');
+			expect($tr.find('.action.action-testinline').attr('role')).toEqual('button');
 			expect($tr.find('a.name').find('a,button,input,select,textarea').length).toEqual(0);
 		});
 		it('does not render dropdown actions', function() {
@@ -651,9 +654,22 @@ describe('OCA.Files.FileActions tests', function() {
 	});
 	describe('default actions', function() {
 		describe('download', function() {
+			var handleDownloadStub, busyStub, getFileInfoStub;
+
+			beforeEach(function() {
+				handleDownloadStub = sinon.stub(OCA.Files.Files, 'handleDownload');
+				busyStub = sinon.stub(fileList, 'showFileBusyState');
+				// Vor dem Download fragt die Liste "files" einmal nach, ob es
+				// die Datei noch gibt (91894ed4ab).
+				getFileInfoStub = sinon.stub(fileList.filesClient, 'getFileInfo')
+					.returns($.Deferred().resolve(207, {name: 'testName.txt'}).promise());
+			});
+			afterEach(function() {
+				busyStub.restore();
+				handleDownloadStub.restore();
+				getFileInfoStub.restore();
+			});
 			it('redirects to URL and sets busy state to list', function() {
-				var handleDownloadStub = sinon.stub(OCA.Files.Files, 'handleDownload');
-				var busyStub = sinon.stub(fileList, 'showFileBusyState');
 				var fileData = {
 					id: 18,
 					type: 'file',
@@ -684,9 +700,6 @@ describe('OCA.Files.FileActions tests', function() {
 
 				expect(busyStub.calledOnce).toEqual(true);
 				expect(busyStub.calledWith('testName.txt', false)).toEqual(true);
-
-				busyStub.restore();
-				handleDownloadStub.restore();
 			});
 		});
 	});

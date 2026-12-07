@@ -189,6 +189,18 @@ OC.L10N.register(
     "Full Name" : "Nombre completo",
     "change full name" : "cambiar el nombre completo",
     "set new password" : "establecer nueva contraseña",
-    "Default" : "Predeterminado"
+    "Default" : "Predeterminado",
+    "Rating: {score}/5" : "Valoración: {score}/5",
+    "Full" : "Lleno",
+    "No entries" : "Sin entradas",
+    "More" : "Más",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificaciones",
+    "Language and region" : "Idioma y región",
+    "Change picture" : "Cambiar imagen",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s adicionales en la papelera, no se cuentan en tu cuota",
+    "Active" : "Activa",
+    "Inactive" : "Inactiva",
+    "This session" : "Esta sesión"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

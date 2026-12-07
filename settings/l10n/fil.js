@@ -1,6 +1,12 @@
 OC.L10N.register(
     "settings",
     {
+    "Share" : "I-share",
+    "Cancel" : "I-cancel",
+    "Username" : "Username",
+    "Password" : "Password",
+    "Change password" : "Palitan ang password",
+    "Rating: {score}/5" : "Rating: {score}/5",
     "Log entries" : "Mga entry sa log",
     "Level" : "Antas",
     "App" : "App",
@@ -30,11 +36,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Masyadong maraming kahilingan. Pakisubukang muli pagkalipas ng %n segundo.","Masyadong maraming kahilingan. Pakisubukang muli pagkalipas ng %n segundo."],
     "Only administrators can read the log." : "Ang mga administrator lamang ang makakabasa ng log.",
     "The log file is not available." : "Hindi available ang log file.",
-    "Trace (cause {number})" : "Trace (sanhi {number})",
-    "Share" : "I-share",
-    "Cancel" : "I-cancel",
-    "Username" : "Username",
-    "Password" : "Password",
-    "Change password" : "Palitan ang password"
+    "Trace (cause {number})" : "Trace (sanhi {number})"
 },
 "nplurals=2; plural=(n == 1 || n==2 || n==3) || (n % 10 != 4 || n % 10 != 6 || n % 10 != 9);");

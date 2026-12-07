@@ -40,14 +40,73 @@ use Symfony\Component\Mime\Part\DataPart;
  * @package OC\Mail
  */
 class Message {
+	/**
+	 * Name, unter dem das Mail-Logo am Rumpf haengt.
+	 *
+	 * Der gemeinsame Mailkopf (core/templates/html.mail.header.php) schreibt
+	 * `src="cid:oco-mail-logo"`; wer den Wert hier aendert, muss ihn dort
+	 * mitziehen.
+	 */
+	public const LOGO_CID = 'oco-mail-logo';
+
 	/** @var Email */
 	private $email;
+
+	/** @var bool Verhindert, dass ein zweiter setHtmlBody() das Logo doppelt anhaengt. */
+	private $logoHaengtAn = false;
 
 	/**
 	 * @param Email $email
 	 */
 	public function __construct(Email $email) {
 		$this->email = $email;
+	}
+
+	/**
+	 * Sucht die Datei des Mail-Logos im Dateisystem.
+	 *
+	 * Gleiche Reihenfolge wie OC\URLGenerator::getImagePath(): erst das Theme,
+	 * dann der Kern, und je Ort .gif vor .png. Der Pfad kommt bewusst NICHT aus
+	 * dem HTML-Rumpf - der traegt an anderer Stelle Fremdtext (etwa die
+	 * persoenliche Notiz einer Freigabe), und ein daraus gelesener Pfad waere
+	 * ein Weg, beliebige Dateien des Servers an eine Mail zu haengen.
+	 *
+	 * @return string|null
+	 */
+	private static function findeLogo() {
+		$orte = [];
+		try {
+			$theme = \OC::$server->getThemeService()->getTheme();
+			if ($theme->getDirectory() !== '') {
+				$orte[] = $theme->getBaseDirectory() . '/' . $theme->getDirectory() . '/core/img/';
+			}
+		} catch (\Throwable $e) {
+			// Ohne Theme-Dienst (Unit-Test, fruehe Bootphase) bleibt der Kern.
+		}
+		$orte[] = \OC::$SERVERROOT . '/core/img/';
+
+		foreach ($orte as $ort) {
+			foreach (['logo-mail.gif', 'logo-mail.png'] as $name) {
+				if (\is_file($ort . $name)) {
+					return $ort . $name;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Adresse des Mail-Logos auf der Instanz - der Rueckfall fuer setBody().
+	 *
+	 * @return string
+	 */
+	private static function logoAdresse() {
+		try {
+			$erzeuger = \OC::$server->getURLGenerator();
+			return $erzeuger->getAbsoluteURL($erzeuger->imagePath('', 'logo-mail.gif'));
+		} catch (\Throwable $e) {
+			return '';
+		}
 	}
 
 	/**
@@ -280,8 +339,38 @@ class Message {
 	 * @return $this
 	 */
 	public function setHtmlBody($body) {
-		$this->email->html($body);
+		$this->email->html($this->logoEinbetten($body));
 		return $this;
+	}
+
+	/**
+	 * Haengt das Mail-Logo an den Rumpf, wenn dieser den Marker traegt.
+	 *
+	 * Vorher stand im Kopf die absolute Adresse der Instanz. Das Bild blieb
+	 * damit bei jedem Empfaenger leer, der die Instanz nicht erreicht - hinter
+	 * dem Firmennetz, im Webmailer, bei selbst ausgestelltem Zertifikat - und
+	 * genau so kam die Einladung am 15.09.2026 an. Als Anhang mit Content-ID
+	 * ist das Bild Teil der Mail und braucht keine Verbindung zum Server.
+	 *
+	 * Ein data:-URI waere der kuerzere Weg, wird aber von Gmail und Outlook
+	 * nicht geladen.
+	 *
+	 * @param string $body
+	 * @return string
+	 */
+	private function logoEinbetten($body) {
+		if ($this->logoHaengtAn || \strpos((string)$body, 'cid:' . self::LOGO_CID) === false) {
+			return $body;
+		}
+		$datei = self::findeLogo();
+		if ($datei === null) {
+			// Kommt nur vor, wenn die Auslieferung unvollstaendig ist. Dann
+			// bleibt der Verweis leer und der alt-Text traegt den Namen.
+			return $body;
+		}
+		$this->email->embedFromPath($datei, self::LOGO_CID);
+		$this->logoHaengtAn = true;
+		return $body;
 	}
 
 	/**
@@ -329,6 +418,13 @@ class Message {
 			} else {
 				$parameters[$key] = $value;
 			}
+		}
+		if ($subtype === 'html') {
+			// setBody() ersetzt den ganzen Rumpf, ein angehaengtes Bild waere
+			// danach nicht mehr erreichbar. Auf diesem Weg bleibt deshalb die
+			// Adresse der Instanz stehen - schwaecher als der Anhang aus
+			// setHtmlBody(), aber kein toter Verweis.
+			$body = \str_replace('cid:' . self::LOGO_CID, self::logoAdresse(), (string)$body);
 		}
 		$part = new \Symfony\Component\Mime\Part\TextPart($body, $charset, $subtype);
 		if ($parameters !== []) {

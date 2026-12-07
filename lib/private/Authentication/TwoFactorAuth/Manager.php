@@ -25,7 +25,12 @@ namespace OC\Authentication\TwoFactorAuth;
 use Exception;
 use OC;
 use OC\App\AppManager;
+use OC\Authentication\Exceptions\InvalidTokenException;
+use OC\Authentication\Token\IProvider as TokenProvider;
+use OC\Authentication\Token\IToken;
 use OC_App;
+use OCO\Security\Bruteforce\Throttler;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\QueryException;
 use OCP\Authentication\TwoFactorAuth\IProvider;
 use OCP\IConfig;
@@ -34,9 +39,24 @@ use OCP\ILogger;
 use OCP\ISession;
 use OCP\IUser;
 use OCP\IGroupManager;
+use OCP\Session\Exceptions\SessionNotAvailableException;
 
 class Manager {
 	public const SESSION_UID_KEY = 'two_factor_auth_uid';
+
+	/**
+	 * Vermerk je Konto (oc_preferences, Schlüssel = ID des Sitzungstokens):
+	 * Dieses Token gehört zu einer Anmeldung, deren zweiter Faktor noch fehlt.
+	 *
+	 * Das Sitzungstoken entsteht schon mit dem Kennwort, sein Wert ist die
+	 * Sitzungs-ID aus dem Cookie. Ohne Vermerk ließe es sich als Kennwort für
+	 * WebDAV/Basic oder als „Authorization: token“ verwenden und gäbe vollen
+	 * Zugriff, ohne dass der zweite Faktor je geprüft wurde.
+	 */
+	public const PENDING_TOKEN_APP = 'login_token_2fa';
+
+	/** Aktion der Bremse für falsche Codes */
+	public const THROTTLE_ACTION = '2fa';
 
 	/** @var AppManager */
 	private $appManager;
@@ -56,6 +76,12 @@ class Manager {
 	/** @var ILogger */
 	private $logger;
 
+	/** @var TokenProvider|null */
+	private $tokenProvider;
+
+	/** @var Throttler|null */
+	private $throttler;
+
 	/**
 	 * @param AppManager $appManager
 	 * @param ISession $session
@@ -63,14 +89,27 @@ class Manager {
 	 * @param IConfig $config
 	 * @param IRequest $request
 	 * @param ILogger $logger
+	 * @param TokenProvider|null $tokenProvider
+	 * @param Throttler|null $throttler ohne Angabe beim ersten Gebrauch aus dem Container
 	 */
-	public function __construct(AppManager $appManager, ISession $session, IGroupManager $groupManager, IConfig $config, IRequest $request, ILogger $logger) {
+	public function __construct(
+		AppManager $appManager,
+		ISession $session,
+		IGroupManager $groupManager,
+		IConfig $config,
+		IRequest $request,
+		ILogger $logger,
+		?TokenProvider $tokenProvider = null,
+		?Throttler $throttler = null
+	) {
 		$this->appManager = $appManager;
 		$this->session = $session;
 		$this->groupManager = $groupManager;
 		$this->config = $config;
 		$this->request = $request;
 		$this->logger = $logger;
+		$this->tokenProvider = $tokenProvider;
+		$this->throttler = $throttler;
 	}
 
 	/**
@@ -188,10 +227,15 @@ class Manager {
 	/**
 	 * Verify the given challenge
 	 *
+	 * Falsche Codes zählt die Bremse je Konto und Adresse und zusätzlich je
+	 * Konto über alle Adressen. Sonst ließe sich ein sechsstelliger Code mit
+	 * bekanntem Kennwort in beliebig vielen Sitzungen durchprobieren.
+	 *
 	 * @param string $providerId
 	 * @param IUser $user
 	 * @param string $challenge
 	 * @return boolean
+	 * @throws TooManyAttemptsException solange die Bremse für das Konto läuft
 	 */
 	public function verifyChallenge($providerId, IUser $user, $challenge) {
 		$provider = $this->getProvider($user, $providerId);
@@ -199,12 +243,35 @@ class Manager {
 			return false;
 		}
 
+		$uid = $user->getUID();
+		$ip = $this->request->getRemoteAddress();
+		$throttler = $this->getThrottler();
+		if ($throttler !== null) {
+			$retryAfter = \max(
+				$throttler->getRetryAfter(self::THROTTLE_ACTION, $ip, $uid),
+				$throttler->getRetryAfterForIdentifier(self::THROTTLE_ACTION, $uid)
+			);
+			if ($retryAfter > 0) {
+				throw new TooManyAttemptsException(self::THROTTLE_ACTION, $retryAfter);
+			}
+		}
+
 		$result = $provider->verifyChallenge($user, $challenge);
 		if ($result) {
 			$this->session->remove(self::SESSION_UID_KEY);
+			$tokenId = $this->getSessionTokenId();
+			if ($tokenId !== null) {
+				$this->config->deleteUserValue($uid, self::PENDING_TOKEN_APP, $tokenId);
+			}
+			if ($throttler !== null) {
+				$throttler->resetDelay(self::THROTTLE_ACTION, $ip, $uid);
+			}
 		} else {
+			if ($throttler !== null) {
+				$throttler->registerAttempt(self::THROTTLE_ACTION, $ip, $uid);
+			}
 			$this->logger->warning(
-				"Two factor verify failed: '{$user->getUserName()}' (Remote IP: '{$this->request->getRemoteAddress()}')",
+				"Two factor verify failed: '{$user->getUserName()}' (Remote IP: '{$ip}')",
 				['app' => 'core']
 			);
 		}
@@ -223,9 +290,94 @@ class Manager {
 	/**
 	 * Prepare the 2FA login (set session value)
 	 *
+	 * Vermerkt zusätzlich das Sitzungstoken dieser Anmeldung als „zweiter
+	 * Faktor offen“ (siehe PENDING_TOKEN_APP) und räumt Vermerke zu Token weg,
+	 * die es nicht mehr gibt.
+	 *
 	 * @param IUser $user
 	 */
 	public function prepareTwoFactorLogin(IUser $user) {
-		$this->session->set(self::SESSION_UID_KEY, $user->getUID());
+		$uid = $user->getUID();
+		$this->session->set(self::SESSION_UID_KEY, $uid);
+
+		$tokenId = $this->getSessionTokenId();
+		if ($tokenId === null) {
+			return;
+		}
+		$this->config->setUserValue($uid, self::PENDING_TOKEN_APP, $tokenId, (string)\time());
+
+		$existing = [];
+		foreach ($this->tokenProvider->getTokenByUser($user) as $token) {
+			$existing[(string)$token->getId()] = true;
+		}
+		foreach ($this->config->getUserKeys($uid, self::PENDING_TOKEN_APP) as $key) {
+			if ((string)$key !== $tokenId && !isset($existing[(string)$key])) {
+				$this->config->deleteUserValue($uid, self::PENDING_TOKEN_APP, $key);
+			}
+		}
+	}
+
+	/**
+	 * Gehört das Token zu einer Anmeldung, deren zweiter Faktor noch fehlt?
+	 *
+	 * @param IToken $token
+	 * @return bool
+	 */
+	public function isTokenPendingSecondFactor(IToken $token) {
+		return self::isPendingInConfig($this->config, $token->getUID(), $token->getId());
+	}
+
+	/**
+	 * Dieselbe Prüfung nur über die Konfiguration, für OC\User\Session (der
+	 * Manager lässt sich dort wegen einer zyklischen Abhängigkeit nicht
+	 * einsetzen).
+	 *
+	 * @param IConfig $config
+	 * @param string|null $uid
+	 * @param int|string|null $tokenId
+	 * @return bool
+	 */
+	public static function isPendingInConfig(IConfig $config, $uid, $tokenId) {
+		if ($tokenId === null || (string)$tokenId === '' || !\is_string($uid) || $uid === '') {
+			return false;
+		}
+		return $config->getUserValue($uid, self::PENDING_TOKEN_APP, (string)$tokenId, null) !== null;
+	}
+
+	/**
+	 * ID des Tokens der laufenden Sitzung, null ohne Sitzung oder Token
+	 *
+	 * @return string|null
+	 */
+	private function getSessionTokenId() {
+		if ($this->tokenProvider === null) {
+			return null;
+		}
+		try {
+			$token = $this->tokenProvider->getToken($this->session->getId());
+		} catch (SessionNotAvailableException $e) {
+			return null;
+		} catch (InvalidTokenException $e) {
+			return null;
+		}
+		if (!$token instanceof IToken) {
+			return null;
+		}
+		$id = $token->getId();
+		return ($id === null || (string)$id === '') ? null : (string)$id;
+	}
+
+	/**
+	 * @return Throttler|null
+	 */
+	private function getThrottler() {
+		if ($this->throttler === null) {
+			try {
+				$this->throttler = OC::$server->query(Throttler::class);
+			} catch (\Throwable $e) {
+				return null;
+			}
+		}
+		return $this->throttler;
 	}
 }

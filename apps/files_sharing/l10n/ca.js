@@ -49,7 +49,11 @@ OC.L10N.register(
     "sharing is disabled" : "s'ha desactivat la compartició",
     "For more info, please ask the person who sent this link." : "Per més informació contacteu amb qui us ha enviat l'enllaç.",
     "Download" : "Baixa",
-    "Download %s" : "Baixa %s",
-    "Direct link" : "Enllaç directe"
+    "Direct link" : "Enllaç directe",
+    "Rights" : "Drets",
+    "Can edit" : "Pot editar",
+    "Can view" : "Pot veure",
+    "Active public links" : "Enllaços públics actius",
+    "Revoke" : "Revoca"
 },
 "nplurals=2; plural=(n != 1);");

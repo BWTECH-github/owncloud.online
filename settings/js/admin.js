@@ -11,11 +11,18 @@ $(document).ready(function(){
 	});
 
 
-	$('#loglevel').change(function () {
+	$('#loglevel input[name="loglevel"]').change(function () {
+		// Ohne Live-Region-Vorlauf sagt das Feld beim Speichern gar nichts.
+		OC.msg.startSaving('#log_level_save_msg');
 		$.post(OC.generateUrl('/settings/admin/log/level'), {level: $(this).val()}).done(function (data) {
-			OC.msg.finishedAction('#log_level_save_msg', data);
-		}).fail(function (data) {
-			OC.msg.finishedAction('#log_level_save_msg', data.responseJSON);
+			OC.Settings.meldeErgebnis('#log_level_save_msg', data, t('settings', 'Saved'));
+		}).fail(function (jqXHR) {
+			// Frueher: finishedAction(..., data.responseJSON). Bringt eine
+			// Fehlerantwort keinen JSON-Koerper mit (500 mit HTML, Zeitablauf),
+			// ist responseJSON undefined - der Zugriff auf .data.message warf
+			// dann einen TypeError, und die Zeile blieb bei "Speichern...".
+			OC.Settings.meldeErgebnis('#log_level_save_msg', jqXHR,
+				t('settings', 'An error occurred. Please try again later.'));
 		});
 	});
 
@@ -41,17 +48,29 @@ $(document).ready(function(){
 		event.preventDefault();
 		$('#startmigration').prop('disabled', true);
 		OC.msg.startAction('#startmigration_msg', t('settings', 'Migration started …'));
-		$.post(OC.generateUrl('/settings/admin/startmigration'), '', function(data){
-			OC.msg.finishedAction('#startmigration_msg', data);
-			if (data['status'] === 'success') {
-				$('#encryptionAPI div#selectEncryptionModules').toggleClass('hidden');
-				$('#encryptionAPI div#migrationWarning').toggleClass('hidden');
-			} else {
+		$.post(OC.generateUrl('/settings/admin/startmigration'), '')
+			.done(function(data){
+				OC.Settings.meldeErgebnis('#startmigration_msg', data,
+					t('settings', 'An error occurred. Please try again later.'));
+				if (data && data['status'] === 'success') {
+					$('#encryptionAPI div#selectEncryptionModules').toggleClass('hidden');
+					$('#encryptionAPI div#migrationWarning').toggleClass('hidden');
+				} else {
+					$('#startmigration').prop('disabled', false);
+				}
+			})
+			.fail(function(jqXHR){
+				// Ohne diesen Zweig blieb nach einem Serverfehler "Migration
+				// gestartet ..." stehen, der Knopf blieb gesperrt und die
+				// Abfrage beim Verlassen der Seite blieb haengen - die
+				// Migration sah aus, als liefe sie noch.
+				OC.Settings.meldeErgebnis('#startmigration_msg', jqXHR,
+					t('settings', 'An error occurred. Please try again later.'));
 				$('#startmigration').prop('disabled', false);
-			}
-			$(window).off('beforeunload.encryption');
-
-		});
+			})
+			.always(function(){
+				$(window).off('beforeunload.encryption');
+			});
 	});
 
 	$('#shareapiExpireAfterNDays').change(function() {

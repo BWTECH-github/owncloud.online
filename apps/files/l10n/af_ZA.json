@@ -69,6 +69,10 @@
     "Select all" : "Kies alle",
     "No favorites" : "Geen gunstelinge",
     "Text file" : "Tekslêer",
-    "New text file.txt" : "Nuwe tekslêer.txt"
+    "New text file.txt" : "Nuwe tekslêer.txt",
+    "_Uploading %n file_::_Uploading %n files_" : ["Laai tans %n lêer op", "Laai tans %n lêers op"],
+    "_including %n hidden_::_including %n hidden_" : ["Insluitend %n versteek", "Insluitend %n versteek"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["stem ooreen met '{filter}'", "stem ooreen met '{filter}'"],
+    "This folder is still empty" : "Hierdie vouer is nog leeg"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

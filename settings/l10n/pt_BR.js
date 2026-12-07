@@ -433,6 +433,21 @@ OC.L10N.register(
     "change full name" : "alterar nome completo",
     "set new password" : "definir nova senha",
     "change email address" : "Trocar o endereço de email",
-    "Default" : "Padrão"
+    "Default" : "Padrão",
+    "Rating: {score}/5" : "Avaliação: {score}/5",
+    "Full" : "Cheio",
+    "No entries" : "Sem entradas",
+    "More" : "Mais",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificações",
+    "Language and region" : "Idioma e região",
+    "Change picture" : "Alterar imagem",
+    "Upgrade storage" : "Ampliar armazenamento",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s adicionais na lixeira, não contam para sua cota",
+    "Active" : "Ativa",
+    "Inactive" : "Inativa",
+    "This session" : "Esta sessão",
+    "Access from other websites" : "Acesso a partir de outros sites",
+    "Quota of {uid} set to {quota}" : "Cota de {uid} definida como {quota}"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

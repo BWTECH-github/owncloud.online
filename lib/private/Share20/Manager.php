@@ -1647,7 +1647,10 @@ class Manager implements IManager {
 		$ip = \OC::$server->getRequest()->getRemoteAddress();
 		/** @var Throttler $throttler */
 		$throttler = \OC::$server->query(Throttler::class);
-		$throttler->sleepDelay('share_password', $ip, $share->getToken());
+		// Abweisen statt schlafen - siehe OCO\Security\Bruteforce\Throttler::
+		// rejectIfThrottled(). Ein oeffentlicher Link ist ohne Anmeldung
+		// erreichbar, hier ist die Selbstlaehmung am billigsten zu haben.
+		$throttler->rejectIfThrottled('share_password', $ip, $share->getToken());
 
 		$beforeEvent = new GenericEvent(null, ['shareObject' => $share]);
 		$this->eventDispatcher->dispatch($beforeEvent, 'share.beforepasswordcheck');

@@ -68,8 +68,12 @@ class CacheJail extends CacheWrapper {
 	 * @return null|string the jailed path or null if the path is outside the jail
 	 */
 	protected function getJailedPath($path) {
-		// Ein unbekannter Pfad (null, etwa von getPathById()) liegt außerhalb; ohne
-		// diese Abfrage liefe er in substr() und füllte das Log mit Deprecations.
+		// Ein Eintrag ohne Pfad kommt vor: der Dateicache liefert 'path' nicht
+		// in jeder Abfrage mit. Unter PHP 8.4 erzeugt jedes substr(null, ...)
+		// eine Verfallswarnung - und die landet auf dem eingebauten Server vor
+		// den Kopfzeilen. Eine einzige PROPFIND-Antwort brachte so ueber
+		// siebenhundert davon, wurde dadurch verstuemmelt und lieferte nur
+		// noch den Wurzelknoten: die Dateiliste blieb leer.
 		if ($path === null) {
 			return null;
 		}
@@ -100,6 +104,10 @@ class CacheJail extends CacheWrapper {
 	protected function filterCacheEntry($entry) {
 		if ($this->root === '') {
 			return true;
+		}
+		// Dasselbe wie oben: ohne Pfad gibt es nichts zu vergleichen.
+		if (!isset($entry['path'])) {
+			return false;
 		}
 		$rootLength = \strlen($this->root) + 1;
 		return ($entry['path'] === $this->root) or (\substr($entry['path'], 0, $rootLength) === $this->root . '/');

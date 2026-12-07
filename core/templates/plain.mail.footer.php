@@ -34,7 +34,7 @@ p($l->t('A trademark of'));
 p("\nBW-TECH GMBH");
 p("\nIT Service für Systemintegration und Datensicherheit");
 p("\nAlbert-Bassermann-Strasse 31, D-68782 Brühl");
-p("\nPhone: +49 6202 95323 - 41 / Fax: +49 6202 95323 – 99");
+p("\nTelefon: +49 6202 95323 - 41 / Fax: +49 6202 95323 – 99");
 p("\n\nhttps://www.bw-tech.de / " . $theme->getBaseUrl());
 p("\n\nGeschäftsführer: Thomas Wuckel | Frank Böttcher");
 p("\nRegistergericht: Mannheim . Registernummer: HRB 704981");

@@ -15,8 +15,10 @@
 		'<li>'+ t('files', 'How do you want to open this file?')+'</li>' +
 		'{{#each items}}' +
 		'<li>' +
-			'<a href="#" class="menuitem action action-{{nameLowerCase}} permanent" data-action="{{name}}">' +
-				'{{#if icon}}<img class="icon" src="{{icon}}"/>' +
+			// Anker ohne Ziel ist ein Knopf; das Symbol ist Schmuck, der Name
+			// steht als Text daneben.
+			'<a href="#" class="menuitem action action-{{nameLowerCase}} permanent" role="button" data-action="{{name}}">' +
+				'{{#if icon}}<img class="icon" alt="" src="{{icon}}"/>' +
 				'{{else}}'+
 					'{{#if iconClass}}' +
 						'<span class="icon {{iconClass}}"></span>' +
@@ -81,6 +83,10 @@
 			event.preventDefault();
 
 			OC.hideMenus();
+
+			if (fileActions.getCurrentType() !== 'dir') {
+				fileActions.meldeGeoeffnet(parseInt(this._context.$file.attr('data-id'), 10));
+			}
 
 			actionSpec.action(
 				fileName,

@@ -247,6 +247,18 @@ OC.L10N.register(
     "change full name" : "nomainīt pilno vārdu",
     "set new password" : "iestatīt jaunu paroli",
     "change email address" : "nomainīt e-pasta adresi",
-    "Default" : "Noklusējuma"
+    "Default" : "Noklusējuma",
+    "Rating: {score}/5" : "Vērtējums: {score}/5",
+    "Full" : "Pilns",
+    "No entries" : "Nav ierakstu",
+    "More" : "Vairāk",
+    "Profile" : "Profils",
+    "Notifications" : "Paziņojumi",
+    "Language and region" : "Valoda un reģions",
+    "Change picture" : "Mainīt attēlu",
+    "%s additionally in the trash bin, not counted towards your quota" : "papildus %s miskastē, netiek ieskaitīts jūsu kvotā",
+    "Active" : "Aktīva",
+    "Inactive" : "Neaktīva",
+    "This session" : "Šī sesija"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

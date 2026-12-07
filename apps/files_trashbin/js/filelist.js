@@ -48,7 +48,16 @@
 		 */
 		initialize: function() {
 			var result = OCA.Files.FileList.prototype.initialize.apply(this, arguments);
-			this.$el.find('.undelete').click('click', _.bind(this._onClickRestoreSelected, this));
+			// Die Löschfrist in Tagen steht am Kopf der Spalte, die der Server
+			// gerendert hat (templates/index.php). Fehlt die Spalte, gibt es
+			// keine feste Frist ('auto'/'disabled') - dann bekommt auch die
+			// Zeile keine Zelle. Eine Quelle für beides: Kopf und Zeile können
+			// nicht verschieden viele Spalten haben.
+			this._retentionDays = parseInt(
+				this.$el.find('#filestable thead th.oco-col-left').attr('data-retention'), 10) || 0;
+			// Delegiert im Namensraum der Oberklasse binden, damit destroy() der
+			// Oberklasse die Bindung mit abräumt.
+			this.$el.on('click' + this._eventNamespace, '.undelete', _.bind(this._onClickRestoreSelected, this));
 
 			this.setSort('mtime', 'desc');
 			/**
@@ -69,6 +78,16 @@
 		},
 
 		/**
+		 * Meldet die eigene Plugin-Registrierung ab und übergibt an die
+		 * Oberklasse.
+		 */
+		destroy: function() {
+			OC.Plugins.detach('OCA.Trashbin.FileList', this);
+
+			OCA.Files.FileList.prototype.destroy.apply(this, arguments);
+		},
+
+		/**
 		 * Override to only return read permissions
 		 */
 		getDirectoryPermissions: function() {
@@ -84,11 +103,125 @@
 			}
 		},
 
-		_createRow: function() {
-			// FIXME: MEGAHACK until we find a better solution
-			var tr = OCA.Files.FileList.prototype._createRow.apply(this, arguments);
-			tr.find('td.filesize').remove();
-			return tr;
+		/**
+		 * Die Löschfrist der Instanz in Tagen, 0 wenn es keine feste gibt.
+		 * Siehe initialize().
+		 * @type int
+		 */
+		_retentionDays: 0,
+
+		/**
+		 * Die Zeile des Papierkorbs.
+		 *
+		 * Sie trägt zwei Spalten mehr als die der Dateiliste: den Ort, aus dem
+		 * der Eintrag stammt, und die Zeit bis zur endgültigen Löschung. Beide
+		 * entstehen HIER, beim Bau der Zeile - vorher hängte ein Beobachter in
+		 * core/js/owncloud-online-screens.js sie nachträglich an, und bis er
+		 * zuschlug stand jede Zelle eine Spalte zu weit links.
+		 *
+		 * Eine Größe zeigt der Papierkorb nicht: sie ist für einen gelöschten
+		 * Eintrag ohne Belang, und elementToFile nimmt sie ohnehin wieder aus
+		 * dem Datensatz. Die Oberklasse baut die Zelle trotzdem - sie kennt keine
+		 * Liste der gewünschten Spalten, sondern schreibt Name, Größe und Zeit
+		 * fest hintereinander. Deshalb fällt die Zelle hier wieder weg.
+		 */
+		_createRow: function(fileData) {
+			var $tr = OCA.Files.FileList.prototype._createRow.apply(this, arguments);
+			$tr.find('td.filesize').remove();
+
+			// Beide Zellen VOR die Zeitspalte. Die Zeitspalte bleibt damit die
+			// letzte, und darauf baut die Aktion "endgültig löschen" auf: sie hängt
+			// ihren Knopf an context.$file.find('td:last') (js/app.js).
+			var $date = $tr.children('td.date');
+			$date.before(this._createOriginCell(fileData));
+			if (this._retentionDays > 0) {
+				$date.before(this._createExpiryCell(parseInt($tr.attr('data-mtime'), 10)));
+			}
+			return $tr;
+		},
+
+		/**
+		 * Die Zelle "Ursprünglicher Ort".
+		 *
+		 * Der Ort steht im Datensatz: ajax/list.php liefert zu jedem Eintrag
+		 * 'extraData' - den vollständigen Pfad, unter dem der Eintrag vor dem
+		 * Löschen lag. Helper::getTrashFiles liest ihn aus der Spalte `location`
+		 * von oc_files_trash. Der Ordner ist alles davor.
+		 *
+		 * Innerhalb eines gelöschten Ordners kennt der Server den Ort nicht: in
+		 * der Tabelle steht nur der Ordner selbst, nicht sein Inhalt. Dann bleibt
+		 * die Zelle leer - lieber keine Angabe als eine erfundene.
+		 *
+		 * @param {Object} fileData Datensatz der Zeile
+		 * @return {jQuery} die Zelle
+		 */
+		_createOriginCell: function(fileData) {
+			var $td = $('<td></td>').addClass('oco-col-origin');
+			var folder = this._originFolder(fileData.extraData);
+			if (folder) {
+				// Ein langer Pfad wird in der Spalte abgeschnitten (das Blatt setzt
+				// text-overflow); der Titel nennt ihn vollständig.
+				$td.text(folder).attr('title', folder);
+			}
+			return $td;
+		},
+
+		/**
+		 * Der Ordner aus einem vollständigen Ursprungspfad.
+		 *
+		 * @param {String} path Ursprungspfad einschließlich Name
+		 * @return {String} Ordner mit führendem Schrägstrich, '' wenn unbekannt
+		 */
+		_originFolder: function(path) {
+			if (!path) {
+				return '';
+			}
+			var cut = path.lastIndexOf('/');
+			// Ohne Schrägstrich nennt der Pfad nur den Namen - der Eintrag lag dann
+			// im Wurzelverzeichnis.
+			var folder = cut === -1 ? '' : path.substring(0, cut);
+			// Das Wurzelverzeichnis schreibt der Server als '.'; den führenden
+			// Schrägstrich schneidet die Oberklasse aus extraData heraus, er kann
+			// also fehlen oder dastehen.
+			folder = folder.replace(/^\.(?=$|\/)/, '').replace(/^\/+/, '');
+			return '/' + folder;
+		},
+
+		/**
+		 * Die Zelle "Endgültig gelöscht in".
+		 *
+		 * Der Zeitpunkt ergibt sich aus dem Löschzeitpunkt der Zeile und der
+		 * Frist am Spaltenkopf. moment ist ohnehin geladen (core/js/js.js setzt
+		 * dort die Sprache des Benutzers) und formatiert die Spanne übersetzt -
+		 * das erspart einen eigenen Pluraltext.
+		 *
+		 * Mit Vorsilbe ("in einem Monat"): sie wiederholt zwar das "in" der
+		 * Überschrift, aber ohne sie stünde im Deutschen der falsche Fall da -
+		 * moment liefert dann "ein Monat" statt "einem Monat".
+		 *
+		 * Ist der Zeitpunkt schon vorbei, steht ein Strich: die Aufräumung läuft
+		 * im Hintergrund, der Eintrag kann jeden Augenblick verschwinden. Eine
+		 * Spanne wäre dort in die falsche Richtung gerechnet.
+		 *
+		 * @param {int} deletedAt Löschzeitpunkt in Millisekunden
+		 * @return {jQuery} die Zelle
+		 */
+		_createExpiryCell: function(deletedAt) {
+			var $td = $('<td></td>').addClass('oco-col-left');
+			if (!deletedAt) {
+				return $td;
+			}
+			var expiresAt = deletedAt + this._retentionDays * 86400000;
+			var days = Math.ceil((expiresAt - Date.now()) / 86400000);
+			$td.text(days > 0 ? moment(expiresAt).fromNow(false) : '—');
+			$td.attr('title', OC.Util.formatDate(expiresAt));
+			// Unter drei Tagen wird es dringend. Das Blatt gibt der Angabe dann
+			// Warnfarbe UND mehr Gewicht, damit sie nicht allein an der Farbe hängt
+			// (WCAG 1.4.1).
+			if (days <= 3) {
+				$td.addClass('oco-col-left--soon');
+			}
+			return $td;
 		},
 
 		_renderRow: function(fileData, options) {
@@ -298,6 +431,21 @@
 			// storage info like free space / used space
 		},
 
+		/**
+		 * Gelöschte Dateien haben keinen Freigabebaum. Die Oberklasse fragt
+		 * ihn beim Öffnen eines Ordners über den normalen Dateipfad ab
+		 * (PROPFIND /remote.php/dav/files/<user>/<Ordner>.d<zeit>) - den
+		 * gibt es für einen gelöschten Ordner nicht: Antwort 404 und
+		 * „Could not update share tree“ in der Konsole.
+		 */
+		_updateShareTree: function() {
+			return Promise.resolve();
+		},
+
+		_setShareTreeIcons: function() {
+			// nichts zu markieren, siehe _updateShareTree
+		},
+
 		isSelectedDeletable: function() {
 			return true;
 		},
@@ -312,9 +460,10 @@
 			this._selectionSummary.clear();
 			this.$el.find('.select-all').prop('checked', false);
 			this.showMask();
-			if (this._reloadCall) {
-				this._reloadCall.abort();
-			}
+			// Abbrechen über die Oberklasse: sie bricht auch beim Abbau der
+			// Liste ab, und ihr Rückruf läuft ins Leere, wenn er dennoch
+			// zurückkommt.
+			this.abortReload();
 			this._reloadCall = $.ajax({
 				url: this.getAjaxUrl('list'),
 				data: {
@@ -323,7 +472,7 @@
 					sortdirection: this._sortDirection
 				}
 			});
-			var callBack = this.reloadCallback.bind(this);
+			var callBack = this._makeReloadCallback();
 			return this._reloadCall.then(callBack, callBack);
 		},
 		reloadCallback: function(result) {
@@ -363,8 +512,18 @@
 			}
 
 			if (result.status === 404) {
-				// go back home
+				// Der Sprung zur Wurzel geschah bis dahin wortlos: wer einen
+				// veralteten Verweis oeffnete, sah einfach den Papierkorb und
+				// erfuhr nie, dass sein Ordner nicht existiert - waehrend die
+				// Dateiansicht fuer denselben Fall sauber Bescheid gibt
+				// (apps/files/js/filelist.js). Dieselbe Auskunft gibt es jetzt
+				// auch hier, und der falsche Pfad steht mit drin.
+				var fehlend = this.getCurrentDirectory();
 				this.changeDirectory('/');
+				OC.Notification.show(
+					t('files_trashbin', 'Directory "{dir}" not found', {dir: fehlend}),
+					{type: 'error'}
+				);
 				return false;
 			}
 			// aborted ?

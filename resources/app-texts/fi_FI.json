@@ -1,0 +1,266 @@
+{
+  "language": "fi_FI",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "alkuperäiset tekijät",
+    "modifiedBy": "%1$s, muokannut %2$s",
+    "basedOn": "%1$s, pohjana tekijöiden %2$s työ"
+  },
+  "apps": {
+    "activity": {
+      "name": "Toimet",
+      "summary": "Seuraa tapahtumia toimivirran ja sähköposti-ilmoitusten avulla",
+      "description": "Näyttää yhdessä virrassa, mitä tiedostoille ja kansioille tapahtuu: uudet, muutetut, poistetut ja palautetut tiedostot, jaot, kommentit, tunnisteet ja lataukset julkisten linkkien kautta. Jokainen käyttäjä päättää omissa asetuksissaan, mitkä tapahtumat näkyvät virrassa ja mitkä lähetetään lisäksi sähköpostilla – tunneittain, päivittäin tai viikoittain. Suodattimet ja vain suosikkeihin rajattu näkymä pitävät virran hallittavana."
+    },
+    "announcementcenter": {
+      "name": "Tiedotteet",
+      "summary": "Lähetä ilmoituksia kaikille käyttäjille",
+      "description": "Ylläpitäjät lähettävät tiedotteita kaikille käyttäjille, esimerkiksi suunnitelluista huoltotöistä tai muuttuneista ominaisuuksista. Käyttäjät näkevät ne kellon alla verkkokäyttöliittymässä sekä työpöytä- ja mobiilisovelluksissa; toimintasähköpostit sisältävät ne myös."
+    },
+    "audit_log": {
+      "name": "Auditointiloki",
+      "summary": "Tallenna käyttäjien ja ylläpitäjien toimet auditointia varten",
+      "description": "Tallentaa käyttäjien ja ylläpitäjien toimet: sisään- ja uloskirjautumiset, tiedostotoiminnot, jakaminen, käyttäjien ja ryhmien hallinta, tunnisteet, kommentit, sovellusten hallinta ja komentorivikutsut. Loki kirjoitetaan JSON-muodossa, ja sitä voi arvioida Splunkilla, ELK:lla ja muilla SIEM-työkaluilla. Lokiin kirjattujen komentojen salasanat ja salaisuudet peitetään."
+    },
+    "brute_force_protection": {
+      "name": "Brute Force -suojaus",
+      "summary": "Estä hyökkääjiä arvaamasta käyttäjien salasanoja",
+      "description": "Vaikeuttaa salasanojen arvaamista huomattavasti. Kun tiliin on yritetty kirjautua samasta IP-osoitteesta määritetty määrä epäonnistuneita kertoja, sen osoitteen uudet kirjautumisyritykset estetään määritetyksi ajaksi. Tilit ovat vielä paremmin suojattuja vahvojen salasanojen (Salasanakäytäntö) ja toisen tekijän (Kaksivaiheinen tunnistautuminen) kanssa."
+    },
+    "calendar": {
+      "name": "Kalenteri",
+      "summary": "Kalenterisovellus CalDAV-synkronoinnilla owncloud.onlinelle",
+      "description": "owncloud.onlineen sisäänrakennetun CalDAV-palvelimen verkkokäyttöliittymä. Kuukausi-, viikko- ja päivänäkymä vedä ja pudota -toiminnolla, osallistujat ja muistutukset. Kalentereita voi jakaa käyttäjille ja ryhmille ja julkaista julkisella linkillä tai upotuskoodilla, ja ulkoisia kalentereita voi tilata (WebCal). Tapahtumat synkronoituvat omiin laitteisiisi CalDAVin kautta.\n\nPerustuu Georg Ehrken, Raghu Nayyarin, Bernhard Fröhlerin, Julian Müllerin ja muiden Kalenteri-sovellukseen (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Ylläpitäjän asetusraportti",
+      "summary": "Luo asetusraportti",
+      "description": "Luo tästä järjestelmästä tilannekuvan napin painalluksella: version, aktiiviset sovellukset versioineen, tietokannan tyypin ja taulujen koot, PHP-version ja laajennukset, liitetyt ulkoiset tallennustilat, jakojen ja tallennustilan kokonaismäärät sekä config.php-tiedoston sisällön. Tarkoitettu tukitapauksiin: tusinan edestakaisen kysymyksen sijaan yksi tiedosto vastaa niihin.\n\nSalasanat ja salaisuudet poistetaan: `passwordsalt`, `secret`, `dbpassword` ja ulkoisten tallennustilojen tunnistetiedot korvataan paikkamerkillä ennen raportin kirjoittamista. Lue raportti silti läpi ennen sen eteenpäin antamista: polut, isäntänimet ja tilien nimet jäävät siihen.\n\nRaportin saa kahdella tavalla: ylläpitäjän asetuksissa kohdassa Yleiset tai komentorivillä komennolla `occ configreport:generate`. Komentorivi on luotettavampi, koska se toimii silloinkin, kun verkkokäyttöliittymä ei toimi. Toisin kuin alkuperäinen sovellus, tämä versio ei koskaan lähetä tietoja palvelimelle itsestään; raportti poistuu järjestelmästä vasta, kun annat sen eteenpäin."
+    },
+    "customgroups": {
+      "name": "Mukautetut ryhmät",
+      "summary": "Tehosta yhteistyötä käyttäjien määrittämillä jakoryhmillä",
+      "description": "Käyttäjät luovat omat ryhmänsä jakamista varten pyytämättä ylläpitäjältä – asetuksissa kohdassa Mukautetut ryhmät. Jäsenet jakavat ryhmälle, näkevät ketkä siihen kuuluvat ja voivat poistua siitä; ryhmän ylläpitäjät voivat lisäksi lisätä ja poistaa jäseniä, nimetä ryhmän uudelleen tai poistaa sen ja määrittää rooleja. Mukautettu ryhmä näkyy vain jäsenilleen; ylläpitäjät näkevät ja muuttavat kaikkia. Jakaminen näille ryhmille toimii verkkokäyttöliittymässä sekä työpöytä- ja mobiilisovelluksissa."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "Päästä päähän salatut kansiot ja jaot",
+      "description": "Laitteella tapahtuva salaus kansioille ja jaoille: tiedostot salataan käyttäjän laitteella ja tallennetaan palvelimelle vain salatekstinä. Yhteensopiva E2EE-tiedostomuodon v1 kanssa (Outlook-lisäosa, E2eeReader, avainpalvelin)."
+    },
+    "encryption": {
+      "name": "Oletussalausmoduuli",
+      "summary": "Tallenna tiedostot salattuina palvelimelle",
+      "description": "Palvelinpuolen salaus tallentaa tiedostot tallennustilaan salatekstinä. Kuka tahansa, joka pääsee lukemaan tallennustilaa – palveluntarjoaja, varastettu levy, varmuuskopionauha, S3-ämpäri – näkee asiakirjojesi sijaan AES-256-salatekstiä. Se ei suojaa hyökkääjältä, joka hallitsee käynnissä olevaa palvelinta, koska avain säilytetään siellä.\n\nTiedostot salataan kirjoitettaessa ja puretaan luettaessa. Jakaminen, versiot, poistetut tiedostot sekä työpöytä- ja mobiilisovellukset toimivat edelleen; käyttäjät eivät huomaa mitään. Käytettävissä on kaksi tilaa: yksi pääavain koko järjestelmälle (suositeltu, ei käyttäjän toimia) tai tilikohtaiset avaimet, jotka johdetaan kirjautumissalasanasta.\n\nSen käyttöönotto on käytännössä lopullinen. `occ encryption:decrypt-all` ilmoittaa onnistumisesta mutta jättää tiedostoversiot ja poistetut tiedostot salatuiksi, ja `occ encryption:disable` kieltäytyy niin kauan kuin yksikin salattu tiedosto on jäljellä. Takaisin palaaminen tarkoittaa siksi ensin kaikkien tiedostoversioiden poistamista ja kaikkien roskakorien tyhjentämistä. Päätä ennen käyttöönottoa, ei sen jälkeen.\n\nOlemassa olevia tiedostoja ei salata automaattisesti – käytä siihen komentoa `occ encryption:encrypt-all`. Varmuuskopioi avaintallennus (`data/files_encryption`): ilman sitä salatut tiedostot menetetään lopullisesti."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Sääntöpohjainen tiedostojen käytönhallinta",
+      "description": "Sallii tai estää tiedostotoimintoja sääntöjen perusteella. Mahdollisia ehtoja: käyttäjäryhmä, latauksen koko, asiakaslaite, IP-osoite, kellonaika, tiedostotyyppi (MIME-tyyppi), järjestelmätunnisteet, julkiset linkit, pyynnön tyyppi ja pyynnön osoite sekä säännölliset lausekkeet. Sääntöjä hallitaan ylläpitäjän asetuksissa, occ-komennoilla tai REST API:n kautta. BW-Tech GmbH:n kehittämä owncloud.onlinea varten."
+    },
+    "files_antivirus": {
+      "name": "Virustorjunta",
+      "summary": "Suojaa käyttäjiä viruksilta ja muilta haittaohjelmilta",
+      "description": "Tarkistaa tiedostot viruksien ja muiden haittaohjelmien varalta latauksen yhteydessä ennen niiden tallentamista. Tartunnan saaneet tiedostot voi kirjata lokiin ja hylätä. Toimii ClamAV:n ja minkä tahansa ICAPia tukevan tarkistimen kanssa, joten tarkistus voi toimia erillisellä palvelimella. Edistyneessä tilassa säännöt määrittävät, miten tarkistustuloksia käsitellään. Jokainen lataus vie ylimääräistä käsittelyaikaa, erityisesti jos tarkistin toimii samalla palvelimella, ja virusmääritykset on pidettävä ajan tasalla. Asetukset ovat ylläpitäjän asetuksissa kohdassa Tietoturva."
+    },
+    "files_external_s3": {
+      "name": "Ulkoinen tallennustila: S3",
+      "summary": "Liitä S3-objektitallennustilat ulkoisiksi tallennustiloiksi",
+      "description": "Liittää S3-yhteensopivan objektitallennustilan (S3 HTTP API) ulkoiseksi tallennustilaksi. Ylläpitäjät – ja käyttäjät, jos se sallitaan – määrittävät sen asetuksissa kohdassa Tallennustila. Ämpäri näkyy sen jälkeen kansiona, sen voi synkronoida työpöytäsovelluksella ja jakaa kuten minkä tahansa muun kansion; tiedostot pysyvät objektitallennustilassa."
+    },
+    "files_mediaviewer": {
+      "name": "Mediakatselin",
+      "summary": "Selaa, näytä ja jaa mediakokoelmiasi",
+      "description": "Avaa kuvat ja videot tiedostoluettelosta ja julkisista linkeistä koko näytön näkymässä: zoomaus, diaesitys, kuvien kääntäminen, lajittelu nimen tai päivämäärän mukaan ja lataaminen suoraan näkymästä. Tukee monia kuva- ja videomuotoja (palvelimen asetuksista riippuen), SVG:tä ja mobiililaitteita."
+    },
+    "files_pdfviewer": {
+      "name": "PDF-katselin",
+      "summary": "PDF-tiedostojen katselin",
+      "description": "Näyttää PDF-tiedostot suoraan selaimessa ilman, että ne täytyy ensin ladata – myös julkisissa linkeissä. Perustuu Mozillan PDF.js:ään; vaatii ajantasaisen selaimen."
+    },
+    "files_primary_s3": {
+      "name": "Ensisijainen S3-objektitallennustila",
+      "summary": "Käytä S3:n kautta objektitallennustilaa ensisijaisena tallennustilana",
+      "description": "Käyttää S3-yhteensopivaa objektitallennustilaa (esimerkiksi Ceph tai Scality RING) owncloud.onlinen ensisijaisena tallennustilana paikallisen tiedostojärjestelmän sijaan. Objektitallennustila kasvaa datamäärän mukana ja tuo mukanaan replikoinnin ja korkean käytettävyyden. Tukee moniosaisia latauksia (yli 5 Gt:n tiedostot) ja S3-versiointia.\n\nAvoimen lähdekoodin sovelluksen (GPL-2.0) haarautuma, jonka BW-Tech GmbH on mukauttanut owncloud.onlinea varten."
+    },
+    "files_texteditor": {
+      "name": "Tekstieditori",
+      "summary": "Muokkaa tekstitiedostoja lennossa",
+      "description": "Avaa ja muokkaa tekstitiedostoja suoraan tiedostoluettelossa: tekstitiedoston napsautus avaa sen editorissa, ja uudet tekstitiedostot luodaan uusien tiedostojen valikosta. Jaettuja tiedostoja voi myös muokata, jos jako sen sallii."
+    },
+    "firstrunwizard": {
+      "name": "Ensimmäisen käyttökerran avustaja",
+      "summary": "Toivota uudet käyttäjät tervetulleiksi ensimmäisellä kirjautumiskerralla",
+      "description": "Näyttää ensimmäisellä kirjautumiskerralla tervetuloikkunan, jossa on linkit työpöytä- ja mobiilisovelluksiin sekä WebDAV-osoite. Käyttäjät voivat avata sen uudelleen milloin tahansa omista asetuksistaan."
+    },
+    "gallery": {
+      "name": "Galleria",
+      "summary": "Selaa, näytä ja jaa kuvakokoelmiasi",
+      "description": "Näyttää kuvat tiedostoluettelosta ja julkisista linkeistä albumina kuvaruudukolla sekä koko näytön näkymänä ja diaesityksenä. Lajittele nimen tai päivämäärän mukaan, lisää albumikohtainen kuvaus ja tekijänoikeushuomautus, lataa kuvia suoraan ja vaihda gallerian ja tiedostoluettelon välillä. Kansiot, jotka sisältävät tiedoston nimeltä ”.nomedia”, ohitetaan."
+    },
+    "guests": {
+      "name": "Vieraat",
+      "summary": "Jaa helposti ulkopuolisille sähköpostiosoitteella",
+      "description": "Jakaminen organisaation ulkopuolisille: heidän sähköpostiosoitteensa jakoikkunassa riittää. He saavat sähköpostin, jossa on aktivointilinkki, valitsevat salasanan ja kirjautuvat sähköpostiosoitteellaan – myös työpöytä- ja mobiilisovelluksissa. Vieraat voivat käyttää vain sovelluksia, jotka ylläpitäjä sallii (ylläpitäjän asetuksissa kohdassa Jakaminen), ja heidät luetellaan käyttäjähallinnassa omassa ryhmässään. Muuten he ovat tavallisia tilejä ja saavat palvelimen oletuskiintiön."
+    },
+    "impersonate": {
+      "name": "Esiintyminen toisena käyttäjänä",
+      "summary": "Auta kirjautumalla sisään toisena käyttäjänä",
+      "description": "Ylläpitäjät ja ryhmien ylläpitäjät kirjautuvat sisään toisena käyttäjänä auttaakseen ongelmissa ja nähdäkseen tarkalleen sen, mitä kyseinen käyttäjä näkee. Tämä tehdään käyttäjähallinnan käyttäjävalikosta; palkki näyttää, kenen tiliä käytetään, ja palauttaa milloin tahansa omalle tilille. Sitä, mille ryhmille tämä on sallittu, voi rajoittaa ylläpitäjän asetuksissa kohdassa Käyttäjän todennus."
+    },
+    "notifications": {
+      "name": "Ilmoitukset",
+      "summary": "Ilmoitusjärjestelmä sisäisille tapahtumille",
+      "description": "Tuo owncloud.onlineen ilmoitukset: sovellukset, kuten Tiedotteet tai Mukautetut ryhmät, lähettävät niitä, ja ne näkyvät kellon alla verkkokäyttöliittymän ylätunnisteessa. Työpöytä- ja mobiilisovellukset lukevat ne rajapinnan kautta. Jokainen käyttäjä määrittää sähköposti-ilmoitukset omissa asetuksissaan kohdassa Ilmoitukset."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "OAuth2-tunnistepohjainen valtuutusrajapinta",
+      "description": "Yhdistää työpöytä- ja mobiilisovellukset sekä kolmannen osapuolen sovellukset OAuth2-standardilla salasanan sijaan. Käyttäjät kirjautuvat kerran selaimessa; sovellus saa oman käyttöoikeustunnisteensa eikä koskaan näe salasanaa. Jokainen laite ja jokainen sovellus saa oman tunnisteensa, jonka käyttäjät voivat nähdä ja poistaa omissa asetuksissaan – esimerkiksi laitteen kadotessa."
+    },
+    "oco_expire": {
+      "name": "Automaattinen vanheneminen",
+      "summary": "Siirrä vanhat tiedostot roskakoriin automaattisesti määritetyn päivämäärän jälkeen",
+      "description": "Kerran päivässä siirtää roskakoriin tiedostot, jotka on ladattu ja viimeksi muutettu yli määritetyn päivämäärän sitten; käyttäjät voivat yhä palauttaa ne sieltä. Säilytysaika määritetään ylläpitäjän asetuksissa kohdassa Työnkulut ja tunnisteet, ja esimerkiksi ylläpitäjien kaltaisia ryhmiä voi jättää pois. Kansioihin, ulkoisiin tallennustiloihin ja vastaanotettuihin jakoihin ei koskaan kosketa. Kuiva-ajo luettelee tiedostot ensin: `occ oco_expire:run --dry-run`. Jos poisjätettyä ryhmää ei löydy, mitään ei poisteta."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Muokkaa asiakirjoja, taulukoita ja esityksiä selaimessa Collabora Onlinella – SecureView luottamuksellisille jaoille",
+      "description": "Avaa ja muokkaa tekstiasiakirjoja, taulukoita ja esityksiä (ODF- ja Microsoft Office -muodot) selaimessa Collabora Onlinella. Asiakirjat pysyvät omalla palvelimellasi; tallennettaessa syntyy versioita tavalliseen tapaan.\n\nSecureView käyttäjille ja ryhmille tehtyihin jakoihin: vastaanottajat vain katselevat asiakirjaa vesileimalla; lataaminen, synkronointi ja kopiointi on estetty. Tulostus, tekstin kopiointi ja muokkaus voidaan sallia jakokohtaisesti.\n\nKäyttöönotto: syötä Collabora Online -palvelimen osoite ylläpitäjän asetuksissa kohdassa Lisäasetukset. Vaatii Redisin ja Collabora Online -palvelimen; älä käytä samaan aikaan toista toimisto-ohjelmaa, kun SecureView on käytössä."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Linkki itsepalveluportaaliin",
+      "description": "Lisää linkin owncloud.onlinen itsepalveluportaaliin."
+    },
+    "oco_webtools": {
+      "name": "Verkkotyökalut",
+      "summary": "Yhdistää owncloud.onlinen verkkotyökaluihin, kuten Moodleen ja WebUntisiin",
+      "description": "Lisää owncloud.onlinen valikkoon linkkejä ulkoisiin verkkotyökaluihin, kullekin oma kuvake. Ylläpitäjät määrittävät ne ylläpitäjän asetuksissa kohdassa Yleiset; jokainen kirjautunut käyttäjä löytää ne sen jälkeen valikosta ja avaa ne uudessa välilehdessä."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "ONLYOFFICE-liitin",
+      "description": "Yhdistää owncloud.onlinen ONLYOFFICE Docs -palvelimeen: luo ja muokkaa tekstiasiakirjoja, taulukoita ja esityksiä selaimessa – myös yhdessä reaaliaikaisesti, muutosten seurannalla, versiohistorialla ja kommenteilla. Täytä PDF-lomakkeita, merkitse PDF-tiedostoja huomautuksin ja muunna vanhempia muotoja DOCX-, XLSX- ja PPTX-muotoon; yli 50 tiedostomuotoa tuetaan. Palvelimen osoite syötetään ylläpitäjän asetuksissa."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Tunnistautuminen ja SSO OpenID Connectilla (OIDC)",
+      "description": "Käyttäjät kirjautuvat ulkoisen, OpenID Connectia tukevan identiteettipalveluntarjoajan kautta, kuten Keycloakin, Microsoft Entra ID:n tai ADFS:n. Tämä tuo kertakirjautumisen ja palveluntarjoajan tietoturvaominaisuudet – esimerkiksi monivaiheisen tunnistautumisen – ja hallinnoi asiakkaita keskitetysti palveluntarjoajalla.\n\nAvoimen lähdekoodin openidconnect-sovelluksen haarautuma, jonka BW-Tech GmbH on mukauttanut owncloud.onlinea varten."
+    },
+    "password_policy": {
+      "name": "Salasanakäytäntö",
+      "summary": "Määritä salasanakäytännöt käyttäjien ja julkisten linkkien salasanoille",
+      "description": "Asettaa säännöt käyttäjätilien ja julkisten linkkien salasanoille: vähimmäispituus, numerot, isot ja pienet kirjaimet sekä erikoismerkit. Voi myös estää aiempien salasanojen uudelleenkäytön, vaatia uuden salasanan ensimmäisellä kirjautumisella, antaa salasanojen vanhentua tietyn ajan kuluttua (muistutuksen kera) ja asettaa julkisille linkeille viimeisen voimassaolopäivän sen mukaan, onko niissä salasana. Koskee paikallisia tilejä ja vieraita, ei LDAP:n tai muiden käyttäjähakemistojen tilejä. Asetukset ovat ylläpitäjän asetuksissa kohdassa Tietoturva."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Muokkaa toimistoasiakirjoja suoraan selaimessa.",
+      "description": "Avaa ja muokkaa toimistoasiakirjoja suoraan selaimessa Collabora Online -palvelimella; owncloud.online tallentaa tiedostot (WOPI). Asiakirjoja voi muokata myös offline-tilassa Collabora Office -sovelluksella Androidille ja iOS:lle."
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online-teema",
+      "summary": "owncloud.onlinen ulkoasu",
+      "description": "Tuo owncloud.onlinen ulkoasun ja linkin itsepalveluportaaliin."
+    },
+    "twofactor_totp": {
+      "name": "Kaksivaiheinen tunnistautuminen",
+      "summary": "Lisää käyttöturvallisuutta 2FA/TOTP:lla",
+      "description": "Lisää kirjautumiseen toisen tekijän: salasanan lisäksi syötetään kuusinumeroinen koodi tunnistautumissovelluksesta (TOTP), esimerkiksi puhelimessa. Pelkkä varastettu salasana ei silloin enää riitä. Ylläpitäjät voivat poistaa yksittäisten käyttäjien toisen tekijän käytöstä, esimerkiksi kun puhelin katoaa."
+    },
+    "user_ldap": {
+      "name": "LDAP-integraatio",
+      "summary": "Integroi LDAP-käyttäjähakemistot",
+      "description": "Yhdistää owncloud.onlinen yhteen tai useampaan LDAP-hakemistoon tai Active Directoryyn. Käyttäjät kirjautuvat hakemistotilillään; salasanat pysyvät hakemistossa eikä niitä tallenneta. Ryhmät ja attribuutit, kuten sähköpostiosoite, kiintiö ja profiilikuva, voi ottaa hakemistosta käyttöön suodattimilla."
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO-integraatio",
+      "summary": "Kertakirjautuminen SAML 2.0 -identiteettipalveluntarjoajalla Shibboleth-palveluntarjoajan kautta",
+      "description": "Kirjautuminen organisaatiosi SAML 2.0 -identiteettipalveluntarjoajan kautta. Apache-verkkopalvelimen Shibboleth-palveluntarjoaja tarkistaa, kuka henkilö on; sovellus liittää hänet tiliin – joko sellaiseen, jonka se luo ensimmäisellä kirjautumisella, tai toisen käyttäjähakemiston, kuten LDAPin, tiliin. Pyydetty sivu säilyy kirjautumisen läpi, uloskirjautuminen voi päättää istunnon myös palveluntarjoajalla, ja occ-komennot auttavat tilan, yhdistämisen ja tarkistusten kanssa. Toimii PHP-FPM:n ja mod_php:n kanssa."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "SMB/CIFS-Windows-verkkoasemien integrointi",
+      "description": "Liittää Windows-verkkoasemat (SMB/CIFS) ulkoiseksi tallennustilaksi. Tukee muutosilmoituksia, Windows-oikeuksia (ACL) yhdessä LDAPin kanssa, kirjautumista Kerberosilla, yhteistyötilaa jaetuilla tiedostotunnuksilla sekä suojaa väärien salasanojen aiheuttamilta tilien lukittumisilta. Muutokset näkyvät toimivirrassa. BW-Tech GmbH:n kehittämä owncloud.onlinea varten."
+    },
+    "workflow": {
+      "name": "Työnkulku",
+      "summary": "Automaattiset tiedostotoiminnot yhteistyötunnisteiden perusteella",
+      "description": "Automatisoi tiedostojen käsittelyn tunnisteilla. Automaattinen tunnistemerkintä: ylläpitäjät määrittävät ehdot – kuten tiedostokoko, tiedostotyyppi tai ryhmän jäsenyys – joilla ladatut tiedostot saavat tunnisteen automaattisesti. Säilytys: jokaiselle tunnisteelle voi määrittää ajan, jonka jälkeen taustatehtävä poistaa tiedostot ja kansiot, joilla tunniste on itsellään tai yläkansiossa."
+    },
+    "comments": {
+      "name": "Kommentit",
+      "summary": "Kommentoi tiedostoja",
+      "description": "Lisää kommentteja tiedostoihin ja kansioihin. Ne näkyvät tiedoston tiedoissa tiedostoluettelossa ja kaikille, joilla on pääsy tiedostoon."
+    },
+    "dashboard": {
+      "name": "Aloitus",
+      "summary": "Aloitussivu kirjautumisen jälkeen",
+      "description": "Aloitussivu kirjautumisen jälkeen: viimeksi käytetyt tiedostot, kiinnitetyt kansiot, tiedostoluettelo ja toimivirta yhdellä silmäyksellä."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Käyttö WebDAVin, CalDAVin ja CardDAVin kautta",
+      "description": "Tarjoaa owncloud.onlinen WebDAV-rajapinnan, jota työpöytä- ja mobiilisovellukset sekä muut WebDAV-ohjelmat käyttävät, sekä CalDAVin ja CardDAVin kalentereita ja yhteystietoja varten."
+    },
+    "federatedfilesharing": {
+      "name": "Federoitu pilvijakaminen",
+      "summary": "Jaa tiedostoja toisten palvelimien käyttäjille",
+      "description": "Käyttäjät jakavat tiedostoja ja kansioita toisten palvelimien käyttäjille Federated Cloud ID:n (käyttäjä@palvelin) kautta."
+    },
+    "federation": {
+      "name": "Federaatio",
+      "summary": "Yhdistä luotetut palvelimet",
+      "description": "Yhdistää owncloud.onlinen muihin luotettuihin palvelimiin niiden käyttäjähakemistojen vaihtamiseksi. Palvelinten välisessä jaossa käyttäjät voivat sen jälkeen löytää näiden palvelinten henkilöitä nimen perusteella."
+    },
+    "files": {
+      "name": "Tiedostot",
+      "summary": "Tiedostonhallinta",
+      "description": "owncloud.onlinen tiedostonhallinta: lataa, järjestä ja jaa tiedostoja ja kansioita selaimessa."
+    },
+    "files_external": {
+      "name": "Ulkoinen tallennustila",
+      "summary": "Liitä ulkoisia tallennustiloja, kuten SMB, SFTP tai WebDAV",
+      "description": "Ylläpitäjät liittävät ulkoisia tallennustiloja – esimerkiksi Windows-jakoja (SMB/CIFS), SFTP:tä, WebDAVia tai muita owncloud.online-palvelimia – yksittäisille käyttäjille, ryhmille tai kaikille; jos se sallitaan, käyttäjät voivat lisätä myös omia. Jokainen tallennustila näkyy kansiona tiedostoluettelossa ja sen voi jakaa kuten minkä tahansa muun kansion. Se määritetään asetuksissa kohdassa Tallennustila tai komentorivillä."
+    },
+    "files_sharing": {
+      "name": "Jakaminen",
+      "summary": "Jaa tiedostoja ja kansioita käyttäjille, ryhmille ja julkisilla linkeillä",
+      "description": "Käyttäjät jakavat tiedostoja ja kansioita muille käyttäjille ja ryhmille ja – jos ylläpitäjät sallivat – kenelle tahansa julkisella linkillä. Ylläpitäjät päättävät, mitkä ryhmät saavat jakaa, ja voivat vaatia linkeille salasanan ja vanhenemispäivän. Jos sovellus poistetaan käytöstä, kaikki olemassa olevat jaot katoavat kaikilta vastaanottajilta."
+    },
+    "files_trashbin": {
+      "name": "Poistetut tiedostot",
+      "summary": "Palauta poistetut tiedostot",
+      "description": "Poistetut tiedostot menevät ensin roskakoriin. Sieltä ne voi palauttaa versioineen tai poistaa pysyvästi. Jaosta poistetut tiedostot voi myös palauttaa, mutta silloin ne eivät ole enää jaettuja. Oletuksena tiedostot pysyvät roskakorissa 30 päivää; se ei koskaan vie yli puolta käyttäjän vapaasta tallennustilasta, muuten vanhimmat tiedostot poistetaan ensin."
+    },
+    "files_versions": {
+      "name": "Versiot",
+      "summary": "Säilytä muutettujen tiedostojen vanhempia versioita",
+      "description": "Säilyttää tiedostojen vanhempia versioita, kun niitä muutetaan. Käyttäjät voivat palauttaa aiemman version milloin tahansa; korvattu tiedosto muuttuu itse versioksi. Vanhoja versioita harvennetaan automaattisesti, eivätkä ne koskaan vie yli puolta käyttäjän vapaasta tallennustilasta – muuten vanhimmat poistetaan ensin."
+    },
+    "market": {
+      "name": "Kauppa",
+      "summary": "Selaa, asenna ja päivitä sovelluksia markkinapaikasta tai paikallisesta luettelosta owncloud.onlinessa",
+      "description": "Etsi, asenna ja päivitä sovelluksia suoraan owncloud.onlinessa. Yhdistää oletuksena owncloud.onlinen markkinapaikkaan; paikallinen luettelo toimii myös ilman internetyhteyttä. Vaatii ylläpitäjän oikeudet.\n\nPerustuu sen alkuperäisten tekijöiden avoimeen lähdekoodiin, BW-Tech GmbH:n mukauttama."
+    },
+    "oco_mcp": {
+      "name": "MCP Connector",
+      "summary": "Model Context Protocol -palvelin – tuo owncloud.onlinen tekoälyavustajien käyttöön",
+      "description": "Muuttaa owncloud.onlinen Model Context Protocol (MCP) -palvelimeksi. Tekoälyavustajat voivat luetteloida, lukea, hakea, kirjoittaa, jakaa ja merkitä tunnisteilla tiedostoja ja – ylläpitäjille – hallita käyttäjiä ja ryhmiä, aina kirjautuneena käyttäjänä ja samoilla oikeuksilla. Oletuksena vain luku; kirjoittaminen vaatii sovellusasetukset `enable_write` ja `write_groups` (vähintään yksi ryhmä). Kirjautuminen sovellussalasanalla; selainistunnot hylätään. Päätepiste on `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "Provisioning API",
+      "summary": "Hallitse käyttäjiä, ryhmiä ja sovelluksia rajapinnan kautta",
+      "description": "Ulkoiset järjestelmät hallitsevat owncloud.onlinea HTTP-rajapinnan kautta: luovat, muuttavat, poistavat ja hakevat käyttäjiä, hallitsevat ryhmiä ja kiintiöitä, kyselevät käytettyä tallennustilaa sekä ottavat sovelluksia käyttöön tai poistavat niitä käytöstä. Ryhmien ylläpitäjät voivat tehdä samoin hallinnoimilleen ryhmille."
+    },
+    "systemtags": {
+      "name": "Yhteistyölliset tunnisteet",
+      "summary": "Merkitse tiedostoja tunnisteilla yhdessä muiden kanssa",
+      "description": "Käyttäjät lisäävät tunnisteita tiedostoihin ja kansioihin. Tunnisteet koskevat kaikkia käyttäjiä – hyödyllistä tiimeille ja Työnkulku-sovelluksen säännöille. Useamman organisaation jakamissa järjestelmissä tämä sovellus kannattaa poistaa käytöstä, koska tunnisteiden nimet näkyvät kaikille."
+    },
+    "updatenotification": {
+      "name": "Päivitysilmoitus",
+      "summary": "Tiedota ylläpitäjille päivityksistä",
+      "description": "Näyttää ylläpitäjille, kun owncloud.onlinen uusi versio on saatavilla, ja hoitaa päivitysohjelman kirjautumisen."
+    }
+  }
+}

@@ -42,6 +42,10 @@
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "ನೀವು ವರ್ಗಾಯಿಸಲು ಪ್ರಯತ್ನಿಸುತ್ತಿರುವ ಕಡತಗಳ ಗಾತ್ರ, ಈ ಗಣಕ ಕೋಶದ ಗರಿಷ್ಠ ಕಡತ ಮೀತಿಯಾನ್ನು ಮೀರುವಂತಿಲ್ಲ.",
     "No favorites" : "ಯಾವ ಅಚ್ಚುಮೆಚ್ಚಿನವುಗಳು ಇಲ್ಲ",
     "Files and folders you mark as favorite will show up here" : "ನೀವು ಗುರುತು ಮಾಡಿರುವ ನೆಚ್ಚಿನ ಕಡತ ಮತ್ತು ಕಡತಕೋಶಗಳನ್ನು ಇಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತಿದೆ",
-    "Text file" : "ಸರಳಾಕ್ಷರದ ಕಡತ"
+    "Text file" : "ಸರಳಾಕ್ಷರದ ಕಡತ",
+    "_%n byte_::_%n bytes_" : ["%n ಬೈಟ್", "%n ಬೈಟ್‌ಗಳು"],
+    "_including %n hidden_::_including %n hidden_" : ["%n ಗುಪ್ತವಾದವು ಸೇರಿದಂತೆ", "%n ಗುಪ್ತವಾದವು ಸೇರಿದಂತೆ"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}' ಗೆ ಹೊಂದುತ್ತದೆ", "'{filter}' ಗೆ ಹೊಂದುತ್ತವೆ"],
+    "This folder is still empty" : "ಈ ಕಡತಕೋಶ ಇನ್ನೂ ಖಾಲಿಯಾಗಿದೆ"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

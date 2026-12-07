@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Não foram encontradas entradas nesta pasta",
     "Select all" : "Selecionar todos",
     "Name" : "Nome",
-    "Deleted" : "Eliminado"
+    "Deleted" : "Eliminado",
+    "Original location" : "Localização original",
+    "Deleted in" : "Eliminado em",
+    "Empty trash" : "Esvaziar reciclagem"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

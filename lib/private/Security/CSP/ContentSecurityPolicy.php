@@ -183,6 +183,25 @@ class ContentSecurityPolicy extends \OCP\AppFramework\Http\ContentSecurityPolicy
 	}
 
 	/**
+	 * Wird von ContentSecurityPolicyManager::mergePolicies() gebraucht: Das
+	 * Mischen laeuft ueber die Eigenschaftsnamen und ruft zu jeder Liste
+	 * get.../set.... Ohne dieses Paar bliebe form-action beim Zusammenfuehren
+	 * der Richtlinien einer Erweiterung stumm liegen.
+	 *
+	 * @return array
+	 */
+	public function getAllowedFormActionDomains() {
+		return $this->allowedFormActionDomains;
+	}
+
+	/**
+	 * @param array $allowedFormActionDomains
+	 */
+	public function setAllowedFormActionDomains($allowedFormActionDomains) {
+		$this->allowedFormActionDomains = $allowedFormActionDomains;
+	}
+
+	/**
 	 * @return array
 	 */
 	public function getAllowedChildSrcDomains() {

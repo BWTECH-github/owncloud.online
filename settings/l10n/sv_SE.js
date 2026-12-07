@@ -1,6 +1,12 @@
 OC.L10N.register(
     "settings",
     {
+    "Username" : "Användarnamn",
+    "Password" : "Lösenord",
+    "Name" : "Namn",
+    "Personal" : "Personligt",
+    "Settings" : "Inställningar",
+    "Rating: {score}/5" : "Betyg: {score}/5",
     "Log entries" : "Loggposter",
     "Level" : "Nivå",
     "App" : "App",
@@ -30,11 +36,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["För många förfrågningar. Försök igen om %n sekund.","För många förfrågningar. Försök igen om %n sekunder."],
     "Only administrators can read the log." : "Endast administratörer kan läsa loggen.",
     "The log file is not available." : "Loggfilen är inte tillgänglig.",
-    "Trace (cause {number})" : "Spårning (orsak {number})",
-    "Username" : "Användarnamn",
-    "Password" : "Lösenord",
-    "Name" : "Namn",
-    "Personal" : "Personligt",
-    "Settings" : "Inställningar"
+    "Trace (cause {number})" : "Spårning (orsak {number})"
 },
 "nplurals=2; plural=(n != 1);");

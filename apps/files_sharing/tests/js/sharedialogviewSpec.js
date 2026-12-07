@@ -82,18 +82,25 @@ describe('OCA.Sharing.ShareDialogView tests', function() {
 		dialog.remove();
 	});
 
-	describe('tabs', function() {
-		it('renders tabs', function() {
+	// Personen und Link stehen ohne Unterreiter untereinander (26ddfeebd5).
+	describe('link section', function() {
+		afterEach(function() {
+			delete oc_appconfig.files_sharing.publicShareSharersGroupsAllowlistEnabled;
+			delete oc_appconfig.files_sharing.publicShareSharersGroupsAllowlist;
+		});
+		it('renders people and link section', function() {
 			oc_appconfig.files_sharing.publicShareSharersGroupsAllowlistEnabled = false;
 			dialog.render();
-			expect(dialog.$('.subTabHeaders>.subTabHeader').length).toEqual(2);
+			expect(dialog.$('.subTabHeaders').length).toEqual(0);
 			expect(dialog.$('.tabsContainer>.tab').length).toEqual(2);
+			expect(dialog.$('.linkShareView').length).toEqual(1);
 		});
-		it('does not render public sharing tab when not allowed', function() {
+		it('does not render the link section when public sharing is not allowed', function() {
 			oc_appconfig.files_sharing.publicShareSharersGroupsAllowlistEnabled = true;
 			oc_appconfig.files_sharing.publicShareSharersGroupsAllowlist = ['allowedGroup'];
 			dialog.render();
-			expect(dialog.$('.subTabHeaders>.subtab-publicshare').length).toEqual(0);
+			expect(dialog.$('.linkShareView').length).toEqual(0);
+			expect(dialog.$('.localShareView').length).toEqual(1);
 		});
 	});
 

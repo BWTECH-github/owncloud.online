@@ -15,6 +15,7 @@ OC.L10N.register(
     "{count} unread comments" : "{count} непрочитаних коментара",
     "Comment" : "Коментар",
     "%1$s commented" : "%1$s коментариса",
-    "%1$s commented on %2$s" : "%1$s коментариса на %2$s"
+    "%1$s commented on %2$s" : "%1$s коментариса на %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n непрочитан коментар","%n непрочитана коментара","%n непрочитаних коментара"]
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

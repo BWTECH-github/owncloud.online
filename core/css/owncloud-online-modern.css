@@ -1,0 +1,2126 @@
+/**
+ * ownCloud.online - Modern / Fresh UI Theme
+ * ------------------------------------------------------------
+ * Author: BW.Tech (owncloud.online redesign)
+ * Loaded LAST (after styles.css) so it overrides core defaults.
+ *
+ * Goals:
+ *  - Keep the owncloud.online brand identity (teal #00E4BD + navy #041e42)
+ *  - Modernise: softer surfaces, rounded corners, subtle shadows,
+ *    better spacing, refined inputs & buttons, clearer focus states
+ *  - Fix display bugs: invisible header logo, hard black nav flyout,
+ *    clashing avatar colour, cramped lists
+ *
+ * Uses CSS custom properties so the palette can be tuned in one place.
+ */
+
+:root {
+    /* Brand palette */
+    --oc-teal:        #00E4BD;   /* primary brand accent */
+    --oc-teal-600:    #00C9A7;   /* hover / darker accent */
+    --oc-teal-700:    #00A98C;   /* active */
+    --oc-teal-ink:    #062B27;   /* readable text on teal */
+    --oc-navy:        #041e42;   /* deep brand navy */
+    --oc-navy-700:    #102a4c;
+    --oc-navy-300:    #4a5b73;
+
+    /* Neutral surfaces */
+    --oc-bg:          #f5f7fa;   /* app canvas */
+    --oc-surface:     #ffffff;   /* cards / panels */
+    --oc-border:      #e3e8ef;   /* hairlines */
+    --oc-border-2:    #d4dbe5;
+    --oc-text:        #1f2733;   /* primary text */
+    --oc-text-soft:   #5b6675;   /* secondary text */
+
+    /* Effects */
+    --oc-radius:      10px;
+    --oc-radius-sm:   8px;
+    --oc-shadow-sm:   0 1px 2px rgba(16, 42, 76, .06), 0 1px 3px rgba(16, 42, 76, .08);
+    --oc-shadow-md:   0 4px 14px rgba(16, 42, 76, .10);
+    --oc-shadow-lg:   0 12px 32px rgba(16, 42, 76, .18);
+    --oc-focus:       0 0 0 3px rgba(0, 228, 189, .35);
+    --oc-transition:  .18s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* ========================================================== */
+/* 1. Global canvas + typography                              */
+/* ========================================================== */
+
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont,
+                 'Segoe UI', Roboto, 'Open Sans', sans-serif;
+    letter-spacing: .1px;
+}
+#body-login,
+#body-login * {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+/* Überschriften etwas kräftiger / moderner */
+h1, h2, h3, .header-appname {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -.2px;
+}
+
+/* keep all header anchors vertically centered with new 50px height */
+#header .header-appname-container,
+#header #expand,
+#header .header-right {
+    height: 50px;
+}
+
+/* Der Logoblock der oeffentlichen Linkseite ist nach
+   core/css/owncloud-online-public.css umgezogen (56 x 36, links buendig,
+   im Seitenverhaeltnis von logo.svg). Er stand hier ungescopet, traf aber
+   nur dort: die Anmelde-, Installations- und Fehlerseite kennen weder
+   .logo-icon noch #owncloud-public, und in der Produktoberflaeche wird
+   dieses Blatt gar nicht ausgeliefert. Die Regel #header .logo-icon img war
+   ausserdem immer tot - public.php enthaelt kein <img>, nur eine h1 mit
+   visuell versteckter Wortmarke. */
+
+/* core-design Skip-Link: nur bei Tastatur-Fokus sichtbar (BUGFIX: war ständig sichtbar) */
+.bwt-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 3000;
+    padding: 8px 14px;
+    background: var(--oc-navy);
+    color: #fff;
+    border-radius: 0 0 var(--oc-radius-sm) 0;
+    text-decoration: none;
+}
+.bwt-skip-link:focus {
+    left: 0;
+}
+
+#header .logo {
+    width: 150px;
+    height: 38px;
+    background-size: contain;
+    background-position: center center;
+    filter: drop-shadow(0 1px 1px rgba(4, 30, 66, .25));
+}
+
+/* App name / burger text -> dark navy for contrast (a11y already navy, reinforce) */
+.header-appname,
+#header .logo-icon,
+#header .header-right,
+#expand {
+    color: var(--oc-navy) !important;
+    font-weight: 500;
+}
+#header .burger,
+#header .burger:before,
+#expand:after {
+    border-color: var(--oc-navy);
+}
+#expand:after {
+    border-color: var(--oc-navy) transparent transparent transparent;
+}
+
+/* Search box in header: siehe Abschnitt 39 (immer sichtbare Pille + Lupe) */
+
+/* ========================================================== */
+/* 3. App navigation flyout — BUGFIX hard black box           */
+/* ========================================================== */
+
+#navigation {
+    background: var(--oc-surface);
+    border: 1px solid var(--oc-border);
+    border-radius: var(--oc-radius);
+    box-shadow: var(--oc-shadow-lg);
+    padding: 8px;
+    overflow: hidden;
+}
+
+/* dropdown arrow colour follow new light surface */
+#navigation:after {
+    border-bottom-color: var(--oc-surface);
+}
+
+#navigation a span {
+    color: var(--oc-text) !important;
+    opacity: 1;
+}
+#navigation a:hover {
+    background: var(--oc-bg);
+    border-radius: var(--oc-radius-sm);
+}
+/* Alle #expanddiv-Regeln - das Aufklappmenue des foederierten Knopfs -
+   sind nach core/css/owncloud-online-public.css umgezogen. Sie standen hier
+   ungescopet und voller !important, trafen aber nur die oeffentliche
+   Linkseite: die Anmelde-, Installations- und Fehlerseite haben kein
+   #expanddiv, und in der Produktoberflaeche wird dieses Blatt nicht mehr
+   ausgeliefert. Genau diese !important haetten das neue Blatt geschlagen. */
+
+/* ========================================================== */
+/* 4. Left app sidebar (#app-navigation)                      */
+/* ========================================================== */
+
+#app-navigation {
+    background: var(--oc-surface);
+    border-right: 1px solid var(--oc-border);
+    padding-top: 6px;
+}
+
+#app-navigation > ul > li > a {
+    border-radius: var(--oc-radius-sm);
+    margin: 2px 8px;
+    width: auto;
+    transition: background var(--oc-transition), color var(--oc-transition);
+}
+
+#app-navigation ul li.active {
+    background-color: transparent !important;
+}
+#app-navigation .active > a,
+#app-navigation > ul > li.active > a {
+    /* background-COLOR statt shorthand: sonst loescht der shorthand die
+       Icon-background-image der <a> -> Icon verschwindet bei aktiv. */
+    background-color: rgba(0, 228, 189, .14) !important;
+    color: var(--oc-navy) !important;
+    font-weight: 600;
+    /* nur EINE Markierung: kein inset-Balken mehr (sonst 2 Streiken: LI + a) */
+    box-shadow: none !important;
+}
+
+#app-navigation > ul > li > a:hover {
+    /* ebenfalls background-COLOR, damit das Icon beim Hover erhalten bleibt */
+    background-color: var(--oc-bg) !important;
+}
+
+/* ========================================================== */
+/* 5. File list & generic tables — airier, card-like          */
+/* ========================================================== */
+
+#app-content,
+#app-content-files {
+    background: var(--oc-bg);
+}
+
+#filestable tbody tr,
+table tbody tr {
+    transition: background var(--oc-transition);
+}
+#filestable tbody tr:hover,
+table tbody tr:hover {
+    background: rgba(0, 228, 189, .07);
+}
+
+#filestable thead th,
+table thead th {
+    color: var(--oc-text-soft);
+    font-weight: 600;
+    border-bottom: 1px solid var(--oc-border) !important;
+}
+
+#filestable td,
+#filestable th {
+    border-bottom: 1px solid var(--oc-border);
+}
+
+/* the breadcrumb / controls bar */
+#controls {
+    background: rgba(245, 247, 250, .85);
+    backdrop-filter: saturate(140%) blur(6px);
+    border-bottom: 1px solid var(--oc-border);
+    box-shadow: var(--oc-shadow-sm);
+}
+
+/* "New" button & breadcrumb home as soft chips */
+.breadcrumb .crumb {
+    border-radius: var(--oc-radius-sm);
+}
+
+/* ========================================================== */
+/* 6. Buttons — modern, rounded, branded                      */
+/* ========================================================== */
+
+button,
+.button,
+input[type='button'],
+input[type='submit'],
+input[type='reset'],
+.button > a,
+a.button {
+    border-radius: var(--oc-radius-sm);
+    border: 1px solid var(--oc-border-2);
+    box-shadow: var(--oc-shadow-sm);
+}
+button:hover,
+.button:hover,
+input[type='button']:hover,
+input[type='submit']:hover {
+    border-color: var(--oc-teal-600);
+    box-shadow: var(--oc-shadow-md);
+}
+button:active,
+.button:active,
+input[type='submit']:active {
+    transform: translateY(1px);
+}
+
+/* Primary / login button.
+   .save wird mitgenommen: viele oC-Plugins markieren ihren Haupt-Speichern-Button
+   mit class="save" statt "primary" (z.B. brute_force "Einstellungen speichern") und
+   blieben sonst grau -> Inkonsistenz gegenueber .primary-Buttons. Sekundaer-Buttons
+   (Reset/Clear/Advanced) und Add-Buttons (.icon-add mit +-Icon-Hintergrund) bleiben
+   bewusst neutral (Hierarchie + Icon-Hintergrund nicht ueberschreiben). */
+.primary,
+input.primary,
+button.primary,
+button.save,
+input.save,
+.button.save,
+#body-login .login-button,
+input[type='submit'].primary,
+#submit-wrapper input[type='submit'],
+input#submit {
+    background: linear-gradient(90deg, var(--oc-teal) 0%, var(--oc-teal-600) 100%);
+    color: var(--oc-teal-ink);
+    border: none;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0, 228, 189, .35);
+}
+.primary:hover,
+input.primary:hover,
+button.primary:hover,
+button.save:hover,
+input.save:hover,
+.button.save:hover,
+#body-login .login-button:hover,
+input#submit:hover {
+    background: linear-gradient(90deg, var(--oc-teal-600) 0%, var(--oc-teal-700) 100%);
+    box-shadow: 0 6px 18px rgba(0, 228, 189, .45);
+}
+
+/* ========================================================== */
+/* 7. Inputs — bigger hit area, modern focus ring             */
+/* ========================================================== */
+
+input[type='text'],
+input[type='password'],
+input[type='email'],
+input[type='number'],
+input[type='search'],
+input[type='url'],
+input[type='tel'],
+textarea,
+select {
+    border-radius: var(--oc-radius-sm);
+    border: 1px solid var(--oc-border-2);
+    background: var(--oc-surface);
+    color: var(--oc-text);
+    transition: border-color var(--oc-transition), box-shadow var(--oc-transition);
+}
+input[type='text']:focus,
+input[type='password']:focus,
+input[type='email']:focus,
+input[type='number']:focus,
+input[type='search']:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--oc-teal-600);
+    box-shadow: var(--oc-focus);
+    outline: none;
+}
+
+/* ========================================================== */
+/* 8. Login screen — modern centered card                     */
+/* ========================================================== */
+
+#body-login {
+    background: linear-gradient(160deg, #eef4f3 0%, #e7eef5 100%);
+}
+#body-login #header .logo,
+#body-login .logo {
+    filter: none;
+}
+#body-login form input[type='text'],
+#body-login form input[type='password'] {
+    height: 44px;
+    font-size: 15px;
+    border-radius: var(--oc-radius-sm);
+}
+#body-login .login-button,
+#body-login form input[type='submit'] {
+    height: 46px;
+    font-size: 15px;
+    border-radius: var(--oc-radius-sm);
+}
+#body-login p.info,
+#body-login .info {
+    color: var(--oc-navy-300);
+}
+
+/* ========================================================== */
+/* 9. Avatars — BUGFIX clashing lime; use brand colours        */
+/* ========================================================== */
+
+.avatardiv.avatardiv-shown,
+#header .avatardiv {
+    border-radius: 50%;
+    overflow: hidden;
+}
+/* When avatar is a generated initial (no image), recolour to brand navy */
+.avatardiv:not(.avatardiv-shown) {
+    background-color: var(--oc-navy) !important;
+    color: #fff !important;
+}
+
+/* ========================================================== */
+/* 12. Scrollbars + misc polish                               */
+/* ========================================================== */
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--oc-border-2) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+    background: var(--oc-border-2);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--oc-navy-300); background-clip: content-box; }
+
+/* tooltips */
+.tooltip-inner {
+    border-radius: var(--oc-radius-sm);
+    background: var(--oc-navy);
+    box-shadow: var(--oc-shadow-md);
+}
+
+/* progress + selection accents */
+::selection { background: rgba(0, 228, 189, .30); }
+
+/* ==========================================================================
+ * ==========================================================================
+ * MODERN THEME v2 — reine Optik-Verfeinerung (keine Logik/Funktion geändert)
+ * ==========================================================================
+ * ======================================================================== */
+
+:root {
+    --oc-radius-lg:   16px;
+    --oc-radius-xl:   22px;
+    --oc-ring-soft:   0 0 0 4px rgba(0, 228, 189, .18);
+    --oc-glass:       saturate(160%) blur(10px);
+    --oc-ease:        cubic-bezier(.34, 1.56, .64, 1); /* sanftes "spring" */
+}
+
+/* ---- 13. Sanfte Seiten-Einblendung ------------------------------------ */
+@keyframes ocFadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+#app-content,
+#body-login form {
+    animation: ocFadeUp .45s var(--oc-ease) both;
+}
+
+/* Standalone-Logo: dezenter Hover (leichtes Anheben, kein Schatten/Kreis) */
+#header .logo-icon {
+    transition: transform var(--oc-transition), opacity var(--oc-transition);
+}
+#owncloud:hover .logo-icon {
+    transform: translateY(-1px) scale(1.02);
+    opacity: .92;
+}
+
+/* ---- 15. Sidebar: Icons + Aktiv-Status mit Spring --------------------- */
+#app-navigation > ul > li > a {
+    transition: background var(--oc-transition), color var(--oc-transition),
+                transform .25s var(--oc-ease), box-shadow var(--oc-transition);
+}
+#app-navigation > ul > li > a:hover {
+    transform: translateX(2px);
+}
+#app-navigation > ul > li.active > a {
+    transform: translateX(2px);
+}
+/* Icons in der Sidebar leicht einfärben beim Hover */
+#app-navigation .nav-icon,
+#app-navigation [class^="icon-"],
+#app-navigation [class*=" icon-"] {
+    transition: opacity var(--oc-transition), transform var(--oc-transition);
+}
+#app-navigation > ul > li > a:hover [class^="icon-"] {
+    transform: scale(1.1);
+    opacity: 1;
+}
+
+/* ---- 16. Datei-Listenzeilen: weiche Hover-Karte ----------------------- */
+#filestable tbody tr {
+    transition: background var(--oc-transition), box-shadow var(--oc-transition),
+                transform var(--oc-transition);
+}
+#filestable tbody tr:hover {
+    background: linear-gradient(90deg, rgba(0,228,189,.10), rgba(0,228,189,.04));
+    box-shadow: inset 3px 0 0 var(--oc-teal);
+}
+/* Datei-/Ordner-Thumbnails leicht abrunden */
+#filestable td.filename .thumbnail,
+.thumbnail {
+    border-radius: 8px;
+    transition: transform var(--oc-transition);
+}
+#filestable tbody tr:hover td.filename .thumbnail {
+    transform: scale(1.06);
+}
+/* Aktionen (Share / ...) erst dezent, beim Hover klar */
+#filestable .fileactions .action,
+#filestable a.action {
+    border-radius: 8px;
+    transition: background var(--oc-transition), opacity var(--oc-transition);
+}
+#filestable .fileactions .action:hover,
+#filestable a.action:hover {
+    background: rgba(0, 228, 189, .14);
+}
+
+/* ---- 17. Breadcrumb als moderne Chips --------------------------------- */
+.breadcrumb .crumb {
+    transition: background var(--oc-transition), color var(--oc-transition);
+}
+.breadcrumb .crumb:hover {
+    background: rgba(0, 228, 189, .12);
+}
+.breadcrumb .crumb.last,
+.breadcrumb .crumb:last-child {
+    font-weight: 600;
+    color: var(--oc-navy);
+}
+
+button, .button, input[type='submit'], input[type='button'] {
+    position: relative;
+    overflow: hidden;
+}
+/* dezenter Schimmer-Effekt beim Hover primärer Buttons */
+.primary::before,
+input.primary::before,
+#body-login .login-button::before {
+    content: "";
+    position: absolute;
+    top: 0; left: -120%;
+    width: 60%; height: 100%;
+    background: linear-gradient(120deg, transparent, rgba(255,255,255,.45), transparent);
+    transform: skewX(-20deg);
+    transition: left .6s ease;
+}
+.primary:hover::before,
+input.primary:hover::before,
+#body-login .login-button:hover::before {
+    left: 140%;
+}
+
+/* ---- 19. Inputs: Label-Fokus & weicher Ring --------------------------- */
+input[type='text']:focus,
+input[type='password']:focus,
+input[type='email']:focus,
+input[type='search']:focus,
+textarea:focus,
+select:focus {
+    box-shadow: var(--oc-ring-soft);
+    transform: translateY(-1px);
+}
+
+/* ---- 20. Login: Glas-Karte, Logo-Animation ---------------------------- */
+#body-login {
+    background:
+        radial-gradient(1200px 600px at 15% -10%, rgba(0,228,189,.18), transparent 60%),
+        radial-gradient(900px 500px at 110% 110%, rgba(4,30,66,.10), transparent 55%),
+        linear-gradient(160deg, #eef4f3 0%, #e7eef5 100%);
+}
+/* Login-Header: transparente Bühne, damit das farbige Logo auf dem hellen
+   Verlauf klar lesbar ist (statt blassem Logo auf dunklem Navy-Band). */
+#body-login #header {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    text-align: center;
+    padding: 8px 0 4px;
+}
+#body-login #header::after { display: none !important; }
+#body-login #header .logo {
+    background-image: url('../img/logo.svg') !important;
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: contain;
+    width: 200px;
+    height: 92px;
+    margin: 0 auto 6px;
+    filter: drop-shadow(0 6px 14px rgba(16,42,76,.14));
+}
+#body-login .logo,
+#body-login #header .logo {
+    animation: ocFloat 4s ease-in-out infinite;
+}
+@keyframes ocFloat {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+}
+#body-login input[type='text'],
+#body-login input[type='password'] {
+    transition: border-color var(--oc-transition), box-shadow var(--oc-transition),
+                transform var(--oc-transition);
+}
+
+/* ---- 22. Avatar: perfekt rund, weicher Ring + Hover ------------------- */
+/* BUGFIX: Avatar war 32x50px (oval). Wir erzwingen ein quadratisches
+   32x32-Format und zentrieren es vertikal im 50px-Header -> perfekter Kreis. */
+#header .avatardiv {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px;
+    margin-top: 9px;          /* (50 - 32) / 2 = 9px -> vertikal mittig */
+    border-radius: 50% !important;
+    overflow: hidden;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    line-height: 32px;
+    font-size: 14px;
+    transition: transform var(--oc-transition), box-shadow var(--oc-transition);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.55);
+}
+#header .avatardiv img {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50%;
+    object-fit: cover;
+}
+#header .avatardiv:hover {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 3px rgba(255,255,255,.85);
+}
+/* Container des Avatars vertikal zentrieren, damit nichts verrutscht */
+#header #settings, #header .header-right {
+    display: flex;
+    align-items: center;
+}
+
+/* ---- 23. Modale Dialoge / Popups: weiche Karte ------------------------ */
+.oc-dialog,
+.ui-dialog {
+    /* Wie der Dialog der Schale (MASSSTAB 3.6); vorher Radius 16 mit !important. */
+    border: 1px solid var(--oco-border);
+    border-radius: var(--oco-radius-card);
+    box-shadow: var(--oco-shadow-float);
+    animation: ocFadeUp .22s var(--oc-ease) both;
+}
+
+/* ---- 24. Checkboxen / Toggles: Brand-Akzent --------------------------- */
+input[type='checkbox']:checked + label::before,
+input[type='checkbox'].checkbox:checked + label::before {
+    background-color: var(--oc-teal) !important;
+    border-color: var(--oc-teal) !important;
+}
+input[type='checkbox']:focus + label::before {
+    box-shadow: var(--oc-ring-soft);
+}
+
+/* ---- 25. Quota-/Progress-Balken: Brand-Gradient ----------------------- */
+.quota-container .quota-bar,
+progress,
+.progressbar > div,
+#quota div {
+    background-image: linear-gradient(90deg, var(--oc-teal), var(--oc-teal-600)) !important;
+    border-radius: 999px !important;
+}
+
+/* ---- 26. Scroll-Verhalten + Komfort ----------------------------------- */
+html { scroll-behavior: smooth; }
+
+/* ---- 27. Reduzierte Bewegung respektieren (A11y) ----------------------
+   Die Werte standen auf .001ms. clean-css rechnet beim Minifizieren in
+   Sekunden um, landet bei 0.000001s, rundet auf die erlaubten Stellen und
+   schreibt 'NaNs' -- ungueltiges CSS, das der Browser samt Deklaration
+   verwirft. Weil dieses Blatt fuer Anmeldeseite, Installation und
+   oeffentliche Freigaben weiter ausgeliefert wird, bekam dort jeder die
+   Animationen, der sie im System abgeschaltet hat. 0.01ms uebersteht die
+   Umrechnung (0.00001s). */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ==========================================================================
+ * ==========================================================================
+ * MODERN THEME v3 — weitere reine Optik-Politur (keine Logik/Funktion!)
+ * ==========================================================================
+ * ======================================================================== */
+
+:root {
+    --oc-radius-pill: 999px;
+    --oc-shimmer:     linear-gradient(110deg, rgba(255,255,255,0) 25%,
+                      rgba(255,255,255,.45) 50%, rgba(255,255,255,0) 75%);
+    --oc-grad-brand:  linear-gradient(120deg, var(--oc-teal) 0%, #0bd6c0 60%, var(--oc-teal-600) 100%);
+}
+
+/* ---- 29. Primär-Buttons: feiner Shine beim Hover --------------------- */
+.button.primary, button.primary, input.primary[type='submit'],
+#body-login input[type='submit'] {
+    position: relative;
+    overflow: hidden;
+    background-image: var(--oc-grad-brand) !important;
+}
+.button.primary::after, button.primary::after,
+input.primary[type='submit']::after,
+#body-login input[type='submit']::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-120%);
+    background: var(--oc-shimmer);
+    transition: transform .6s ease;
+    pointer-events: none;
+}
+.button.primary:hover::after, button.primary:hover::after,
+input.primary[type='submit']:hover::after,
+#body-login input[type='submit']:hover::after {
+    transform: translateX(120%);
+}
+
+/* ---- 30. Breadcrumb: Pillen-Optik ------------------------------------ */
+.breadcrumb .crumb,
+#controls .breadcrumb .crumb {
+    border-radius: var(--oc-radius-pill);
+    transition: background var(--oc-transition), color var(--oc-transition);
+}
+.breadcrumb .crumb:hover {
+    background: rgba(0,228,189,.12);
+}
+.breadcrumb .crumb.last,
+.breadcrumb .crumb:last-child {
+    font-weight: 700;
+    color: var(--oc-navy);
+}
+
+/* ---- 31. Tooltips: dunkle, weiche Karte ------------------------------ */
+.tooltip-inner,
+.tipsy-inner {
+    border-radius: 10px !important;
+    background: var(--oc-navy) !important;
+    color: #fff !important;
+    padding: 7px 11px !important;
+    font-size: 12px !important;
+    box-shadow: var(--oc-shadow-lg) !important;
+    letter-spacing: .2px;
+}
+
+/* ---- 32. Notifications / Toasts: Brand-Karte ------------------------- */
+.toastify,
+#notification,
+.oc-notification {
+    border-radius: var(--oc-radius-lg) !important;
+    box-shadow: var(--oc-shadow-lg) !important;
+    border: 1px solid var(--oc-border) !important;
+    backdrop-filter: var(--oc-glass);
+    -webkit-backdrop-filter: var(--oc-glass);
+}
+
+/* ---- 33. Leere Zustände (Empty content) ------------------------------ */
+.emptycontent,
+#emptycontent {
+    animation: ocFadeUp .5s var(--oc-ease) both;
+}
+.emptycontent .icon,
+#emptycontent .icon {
+    opacity: .85;
+    transition: transform .5s var(--oc-ease);
+}
+.emptycontent:hover .icon,
+#emptycontent:hover .icon {
+    transform: translateY(-3px) scale(1.04);
+}
+
+/* ---- 34. Lade-Skelett: sanftes Schimmern ----------------------------- */
+.icon-loading::after,
+.icon-loading-small::after,
+.icon-loading-dark::after {
+    border-top-color: var(--oc-teal) !important;
+}
+
+/* ---- 35. Auswahl-Markierung (Selection) in Brand --------------------- */
+::selection {
+    background: rgba(0,228,189,.30);
+    color: var(--oc-navy);
+}
+
+/* ---- 37. Fokus-Sichtbarkeit (A11y) global ---------------------------- */
+a:focus-visible,
+button:focus-visible,
+.button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+    /* Genau ein Ring (MASSSTAB 5), wie in der Schale; vorher Umriss aus
+       owncloud-online-public.css plus ein blasser Schein mit Radius 8. */
+    outline: var(--oco-focus-width) solid var(--oco-focus-color);
+    outline-offset: var(--oco-focus-offset);
+}
+
+/* ---- 38. App-Icon-Menü: weiche Karte + Stagger ----------------------- */
+#navigation, #appmenu ul {
+    border-radius: var(--oc-radius-lg) !important;
+    box-shadow: var(--oc-shadow-lg) !important;
+}
+#navigation .app-icon,
+#appmenu li a {
+    transition: transform .25s var(--oc-ease), opacity var(--oc-transition);
+}
+#navigation li:hover .app-icon,
+#appmenu li:hover a {
+    transform: translateY(-2px);
+}
+
+/* BUGFIX: App-Icons im hellen Flyout sind weiß -> unsichtbar.
+   Wir färben die hellen SVG-Icons in Navy, damit sie auf weißem Grund lesbar sind. */
+#navigation li a img,
+#navigation li a .app-icon,
+#navigation .app-icon {
+    filter: brightness(0) saturate(100%)
+            invert(11%) sepia(38%) saturate(1500%) hue-rotate(186deg) brightness(94%) contrast(97%);
+    opacity: .92;
+    transition: filter var(--oc-transition), opacity var(--oc-transition), transform .25s var(--oc-ease);
+}
+#navigation li a:hover img,
+#navigation li a:hover .app-icon,
+#navigation li.active a img {
+    /* Aktiv/Hover -> Brand-Teal */
+    filter: brightness(0) saturate(100%)
+            invert(72%) sepia(85%) saturate(420%) hue-rotate(115deg) brightness(96%) contrast(101%);
+    opacity: 1;
+}
+/* Flyout-Einträge: sauberes, mittiges Layout, weicher Hover */
+#navigation li a {
+    border-radius: var(--oc-radius-sm) !important;
+    text-align: center;
+    transition: background var(--oc-transition), transform .25s var(--oc-ease);
+}
+#navigation li a:hover {
+    background: rgba(0, 228, 189, .10) !important;
+}
+#navigation li a span {
+    font-weight: 600;
+    letter-spacing: .2px;
+}
+
+/* ---- 39. Such-Eingabe: IMMER sichtbare Pille mit Lupe ----------------- */
+/* WUNSCH: Suchleiste + Lupe müssen IMMER sichtbar sein und dürfen beim
+   Seitenwechsel NICHT verschwinden. Daher: feste, sichtbare Pille mit
+   Lupen-Icon links - kein Einklappen auf width:0 mehr. */
+#header .searchbox,
+.searchbox {
+    display: flex !important;
+    align-items: center;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+.searchbox input[type='search'],
+#header .searchbox input[type='search'] {
+    width: 220px !important;            /* immer sichtbar, kollabiert nicht */
+    max-width: 32vw;
+    height: 34px;
+    opacity: 1 !important;
+    visibility: visible !important;
+    border-radius: var(--oc-radius-pill) !important;
+    border: 1px solid rgba(4, 30, 66, .18) !important;
+    background-color: rgba(255, 255, 255, .92) !important;
+    /* Lupe links als Icon */
+    background-image: url('../img/search-navy.svg') !important;
+    background-repeat: no-repeat !important;
+    background-position: 11px center !important;
+    background-size: 16px 16px !important;
+    padding: 4px 14px 4px 34px !important;
+    color: var(--oc-navy);
+    transition: box-shadow var(--oc-transition), width .25s var(--oc-ease),
+                background-color var(--oc-transition), border-color var(--oc-transition);
+}
+.searchbox input[type='search']::placeholder { color: rgba(4, 30, 66, .55); }
+.searchbox input[type='search']:focus,
+.searchbox.focused input[type='search'] {
+    width: 280px !important;
+    background-color: #fff !important;
+    border-color: var(--oc-teal) !important;
+    box-shadow: var(--oc-ring-soft);
+}
+/* kleinere Screens: Suche bleibt sichtbar, nur schmaler */
+@media (max-width: 768px) {
+    .searchbox input[type='search'],
+    #header .searchbox input[type='search'] { width: 150px !important; }
+    .searchbox input[type='search']:focus { width: 180px !important; }
+}
+
+/* ---- 40. Footer / Slogan: dezente Marke ------------------------------ */
+#body-login footer .info,
+.push + footer .info {
+    opacity: .8;
+    transition: opacity var(--oc-transition);
+}
+#body-login footer .info:hover {
+    opacity: 1;
+}
+
+/* =====================================================================
+   41. ICONS IMMER SICHTBAR (global) - überall: Files, Admin, Settings
+   Problem: viele Icons hatten sehr niedrige opacity (0.3 / 0.57) oder
+   wurden bei Hover (heller Hintergrund) quasi unsichtbar. Fix: Mindest-
+   Sichtbarkeit erzwingen, bei Hover voll sichtbar & dezent gebrandet.
+   ===================================================================== */
+
+/* --- Datei-Aktionen (Share, "...", Favorit etc.) --- */
+#filestable .fileactions .action,
+#filestable a.action,
+#fileList .action,
+.fileactions .action {
+    opacity: .65 !important;           /* vorher 0.3 -> jetzt klar erkennbar */
+    visibility: visible !important;
+    transition: opacity var(--oc-transition), background var(--oc-transition),
+                transform .2s var(--oc-ease) !important;
+}
+/* Bei Zeilen-Hover ALLE Aktions-Icons der Zeile voll sichtbar */
+#filestable tbody tr:hover .action,
+#fileList tr:hover .action,
+#filestable .fileactions .action:hover,
+#filestable a.action:hover,
+.fileactions .action:hover {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+/* Core blendet manche Aktionen via inline opacity:0 ein/aus -
+   niemals komplett unsichtbar werden lassen (Mindest-Sichtbarkeit) */
+#filestable .fileactions .action[style*="opacity: 0"],
+#fileList .action[style*="opacity: 0"] {
+    opacity: .65 !important;
+}
+#filestable .fileactions .action:hover,
+#filestable a.action:hover {
+    transform: scale(1.08);
+}
+/* die SVG-Icons selbst (span.icon-*) nie ausblenden */
+#filestable .action .icon,
+#fileList .action .icon,
+.fileactions .action .icon,
+.action [class*="icon-"] {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* --- Sidebar-Navigationsicons (Files-App-Bereiche, Settings) --- */
+#app-navigation .nav-icon,
+#app-navigation [class^="icon-"],
+#app-navigation [class*=" icon-"],
+#app-settings [class^="icon-"] {
+    opacity: .85 !important;           /* vorher 0.57 -> deutlich sichtbar */
+    visibility: visible !important;
+}
+#app-navigation > ul > li > a:hover .nav-icon,
+#app-navigation > ul > li > a:hover [class^="icon-"],
+#app-navigation > ul > li.active > a .nav-icon,
+#app-navigation > ul > li.active > a [class^="icon-"] {
+    opacity: 1 !important;
+}
+
+/* --- Settings-/Admin-Seiten: Icons in Listen, Buttons, Sektionen --- */
+#app-content .icon,
+#app-content [class*="icon-"],
+.settings-section .icon {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* --- Header-Icons (Burger, Suche-Lupe, Avatar-Pfeil, Settings-Zahnrad) --- */
+#header .icon,
+#header [class*="icon-"],
+#header .menutoggle,
+#header .header-right img {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* --- App-Menü-Flyout-Icons: schon navy gefiltert, hier zusätzlich
+       gegen "verschwinden" absichern --- */
+#navigation li a img,
+#navigation li a .app-icon,
+#navigation .app-icon {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* --- Sicherheitsnetz: niemals ein Icon-Element komplett ausblenden,
+       das auf Hover/Active steht (kein opacity:0 durch Theme/Core) --- */
+a:hover [class*="icon-"],
+li:hover [class*="icon-"],
+tr:hover [class*="icon-"] {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* ================================================================= */
+/* LOGIN — konsolidiert: originaler owncloud.online-Look, modern,      */
+/* runde Kachel, ruhig. Logo oben auf hellem BG + EINE weiße runde     */
+/* Form-Karte + Mint-Button. Überschreibt die verstreuten Blöcke oben. */
+/* Rollback: diesen Block entfernen.                                   */
+/* ================================================================= */
+/* Hintergrund 1:1 wie owncloud.online 11.0.6: das Foto background.jpg
+   (das hatte mein Gradient-Override vorher verschluckt). */
+#body-login {
+    background-image: url('../img/background.jpg');
+    background-position: right bottom;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-attachment: fixed;
+}
+/* Der weisse Kasten ist dieser Container - nicht das <form>. Nur so steht die
+   Marke MIT im Kasten; solange die Karte am Formular hing, blieb das Logo
+   zwangslaeufig draussen. Loest zugleich den Navy-Kasten aus styles.css auf. */
+#body-login .v-align,
+#body-login.has-theme .v-align {
+    background: #ffffff;
+    background-color: #ffffff;
+    padding: clamp(26px, 2vw, 34px) clamp(24px, 1.9vw, 32px) clamp(22px, 1.8vw, 30px);
+    border-radius: 20px;
+    border: 1px solid var(--oc-border);
+    box-shadow: 0 18px 48px rgba(16, 42, 76, .15), 0 2px 6px rgba(16, 42, 76, .05);
+}
+#body-login #header {
+    background: transparent;
+    box-shadow: none;
+    border: none;
+}
+/* Logo oben — ruhig, KEIN Float, dezenter Schatten */
+#body-login #header,
+#body-login #header .logo,
+#body-login .logo {
+    animation: none;
+}
+/* Grundlage der Marke. Groesse, Abstand und Filter stehen im Abschnitt 40
+   (Gastseiten) - dort, wo auch der Rest der Anmeldeseite geregelt ist. */
+#body-login #header .logo,
+#body-login .logo {
+    background: url('../img/logo.svg') center center / contain no-repeat;
+    height: auto;
+    aspect-ratio: 241 / 150;
+}
+/* Das Formular ist flach: die Karte sitzt auf .v-align (siehe oben), sonst
+   laegen zwei weisse Flaechen uebereinander. */
+#body-login form,
+#body-login form[name='login'] {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    max-width: none;
+    margin: 0;
+    animation: none;
+}
+/* Eingabefelder: ruhig, runde Ecken, Mint-Fokusring */
+#body-login form input[type='text'],
+#body-login form input[type='password'] {
+    /* 46px bei 15px Schrift war eng und lag unter der Lesbarkeitsgrenze fuer
+       Fliesstext. 52px bei 16px liest sich ruhiger und trifft sich besser. */
+    height: 52px;
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--oc-border-2);
+    border-radius: 10px;
+    background: #ffffff;
+    color: var(--oc-text);
+    font-size: 16px;
+    padding: 0 14px;
+    transform: none;
+}
+#body-login form input[type='text']:focus,
+#body-login form input[type='password']:focus {
+    border-color: var(--oc-teal);
+    box-shadow: var(--oc-focus);
+    outline: none;
+    transform: none;
+}
+/* Mint-Login-Button, voll breit, lesbarer Navy-Text, kein Schimmer */
+#body-login .login-button,
+#body-login form input[type='submit'] {
+    height: 52px;
+    width: 100%;
+    border: none;
+    border-radius: 10px;
+    background: var(--oc-teal);
+    color: var(--oc-navy);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 228, 189, .28);
+    transition: background var(--oc-transition), box-shadow var(--oc-transition);
+}
+#body-login .login-button:hover,
+#body-login form input[type='submit']:hover {
+    background: var(--oc-teal-600);
+    box-shadow: 0 6px 18px rgba(0, 228, 189, .36);
+}
+#body-login .login-button::before { display: none !important; }
+#body-login footer p.info,
+#body-login .info {
+    color: var(--oc-navy-300) !important;
+}
+
+/* --- [3] Profil/Avatar buendig mit dem Pfeil + vertikal mittig im 50px-Header
+ *        (Container war 63px hoch -> Avatar sass zu tief). --- */
+#header #settings {
+    height: 50px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+#header #settings #expand {
+    height: 50px !important;
+    box-sizing: border-box !important;  /* Padding IN die 50px rechnen -> sonst 63px-Box (y:-6), Caret/Avatar verrutschen */
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+/* Dropdown-Caret neben dem Avatar: Core positioniert ihn absolut (top:22px) und
+   damit im 50px-Header zu weit oben. Als normales Flex-Item uebernimmt
+   align-items:center die vertikale Zentrierung -> exakt auf Avatar-Hoehe. */
+#header #settings #expand:after {
+    position: static !important;
+    align-self: center !important;
+    margin: 0 !important;
+    top: auto !important;
+    right: auto !important;
+}
+#header #settings .avatardiv,
+#header #settings .avatardiv img {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    margin-top: 0 !important;          /* flex zentriert vertikal */
+    font-size: 16px !important;        /* Initiale im Default-Avatar groesser */
+    line-height: 38px !important;
+}
+
+/* --- [6] Bottom-Sidebar: "Geloeschte Dateien" (a, Einzug 8px) und
+ *        "Einstellungen" (button.settings-button, Einzug 0) auf gleiche Linie. --- */
+#app-settings #app-settings-header .settings-button {
+    margin: 1px 8px !important;
+    padding-left: 44px !important;
+    background-position: 14px center !important;
+    /* voll-breit wie die Nav-Items (250 - 2*8) statt nur Content-Breite, +rund,
+       damit der Hover-Highlight buendig bis zum Tab-Rand reicht */
+    width: calc(100% - 16px) !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+    border-radius: var(--oc-radius-sm) !important;
+}
+#app-settings #app-settings-header .settings-button:hover {
+    background-color: var(--oc-bg) !important;
+}
+
+/* --- [11] Profil-Dropdown: Text klar lesbar + Icons sichtbar machen
+ *         (waren weisse SVGs auf weissem Grund -> brightness(0) faerbt dunkel). --- */
+#navigation a span {
+    color: var(--oc-navy) !important;
+    font-weight: 500 !important;
+    opacity: 1 !important;
+}
+
+/* --- [12] Einstellungen/Allgemein: Profilbild + Upload nach RECHTS, damit
+ *         Name/E-Mail/Gruppen/Benutzername linksbuendig auf einer Linie sind. --- */
+#avatar.section,
+form#avatar {
+    float: right !important;
+    margin-left: 24px !important;
+    margin-right: 0 !important;
+}
+
+form#avatar.avatar-cropping {
+    max-width: calc(100vw - 48px) !important;
+}
+
+form#avatar.avatar-cropping #cropper,
+form#avatar.avatar-cropping .jcrop-holder {
+    max-width: 100% !important;
+}
+
+/* --- [13] Checkboxen: kein "gruen hinterlegtes" Quadrat mehr. Sauberer
+ *         Outline-Stil: weisse, abgerundete Box + Teal-Rand + Teal-Haekchen.
+ *
+ * Rand und Radius kommen aus den Tokens, nicht aus eigenen Werten. Vorher
+ * stand hier `1.5px solid var(--oc-border-2)`, also #d4dbe5 - gemessen auf der
+ * oeffentlichen Linkseite 1,39:1 gegen Weiss und damit weit unter der
+ * 3:1-Grenze von WCAG 1.4.11. Weil dieser Block mit !important arbeitet und
+ * modern.css genau auf den Gastseiten geladen wird (Anmeldung, Installation,
+ * Linkseite), kamen die Token-Regeln in owncloud-online-public.css nicht
+ * dagegen an - beheben liess sich das nur HIER. --oco-border-control (#7E90A8)
+ * traegt 3,26:1, --oco-radius-xs ist dieselbe Rundung wie in der angemeldeten
+ * Oberflaeche. Beide Blaetter zeichnen die Kaestchen jetzt gleich. --- */
+input[type='checkbox'].checkbox + label::before,
+#app-settings input[type='checkbox'] + label::before {
+    border-radius: var(--oco-radius-xs) !important;
+    border: 1px solid var(--oco-border-control) !important;
+    background-color: #fff !important;
+    background-image: none !important;
+    margin-right: 4px !important;
+}
+input[type='checkbox']:checked + label::before,
+input[type='checkbox'].checkbox:checked + label::before,
+#app-settings input[type='checkbox']:checked + label::before {
+    background-color: #fff !important;
+    border-color: var(--oc-teal-600) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2300C9A7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.2 8.4l3 3 6.6-7'/%3E%3C/svg%3E") !important;
+    background-position: center !important;
+    background-size: 12px 12px !important;
+    background-repeat: no-repeat !important;
+}
+
+/* --- [7][9][10] Dateiliste: flache, moderne Breadcrumb (keine "Kaesten"),
+ *         "Alle Dateien" vertikal mittig (gleiche Hoehe wie "Name"),
+ *         ruhigere, weichere Reihen. --- */
+/* Breadcrumb-Krumen entkasten (Buttons-Regel gab Border + Schatten) */
+#controls .breadcrumb .crumb,
+#controls .breadcrumb .crumb > a,
+#controls .breadcrumb .crumb > .icon,
+.breadcrumb .crumb {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border-radius: var(--oc-radius-sm) !important;
+}
+#controls .breadcrumb .crumb > a:hover {
+    background-color: rgba(0, 228, 189, .10) !important;
+}
+
+/* Reihen: dezente Trenner statt Kaesten. KEIN td-Hintergrund erzwingen,
+   sonst wuerde das Selected-Row-Highlight (tr.selected td) ueberschrieben. */
+#filestable tbody tr td {
+    border-bottom: 1px solid var(--oc-border) !important;
+}
+#filestable thead {
+    background-color: var(--oc-surface) !important;
+}
+/* Hover nur auf nicht-selektierten Reihen -> Selected-Markierung bleibt intakt */
+#filestable tbody tr:not(.selected):hover td {
+    background-color: rgba(0, 228, 189, .06) !important;
+}
+/* Selektierte/markierte Reihen klar sichtbar (Mint-Tint). oc nutzt nur #f8f8f8,
+   das auf der neuen weissen Flaeche fast unsichtbar waere. */
+#filestable tbody tr.selected,
+#filestable tbody tr.selected td,
+#filestable tbody tr.highlighted,
+#filestable tbody tr.highlighted td {
+    background-color: rgba(0, 228, 189, .13) !important;
+}
+
+#app-navigation { padding-top: 4px !important; }   /* Sidebar nur minimale Luft oben */
+@keyframes ocFadeOpacityOnly { from { opacity: 0; } to { opacity: 1; } }
+#app-content.with-app-sidebar {
+    animation-name: ocFadeOpacityOnly !important;  /* kein translateY -> kein fixed-Trap */
+    transform: none !important;
+}
+
+/* --- [A2] Benutzerverwaltung: Controls sind ein Formular, keine Breadcrumb-Bar.
+ *   Die globale fixed-Controls-Regel liess #newuser ueber die Tabelle schweben;
+ *   bei hoeheren Inputs ragte das Formular unten aus der 50px-Leiste heraus. --- */
+#content.app-settings #app-navigation + #app-content #controls {
+    position: sticky !important;
+    top: 0 !important;
+    left: auto !important;
+    right: auto !important;
+    width: min(100%, calc(100vw - 298px)) !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 58px !important;
+    display: flex !important;
+    align-items: center !important;
+    padding: 10px 18px !important;
+    background-color: var(--oc-surface) !important;
+    border-bottom: 1px solid var(--oc-border) !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+}
+#content.app-settings #newuser {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    min-height: 38px;
+    padding-left: 0 !important;
+}
+#content.app-settings #newuser #newusername,
+#content.app-settings #newuser #newemail {
+    flex: 0 1 280px;
+    width: 280px;
+    min-width: 140px;
+    max-width: 280px;
+}
+#content.app-settings #newuser #newuserpassword {
+    flex: 0 1 240px;
+    width: 240px;
+    min-width: 140px;
+    max-width: 240px;
+}
+#content.app-settings #newuser input[type='submit'],
+#content.app-settings #newuser .groups {
+    flex: 0 0 auto;
+}
+#content.app-settings #newuser input,
+#content.app-settings #newuser .groups,
+#content.app-settings #newuser .groupsListContainer {
+    margin: 0 !important;
+}
+#content.app-settings #newuser .groups {
+    display: inline-flex !important;
+    align-items: center !important;
+}
+#content.app-settings #newuser .multiselect,
+#content.app-settings #newuser .groupsListContainer {
+    top: auto !important;
+    height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+}
+#content.app-settings #userlist.hascontrols {
+    margin-top: 0 !important;
+}
+#content.app-settings #userlist .quota {
+    background: transparent !important;
+    border-top: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--oc-border) !important;
+    border-left: 0 !important;
+    border-radius: 0 !important;
+}
+#content.app-settings #userlist select.quota-user {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 150px !important;
+    max-width: 200px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 34px 0 12px !important;
+    color: var(--oc-navy) !important;
+    background-color: var(--oc-surface) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='%2367758a' d='M4 6l4 4 4-4z'/%3E%3C/svg%3E") !important;
+    background-position: right 10px center !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--oc-border-2) !important;
+    border-radius: var(--oc-radius-sm) !important;
+    box-shadow: var(--oc-shadow-sm) !important;
+    font-weight: 400 !important;
+    line-height: 34px !important;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+#content.app-settings #userlist select.quota-user option {
+    color: var(--oc-navy);
+    background-color: var(--oc-surface);
+    font-weight: 400;
+}
+#content.app-settings #userlist select.quota-user option:checked,
+#content.app-settings #userlist select.quota-user option:hover {
+    color: var(--oc-navy);
+    background-color: rgba(0, 228, 189, .10);
+}
+#content.app-settings #userlist select.quota-user:hover,
+#content.app-settings #userlist select.quota-user:focus {
+    background-color: var(--oc-surface) !important;
+    border-color: var(--oc-teal-600) !important;
+}
+
+/* --- [B] Drag-and-Drop-Upload (Core, inkl. Ordner) ist aktiv und vom CSS
+ *   NICHT blockiert. Hier nur deutlicheres Mint-Feedback, wenn ein Ordner als
+ *   Upload-/Verschiebe-Ziel anvisiert wird. --- */
+#filestable tbody tr.ui-droppable-hover td,
+#filestable tbody tr.droppable-hover td,
+#filestable tbody tr.dropfolder td {
+    background-color: rgba(0, 228, 189, .18) !important;
+    box-shadow: inset 0 0 0 2px var(--oc-teal) !important;
+}
+
+/* --- [C] Sidebar-Zaehler-Badges (befuellt von core/js/owncloud-online-counters.js).
+ *   Kleiner Mint-Pill rechts im Nav-Eintrag; auf dem aktiven Eintrag voll-Teal. --- */
+#app-navigation li > a.has-counter {
+    position: relative !important;
+    padding-right: 42px !important;
+}
+#app-navigation .oco-nav-counter {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border-radius: var(--oc-radius-pill);
+    background-color: rgba(0, 228, 189, .16);
+    color: var(--oc-navy);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    white-space: nowrap;
+}
+#app-navigation li.active > a .oco-nav-counter {
+    background-color: var(--oc-teal-600);
+    color: #fff;
+}
+
+/* --- [D] Market-App: ersetzt das hardcodierte Indigo (#4F46E5 / indigo-50
+ *   #EEF2FF) durch die owncloud.online-Palette (Navy/Teal). Die Market-CSS
+ *   setzt global `a{color:indigo}` und leakt damit sogar in Header/App-Menue. --- */
+#market-app a {
+    color: var(--oc-navy) !important;
+}
+#market-app a:hover {
+    color: var(--oc-teal-600) !important;
+}
+#market-app a.router-link-active,
+#market-app a.router-link-exact-active,
+#market-app .active > a,
+#market-app a.active {
+    color: var(--oc-teal-600) !important;
+    background-color: rgba(0, 228, 189, .12) !important;
+    border-radius: var(--oc-radius-sm) !important;
+}
+/* Primaer-Buttons (Installieren etc.) auf Teal statt Indigo */
+#market-app .primary,
+#market-app button.primary,
+#market-app .button-primary,
+#market-app input[type='submit'] {
+    background-color: var(--oc-teal-600) !important;
+    border-color: var(--oc-teal-600) !important;
+    color: #fff !important;
+}
+/* Hier stand `#header a { color: #fff !important }`. Der Satz war gegen ein
+   `a{color:indigo}` aus dem Market-Blatt gedacht - und der Markt laeuft
+   heute unter renderAs 'user', wo dieses Blatt gar nicht mehr ausgeliefert
+   wird (TemplateLayout::dropLegacyDesignLayer). Uebrig blieb genau eine
+   Seite, auf der er wirkte: die oeffentliche Linkseite. Dort machte er die
+   Beschriftungen von "Herunterladen" und "Hinzufuegen" weiss - auf einer
+   fast weissen Knopffuellung gemessene 1,21:1, der schwerste
+   Kontrastverstoss im ganzen Bestand (WCAG 1.4.3 verlangt 4,5:1).
+   Die Anmeldeseite hat in ihrem #header ueberhaupt keinen Anker. */
+#navigation #apps a {
+    color: var(--oc-navy) !important;
+}
+
+/* --- [E] Datei-Zeilen-Aktionen: Hover/Active sauber ZENTRIERT.
+ *   Das "3-Punkte"-Menue hatte asymmetrisches padding (17px 0 17px 14px) +
+ *   display:inline -> Icon sass rechts im Hover-Kasten statt mittig.
+ *   Jetzt: zentriertes, rundes, praezises Hover-Feld auf dem Icon. --- */
+/* Hohe Spezifitaet noetig: oc setzt display:inline!important (files.css:772)
+   + row-hover (1,3,2). Diese Selektoren liegen >= und laden spaeter -> gewinnen. */
+#fileList tr .fileactions a.action.action-menu,
+#fileList tr:hover .fileactions a.action.action-menu,
+#fileList tr a.action.action-menu.permanent,
+#fileList tr .fileactions a.action.action-restore,
+#fileList tr:hover .fileactions a.action.action-restore,
+#fileList tr a.action.action-restore.permanent,
+#fileList tr .fileactions a.action.action-share,
+#fileList tr:hover .fileactions a.action.action-share,
+#fileList tr a.action.action-share.permanent {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    margin: 8px 4px !important;          /* vertikal mittig in der 50px-Zeile */
+    border-radius: 50% !important;
+    vertical-align: middle !important;
+    opacity: .55 !important;
+}
+#fileList tr .fileactions a.action.action-menu .icon,
+#fileList tr .fileactions a.action.action-restore .icon,
+#fileList tr .fileactions a.action.action-share .icon {
+    margin: 0 !important;
+}
+#fileList tr .fileactions a.action.action-menu:hover,
+#fileList tr:hover .fileactions a.action.action-menu:hover,
+#fileList tr .fileactions a.action.action-menu:focus,
+#fileList tr .fileactions a.action.action-restore:hover,
+#fileList tr:hover .fileactions a.action.action-restore:hover,
+#fileList tr .fileactions a.action.action-restore:focus,
+#fileList tr .fileactions a.action.action-share:hover,
+#fileList tr:hover .fileactions a.action.action-share:hover,
+#fileList tr .fileactions a.action.action-share:focus {
+    opacity: 1 !important;
+    background-color: rgba(0, 228, 189, .16) !important;
+}
+/* sonstige Zeilen-Aktionen (nicht share/menu): Pill-Hover */
+#fileList .fileactions .action:not(.action-menu):not(.action-share),
+#filestable .fileactions .action:not(.action-menu):not(.action-share) {
+    border-radius: var(--oc-radius-pill) !important;
+    transition: background-color var(--oc-transition) !important;
+}
+#fileList .fileactions .action:not(.action-menu):not(.action-share):hover,
+#filestable .fileactions .action:not(.action-menu):not(.action-share):hover {
+    background-color: rgba(0, 228, 189, .10) !important;
+}
+#fileList .fileactions a.action.action-restore .icon-history,
+#filestable .fileactions a.action.action-restore .icon-history {
+    display: block !important;
+    width: 16px !important;
+    min-width: 16px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    padding: 0 !important;
+    background-position: center !important;
+    background-size: 16px 16px !important;
+}
+#fileList .fileactions a.action.action-restore .icon-history > span,
+#filestable .fileactions a.action.action-restore .icon-history > span {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip: rect(1px, 1px, 1px, 1px) !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+}
+#fileList td.filename .nametext.extra-data {
+    max-width: calc(100% - 120px) !important;
+}
+
+/* --- [F] App-Menue-Flyout (Burger oben links): IMMER 3 Eintraege pro Zeile
+ *   statt unsauber 2 (war floatendes block-Layout). --- */
+#navigation {
+    width: 288px !important;
+    overflow-x: hidden !important;        /* kein horizontaler Scrollbalken */
+}
+#navigation #apps > ul,
+#navigation #apps ul,
+#navigation > div > ul {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 2px !important;
+    float: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+}
+#navigation #apps ul li,
+#navigation > div > ul li {
+    float: none !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+#navigation #apps ul li a span,
+#navigation > div > ul li a span {
+    display: block !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
+}
+
+/* --- [G] Modernere Dateiliste: Spaltenkoepfe als ruhige Versalien (wie im
+ *   Mockup: NAME / GROESSE / GEAENDERT), luftigere Reihen, weiche Schatten. --- */
+#filestable thead th,
+#filestable thead th a,
+#filestable thead .columntitle {
+    text-transform: uppercase !important;
+    letter-spacing: .05em !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: var(--oc-text-soft) !important;
+}
+/* Reihen: etwas luftiger + weicher Trenner */
+#fileList tr td {
+    border-bottom: 1px solid var(--oc-border) !important;
+}
+#fileList tr .filename .nametext,
+#fileList tr td.filename a.name {
+    font-weight: 500 !important;
+}
+
+/* --- [H] Modern-Look-Pack (vom User gewaehlt): farbige Typ-Icons,
+ *   luftigere Reihen + Hover-Lift, sichtbare Drop-Zone. JS:
+ *   owncloud-online-counters.js setzt Klassen/Badges. --- */
+
+/* (1) Farbige Datei-Typ-Icons: grauer Mime-Icon -> farbiger runder Typ-Chip */
+#fileList tr.oco-typed td.filename .thumbnail {
+    background-image: none !important;
+    background-size: cover !important;
+    border-radius: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.oco-type-label {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .03em;
+    color: #fff;
+    line-height: 1;
+    pointer-events: none;
+}
+#fileList tr.oco-t-doc td.filename .thumbnail { background-color: #2f6fb3 !important; }
+#fileList tr.oco-t-xls td.filename .thumbnail,
+#fileList tr.oco-t-csv td.filename .thumbnail { background-color: #1f9d57 !important; }
+#fileList tr.oco-t-ppt td.filename .thumbnail { background-color: #d98324 !important; }
+#fileList tr.oco-t-pdf td.filename .thumbnail { background-color: #d64545 !important; }
+#fileList tr.oco-t-txt td.filename .thumbnail { background-color: #5b6675 !important; }
+#fileList tr.oco-t-zip td.filename .thumbnail { background-color: #c9892b !important; }
+#fileList tr.oco-t-aud td.filename .thumbnail { background-color: #b5446e !important; }
+#fileList tr.oco-t-vid td.filename .thumbnail { background-color: #7c5cbf !important; }
+#fileList tr.oco-t-cod td.filename .thumbnail { background-color: #2c7a7b !important; }
+#fileList tr.oco-t-dir td.filename .thumbnail {
+    background-color: transparent !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    position: relative !important;
+}
+#fileList tr.oco-t-dir td.filename .thumbnail::before {
+    background-color: var(--oc-navy);
+    content: "";
+    height: 32px;
+    inset: 0;
+    -webkit-mask: url('../img/filetypes/folder.svg') center / 32px 32px no-repeat;
+    mask: url('../img/filetypes/folder.svg') center / 32px 32px no-repeat;
+    position: absolute;
+    width: 32px;
+}
+#fileList tr.oco-t-dir td.filename .thumbnail .oco-type-label {
+    font-size: 8px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    text-align: center;
+    top: 17px;
+    z-index: 1;
+}
+#fileList tr.oco-t-generic td.filename .thumbnail { background-color: #8a97a8 !important; }
+
+/* (2) Luftigere Reihen + sanfter Hover-Lift */
+#fileList tr {
+    transition: background-color .15s ease, box-shadow .18s ease !important;
+}
+#fileList tbody tr td {
+    height: 56px !important;          /* luftiger (war 50) */
+}
+#fileList tbody tr:not(.selected):hover {
+    box-shadow: 0 6px 18px -8px rgba(4, 30, 66, .22) !important;
+    position: relative;
+    z-index: 1;
+}
+
+/* ==========================================================================
+ * [I] AUDIT-FIXES (19.06.) — Korrekturen aus dem Bug-Audit.
+ * ======================================================================== */
+
+/* Sidebar-Breite als Variable (statt hart 250px verstreut) */
+:root { --oco-sidebar: 250px; }
+
+/* 56px-Reihen: innere Elemente mit-zentrieren (waren auf alte 50px gerechnet,
+   sassen 3px zu hoch). */
+#fileList tbody tr td.filename a.name,
+#fileList tbody tr td.filename .nametext {
+    height: 56px !important;
+    line-height: 56px !important;
+}
+#fileList tbody tr td.filename .thumbnail {
+    margin-top: 12px !important;          /* (56-32)/2 */
+}
+#fileList tbody tr .fileactions a.action.action-menu {
+    margin-top: 11px !important;          /* (56-34)/2 */
+    margin-bottom: 11px !important;
+}
+
+/* App-Menue-Flyout: bei vielen Apps scrollbar statt unten abgeschnitten */
+#navigation {
+    max-height: calc(100vh - 64px) !important;
+    overflow-y: auto !important;
+}
+
+/* Hover-Lift dezenter: kleiner Schatten ohne z-index-Anhebung, damit er nicht
+   ueber die Aktionen der Nachbarreihe ragt. */
+#fileList tbody tr:not(.selected):hover {
+    box-shadow: 0 1px 6px -2px rgba(4, 30, 66, .12) !important;
+    z-index: auto !important;
+}
+
+/* Bild-Vorschauen rund wie die Typ-Badges (konsistente Chips) */
+#fileList tbody tr td.filename .thumbnail {
+    border-radius: 8px !important;
+}
+
+/* ai_documents "KI Assist"-Button: sauberer Pill statt grauer Kasten;
+   auf Public-Share-Seiten ganz ausblenden (gehoert dort nicht hin). */
+#controls #ai-doc-toolbar-button,
+#ai-doc-toolbar-button {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px;
+    height: 34px !important;
+    padding: 0 14px !important;
+    border-radius: var(--oc-radius-pill) !important;
+    border: 1px solid var(--oc-border-2) !important;
+    background-color: var(--oc-surface) !important;
+    color: var(--oc-navy) !important;
+    box-shadow: var(--oc-shadow-sm) !important;
+    line-height: 34px !important;
+}
+#controls #ai-doc-toolbar-button:hover,
+#ai-doc-toolbar-button:hover {
+    border-color: var(--oc-teal-600) !important;
+}
+
+/* Status-Chip "Geteilt" (vom JS an geteilte Reihen gehaengt).
+   line-height/height explizit, sonst erbt der Chip die 56px-Zeilenhoehe des
+   .nametext-Containers und wird zum grossen Oval. */
+.oco-status-chip {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 0 8px !important;
+    height: 17px !important;
+    line-height: 17px !important;
+    border-radius: var(--oc-radius-pill);
+    background-color: rgba(0, 228, 189, .16);
+    color: var(--oc-teal-600);
+    font-size: 10px !important;
+    font-weight: 700;
+    letter-spacing: .02em;
+    vertical-align: middle;
+    pointer-events: none;
+}
+/* Datei-Footer ("1 Datei / 168 B") etwas ruhiger */
+#filestable tfoot .summary,
+.summary {
+    color: var(--oc-text-soft) !important;
+}
+
+/* OC dialogs must stay centered on every viewport.
+   Overrides jquery.ocdialog.css mobile top/right/left rules and script-set offsets. */
+.oc-dialog {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(92vw, 745px) !important;
+    min-width: min(455px, 92vw) !important;
+    max-width: min(92vw, 745px);
+    max-height: calc(100vh - 32px);
+    /* Auf Telefonen ist 100vh die Höhe bei eingeklappter Adressleiste, ein
+       hoher Dialog ragte dann oben und unten über den sichtbaren Rand
+       (Chrome im Android-Emulator: 100vh = 778 bei 722 sichtbar). 100vh
+       davor bleibt der Rückfall für Browser ohne dvh. Gilt auf den
+       Gastseiten; im Gerüst steht dasselbe Paar in jquery.ocdialog.css. */
+    max-height: calc(100dvh - 32px);
+}
+
+/* ==========================================================================
+ * 40. Gastseiten (Anmeldung, Zuruecksetzen, Update, Fehler, Ersteinrichtung)
+ * --------------------------------------------------------------------------
+ * Diese Regeln standen bis 2026-08-14 als <style>-Block in
+ * core/templates/layout.guest.php. Dort waren sie unauffindbar: wer eine
+ * Loginregel suchte, sah sie in keiner CSS-Datei, und weil ein Inline-Block
+ * nach allen Blaettern kommt, schlug er die Design-Ebene ohne erkennbaren
+ * Grund. Seit die Design-Ebene als letztes Blatt geladen wird
+ * (TemplateLayout::designLayerLast), wirkt derselbe Inhalt hier genauso -
+ * nur an einem Ort, den man findet.
+ * ======================================================================== */
+/* owncloud.online: Login-Kachel zentriert ueberm Hintergrundbild, ohne Scroll.
+   min-height 100dvh hinter 100vh: Auf Telefonen ist 100vh die Höhe bei
+   eingeklappter Adressleiste. Die Seite war damit 56 Pixel höher als sichtbar
+   (Emulator-Chrome: 778 bei 722) und rollte, die Kachel stand 28 Pixel unter
+   der Mitte. 100vh bleibt der Rückfall für Browser ohne dvh. */
+html{height:auto;overflow:auto;}
+#body-login{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;overflow:visible;background-color:#e9edf2;background-image:url('../img/background.jpg');background-repeat:no-repeat;background-position:center center;background-size:cover;}
+/* styles.css erzwingt fuer diese Seite flex-direction:row, align-self:center
+   und eine Breite von calc(700px + 4rem). Alles drei muss hier fallen, sonst
+   stehen Marke und Karte nebeneinander in einem 764px breiten Kasten. */
+#body-login .wrapper{flex:1 1 auto;min-height:0;height:auto;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;gap:clamp(20px,3vw,36px);width:100%;min-width:0;max-width:none;box-sizing:border-box;padding:clamp(20px,3vw,48px);background:transparent;}
+/* Karte: waechst mit dem Fenster statt bei 320px stehenzubleiben */
+#body-login .v-align{display:block;width:100%;max-width:clamp(320px,23vw,370px);margin:0 auto;box-sizing:border-box;text-align:left;}
+/* Marke im Kasten: mittig ueber den Feldern, mitwachsend */
+#body-login .v-align > header{margin:0 0 clamp(14px,1.2vw,20px);text-align:center;}
+#body-login #header{margin:0;text-align:center;}
+#body-login #header .logo{margin:0 auto;float:none;width:clamp(170px,13vw,230px);height:auto;aspect-ratio:241/150;background-size:contain;background-position:center;background-repeat:no-repeat;}
+/* Kein heller Schleier mehr: der war noetig, solange die Marke auf dem Foto
+   stand. Seit sie im weissen Kasten sitzt, darf das Bild voll durchkommen.
+   Das Motiv ist ab Werk flau, deshalb liegt es hier als eigene Ebene mit
+   angehobener Saettigung - ein filter auf #body-login selbst wuerde Kasten
+   und Fusszeile mitfaerben. Dieselbe Datei wie der body-Hintergrund, also
+   kein zweiter Ladevorgang. */
+#body-login::before{content:"";position:fixed;inset:0;background:url('../img/background.jpg') center center / cover no-repeat;filter:saturate(1.35) contrast(1.08) brightness(1.02);pointer-events:none;z-index:0;}
+#body-login .wrapper,#body-login footer{position:relative;z-index:1;}
+/* Im weissen Kasten braucht die Marke keinen Lichtsaum mehr - der galt dem
+   unruhigen Foto, auf Weiss wuerde er nur einen grauen Schleier ziehen. */
+#body-login #header .logo{filter:none;}
+#body-login #logo-claim{display:block;margin:clamp(8px,1vw,16px) auto 0;max-width:34ch;font-size:clamp(15px,1.1vw,19px);line-height:1.45;color:#26384f;text-shadow:0 1px 2px rgba(255,255,255,.65);}
+/* Ab 1000px darf die Karte etwas breiter werden und bekommt mehr Luft -
+   die Anordnung bleibt untereinander. */
+@media (min-width:1000px){
+	#body-login #header .logo{width:clamp(200px,15vw,250px);}
+	#body-login .v-align{max-width:clamp(350px,24vw,390px);}
+}
+/* Auf sehr schmalen Telefonen (bis 360 Pixel) blieben den Feldern nach
+   Seitenrand (20) und Kartenpolster (24) nur 230 Pixel: die Platzhalter
+   „Benutzername oder E-Mail“ und „Neues Passwort bestätigen“ waren am Ende
+   abgeschnitten. Weniger Rand und Polster geben ihnen 264. */
+@media (max-width: 360px) {
+    #body-login .wrapper {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+    #body-login .v-align,
+    #body-login.has-theme .v-align {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+@media (prefers-reduced-motion:reduce){
+	#body-login .v-align,#body-login #header .logo{animation:none;transition:none;}
+}
+#body-login form{background:transparent;margin:0;box-shadow:none;border:none;text-align:left;}
+#body-login .v-align label,#body-login .v-align form>p{text-align:left;}
+/* .groupmiddle gehört dazu: Sie behielt sonst margin-bottom 1.2rem aus dem
+   Altstil, und dreiteilige Formulare (password_policy „Passwort abgelaufen")
+   hatten ungleiche Abstände. */
+#body-login .v-align .grouptop,#body-login .v-align .groupmiddle,#body-login .v-align .groupbottom{margin:0;}
+#body-login .v-align .submit-wrap{margin:8px 0 0;padding:0;}
+#body-login .v-align form,#body-login .v-align .grouptop,#body-login .v-align .groupmiddle,#body-login .v-align .groupbottom,#body-login .v-align .submit-wrap,#body-login .v-align input,#body-login .v-align button,#body-login .v-align .login-button{width:100%;max-width:100%;box-sizing:border-box;}
+#body-login .v-align input[type="text"],#body-login .v-align input[type="password"],#body-login .v-align input[type="email"]{display:block;box-sizing:border-box;height:52px;width:100%;margin:0 0 18px;padding:12px 14px;border:1px solid #b9c2ce;border-radius:10px;background:#fff;color:#1b2a3d;font-size:16px;line-height:1.4;box-shadow:none;text-align:left;transition:border-color .18s ease,box-shadow .18s ease;}
+#body-login .v-align input:focus{border-color:#00b39b;box-shadow:0 0 0 3px rgba(0,228,189,.28);}
+/* Fokus im Eingabefeld: genau EIN Rahmen. Bisher kam die Kontur aus styles.css
+   (OC-A11Y-02: 2px #262B45 mit !important, 2px Abstand) zum Rand des Feldes
+   hinzu – gemessen zwei Rahmen mit 2px weißer Lücke, im Feld von „Passwort
+   vergessen“ dazu noch der Mint-Schein. Jetzt wie in der Shell und auf der
+   Linkseite: eine Kontur in --oco-focus-color (8,42:1 auf Weiß) innen an der
+   Feldkante, ohne Schein. Die Kontur bleibt im Kontrastmodus von Windows
+   sichtbar, Schatten fallen dort weg. !important schlägt OC-A11Y-02.
+   Die Rückfallwerte sind die Werte aus owncloud-tokens.css: Fehlte dort ein
+   Token, wäre die Kontur ungültig und – mit !important – gar keine mehr da. */
+#body-login .v-align input[type="text"]:focus,#body-login .v-align input[type="password"]:focus,#body-login .v-align input[type="email"]:focus{box-shadow:none;outline:var(--oco-focus-width,2px) solid var(--oco-focus-color,#00584a) !important;outline-offset:var(--oco-focus-offset-feld,-2px) !important;}
+#body-login .v-align label{display:block;margin:0 0 6px;font-size:14px;font-weight:600;color:#26384f;letter-spacing:.01em;}
+/* "Passwort vergessen?" sitzt unter dem Knopf: mittig, Mint, klein. Mint auf
+   Weiss braucht den dunkleren Ton - #00e4bd auf #fff liegt bei 1.5:1, das
+   ist als Textfarbe unlesbar. #00806c ergibt 4.6:1 (WCAG AA). */
+#body-login .v-align .lost-password-wrap{margin:16px 0 0;text-align:center;}
+#body-login .v-align a#lost-password,#body-login .v-align a.lost-password{display:inline-block;padding:6px 8px;color:#00806c;font-size:14px;font-weight:600;text-decoration:none;border-radius:8px;}
+#body-login .v-align a#lost-password:hover,#body-login .v-align a.lost-password:hover{color:#005f50;background:rgba(0,228,189,.12);text-decoration:underline;}
+/* „Anmelden abbrechen" auf den 2FA-Seiten (Auswahl und Code-Abfrage), gestaltet
+   wie „Passwort vergessen?": vorher weiß auf der weißen Karte (styles.css) und
+   mit 76 x 15 px unter der Mindestgröße für Bedienelemente (WCAG 2.5.8). */
+#body-login .v-align a.two-factor-cancel{display:block;width:fit-content;margin:12px auto 0;padding:6px 8px;border-radius:8px;color:var(--oco-teal-ink,#00806b);font-size:14px;font-weight:600;text-decoration:none;}
+#body-login .v-align a.two-factor-cancel:hover{background:rgba(0,228,189,.12);text-decoration:underline;}
+#body-login .v-align a.two-factor-cancel:focus-visible{outline:2px solid var(--oco-focus-color,#00584a);outline-offset:2px;}
+/* Falscher 2FA-Code: rot wie der Anmeldefehler (a#lost-password.warning), nicht
+   im neutralen Kasten des Hinweises darüber. */
+#body-login .v-align .warning.two-factor-error{margin:16px 0 12px;padding:10px 12px;font-size:14px;line-height:1.5;font-weight:600;color:#8a1f1f;background:#fff5f5;border:1px solid #f5c2c2;border-radius:10px;box-shadow:none;backdrop-filter:none;}
+/* Bereich zum Zuruecksetzen: klappt unter dem Link auf. hidden muss hier
+   ausdruecklich gewinnen - die Feldregel weiter unten setzt display:block
+   und wuerde das Attribut sonst aushebeln. */
+#body-login .v-align [hidden]{display:none;}
+/* ... und zwar auch gegen die beiden Regeln, die weiter unten in dieser Datei
+   display ausdruecklich setzen. Gemessen nach dem Versand: das Eingabefeld
+   stand mit 403x52 und der Knopf "Link senden" mit 403x46 weiterhin da,
+   obwohl core/js/lostpassword.js:153 beiden das Attribut hidden anhaengt -
+   man konnte beliebig oft erneut senden. Grund war allein die Genauigkeit:
+   #body-login .v-align #lost-password-submit zaehlt zwei Kennungen,
+   #body-login .v-align input[type="text"] eine Kennung und drei Klassen bzw.
+   Attribute; die Regel darueber kommt mit einer Kennung und zwei Klassen
+   gegen beide nicht an. Die Ausnahmen hier tragen dieselben Bausteine plus
+   [hidden] und gewinnen damit sicher. */
+#body-login .v-align input[type="text"][hidden],
+#body-login .v-align input[type="password"][hidden],
+#body-login .v-align input[type="email"][hidden],
+#body-login .v-align #lost-password-submit[hidden],
+#body-login .v-align #lost-password-cancel[hidden],
+#body-login .v-align #lost-password-status[hidden]{display:none;}
+#body-login .v-align .lost-password-form{margin:16px 0 0;padding:16px 0 0;border-top:1px solid #e3e8ef;text-align:left;}
+#body-login .v-align .lost-password-intro{margin:0 0 12px;font-size:13px;line-height:1.5;color:#5b6675;}
+#body-login .v-align #lost-password-submit{display:block;height:52px;width:100%;margin:4px 0 0;background:#00e4bd;color:#0f2436;border:none;border-radius:10px;font-weight:600;font-size:16px;cursor:pointer;}
+#body-login .v-align #lost-password-submit:hover{background:#00c9a7;}
+#body-login .v-align #lost-password-submit:disabled{background:#e6eaef;color:#4a5568;cursor:not-allowed;}
+#body-login .v-align #lost-password-cancel{display:block;height:auto;width:100%;margin:10px 0 0;padding:4px 0;background:none;border:none;box-shadow:none;color:#5b6675;font-size:14px;cursor:pointer;text-decoration:underline;}
+#body-login .v-align #lost-password-cancel:hover{color:#26384f;}
+/* border-box: Als Erfolgsmeldung trägt der Kasten die Klasse update, und die
+   Update-Regel weiter unten setzt width:100% – mit Innenabstand und Rand ragte
+   er sonst 26px über die Felder hinaus bis an den Kartenrand. */
+#body-login .v-align #lost-password-status{box-sizing:border-box;margin:12px 0 0;padding:10px 12px;font-size:14px;line-height:1.5;color:#26384f;background:#f5f7fa;border:1px solid #e3e8ef;border-radius:10px;text-align:left;}
+#body-login .v-align #lost-password-status.warning{background:#fff5f5;border-color:#f5c2c2;}
+#body-login .v-align #lost-password-status.update{background:#f0fbf7;border-color:#b7e6d8;}
+/* Nach dem Klick ersetzt lostpassword.js den Link durch <p id="lost-password">
+   mit der Rueckmeldung - die soll wie ein Hinweis aussehen, nicht wie ein Link. */
+#body-login .v-align p#lost-password{margin:16px 0 0;padding:10px 12px;font-size:14px;line-height:1.5;color:#26384f;text-align:center;background:#f5f7fa;border:1px solid #e3e8ef;border-radius:10px;}
+#body-login .v-align p#lost-password.warning{background:#fff5f5;border-color:#f5c2c2;}
+#body-login .v-align p#lost-password.update{background:#f0fbf7;border-color:#b7e6d8;}
+/* Bei falschem Passwort rendert core/templates/login.php KEIN <p>, sondern
+   <a id="lost-password" class="warning"> - die Warnregel darueber gilt aber
+   nur fuer p#lost-password und griff deshalb nie. Der Fehler erschien in
+   der Markenfarbe (#00806c) und war von einem gewoehnlichen Hinweis nicht
+   zu unterscheiden. Diese Regel gibt dem Anker dieselbe Fehlerhuelle wie
+   dem Absatz; #8a1f1f auf #fff5f5 traegt 8,2:1. */
+#body-login .v-align a#lost-password.warning{display:block;margin:16px 0 0;padding:10px 12px;font-size:14px;line-height:1.5;font-weight:600;color:#8a1f1f;background:#fff5f5;border:1px solid #f5c2c2;border-radius:10px;text-align:center;text-decoration:none;}
+#body-login .v-align a#lost-password.warning:hover{color:#6f1919;background:#ffecec;text-decoration:underline;}
+#body-login *:focus:not(:focus-visible){outline:none;box-shadow:none;}
+#body-login .v-align .login-button,#body-login .v-align input[type="submit"],#body-login .v-align button[type="submit"]{display:block;height:52px;width:100%;margin:8px 0 0;background:#00e4bd;color:#0f2436;border:none;border-radius:10px;font-weight:600;font-size:16px;letter-spacing:.01em;cursor:pointer;box-shadow:0 6px 16px rgba(0,201,167,.30);transition:background .18s ease,transform .12s ease,box-shadow .18s ease;}
+#body-login .v-align .login-button:hover,#body-login .v-align button[type="submit"]:hover{background:#00c9a7;box-shadow:0 8px 22px rgba(0,201,167,.38);}
+#body-login .v-align .login-button:active,#body-login .v-align button[type="submit"]:active{transform:translateY(1px);box-shadow:0 4px 10px rgba(0,201,167,.30);}
+/* Waehrend der Bruteforce-Wartezeit (js/login.js) ist der Knopf deaktiviert. Die-Fuellung oben wuerde das styles.css-Disabled-Muster ueberstimmen, deshalb
+   hier mit gleicher Wichtigkeit NACH Grund- und Hover-Regel. #4a5568 auf #e6eaef = 6.1:1. */
+#body-login .v-align .login-button:disabled,#body-login .v-align button[type="submit"]:disabled,#body-login .v-align input[type="submit"]:disabled,#body-login .v-align .login-button:disabled:hover,#body-login .v-align button[type="submit"]:disabled:hover,#body-login .v-align input[type="submit"]:disabled:hover{background:#e6eaef;color:#4a5568;cursor:not-allowed;}
+/* Die Fusszeile stand teils auf dunklen Stellen des Hintergrundbilds und war
+   dort nicht mehr lesbar. Heller Verlauf dahinter, Text in Navy. */
+#body-login footer{flex:0 0 auto;text-align:center;padding:14px 16px 16px;margin:0;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.85) 55%,rgba(255,255,255,.95) 100%);}
+#body-login footer .info,#body-login footer p{color:#26384f;}
+/* Update-/Wartungs-Screens nutzen dieselbe Gastkarte: breiter, EINE Karte, zentrierter Text.
+   Nur div.update direkt in der Karte zählt: Die Erfolgsmeldung von „Passwort
+   vergessen“ (#lost-password-status.update) machte die Anmeldekarte sonst
+   460px breit, gemessen bei 1366px ein Sprung von 350 auf 460. */
+#body-login .v-align:has(> main > .update),#body-login .v-align:has(.update-progress){max-width:460px;text-align:center;}
+#body-login .v-align .update,#body-login .v-align .updateProgress{background:transparent;box-shadow:none;border:none;border-radius:0;padding:0;margin:0;width:100%;color:#26384d;text-align:center;}
+#body-login .v-align .update .updateOverview{text-align:center;}
+#body-login .v-align .update h2.title,#body-login .v-align .update .title{font-size:20px;line-height:1.3;font-weight:600;margin:0 0 14px;color:#26384d;}
+#body-login .v-align .update .infogroup{margin:0 0 16px;font-size:14px;line-height:1.55;color:#5b6675;text-align:center;}
+#body-login .v-align .update .infogroup.bold{font-weight:600;color:#26384d;}
+#body-login .v-align .update .updateButton,#body-login .v-align .update .update-continue{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:52px;margin:6px 0 14px;background:#00e4bd;color:#26384d;border:1px solid var(--oco-teal-deep);border-radius:10px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;box-shadow:none;transition:none;}
+#body-login .v-align .update .updateButton:hover,#body-login .v-align .update .update-continue:hover{background:#00c9a7;}
+#body-login .v-align .update pre{background:#f5f7fa;border:1px solid #e3e8ef;border-radius:8px;padding:8px 10px;margin:6px 0 0;font-size:13px;color:#26384d;white-space:pre-wrap;word-break:break-word;text-align:center;}
+/* Der Infopunkt im Hinweis der oauth2-App ist ein weißes Bild – auf dem weißen
+   Hinweiskasten der Karte unsichtbar (gemessen 1:1), vor dem Text blieb nur
+   eine Lücke. Als Maske nimmt er die Textfarbe des Hinweises an und passt
+   damit auch zu Kästen, die das Theming einfärbt. */
+#body-login .v-align .icon-info-white{display:inline-block;width:16px;height:16px;padding:0;margin:0 6px 0 0;vertical-align:-3px;background-image:none;background-color:currentColor;-webkit-mask:url('../img/actions/info-white.svg') center/16px 16px no-repeat;mask:url('../img/actions/info-white.svg') center/16px 16px no-repeat;}
+/* Kontrastmodus von Windows (forced-colors): Dort setzt der Browser
+   background-color auf Canvas – die Maske hätte die Farbe des Hintergrunds;
+   CanvasText mit forced-color-adjust:none lässt den Punkt stehen. Der
+   Update-Knopf verliert dort seine Füllung und hat, anders als die Knöpfe der
+   Anmeldung (Z2c), keinen Rand: Es blieb nur sein Text. Der Rahmen in
+   ButtonText (deaktiviert GrayText) zeigt wieder den Knopf. */
+@media (forced-colors: active){
+	#body-login .v-align .icon-info-white{forced-color-adjust:none;background-color:CanvasText;}
+	#body-login .v-align .update .updateButton{border:1px solid ButtonText;}
+	#body-login .v-align .update .updateButton:disabled{border-color:GrayText;}
+}
+/* Wartung (li.update): Listen-Wrapper neutralisieren, breite zentrierte Karte */
+#body-login .v-align:has(li.update){max-width:460px;text-align:center;}
+#body-login .v-align ul:has(> li.update){list-style:none;margin:0;padding:0;background:transparent;}
+#body-login .v-align li.update{list-style:none;background:transparent;border:none;color:#26384d;margin:0;padding:0;font-size:15px;line-height:1.55;text-align:center;}
+#body-login .v-align li.update .hint{font-size:13px;color:#5b6675;margin:6px 0 0;line-height:1.5;}
+#body-login .v-align .hint a{color:#007a67;}
+/* Fehler- und Sonderseiten ohne Schale (core/templates/error.part.php, exception.php,
+   apps/dav/templates/exception.php): Überschrift, Satz, Rückweg – direkt in der Karte,
+   ohne zweiten Kasten und ohne Schatten. */
+#body-login .v-align:has(.oco-fehlerseite){max-width:460px;}
+#body-login .v-align .oco-fehlerseite{text-align:left;}
+#body-login .v-align .oco-fehlerseite-titel{margin:0 0 8px;font:700 16px/1.3 var(--oco-font-ui);color:var(--oco-text-heading);}
+#body-login .v-align .oco-fehlerseite-text + .oco-fehlerseite-titel{margin-top:16px;}
+#body-login .v-align .oco-fehlerseite-text{margin:0 0 8px;font:400 14px/1.5 var(--oco-font-text);color:var(--oco-text-secondary);}
+#body-login .v-align .oco-fehlerseite-text a{color:var(--oco-teal-ink);font-weight:600;}
+#body-login .v-align .oco-fehlerseite-untertitel{margin:16px 0 6px;font:600 14px/1.3 var(--oco-font-ui);color:var(--oco-text-heading);}
+#body-login .v-align .oco-fehlerseite-technik{list-style:none;margin:0;padding:0;font:400 13px/1.5 var(--oco-font-mono);color:var(--oco-text-secondary);overflow-wrap:anywhere;}
+#body-login .v-align .oco-fehlerseite-trace{margin:0;padding:8px 10px;max-height:220px;overflow:auto;font:400 12px/1.5 var(--oco-font-mono);color:var(--oco-text-heading);background:var(--oco-canvas);border:1px solid var(--oco-border);border-radius:var(--oco-radius-sm);white-space:pre-wrap;word-break:break-word;}
+#body-login .v-align .oco-fehlerseite-wege{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 0;}
+#body-login .v-align .oco-fehlerseite-wege a{display:inline-flex;align-items:center;min-height:24px;font:600 14px/1.4 var(--oco-font-ui);color:var(--oco-teal-ink);text-decoration:underline;}
+/* Radios/Checkboxen in Gast-Formularen nicht auf 100% strecken (Login hat keine; Install/2FA schon) */
+#body-login .v-align input[type="radio"],#body-login .v-align input[type="checkbox"]{width:auto;height:auto;display:inline-block;margin:0 6px 0 0;vertical-align:middle;}
+/* Erst-Setup-Wizard (installation.php): langes Formular nicht abschneiden -> Block-Layout, breiter, links, scrollbar */
+html:has(#hasMySQL){overflow:auto;height:auto;}
+html:has(#hasMySQL) #body-login{display:block;height:auto;min-height:100vh;overflow:visible;}
+html:has(#hasMySQL) #body-login .wrapper{display:block;padding:24px 16px;}
+html:has(#hasMySQL) #body-login .v-align{max-width:540px;margin:0 auto;text-align:left;}
+
+/* Passwortfeld mit Auge (installation.php): die Huelle ist der Bezug, nicht der
+   Block samt Beschriftung. Vorher hing das Auge des Kerns an der Beschriftung
+   und sass deshalb nicht im Feld; der Staerkebalken stand 252 Pixel breit und
+   15 Pixel eingerueckt unter einem 483 Pixel breiten Feld, der Staerketext in
+   einer schwarzen Blase darueber. */
+#body-login .v-align .password-field{position:relative;margin:0;}
+#body-login .v-align .password-field:last-child{margin-bottom:18px;}   /* dbpass: kein Balken darunter */
+#body-login .v-align .password-field input[type="password"],#body-login .v-align .password-field input[type="text"]{margin:0;padding-right:52px;}
+#body-login .v-align .password-toggle{position:absolute;top:50%;right:8px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:1px solid transparent;border-radius:var(--oco-radius-sm);background:transparent;color:var(--oco-text-secondary);cursor:pointer;}
+#body-login .v-align .password-toggle:hover{background:var(--oco-teal-surface);color:var(--oco-text-heading);}
+#body-login .v-align .password-toggle svg{width:20px;height:20px;}
+#body-login .v-align .password-toggle .password-toggle-off{display:none;}
+#body-login .v-align .password-toggle[aria-pressed="true"] .password-toggle-off{display:block;}
+#body-login .v-align .password-toggle[aria-pressed="true"] .password-toggle-on{display:none;}
+/* Staerke-Balken in Feldbreite, Text darunter statt in einer Blase */
+#body-login .v-align .strengthify-wrapper{display:block;position:relative;width:100%;margin:6px 0 18px;padding-top:3px;}
+#body-login .v-align .strengthify-tiles{float:none;display:block;padding-top:6px;font:400 13px/1.4 var(--oco-font-text);color:var(--oco-text-secondary);text-align:right;}
+
+/* =====================================================================
+ * [Z2] NACHLESE DER ABNAHME — Anmeldeseite und öffentliche Linkseite
+ *
+ * Beide Seiten laden owncloud-tokens.css (geprüft: --oco-teal kommt am
+ * <html> der Anmeldeseite an), aber nicht die Blätter der Schale. Die
+ * Korrekturen stehen deshalb hier und nur hier.
+ * ===================================================================== */
+
+/* --- Z2a. Die Fußzeile stand auf 80 Prozent Deckkraft --------------------
+ *
+ * Abschnitt 40 dämpft `#body-login footer .info` auf .8 und nimmt die
+ * Dämpfung unter dem Zeiger wieder zurück. Wer keine Maus benutzt, sieht nur
+ * den gedämpften Zustand: gemessen 3,81:1 statt der 5,88:1, die die Farbe
+ * eigentlich trägt (WCAG 1.4.3 — 4,5:1 für 12,8px).
+ * Der Hover-Effekt hatte damit auch keinen Gegenpart mehr; er entfällt. */
+#body-login footer .info,
+.push + footer .info {
+    opacity: 1;
+}
+
+/* --- Z2b. Die Rahmen der Anmeldefelder -----------------------------------
+ *
+ * #b9c2ce trägt 1,80:1 auf Weiß. Der Rahmen ist die einzige Begrenzung der
+ * beiden Felder (WCAG 1.4.11 verlangt 3:1). --oco-border-control ist genau
+ * dafür da und trägt 3,26:1. Höhe und Maße bleiben: border-box, 1px wie
+ * zuvor. */
+#body-login .v-align input[type="text"],
+#body-login .v-align input[type="password"],
+#body-login .v-align input[type="email"] {
+    border-color: var(--oco-border-control);
+}
+
+/* Bestätigung nach dem Setzen eines neuen Passworts (core/js/login.js). */
+#body-login .v-align .login-notice {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--oco-text-heading);
+    background: var(--oco-success-bg);
+    border: 1px solid var(--oco-success-bar);
+    border-radius: 10px;
+    text-align: left;
+}
+
+/* Feldfehler unter „Neues Passwort setzen“ (Rücksetzen und Erstanmeldung): Fehlerkasten
+ * in Feldbreite statt des schwebenden Gastseiten-Kastens (#body-login .warning). */
+#body-login .v-align #message.warning {
+    display: block;
+    box-sizing: border-box;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--oco-text-heading);
+    background: var(--oco-danger-bg);
+    border: 1px solid var(--oco-danger-border);
+    border-radius: 10px;
+    box-shadow: none;
+    text-align: left;
+}
+
+/* Meldungen über dem Anmeldeformular (login.php, $_['messages'], z. B. deaktiviertes
+ * Konto): Fehlerkasten in der Karte statt des schwebenden Gastseiten-Kastens. */
+#body-login .v-align form[name="login"] > .warning {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--oco-text-heading);
+    background: var(--oco-danger-bg);
+    border: 1px solid var(--oco-danger-border);
+    border-radius: 10px;
+    box-shadow: none;
+    text-align: left;
+}
+
+/* Abgelaufener Aktivierungslink (settings/templates/resendtokenbymail.php): der lange
+ * Knopftext bricht um, statt abgeschnitten zu werden. */
+#body-login .v-align #resendtoken .login-button {
+    height: auto;
+    min-height: 52px;
+    margin: 16px 0 0;
+    padding: 10px 16px;
+    white-space: normal;
+}
+
+/* Fehlerkante: muss hinter Z2b stehen (gleiche Genauigkeit, die spätere gewinnt). */
+#body-login .v-align input[aria-invalid="true"] {
+    border-color: var(--oco-danger-ink);
+}
+
+/* --- Z2c. Die Hauptknöpfe heben sich nicht vom Papier ab ------------------
+ *
+ * Gemessen: der Anmeldeknopf 1,58:1 gegen die Karte, "Herunterladen" auf der
+ * Linkseite 1,64:1 gegen Weiß. Die Teal-Füllung ist die einzige Information
+ * "hier ist ein Knopf". --oco-teal-deep als Rand trägt 8,42:1 nach außen und
+ * 5,14:1 gegen die Füllung — beide Lesarten von WCAG 1.4.11 sind erfüllt.
+ * Die Knöpfe rechnen mit border-box, die Höhe ändert sich nicht. */
+#body-login .v-align .login-button,
+#body-login .v-align button[type="submit"],
+#body-login .v-align input[type="submit"],
+#body-login .v-align #lost-password-submit {
+    border: 1px solid var(--oco-teal-deep);
+}
+
+/* --- Z2d. Ein Fokusring auf allen Gastseiten ------------------------------
+ *
+ * styles.css (OC-A11Y-02) setzt mit !important #262B45; die Schale ersetzt das
+ * nur angemeldet. Hier gilt derselbe Ring wie in der Schale, ohne Übergang. */
+#body-login a:focus-visible,
+#body-login button:focus-visible,
+#body-login input[type="submit"]:focus-visible,
+#body-login [role="button"]:focus-visible {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color) !important;
+    outline-offset: var(--oco-focus-offset) !important;
+}
+
+/* --- Z3. Weiche Seitenuebergaenge auch auf den Gastseiten -----------------
+ *
+ * core/css/owncloud-online-screens.css meldet fuer die angemeldete
+ * Oberflaeche `@view-transition { navigation: auto }` an. Ein
+ * dokumentuebergreifender Uebergang braucht die Zustimmung BEIDER Seiten -
+ * die Anmeldeseite laedt screens.css nicht (kein body.oco-shell), und beim
+ * Abmelden brach der Uebergang deshalb ab: Chromium schrieb "Transition was
+ * skipped" in die Konsole.
+ *
+ * Entschieden wurde fuer den Uebergang und gegen das Streichen der Regel:
+ * gestrichen verloeren alle Wechsel zwischen den Einstellungsbereichen ihr
+ * weiches Ueberblenden - viele Wege fuer einen Konsolenhinweis. Hier
+ * angemeldet, gilt dieselbe Zusage fuer An- und Abmeldung und fuer die
+ * oeffentliche Linkseite; andere Browser ignorieren die Regel.
+ *
+ * Wer Bewegung abbestellt hat, bekommt weiter den harten Schnitt. */
+@view-transition {
+    navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    @view-transition {
+        navigation: none;
+    }
+}
+
+/* Touch (schmales Fenster oder grober Zeiger): Verweise, die für sich
+ * stehen, mit 44er-Fläche - Fußzeile der Anmeldung und der Linkseite
+ * (Impressum, Datenschutzerklärung: 24 hoch), „Passwort vergessen?“ (32) und
+ * die Wege der Fehlerseite (24). Gemessen am 02.12.2026 auf Telefon (390)
+ * und Tablet (820). */
+@media (max-width: 600px), (pointer: coarse) {
+    #body-login footer a,
+    #body-public footer a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    #body-login .v-align a#lost-password,
+    #body-login .v-align a.lost-password,
+    #body-login .v-align .oco-fehlerseite-wege a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

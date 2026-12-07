@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "Удалить",
     "Allow users to mount external storage" : "Разрешить пользователями монтировать внешние накопители",
     "Allow users to mount the following external storage" : "Разрешить пользователям монтировать следующие сервисы хранения данных",
-    "Allow sharing on user-mounted external storages" : "Разрешить предоставление доступа ко внешним хранилищам, смонтированным пользователем"
+    "Allow sharing on user-mounted external storages" : "Разрешить предоставление доступа ко внешним хранилищам, смонтированным пользователем",
+    "Storage with id \"%d\" not found" : "Хранилище с идентификатором \"%d\" не найдено",
+    "Do you want to review the mount point configuration in the admin settings?" : "Проверить настройки точки монтирования в параметрах администратора?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Проверить настройки точки монтирования в ваших личных настройках?",
+    "Connected" : "Подключено",
+    "Checking connection …" : "Проверка подключения …"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

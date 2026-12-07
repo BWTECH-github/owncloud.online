@@ -18,6 +18,7 @@ OC.L10N.register(
     "You commented" : "Ai comentat",
     "%1$s commented" : "%1$s a comentat",
     "You commented on %2$s" : "Ai comentat la %2$s",
-    "%1$s commented on %2$s" : "%1$s a comentat la %2$s"
+    "%1$s commented on %2$s" : "%1$s a comentat la %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n comentariu necitit","%n comentarii necitite","%n de comentarii necitite"]
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

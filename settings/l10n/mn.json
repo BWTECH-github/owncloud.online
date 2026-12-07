@@ -49,6 +49,7 @@
     "Password" : "Нууц үг",
     "Done" : "Болсон",
     "Settings" : "Тохиргоо",
-    "Group" : "Грүпп"
+    "Group" : "Грүпп",
+    "Rating: {score}/5" : "Үнэлгээ: {score}/5"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

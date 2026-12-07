@@ -116,6 +116,11 @@
     "Delete" : "ئۆچۈر",
     "Allow users to mount external storage" : "ئىشلەتكۈچىلەرنىڭ سىرتقى ساقلىغۇچ ئورنىتىشىغا يول قويۇڭ",
     "Allow users to mount the following external storage" : "ئىشلەتكۈچىلەرنىڭ تۆۋەندىكى تاشقى ساقلىغۇچنى ئورنىتىشىغا يول قويۇڭ",
-    "Allow sharing on user-mounted external storages" : "ئىشلەتكۈچى ئورنىتىلغان تاشقى دۇكانلاردا ھەمبەھىرلىنىشكە يول قويۇڭ"
+    "Allow sharing on user-mounted external storages" : "ئىشلەتكۈچى ئورنىتىلغان تاشقى دۇكانلاردا ھەمبەھىرلىنىشكە يول قويۇڭ",
+    "Storage with id \"%d\" not found" : "كىملىكى \"%d\" بولغان ساقلىغۇچ تېپىلمىدى",
+    "Do you want to review the mount point configuration in the admin settings?" : "باشقۇرغۇچى تەڭشەكلىرىدە قاچىلاش نۇقتىسىنىڭ سەپلىمىسىنى تەكشۈرەمسىز؟",
+    "Do you want to review the mount point configuration in your personal settings?" : "شەخسىي تەڭشەكلىرىڭىزدە قاچىلاش نۇقتىسىنىڭ سەپلىمىسىنى تەكشۈرەمسىز؟",
+    "Connected" : "باغلاندى",
+    "Checking connection …" : "باغلىنىش تەكشۈرۈلۈۋاتىدۇ …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

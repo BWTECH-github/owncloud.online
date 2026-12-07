@@ -28,14 +28,17 @@ OCA.Sharing.PublicApp = {
 	 * @param $el container
 	 */
 	initialize: function ($el) {
-		var self = this;
+		// `var self = this` stand hier nur für die gelöschte Textvorschau
+		// (Meldung P5) und wurde sonst nirgends gebraucht - mit weg.
 		var fileActions;
 		if (this._initialized) {
 			return;
 		}
 		fileActions = new OCA.Files.FileActions();
-		// default actions
-		fileActions.registerDefaultActions();
+		// default actions - ohne Verschieben/Kopieren: die Ordnerwahl liest
+		// files/ajax/list.php und braucht eine Anmeldung, die es auf der
+		// öffentlichen Linkseite nicht gibt.
+		fileActions.registerDefaultActions(['MoveCopy']);
 		// legacy actions
 		fileActions.merge(window.FileActions);
 		// regular actions
@@ -46,7 +49,8 @@ OCA.Sharing.PublicApp = {
 		OCA.Files.fileActions = fileActions;
 
 		this._initialized = true;
-		this.initialDir = $('#dir').val();
+		// Eigene ID: die Dateiliste bringt ein zweites #dir mit (4.1.1), deshalb liest die Linkseite #publicDir.
+		this.initialDir = $('#publicDir').val();
 
 		var token = $('#sharingToken').val();
 
@@ -89,6 +93,9 @@ OCA.Sharing.PublicApp = {
 						: undefined
 				}
 			);
+			// Der Fenstertitel nennt die Freigabe statt „Dateien“ (WCAG 2.4.2):
+			// „<Unterordner> - <Freigabe> - owncloud.online“ (FileList.setPageTitle).
+			this.fileList.appName = $('#filename').val();
 			this.files = OCA.Files.Files;
 			this.files.initialize();
 			// TODO: move to PublicFileList.initialize() once
@@ -149,22 +156,31 @@ OCA.Sharing.PublicApp = {
 		var fileSize = parseInt($('#filesize').val(), 10);
 		var maxGifSize = parseInt($('#maxSizeAnimateGif').val(), 10);
 
+		// Die Linkseite zeigt KEINEN Dateiinhalt mehr (Meldung P5). Hier stand
+		// ein Zweig, der die ersten 1000 Bytes über den öffentlichen
+		// WebDAV-Endpunkt holte (Range: bytes=0-1000) und sie als
+		// <div class="text-preview"> in den Rahmen schrieb.
+		//
+		// Diesen Zweig zu löschen genügt allein NICHT: OC\Preview\TXT und
+		// OC\Preview\MarkDown sind ab Werk aktive Vorschauanbieter, und die
+		// Datei fiel danach in den Vorschaubild-Zweig darunter -
+		// publicpreview.php lieferte für probe-4.txt ein PNG von 12 kB, auf
+		// dem der Inhalt in Klarschrift stand.
+		//
+		// Die Ausnahme für text/* steht deshalb an EINER Stelle, im
+		// ShareController: er setzt previewSupported für Textdateien auf
+		// false. Damit greift sie für den Rahmen hier UND für <meta og:image>
+		// und <link rel="image_src"> im Kopf der Seite - eine zweite Prüfung
+		// an dieser Stelle wäre eine Kopie derselben Regel, die beim nächsten
+		// Mal auseinanderläuft.
+		//
+		// Nur text/* ist betroffen. GIF, Bild und Video laufen unverändert
+		// durch ihre eigenen Zweige; text/* kann keiner davon sein, der Zweig
+		// darunter gibt der Datei das Mimetyp-Symbol.
 		if (mimetype === 'image/gif' &&
 			(maxGifSize === -1 || fileSize <= (maxGifSize * 1024 * 1024))) {
 			img.attr('src', $('#downloadURL').val());
 			img.appendTo('#imgframe');
-		} else if (mimetype.substr(0, mimetype.indexOf('/')) === 'text' && window.btoa) {
-			// Undocumented Url to public WebDAV endpoint
-			var url = parent.location.protocol + '//' + location.host + OC.linkTo('', 'public.php/webdav');
-			$.ajax({
-				url: url,
-				headers: {
-					Authorization: 'Basic ' + btoa(token + ':'),
-					Range: 'bytes=0-1000'
-				}
-			}).then(function (data) {
-				self._showTextPreview(data, previewHeight);
-			});
 		} else if ((previewSupported === 'true' && mimetype.substr(0, mimetype.indexOf('/')) !== 'video') ||
 			mimetype.substr(0, mimetype.indexOf('/')) === 'image' &&
 			mimetype !== 'image/svg+xml') {
@@ -226,7 +242,18 @@ OCA.Sharing.PublicApp = {
 			};
 
 			this.fileList.linkTo = function (dir) {
-				return OC.generateUrl('/s/' + token + '', {dir: dir});
+				// Die Freigabeseite kennt den Ordner als 'path', nicht als
+				// 'dir' - siehe _onDirectoryChanged/_onUrlChanged. Der zweite
+				// Parameter von generateUrl fuellt aber nur Platzhalter der
+				// Vorlage; '{dir}' kommt darin nicht vor, der Wert fiel also
+				// ersatzlos weg. Alle Kruemel trugen deshalb dieselbe Adresse
+				// (die Wurzel der Freigabe): in einem neuen Reiter geoeffnet
+				// landete jeder Kruemel ganz oben statt in seinem Ordner.
+				var basis = OC.generateUrl('/s/' + token);
+				if (!dir || dir === '/') {
+					return basis;
+				}
+				return basis + '?' + OC.buildQueryString({path: dir});
 			};
 
 			this.fileList.generatePreviewUrl = function (urlSpec) {
@@ -243,6 +270,24 @@ OCA.Sharing.PublicApp = {
 				urlSpec.y = Math.ceil(urlSpec.y);
 				urlSpec.t = $('#dirToken').val();
 				return OC.filePath('files_sharing', 'ajax', 'publicpreview.php') + '?' + $.param(urlSpec);
+			};
+
+			// Dieselbe Regel wie angemeldet (S.previewGuard in
+			// core/js/owncloud-online-screens.js, das hier nicht geladen wird):
+			// In der Liste steht das Typsymbol. Nur Bilder behalten ihre
+			// Vorschau, und das nur, wenn der Media-Viewer sie öffnen kann.
+			// Textdateien zeigten sonst einen Krümel ihres Inhalts, und jede
+			// Zeile kostete eine Vorschauanfrage.
+			this.fileList.lazyLoadPreview = function (options) {
+				var mime = (options && options.mime) || '';
+				var medienApp = !!(OC.appswebroots && OC.appswebroots.files_mediaviewer);
+				if (mime.indexOf('image/') !== 0 || !medienApp) {
+					if (options && typeof options.callback === 'function' && OC.MimeType) {
+						options.callback(OC.MimeType.getIconUrl(mime));
+					}
+					return;
+				}
+				return OCA.Files.FileList.prototype.lazyLoadPreview.apply(this, arguments);
 			};
 
 			this.fileList.updateEmptyContent = function () {
@@ -303,6 +348,9 @@ OCA.Sharing.PublicApp = {
 
 	_onChangeServerClicked: function (event) {
 		event.preventDefault();
+		// Auslöser vor dem Ausblenden fokussieren: der Dialog merkt ihn sich
+		// und gibt den Fokus beim Schließen dorthin zurück
+		this.$saveToOcButtonExpand.focus();
 		this.$saveToOcServerMenu.css('display', 'none');
 
 		OC.dialogs.prompt('', t('files_sharing', 'Add to another cloud'),
@@ -370,21 +418,6 @@ OCA.Sharing.PublicApp = {
 		);
 	},
 
-	_showTextPreview: function (data, previewHeight) {
-		var textDiv = $('<div/>').addClass('text-preview');
-		textDiv.text(data);
-		textDiv.appendTo('#imgframe');
-		var divHeight = textDiv.height();
-		if (data.length > 999) {
-			var ellipsis = $('<div/>').addClass('ellipsis');
-			ellipsis.html('(&#133;)');
-			ellipsis.appendTo('#imgframe');
-		}
-		if (divHeight > previewHeight) {
-			textDiv.height(previewHeight);
-		}
-	},
-
 	_onDirectoryChanged: function (e) {
 		OC.Util.History.pushState({
 			// arghhhh, why is this not called "dir" !?
@@ -393,7 +426,13 @@ OCA.Sharing.PublicApp = {
 	},
 
 	_onUrlChanged: function (params) {
-		this.fileList.changeDirectory(params.path || params.dir, false, true);
+		var ziel = params.path || params.dir || '/';
+		// Nur bei geändertem Pfad: jeder popstate lud die Liste sonst mit
+		// force neu, und der Fokus fiel an <body> (K-20).
+		if (ziel === this.fileList.getCurrentDirectory()) {
+			return;
+		}
+		this.fileList.changeDirectory(ziel, false, true);
 	},
 
 	_saveToOwnCloud: function (remote, token, owner, ownerDisplayName, name, isProtected) {

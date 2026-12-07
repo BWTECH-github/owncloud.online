@@ -126,6 +126,12 @@ OC.L10N.register(
     "No favorites" : "Geen favorieten",
     "Files and folders you mark as favorite will show up here" : "Bestanden en mappen die u favoriet vindt, worden hier getoond",
     "Text file" : "Tekstbestand",
-    "New text file.txt" : "Nieuw tekstbestand.txt"
+    "New text file.txt" : "Nieuw tekstbestand.txt",
+    "_%n folder_::_%n folders_" : ["%n map", "%n mappen"],
+    "This folder is still empty" : "Deze map is nog leeg",
+    "Open" : "Openen",
+    "Folder \"{name}\" created" : "Map \"{name}\" aangemaakt",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" aangemaakt in \"Alle bestanden\"",
+    "Uploaded to \"All files\"" : "Geüpload naar \"Alle bestanden\""
 },
 "nplurals=2; plural=(n != 1);");

@@ -149,9 +149,6 @@ class MarketController extends Controller {
 		}
 	}
 
-	/**
-	 * @NoCSRFRequired
-	 */
 	public function changeApiKey(string $apiKey): Response|DataResponse {
 		// 'valid' statt des übersetzten Meldungstexts: Die Oberfläche erkennt
 		// daran einen abgelehnten Schlüssel in jeder Sprache.
@@ -213,6 +210,16 @@ class MarketController extends Controller {
 	 */
 	public function support(): DataResponse {
 		return new DataResponse($this->marketService->getSupportContact(), Http::STATUS_OK);
+	}
+
+	/**
+	 * Stempel des Katalogs beim Marktplatz. Die Oberfläche fragt ihn in
+	 * Abständen ab und lädt den Katalog nach, sobald er sich ändert: Eine neue
+	 * App oder Version erscheint, ohne dass jemand die Seite neu lädt. Fragt
+	 * beim Marktplatz nach, deshalb wie keyStatus mit CSRF-Schutz.
+	 */
+	public function catalogStamp(): DataResponse {
+		return new DataResponse(['stamp' => $this->marketService->syncCatalogStamp()], Http::STATUS_OK);
 	}
 
 	public function uninstall(string $appId): array|DataResponse {
@@ -314,7 +321,8 @@ class MarketController extends Controller {
 	}
 
 	/**
-	 * @NoCSRFRequired
+	 * Schreibt die Kernlizenz: nur per POST mit CSRF-Token, sonst löst eine
+	 * fremde Seite das im Browser eines Admins aus (<img src=…>).
 	 */
 	public function requestDemoLicenseKeyFromMarket(): DataResponse {
 		try {

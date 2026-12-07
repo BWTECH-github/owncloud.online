@@ -15,6 +15,13 @@ OC.L10N.register(
     "Cancel" : "Abbrechen",
     "Upload" : "Hochladen",
     "Settings" : "Einstellungen",
-    "WebDAV" : "WebDAV"
+    "WebDAV" : "WebDAV",
+    "_%n byte_::_%n bytes_" : ["%n Byte", "%n Bytes"],
+    "_%n file_::_%n files_" : ["%n Datei", "%n Dateien"],
+    "_%n folder_::_%n folders_" : ["%n Ordner", "%n Ordner"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n Datei wird hochgeladen", "%n Dateien werden hochgeladen"],
+    "_including %n hidden_::_including %n hidden_" : ["Einschließlich %n versteckten", "Einschließlich %n versteckten"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["stimmt mit '{filter}' überein", "stimmen mit '{filter}' überein"],
+    "This folder is still empty" : "Disse Orner is noch leddig"
 },
 "nplurals=2; plural=(n != 1);");

@@ -102,6 +102,7 @@ class LegalSettingsControllerTest extends \Test\TestCase {
 			['data:text/html,x'],
 			['" onmouseover="alert(1)'],
 			['example.org'],
+			['https://exa mple.org'],
 		];
 	}
 

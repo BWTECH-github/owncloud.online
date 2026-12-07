@@ -102,6 +102,7 @@ OC.L10N.register(
     "Unlimited" : "មិន​កំណត់",
     "Other" : "ផ្សេងៗ",
     "set new password" : "កំណត់​ពាក្យ​សម្ងាត់​ថ្មី",
-    "Default" : "លំនាំ​ដើម"
+    "Default" : "លំនាំ​ដើម",
+    "Rating: {score}/5" : "ការវាយតម្លៃ: {score}/5"
 },
 "nplurals=1; plural=0;");

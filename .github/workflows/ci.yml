@@ -1,33 +1,27 @@
 name: CI
 
 on:
-  # Manuell ausloesbar: waehrend einer GitHub-Actions-Stoerung werden
-  # push-Events teilweise gar nicht erst zu Laeufen verarbeitet. Ohne diesen
-  # Eintrag bleibt als einziger Ausweg ein kuenstlicher Commit, nur um die
-  # Pruefungen erneut anzustossen.
+  # Laeuft nur noch auf Ansage oder fuer ein Release.
+  #
+  # Vorher stiess jeder Push auf main einen vollstaendigen Lauf an. Bei der
+  # Taktung dieses Repos - viele kleine Commits am Tag - ist das teuer, ohne
+  # dass jemand die Ergebnisse einzeln liest. Wer den Lauf braucht, startet ihn
+  # ueber "Run workflow"; ein Tag v* loest ihn ohnehin aus.
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "changelog/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "changelog/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
+    tags:
+      - "v*"
 
+  # Einmal in der Woche von selbst. Ohne das laeuft zwischen zwei Releases
+  # keine einzige Pruefung: Sicherheitsluecken in gelockten Abhaengigkeiten
+  # altern unabhaengig davon, ob jemand etwas schiebt, und Regressionen
+  # sammeln sich bis zum Tag, wo sie dann gebuendelt den Release blockieren
+  # (Audit G12).
+  #
+  # Ein Lauf pro Woche, nicht pro Push - das war die ausdrueckliche Vorgabe
+  # zur Kostenbremse.
+  schedule:
+    - cron: "17 4 * * 1"
 permissions:
   contents: read
 
@@ -36,9 +30,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Früher der Baustein owncloud/reusable-workflows/semantic-git-message.yml.
+  # Der klont fest mit fetch-depth: 0 die ganze Historie, und genau das
+  # scheitert bei diesem Repo: GitHub liefert beim vollständigen Abruf ein
+  # Paket mit 540 unaufgelösten Deltas ("pack has 540 unresolved deltas",
+  # auch in einem leeren lokalen Klon nachgestellt; flache und blob-lose
+  # Abrufe gehen). Die Prüfung braucht gar keinen Klon - die Aktion liest
+  # die Commits aus dem push-Ereignis oder bei pull_request über die API.
+  # Dieselbe Aktion in derselben Fassung wie im Baustein.
   semantic-git-messages:
     name: Commits
-    uses: owncloud/reusable-workflows/.github/workflows/semantic-git-message.yml@ed7b4827feafc644f1fd1b723b7a1ca890480009 # main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Validate commit messages
+        uses: webiny/action-conventional-commits@7f91b1595ca1951cdb671ddc9f07a49081ec5b69 # v1.4.2
 
   php-unit:
     name: PHP Unit
@@ -46,16 +53,52 @@ jobs:
     with:
       php-versions: '["8.4"]'
 
-  # Die JS-Suite lief bis August 2026 in keiner Pipeline. Sie war seit dem
-  # Sprung auf jasmine-core 6 ohnehin nicht lauffaehig - und deckte in der Zeit
-  # mehrere Regressionen zu, die niemand sah. Sie gehoert deshalb hierher.
-  js-unit:
-    name: JS Unit
-    uses: ./.github/workflows/js-unit.yml
-
   # Alle anderen Jobs installieren frisch. Dieser hier aktualisiert eine
   # bestehende Installation - der einzige Weg, einen kaputten Update-Pfad zu
   # bemerken, bevor er beim Kunden auffaellt.
   upgrade:
     name: Upgrade
     uses: ./.github/workflows/upgrade-test.yml
+
+  # Die beiden billigen Sicherheitsnetze gehoeren in JEDEN Lauf dieses
+  # Workflows - vor allem in den woechentlichen (E3): Advisories in gelockten
+  # Abhaengigkeiten altern ohne einen einzigen Push, und die MCP-Suiten sind
+  # der Regressionsschutz der Schreibrechte. Die Schritte selbst wohnen im
+  # wiederverwendbaren Baustein, den auch lint-and-codestyle.yml ruft (R11).
+  security-net:
+    name: Security Net
+    uses: ./.github/workflows/security-net.yml
+
+  # Die JS-Specs (make test-js): Kern, Dateien und die übrigen Apps aus
+  # tests/karma.config.js in Firefox ohne Fenster. Sie liefen lange nicht und
+  # waren deshalb zu einem Drittel rot, ohne dass es jemand merkte. Umgebung
+  # wie lokal: Abhängigkeiten aus build/yarn.lock ohne postinstall (core/vendor
+  # liegt im Repo), ohne Abdeckung.
+  js-unit:
+    name: JS Unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+          cache: yarn
+          cache-dependency-path: build/yarn.lock
+
+      - name: Install test dependencies
+        working-directory: build
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive --network-timeout 120000
+
+      - name: Karma (Firefox headless)
+        env:
+          NODE_PATH: ${{ github.workspace }}/build/node_modules
+          NOCOVERAGE: "1"
+        run: |
+          firefox --version
+          build/node_modules/.bin/karma start tests/karma.config.js --single-run

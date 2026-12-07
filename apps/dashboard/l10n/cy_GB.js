@@ -1,0 +1,26 @@
+OC.L10N.register(
+    "dashboard",
+    {
+    "Start" : "Dechrau",
+    "Good morning" : "Bore da",
+    "Hello" : "Helo",
+    "Good evening" : "Noswaith dda",
+    "Recently used" : "Defnyddiwyd yn ddiweddar",
+    "Pinned" : "Wedi'u pinio",
+    "Activity" : "Gweithgaredd",
+    "My files" : "Fy ffeiliau",
+    "All files" : "Pob ffeil",
+    "Name" : "Enw",
+    "Shared with" : "Rhannwyd gyda",
+    "Size" : "Maint",
+    "Modified" : "Addaswyd",
+    "Drag files here to upload" : "Llusgwch ffeiliau yma i'w llwytho i fyny",
+    "_%n entry_::_%n entries_" : ["%n cofnod","%n cofnod","%n cofnod","%n cofnod"],
+    "Nothing here yet — files you work on show up here." : "Dim byd yma eto — mae ffeiliau rydych yn gweithio arnynt yn ymddangos yma.",
+    "Mark a folder as a favourite and it appears here." : "Nodwch ffolder yn ffefryn ac fe fydd yn ymddangos yma.",
+    "Download" : "Llwytho i lawr",
+    "Share" : "Rhannu",
+    "Actions" : "Gweithredoedd",
+    "{selection} selected" : "{selection} wedi'u dewis"
+},
+"nplurals=4; plural=(n==1) ? 0 : (n==2) ? 1 : (n != 8 && n != 11) ? 2 : 3;");

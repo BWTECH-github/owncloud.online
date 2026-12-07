@@ -17,25 +17,32 @@ $levelLabels = [
 	?>
 	<div class="section">
 		<h2 class="app-name"><?php p($l->t('Log')); ?></h2>
-		<?php /* OC-WCAG-008: Das Auswahlfeld hatte keinen barrierefreien Namen. Der sichtbare
-			Text war ein blosser Textknoten und damit nicht programmatisch zugeordnet.
-			<label for> nutzt den bereits vorhandenen l10n-String weiter. */ ?>
-		<p><label for="loglevel"><?php p($l->t('What to log')); ?></label>
-			<select name='loglevel' id='loglevel'>
-				<?php for ($i = 0; $i < 5; $i++):
-					$selected = '';
-					if ($i == $_['loglevel']):
-						$selected = 'selected="selected"';
-					endif; ?>
-					<option value='<?php p($i) ?>' <?php p($selected) ?>><?php p($levelLabels[$i]) ?></option>
-				<?php endfor; ?>
-			</select><span id="log_level_save_msg"></span>
-		</p>
+		<?php /* Fünf Optionsfelder statt einer Auswahlliste: Eine Auswahl kann
+				 nicht umbrechen, „Warnungen, Fehler und fatale Probleme“ wurde
+				 bei 320–360 px unter dem Pfeil abgeschnitten. Die Gruppe trägt
+				 den bisherigen Namen „What to log“ als legend (OC-WCAG-008). */ ?>
+		<fieldset id="loglevel" class="oco-optionsgruppe">
+			<legend><?php p($l->t('What to log')); ?></legend>
+			<?php for ($i = 0; $i < 5; $i++): ?>
+			<p>
+				<input type="radio" name="loglevel" class="radio" value="<?php p($i) ?>"
+					   id="loglevel_<?php p($i) ?>" <?php if ($i == $_['loglevel']) {
+					   	print_unescaped('checked="checked"');
+					   } ?>>
+				<label for="loglevel_<?php p($i) ?>"><?php p($levelLabels[$i]) ?></label>
+			</p>
+			<?php endfor; ?>
+		</fieldset>
+		<?php /* Die Zeile trug weder Klasse noch Live-Region: sie bekam beim
+				 Speichern gar keine Formatierung, und eine Sprachausgabe
+				 erfuhr vom Ergebnis nichts. role="alert", weil hier seit der
+				 Fehlerbehandlung auch Ablehnungen landen (WCAG 4.1.3). */ ?>
+		<p><span id="log_level_save_msg" class="msg" role="alert" aria-live="assertive" aria-atomic="true"></span></p>
 		<br/>
 		<?php if ($_['logFileSize'] > 0): ?>
 			<a href="<?php print_unescaped($_['urlGenerator']->linkToRoute('settings.LogSettings.download')); ?>"
 			   class="button" id="downloadLog"
-			><?php p($l->t('Download logfile (%s)', [\OCP\Util::humanFileSize($_['logFileSize'])])); ?></a>
+			><?php p($l->t('Download logfile (%s)', [\OC_Helper::humanFileSizeForDisplay($_['logFileSize'])])); ?></a>
 		<?php endif; ?>
 		<?php if ($_['logFileSize'] > (100 * 1024 * 1024)): ?>
 			<br>

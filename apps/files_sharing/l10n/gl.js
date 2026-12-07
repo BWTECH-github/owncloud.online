@@ -124,10 +124,12 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Para obter máis información, pregúntelle á persoa que lle enviou a ligazón.",
     "%s is publicly shared" : "%s está compartido públicamente",
     "Download" : "Descargar",
-    "Download %s" : "Descargar %s",
     "Direct link" : "Ligazón directa",
     "Nothing to configure." : "Nada que configurar.",
     "Group Sharing Blacklist" : "Lista de bloqueo de compartición en grupo",
-    "Exclude groups from receiving shares" : "Excluir grupos de recibir comparticións"
+    "Exclude groups from receiving shares" : "Excluir grupos de recibir comparticións",
+    "Rights" : "Permisos",
+    "Can edit" : "Pode editar",
+    "Can view" : "Pode ver"
 },
 "nplurals=2; plural=(n != 1);");

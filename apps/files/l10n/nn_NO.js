@@ -112,6 +112,7 @@ OC.L10N.register(
     "No favorites" : "Ingen favoritt",
     "Files and folders you mark as favorite will show up here" : "Filer og område markert som favoritt visast her",
     "Text file" : "Tekst fil",
-    "New text file.txt" : "Ny tekst fil.txt"
+    "New text file.txt" : "Ny tekst fil.txt",
+    "This folder is still empty" : "Denne mappa er framleis tom"
 },
 "nplurals=2; plural=(n != 1);");

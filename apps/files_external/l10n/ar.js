@@ -114,6 +114,11 @@ OC.L10N.register(
     "Delete" : "حذف",
     "Allow users to mount external storage" : "السماح للمستخدمين بتحميل التخزين الخارجي",
     "Allow users to mount the following external storage" : "السماح للمستخدمين بتحميل التخزين الخارجي التالي",
-    "Allow sharing on user-mounted external storages" : "السماح بالمشاركة على وحدات التخزين الخارجية التي حمّلها المستخدم"
+    "Allow sharing on user-mounted external storages" : "السماح بالمشاركة على وحدات التخزين الخارجية التي حمّلها المستخدم",
+    "Storage with id \"%d\" not found" : "لم يُعثر على وحدة تخزين بالمعرّف \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "هل تريد مراجعة إعدادات نقطة الوصل في إعدادات الإدارة؟",
+    "Do you want to review the mount point configuration in your personal settings?" : "هل تريد مراجعة إعدادات نقطة الوصل في إعداداتك الشخصية؟",
+    "Connected" : "متصل",
+    "Checking connection …" : "جارٍ التحقق من الاتصال …"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

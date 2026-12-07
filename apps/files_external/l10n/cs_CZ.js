@@ -101,6 +101,11 @@ OC.L10N.register(
     "Advanced settings" : "Pokročilá nastavení",
     "Delete" : "Smazat",
     "Allow users to mount external storage" : "Povolit uživatelům připojení externího úložiště",
-    "Allow users to mount the following external storage" : "Povolit uživatelů připojit následující externí úložiště"
+    "Allow users to mount the following external storage" : "Povolit uživatelů připojit následující externí úložiště",
+    "Storage with id \"%d\" not found" : "Úložiště s identifikátorem \"%d\" nebylo nalezeno",
+    "Do you want to review the mount point configuration in the admin settings?" : "Chcete zkontrolovat nastavení přípojného bodu v administraci?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Chcete zkontrolovat nastavení přípojného bodu ve svém osobním nastavení?",
+    "Connected" : "Připojeno",
+    "Checking connection …" : "Kontroluje se připojení …"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

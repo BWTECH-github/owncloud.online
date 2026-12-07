@@ -1,0 +1,26 @@
+{ "translations": {
+    "Start" : "Bắt đầu",
+    "Good morning" : "Chào buổi sáng",
+    "Hello" : "Xin chào",
+    "Good evening" : "Chào buổi tối",
+    "Recently used" : "Dùng gần đây",
+    "Pinned" : "Đã ghim",
+    "Activity" : "Hoạt động",
+    "My files" : "Tệp của tôi",
+    "All files" : "Tất cả tệp tin",
+    "Name" : "Tên",
+    "Shared with" : "Chia sẻ với",
+    "Size" : "Kích cỡ",
+    "Modified" : "Thay đổi",
+    "Drag files here to upload" : "Kéo tệp vào đây để tải lên",
+    "_%n entry_::_%n entries_" : ["%n mục"],
+    "Nothing here yet — files you work on show up here." : "Chưa có gì ở đây — các tệp bạn làm việc sẽ hiển thị ở đây.",
+    "Mark a folder as a favourite and it appears here." : "Đánh dấu một thư mục là yêu thích, nó sẽ hiển thị ở đây.",
+    "No activity yet" : "Chưa có hoạt động nào",
+    "Download" : "Tải về",
+    "Share" : "Chia sẻ",
+    "Actions" : "Actions",
+    "Select all" : "Chọn tất cả",
+    "{selection} selected" : "Đã chọn {selection}"
+},"pluralForm" :"nplurals=1; plural=0;"
+}

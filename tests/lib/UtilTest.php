@@ -331,51 +331,78 @@ class UtilTest extends \Test\TestCase {
 
 	public function defaultAppsProvider() {
 		return [
-			// none specified, default to files
+			// Nichts eingestellt: die eingebaute Vorgabe greift. Ist die
+			// Startansicht nicht aktiviert, bleibt die Dateiliste.
 			[
 				'',
 				'index.php/apps/files/',
 				['files'],
 			],
-			// unexisting or inaccessible app specified, default to files
+			// Nichts eingestellt, Startansicht aktiviert: sie geht vor.
+			[
+				'',
+				'index.php/apps/dashboard/',
+				['files', 'dashboard'],
+			],
+			// Die eingestellte App gibt es nicht oder sie ist nicht
+			// zugänglich: die eingebaute Vorgabe greift.
 			[
 				'unexist',
 				'index.php/apps/files/',
 				['files'],
 			],
-			// non-standard app
+			[
+				'unexist',
+				'index.php/apps/dashboard/',
+				['files', 'dashboard'],
+			],
+			// Eine andere App eingestellt: sie geht der Vorgabe vor.
 			[
 				'calendar',
 				'index.php/apps/calendar/',
 				['files', 'calendar'],
 			],
-			// non-standard app with fallback
+			// Mehrere eingestellt: die erste aktivierte gewinnt.
 			[
 				'contacts,calendar',
 				'index.php/apps/calendar/',
 				['files', 'calendar'],
 			],
+			// Auch der Startansicht geht eine eingestellte App vor.
+			[
+				'calendar',
+				'index.php/apps/calendar/',
+				['files', 'calendar', 'dashboard'],
+			],
 		];
 	}
 
-	public function testGetDefaultPageUrlWithRedirectUrlWithoutFrontController() {
-		\putenv('front_controller_active=false');
+	public function testGetDefaultPageUrlIgnoresRedirectUrl() {
+		// Die Startseite hängt nicht an der Anfrage. Ein redirect_url gehört
+		// zum Anmeldevorgang und wird im LoginController ausgewertet; hier darf
+		// er nichts ändern, sonst entscheiden zwei Stellen dasselbe.
+		$oldWebRoot = \OC::$WEBROOT;
+		\OC::$WEBROOT = '';
 
+		$appManager = $this->createMock(IAppManager::class);
+		$appManager->expects($this->any())
+			->method('isEnabledForUser')
+			->will($this->returnCallback(function ($appId) {
+				return $appId === 'files';
+			}));
+		Dummy_OC_Util::$appManager = $appManager;
+
+		\putenv('front_controller_active=false');
 		$_REQUEST['redirect_url'] = 'myRedirectUrl.com';
-		$this->assertSame('http://localhost'.\OC::$WEBROOT.'/myRedirectUrl.com', OC_Util::getDefaultPageUrl());
-	}
-
-	public function testGetDefaultPageUrlWithRedirectUrlRedirectBypassWithoutFrontController() {
-		\putenv('front_controller_active=false');
-
-		$_REQUEST['redirect_url'] = 'myRedirectUrl.com@foo.com:a';
-		$this->assertSame('http://localhost'.\OC::$WEBROOT.'/index.php/apps/files/', OC_Util::getDefaultPageUrl());
-	}
-
-	public function testGetDefaultPageUrlWithRedirectUrlRedirectBypassWithFrontController() {
-		\putenv('front_controller_active=true');
-		$_REQUEST['redirect_url'] = 'myRedirectUrl.com@foo.com:a';
-		$this->assertSame('http://localhost'.\OC::$WEBROOT.'/apps/files/', OC_Util::getDefaultPageUrl());
+		try {
+			$this->assertSame(
+				'http://localhost/index.php/apps/files/',
+				Dummy_OC_Util::getDefaultPageUrl()
+			);
+		} finally {
+			unset($_REQUEST['redirect_url']);
+			\OC::$WEBROOT = $oldWebRoot;
+		}
 	}
 
 	/**
@@ -384,12 +411,27 @@ class UtilTest extends \Test\TestCase {
 	 * diesem Parameter aufrief oder sich damit anmeldete, bekam HTTP 500.
 	 */
 	public function testGetDefaultPageUrlIgnoresRedirectUrlArray() {
+		// Im Redesign liest getDefaultPageUrl() redirect_url gar nicht mehr
+		// (siehe testGetDefaultPageUrlIgnoresRedirectUrl); auch ein Array darf
+		// hier nichts ändern und nichts abbrechen lassen.
+		$oldWebRoot = \OC::$WEBROOT;
+		\OC::$WEBROOT = '';
+
+		$appManager = $this->createMock(IAppManager::class);
+		$appManager->expects($this->any())
+			->method('isEnabledForUser')
+			->will($this->returnCallback(function ($appId) {
+				return $appId === 'files';
+			}));
+		Dummy_OC_Util::$appManager = $appManager;
+
 		\putenv('front_controller_active=true');
 		$_REQUEST['redirect_url'] = ['myRedirectUrl.com'];
 		try {
-			$this->assertSame('http://localhost'.\OC::$WEBROOT.'/apps/files/', OC_Util::getDefaultPageUrl());
+			$this->assertSame('http://localhost/apps/files/', Dummy_OC_Util::getDefaultPageUrl());
 		} finally {
 			unset($_REQUEST['redirect_url']);
+			\OC::$WEBROOT = $oldWebRoot;
 		}
 	}
 
@@ -406,7 +448,6 @@ class UtilTest extends \Test\TestCase {
 		Dummy_OC_Util::$appManager = $appManager;
 
 		\putenv('front_controller_active=true');
-		$_REQUEST['redirect_url'] = 'myRedirectUrl.com@foo.com:a';
 		$this->assertSame('http://localhost'.\OC::$WEBROOT.'/apps/' . $userDefaultApp . '/', Dummy_OC_Util::getDefaultPageUrl());
 		\OC::$server->getConfig()->deleteUserValue($uid, 'core', 'defaultapp');
 		\OC_User::setUserId(null);
@@ -569,6 +610,25 @@ class UtilTest extends \Test\TestCase {
 			'appId/l10n/de'
 		], \OC_Util::$scripts);
 		$this->assertEquals([], \OC_Util::$styles);
+	}
+
+	public function testAddTranslationsLoadsBaseLanguageBeforeVariant() {
+		// Kern und files bringen de mit: de vor de_AT, damit die Lücken der
+		// Variante deutsch statt englisch erscheinen.
+		\OC_Util::addTranslations('files', 'de_AT');
+		// Voranstellen (so lädt OC_Template die Kernkataloge): die Basis
+		// muss trotzdem vor der Variante stehen.
+		\OC_Util::addTranslations('core', 'de_CH', true);
+		// Keine Variante: genau eine Datei
+		\OC_Util::addTranslations('files_trashbin', 'de');
+
+		$this->assertEquals([
+			'core/l10n/de',
+			'core/l10n/de_CH',
+			'files/l10n/de',
+			'files/l10n/de_AT',
+			'files_trashbin/l10n/de',
+		], \OC_Util::$scripts);
 	}
 
 	public function testAddStyle() {

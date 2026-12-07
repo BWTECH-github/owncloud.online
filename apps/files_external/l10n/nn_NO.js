@@ -21,6 +21,11 @@ OC.L10N.register(
     "Name" : "Namn",
     "Folder name" : "Mappenamn",
     "Configuration" : "Innstillingar",
-    "Delete" : "Slett"
+    "Delete" : "Slett",
+    "Storage with id \"%d\" not found" : "Fann ikkje lager med id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vil du sjå gjennom konfigurasjonen av monteringspunktet i administratorinnstillingane?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vil du sjå gjennom konfigurasjonen av monteringspunktet i dine personlege innstillingar?",
+    "Connected" : "Tilkopla",
+    "Checking connection …" : "Kontrollerer tilkoplinga …"
 },
 "nplurals=2; plural=(n != 1);");

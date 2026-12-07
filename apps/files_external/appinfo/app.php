@@ -38,6 +38,11 @@ if (\class_exists('OCA\Files\App') && $config->getAppValue('core', 'enable_exter
 			'id' => 'extstoragemounts',
 			'appname' => 'files_external',
 			'script' => 'list.php',
+			// Was die Ansicht zum Laufen braucht, steht am Eintrag: der
+			// list.php-Einstieg laeuft nur noch, wenn die Ansicht gezeigt
+			// wird, die Skripte muessen aber schon vorher dastehen.
+			'styles' => ['external'],
+			'scripts' => ['statusmanager', 'rollingqueue', 'app', 'mountsfilelist'],
 			'order' => 30,
 			'name' => $l->t('External storage'),
 		];

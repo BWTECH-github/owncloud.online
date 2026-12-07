@@ -1,6 +1,16 @@
 OC.L10N.register(
     "settings",
     {
+    "Saved" : "সংরক্ষিত",
+    "Delete" : "মুছে ফেলা",
+    "Share" : "শেয়ার",
+    "Save" : "সেভ",
+    "Get the apps to sync your files" : "আপনার ফাইল সিঙ্ক করার অ্যাপ পান",
+    "Add" : "যোগ করা",
+    "Cancel" : "বাতিল করা",
+    "Name" : "নাম",
+    "Settings" : "সেটিংস",
+    "Rating: {score}/5" : "রেটিং: {score}/5",
     "Log entries" : "লগ এন্ট্রি",
     "Level" : "স্তর",
     "App" : "অ্যাপ",
@@ -30,15 +40,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["অনেক বেশি অনুরোধ। অনুগ্রহ করে %n সেকেন্ড পরে আবার চেষ্টা করুন।","অনেক বেশি অনুরোধ। অনুগ্রহ করে %n সেকেন্ড পরে আবার চেষ্টা করুন।"],
     "Only administrators can read the log." : "শুধুমাত্র প্রশাসকরা লগ পড়তে পারেন।",
     "The log file is not available." : "লগ ফাইলটি উপলব্ধ নয়।",
-    "Trace (cause {number})" : "ট্রেস (কারণ {number})",
-    "Saved" : "সংরক্ষিত",
-    "Delete" : "মুছে ফেলা",
-    "Share" : "শেয়ার",
-    "Save" : "সেভ",
-    "Get the apps to sync your files" : "আপনার ফাইল সিঙ্ক করার অ্যাপ পান",
-    "Add" : "যোগ করা",
-    "Cancel" : "বাতিল করা",
-    "Name" : "নাম",
-    "Settings" : "সেটিংস"
+    "Trace (cause {number})" : "ট্রেস (কারণ {number})"
 },
 "nplurals=2; plural=(n != 1);");

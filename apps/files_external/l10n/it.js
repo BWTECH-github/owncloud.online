@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "Elimina",
     "Allow users to mount external storage" : "Consenti agli utenti di montare archiviazioni esterne",
     "Allow users to mount the following external storage" : "Consenti agli utenti di montare la seguente archiviazione esterna",
-    "Allow sharing on user-mounted external storages" : "Permetti la condivisione di volumi esterni montati dall'utente"
+    "Allow sharing on user-mounted external storages" : "Permetti la condivisione di volumi esterni montati dall'utente",
+    "Storage with id \"%d\" not found" : "Archiviazione con ID \"%d\" non trovata",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vuoi controllare la configurazione del punto di mount nelle impostazioni di amministrazione?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vuoi controllare la configurazione del punto di mount nelle tue impostazioni personali?",
+    "Connected" : "Connesso",
+    "Checking connection …" : "Verifica della connessione …"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Selles kaustas ei leitud kirjeid",
     "Select all" : "Vali kõik",
     "Name" : "Nimi",
-    "Deleted" : "Kustutatud"
+    "Deleted" : "Kustutatud",
+    "Original location" : "Algne asukoht",
+    "Deleted in" : "Kustutatakse",
+    "Empty trash" : "Tühjenda prügikast"
 },
 "nplurals=2; plural=(n != 1);");

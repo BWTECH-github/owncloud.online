@@ -42,6 +42,11 @@ OC.L10N.register(
     "Configuration" : "Opstelling",
     "Available for" : "Beskikbaar vir",
     "Advanced settings" : "Gevorderde instellings",
-    "Delete" : "Skrap"
+    "Delete" : "Skrap",
+    "Storage with id \"%d\" not found" : "Berging met id \"%d\" nie gevind nie",
+    "Do you want to review the mount point configuration in the admin settings?" : "Wil jy die koppelpuntkonfigurasie in die administrateurinstellings nagaan?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Wil jy die koppelpuntkonfigurasie in jou persoonlike instellings nagaan?",
+    "Connected" : "Gekoppel",
+    "Checking connection …" : "Verbinding word nagegaan …"
 },
 "nplurals=2; plural=(n != 1);");

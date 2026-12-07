@@ -171,6 +171,11 @@
     "Storage incomplete configuration. %s" : "Ikke komplett oppsett for lager. %s",
     "Storage connection error. %s" : "Tilkoblingsfeil for lager. %s",
     "Storage is temporarily not available" : "Lagring er for tiden ikke tilgjengelig",
-    "Storage connection timeout. %s" : "Tidsavbrudd ved tilkobling av lager: %s"
+    "Storage connection timeout. %s" : "Tidsavbrudd ved tilkobling av lager: %s",
+    "Profile" : "Profil",
+    "Notifications" : "Varsler",
+    "Language and region" : "Språk og region",
+    "App package must contain the app in a single folder named after its app id" : "App-pakken må inneholde appen i én mappe med samme navn som appens ID",
+    "App cannot be installed because its app id is not valid" : "Appen kan ikke installeres fordi app-ID-en ikke er gyldig"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

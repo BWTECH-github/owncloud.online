@@ -333,6 +333,29 @@ class HooksTest extends \Test\TestCase {
 
 		$return[] = [ '/', 'secured-folder', $receiver2UserFolder, false ];
 
+		// 5. Geschützte Datei erst im ZWEITEN Unterordner: Die Prüfung darf
+		// nach dem ersten Unterordner nicht aufhören.
+		$receiver3OpenFolder = $this->createMock(Folder::class);
+		$receiver3OpenFolder->method('getStorage')->willReturn($nonSharedStorage);
+		$receiver3OpenFolder->method('getDirectoryListing')->willReturn([$receiver1File]);
+		$receiver3SecureFolder = $this->createMock(Folder::class);
+		$receiver3SecureFolder->method('getStorage')->willReturn($nonSharedStorage);
+		$receiver3SecureFolder->method('getDirectoryListing')->willReturn([$receiver1SecureFile]);
+		$receiver3RootFolder = $this->createMock(Folder::class);
+		$receiver3RootFolder->method('getStorage')->willReturn($nonSharedStorage);
+		$receiver3RootFolder->method('getDirectoryListing')->willReturn([$receiver3OpenFolder, $receiver3SecureFolder]);
+		$receiver3UserFolder = $this->createMock(Folder::class);
+		$receiver3UserFolder->method('get')->willReturn($receiver3RootFolder);
+
+		$return[] = [ '/', 'folder', $receiver3UserFolder, false ];
+
+		// 6. Leere Auswahl heißt „ganzer Ordner“ (OC_Files::get): geprüft
+		// wird dann der Ordner selbst.
+		$receiver4UserFolder = $this->createMock(Folder::class);
+		$receiver4UserFolder->method('get')->with('/folder')->willReturn($receiver3RootFolder);
+
+		$return[] = [ '/folder', [], $receiver4UserFolder, false ];
+
 		return $return;
 	}
 

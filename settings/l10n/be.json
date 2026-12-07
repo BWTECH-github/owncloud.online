@@ -96,6 +96,19 @@
     "Group" : "Група",
     "Everyone" : "Усе",
     "Admins" : "Адміністратары",
-    "Storage Location" : "Размяшчэнне сховішча"
+    "Storage Location" : "Размяшчэнне сховішча",
+    "Rating: {score}/5" : "Ацэнка: {score}/5",
+    "Full" : "Поўны",
+    "No entries" : "Няма запісаў",
+    "More" : "Больш",
+    "Profile" : "Профіль",
+    "Notifications" : "Апавяшчэнні",
+    "Language and region" : "Мова і рэгіён",
+    "Change picture" : "Змяніць выяву",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s дадаткова ў сметніцы, не ўлічваецца ў квоце",
+    "Active" : "Актыўны",
+    "Inactive" : "Неактыўны",
+    "This session" : "Гэты сеанс",
+    "Disconnect" : "Адключыць"
 },"pluralForm" :"nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
 }

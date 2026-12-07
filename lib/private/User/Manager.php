@@ -274,7 +274,14 @@ class Manager extends PublicEmitter implements IUserManager {
 		$ip = \OC::$server->getRequest()->getRemoteAddress();
 		/** @var Throttler $throttler */
 		$throttler = \OC::$server->query(Throttler::class);
-		$throttler->sleepDelay('login', $ip, $loginName);
+		// Abweisen statt schlafen: sleepDelay() hielt hier bis zu 30 Sekunden
+		// einen FPM-Arbeiter fest. Bei pm.max_children = 12 genuegen ein
+		// Dutzend gleichzeitiger gedrosselter Anmeldeversuche, um die Instanz
+		// lahmzulegen - die Bremse waere selbst der Angriff. Die Ausnahme wird
+		// an den Raendern in eine Antwort mit 429 und Retry-After uebersetzt
+		// (SecurityMiddleware fuer das AppFramework, die Auth-Module fuer
+		// WebDAV/Basic).
+		$throttler->rejectIfThrottled('login', $ip, $loginName);
 
 		if (empty($this->backends)) {
 			$this->registerBackend(new Database());
@@ -294,6 +301,52 @@ class Manager extends PublicEmitter implements IUserManager {
 
 		$throttler->registerAttempt('login', $ip, $loginName);
 		$this->logger->warning('Login failed: \''. $loginName .'\' (Remote IP: \''. $ip. '\')', ['app' => 'core']);
+		return false;
+	}
+
+	/**
+	 * Prüft ein Kennwort, das der Server selbst hinterlegt hat (im Token einer
+	 * Sitzung oder eines App-Passworts), an den Backends - ohne die Anmeldebremse.
+	 *
+	 * Nur für die Nachprüfung, ob ein hinterlegtes Kennwort nach einem
+	 * Kennwortwechsel noch gilt (Session::isStoredPasswordValid()), und nur,
+	 * wenn checkPassword() wegen der Bremse abgewiesen hat. Das Kennwort kommt
+	 * nicht vom Client, also lässt sich damit nichts raten; die Bremse hat hier
+	 * nichts zu schützen. Ließe man sie greifen, könnte jemand, der eine Sitzung
+	 * hält, mit ein paar Fehlanmeldungen von seiner IP jede fällige Prüfung
+	 * scheitern lassen und so den Rauswurf nach einem Kennwortwechsel beliebig
+	 * lange aufschieben. Der Kern schläft an dieser Stelle (sleepDelay()) und
+	 * prüft danach; das Ergebnis hier ist dasselbe, nur ohne einen
+	 * Arbeitsprozess festzuhalten. Deshalb zählt die Prüfung auch nicht als
+	 * Anmeldeversuch und setzt die Bremse nicht zurück.
+	 *
+	 * Nie mit Eingaben aus einer Anfrage aufrufen.
+	 *
+	 * @param string $loginName
+	 * @param string $password
+	 * @return IUser|false
+	 */
+	public function checkStoredPassword($loginName, $password) {
+		if (\is_array($loginName) || \is_array($password)) {
+			return false;
+		}
+		$loginName = \str_replace("\0", '', (string)$loginName);
+		$password = \str_replace("\0", '', (string)$password);
+
+		if (empty($this->backends)) {
+			$this->registerBackend(new Database());
+		}
+
+		foreach ($this->backends as $backend) {
+			if ($backend->implementsActions(Backend::CHECK_PASSWORD)) {
+				/* @phan-suppress-next-line PhanUndeclaredMethod */
+				$uid = $backend->checkPassword($loginName, $password);
+				if ($uid !== false) {
+					$account = $this->syncService->createOrSyncAccount($uid, $backend);
+					return $this->getUserObject($account);
+				}
+			}
+		}
 		return false;
 	}
 

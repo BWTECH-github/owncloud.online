@@ -78,7 +78,6 @@ OC.L10N.register(
     "sharing is disabled" : "lo partiment es desactivat",
     "For more info, please ask the person who sent this link." : "Per mai d'informacions, contactatz la persona qu'a mandat aqueste ligam.",
     "Download" : "Telecargar",
-    "Download %s" : "Telecargar %s",
     "Direct link" : "Ligam dirècte"
 },
 "nplurals=2; plural=(n > 1);");

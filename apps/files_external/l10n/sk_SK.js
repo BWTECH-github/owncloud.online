@@ -74,6 +74,11 @@ OC.L10N.register(
     "Add storage" : "Pridať úložisko",
     "Advanced settings" : "Rozšírené nastavenia",
     "Delete" : "Zmazať",
-    "Allow users to mount the following external storage" : "Povoliť používateľom pripojiť tieto externé úložiská"
+    "Allow users to mount the following external storage" : "Povoliť používateľom pripojiť tieto externé úložiská",
+    "Storage with id \"%d\" not found" : "Úložisko s identifikátorom \"%d\" sa nenašlo",
+    "Do you want to review the mount point configuration in the admin settings?" : "Chcete skontrolovať nastavenie prípojného bodu v nastaveniach správcu?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Chcete skontrolovať nastavenie prípojného bodu vo svojich osobných nastaveniach?",
+    "Connected" : "Pripojené",
+    "Checking connection …" : "Kontroluje sa pripojenie …"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

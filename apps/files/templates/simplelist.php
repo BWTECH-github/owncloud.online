@@ -15,21 +15,20 @@
 <table id="filestable">
 	<thead>
 		<tr>
-			<th id='headerName' class="hidden column-name">
+			<th id="headerName" scope="col" class="hidden column-name">
 				<div id="headerName-container">
-					<a class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></a>
+					<button type="button" class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></button>
 				</div>
 			</th>
-			<th id="headerSize" class="hidden column-size">
-				<a class="size sort columntitle" data-sort="size"><span><?php p($l->t('Size')); ?></span><span class="sort-indicator"></span></a>
+			<th id="headerSize" scope="col" class="hidden column-size">
+				<button type="button" class="size sort columntitle" data-sort="size"><span><?php p($l->t('Size')); ?></span><span class="sort-indicator"></span></button>
 			</th>
-			<th id="headerDate" class="hidden column-mtime">
-				<a class="columntitle" data-sort="mtime"><span><?php p($l->t('Modified')); ?></span><span class="sort-indicator"></span></a>
-					<span class="selectedActions"><a href="" class="delete-selected">
-						<?php p($l->t('Delete'))?>
-						<img class="svg" alt="<?php p($l->t('Delete'))?>"
-							 src="<?php print_unescaped(\image_path("core", "actions/delete.svg")); ?>" />
-					</a></span>
+			<th id="headerDate" scope="col" class="hidden column-mtime">
+				<button type="button" class="columntitle" data-sort="mtime"><span><?php p($l->t('Modified')); ?></span><span class="sort-indicator"></span></button>
+					<span class="selectedActions"><button type="button" class="delete-selected">
+						<span class="icon icon-delete"></span>
+						<span><?php p($l->t('Delete'))?></span>
+					</button></span>
 			</th>
 		</tr>
 	</thead>

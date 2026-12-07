@@ -14,6 +14,64 @@
  */
 (function() {
 	var Files = {
+		/**
+		 * Übersetzt die bekannten englischen Fehlermeldungen des DAV-Servers.
+		 *
+		 * Die Meldungen kommen roh aus den Sabre-Ausnahmen (apps/dav) und
+		 * landeten so in deutschen Sätzen: „„x“ konnte nicht verschoben
+		 * werden: Rename operation failed“ (Prüfung 07.10.2026). Übersetzt
+		 * wird hier im Browser und nicht auf dem Server, weil dieselben Texte
+		 * dort ins Protokoll gehen - das soll für die Administration
+		 * einheitlich englisch und durchsuchbar bleiben.
+		 *
+		 * Unbekannte Meldungen kommen unverändert zurück: Speicher-Wrapper
+		 * (Datei-Firewall, Virenscanner, Kontingent) liefern ihre Texte
+		 * bereits übersetzt.
+		 *
+		 * @param {string} message Meldung aus <s:message>
+		 * @return {string} übersetzte oder unveränderte Meldung
+		 */
+		translateServerMessage: function(message) {
+			if (typeof message !== 'string' || message === '') {
+				return message;
+			}
+			var keineBerechtigung = t('files', 'You don’t have permission to upload or create files here');
+			var wartung = t('files', 'The server is in maintenance mode – please try again later.');
+			var umbenennen = t('files', 'Renaming failed.');
+			var bekannt = {
+				'Writing the file was not allowed': t('files', 'Writing the file was not allowed.'),
+				'The computed checksum does not match the one received from the client.': t('files', 'The checksum does not match – please upload the file again.'),
+				'Uploading failed due to invalid or corrupt file transfer.': t('files', 'The transfer was faulty – please upload the file again.'),
+				'Could not write file contents': t('files', 'Writing the file was not allowed.'),
+				'Rename operation failed': umbenennen,
+				'There was an error while renaming the file or directory': umbenennen,
+				'Permission denied to rename this file': t('files', 'You are not allowed to rename this file.'),
+				'Permission denied to rename this folder': t('files', 'You are not allowed to rename this folder.'),
+				'Permission denied to put into this file': keineBerechtigung,
+				'Destination directory is not writable': keineBerechtigung,
+				'Creation of empty directories is forbidden in case of no available quota': t('files', 'Not enough free space'),
+				'Source file or directory cannot be deleted': t('files', 'The source cannot be removed from its current place.'),
+				'It is not allowed to move one mount point into another one': t('files', 'A shared or external folder cannot be moved into another one.'),
+				'Mount is not movable': t('files', 'This shared or external folder cannot be moved.'),
+				'Destination path contains a blacklisted or excluded name': t('files', 'The target name is not allowed.'),
+				'Storage is temporarily not available': t('files', 'The storage is temporarily not available.'),
+				'System in maintenance mode.': wartung,
+				'System in single user mode.': wartung,
+				'Upgrade needed': t('files', 'The server is being updated – please try again later.')
+			};
+			if (Object.prototype.hasOwnProperty.call(bekannt, message)) {
+				return bekannt[message];
+			}
+			// Meldungen mit angehängtem Namen
+			if (message.indexOf('Permission denied to create file') === 0) {
+				return keineBerechtigung;
+			}
+			if (/^Target file .* is locked by another process\.$/.test(message)) {
+				return t('files', 'The target file is locked by another process.');
+			}
+			return message;
+		},
+
 		// file space size sync
 		_updateStorageStatistics: function(currentDir) {
 			var state = Files.updateStorageStatistics;
@@ -108,6 +166,15 @@
 				throw t('files', 'File name cannot be empty.');
 			} else if (trimmedName.indexOf("/") >= 0) {
 				throw t('files', 'File name cannot contain "/".');
+			} else if (trimmedName.indexOf("\\") >= 0) {
+				// Der Server verbietet Schraegstrich UND Rueckwaertsschraeg-
+				// strich gleichermassen (Storage/Common.php,
+				// scanForInvalidCharacters). Geprueft wurde hier aber nur der
+				// Schraegstrich: der Rueckwaertsschraegstrich lief durch, der
+				// Server antwortete mit 400 und die Oberflaeche meldete nur
+				// "konnte nicht erstellt werden", ohne das stoerende Zeichen
+				// zu nennen.
+				throw t('files', 'File name cannot contain "{char}".', {char: '\\'});
 			} else if (OC.fileIsBlacklisted(trimmedName)) {
 				throw t('files', '"{name}" has a forbidden file type/extension.', {name: name});
 			}
@@ -264,7 +331,16 @@
 			// only possible at the moment if user is logged in or the files app is loaded
 			if (OC.currentUser && OCA.Files.App) {
 				// start on load - we ask the server every 5 minutes
-				var func = _.bind(OCA.Files.App.fileList.updateStorageStatistics, OCA.Files.App.fileList);
+				// Nicht an EINE Liste gebunden: die Ansicht "Alle Dateien" wird
+				// beim Wechsel abgebaut, und zwischen zwei Ansichten gibt es
+				// keine Liste, die die Statistik fuehren koennte. Der
+				// Zeitgeber fragt deshalb jedes Mal nach der gerade lebenden.
+				var func = function() {
+					var liste = OCA.Files.App.fileList;
+					if (liste) {
+						liste.updateStorageStatistics();
+					}
+				};
 				var updateStorageStatisticsInterval = 5*60*1000;
 				var updateStorageStatisticsIntervalId = setInterval(func, updateStorageStatisticsInterval);
 
@@ -285,11 +361,6 @@
 				}
 			}
 
-
-			$('#webdavurl').on('click touchstart', function () {
-				this.focus();
-				this.setSelectionRange(0, this.value.length);
-			});
 
 			$('#upload').tooltip({placement:'right'});
 
@@ -335,6 +406,8 @@
 	};
 
 	Files._updateStorageStatisticsDebounced = _.debounce(Files._updateStorageStatistics, 250);
+	// Auch ohne app.js (Start laedt nur den Uploader): Namensraum anlegen
+	OCA.Files = OCA.Files || {};
 	OCA.Files.Files = Files;
 })();
 
@@ -380,10 +453,24 @@ var createDragShadow = function(event) {
 				.css('background-image', 'url(' + OC.imagePath('core', 'filetypes/folder.png') + ')');
 		} else {
 			var path = dir + '/' + elem.name;
-			Files.lazyLoadPreview(path, elem.mimetype, function(previewpath) {
-				newtr.find('td.filename')
-					.css('background-image', 'url(' + previewpath + ')');
-			}, null, null, elem.etag);
+			// Der Weg ueber Files.lazyLoadPreview ist seit Langem abgekuendigt
+			// und schreibt bei JEDEM Ziehen eine Warnung in die Konsole. Er
+			// reicht ohnehin nur an dieselbe Liste weiter - der Aufruf geht
+			// jetzt direkt dorthin. Der Rueckfall bleibt, weil createDragShadow
+			// auch aus Zusammenhaengen ohne fertige Liste gerufen werden kann.
+			var liste = (OCA.Files && OCA.Files.App && OCA.Files.App.fileList)
+				|| (typeof FileList !== 'undefined' ? FileList : null);
+			if (liste && liste.lazyLoadPreview) {
+				liste.lazyLoadPreview({
+					path: path,
+					mime: elem.mimetype,
+					etag: elem.etag,
+					callback: function(previewpath) {
+						newtr.find('td.filename')
+							.css('background-image', 'url(' + previewpath + ')');
+					}
+				});
+			}
 		}
 	});
 
@@ -394,6 +481,12 @@ var createDragShadow = function(event) {
 //start&stop handlers needs some cleaning up
 // TODO: move to FileList class
 var dragOptions={
+	// Zeilenaktionen starten keinen Zug: jquery.ui.mouse ruft in _mouseDown
+	// preventDefault, damit verloere der Anker seinen Klickfokus - und die
+	// Schale zoege ihn danach in das gerade geoeffnete Menue (ein Fokusring
+	// nach dem blossen Mausklick). Die Vorgabe des Plugins nennt nur
+	// input,textarea,button,select,option.
+	cancel: 'input,textarea,button,select,option,a.action',
 	revert: 'invalid',
 	revertDuration: 300,
 	opacity: 0.7,

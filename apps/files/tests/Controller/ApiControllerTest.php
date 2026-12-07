@@ -219,4 +219,12 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertEquals($expected, $actual);
 	}
+
+	public function testPinDetails() {
+		$this->config->expects($this->once())
+			->method('setUserValue')
+			->with($this->user->getUID(), 'files', 'details_pinned', 1);
+
+		$this->assertEquals(new Http\Response(), $this->apiController->pinDetails(true));
+	}
 }

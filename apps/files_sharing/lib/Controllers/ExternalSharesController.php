@@ -26,7 +26,9 @@
 namespace OCA\Files_Sharing\Controllers;
 
 use GuzzleHttp\Exception\ConnectException;
+use OCO\Security\Bruteforce\Throttler;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Http\Client\IClientService;
@@ -52,6 +54,18 @@ class ExternalSharesController extends Controller {
 
 	/** @var IConfig $config */
 	private $config;
+
+	/** @var Throttler|null spaet aufgeloest, siehe getThrottler() */
+	private $throttler = null;
+
+	/** Eigene Aktion der Bremse; darf sich mit keiner anderen vermischen. */
+	private const THROTTLE_ACTION = 'federation_probe';
+
+	/**
+	 * Feste Kennung: Gezaehlt wird der Aufrufer, nicht das Ziel - sonst haette
+	 * jeder abgeklopfte Port seinen eigenen Zaehler.
+	 */
+	private const THROTTLE_IDENTIFIER = 'testremote';
 
 	public const group_share_type = "group";
 	/**
@@ -175,6 +189,24 @@ class ExternalSharesController extends Controller {
 	}
 
 	/**
+	 * Prueft, ob unter der angegebenen Adresse eine foederierbare Instanz steht.
+	 *
+	 * Der Weg bleibt oeffentlich: Die Seite eines oeffentlichen Links ruft ihn
+	 * auf (apps/files_sharing/js/public.js), also gerade Besucher ohne Konto.
+	 *
+	 * DER ANGRIFF: Ohne Bremse laesst sich der Server damit beliebig oft
+	 * anweisen, eine Verbindung nach aussen aufzubauen. Zwei Folgen, beide am
+	 * laufenden System belegt: ein Erreichbarkeits-Orakel fuer fremde Adressen
+	 * (Antwort http/https/false plus deutlicher Laufzeitunterschied) und eine
+	 * Protokollflut - je Aufruf wurden rund 21 KB in owncloud.log geschrieben,
+	 * wenige Anfragen fuellen so die Platte.
+	 *
+	 * DER FIX hat zwei Haelften: WELCHE Ziele ueberhaupt zulaessig sind, klaert
+	 * Manager::isRemoteAllowed(); hier steht die Mengenbegrenzung. Der Zaehler
+	 * laeuft bewusst auf einer festen Kennung statt auf der Zieladresse - sonst
+	 * bekaeme ein Angreifer, der viele Adressen abklopft, fuer jede einen
+	 * frischen Zaehler, und genau das Abklopfen soll die Bremse treffen.
+	 *
 	 * @PublicPage
 	 * @NoOutgoingFederatedSharingRequired
 	 * @NoIncomingFederatedSharingRequired
@@ -183,7 +215,38 @@ class ExternalSharesController extends Controller {
 	 * @return DataResponse
 	 */
 	public function testRemote($remote) {
+		$throttler = $this->getThrottler();
+		if ($throttler !== null) {
+			$ip = $this->request->getRemoteAddress();
+			$retryAfter = $throttler->getRetryAfter(self::THROTTLE_ACTION, $ip, self::THROTTLE_IDENTIFIER);
+			if ($retryAfter > 0) {
+				$response = new DataResponse(false, Http::STATUS_TOO_MANY_REQUESTS);
+				$response->addHeader('Retry-After', (string)$retryAfter);
+				return $response;
+			}
+			$throttler->registerAttempt(self::THROTTLE_ACTION, $ip, self::THROTTLE_IDENTIFIER);
+		}
+
 		$response = $this->externalManager->testRemoteUrl($this->clientService, $remote);
 		return new DataResponse($response);
+	}
+
+	/**
+	 * Die Bremse, spaet aufgeloest - dasselbe Muster wie in
+	 * core/Controller/LoginController.
+	 *
+	 * @return Throttler|null null, wenn sie sich nicht aufloesen laesst; die
+	 *         Pruefung laeuft dann ungedrosselt weiter, statt mit einem Fehler
+	 *         stehenzubleiben.
+	 */
+	private function getThrottler() {
+		if ($this->throttler === null) {
+			try {
+				$this->throttler = \OC::$server->query(Throttler::class);
+			} catch (\Throwable $e) {
+				return null;
+			}
+		}
+		return $this->throttler;
 	}
 }

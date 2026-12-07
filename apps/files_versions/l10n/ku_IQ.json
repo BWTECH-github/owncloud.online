@@ -1,4 +1,5 @@
 { "translations": {
-    "Versions" : "وه‌شان"
+    "Versions" : "وه‌شان",
+    "_%n byte_::_%n bytes_" : ["%n بایت", "%n بایت"]
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

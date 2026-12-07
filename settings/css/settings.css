@@ -2,10 +2,9 @@
  This file is licensed under the Affero General Public License version 3 or later.
  See the COPYING-README file. */
 
-select#languageinput,
-select#timezone {
-	width: 15em;
-}
+/* Sprach- und Zeitzonenauswahl heissen seit dem Redesign #oco-language und
+   #oco-timezone und werden ueber .oco-select gestaltet - die alte
+   15em-Breitenregel zielte auf Kennungen, die es nicht mehr gibt (R12). */
 
 input#openid,
 input#webdav {
@@ -104,22 +103,6 @@ input#identity {
 	display: inline-block;
 }
 
-.msg.success {
-	color: #fff;
-	/* OC-WCAG-086: #fff auf #47a447 = 3,15:1; auf diesem Gruen ist Weiss
-	   rechnerisch nicht auf 4,5:1 zu bringen (Maximum 3,15:1), der Grund
-	   muss dunkler werden. #2e7d32 = 5,13:1 und liegt damit auf demselben
-	   Niveau wie .msg.error (#fff auf #d2322d = 4,96:1, bereits konform). */
-	background-color: #2e7d32;
-	padding: 3px;
-}
-
-.msg.error {
-	color: #fff;
-	background-color: #d2322d;
-	padding: 3px;
-}
-
 table.nostyle label {
 	margin-right: 2em;
 }
@@ -128,11 +111,28 @@ table.nostyle td {
 	padding: 0.2em 0;
 }
 
+/* Die `min-height: 150px` hielt die Flaeche auch dann frei, wenn gar keine
+   Zeile darin stand: ohne App-Passwort klaffte zwischen Ueberschrift und
+   Erklaertext ein leeres Feld von 150 Pixeln. Eine Tabelle bemisst sich an
+   ihrem Inhalt; die Mindesthoehe ist ersatzlos weg. Ist der Koerper leer,
+   verschwindet die Tabelle ganz - ihr Kopf ist in diesem Fall ohnehin
+   ausgeblendet, sie truege sonst nur noch ihr Polster. */
 #apppasswords table,
 #sessions table {
 	width: 100%;
-	min-height: 150px;
 	padding-top: 25px;
+}
+
+/* :has(tbody:empty) waere die naheliegende Bedingung, greift aber nicht: der
+   tbody der Vorlage traegt Leerraum als Textknoten und ist damit nie :empty.
+   Gefragt ist ohnehin "keine Zeile", nicht "kein Inhalt". */
+/* Der lange Vorlauf ist noetig, nicht schmueckend: das Schalen-Blatt setzt
+   fuer jede Kartentabelle `display: block` (Rollkasten) mit zwei Kennungen im
+   Selektor. Eine Regel mit weniger Kennungen verliert dagegen, egal wie spaet
+   sie steht - gemessen blieb die leere Tabelle deshalb zunaechst stehen. */
+#body-settings.oco-shell #app-content #apppasswords table:not(:has(tbody tr)),
+#body-settings.oco-shell #app-content #sessions table:not(:has(tbody tr)) {
+	display: none;
 }
 
 #apppasswords table th,
@@ -147,19 +147,23 @@ table.nostyle td {
 	padding: 10px;
 }
 
+/* Die Kennung des Geräts (die vollständige Browserkennung) bricht in ihrer
+   Zelle um, statt nach 200 Pixeln mit Auslassungspunkten zu enden. */
 #apppasswords .token-list td,
 #sessions .token-list td {
 	border-top: 1px solid #DDD;
-	text-overflow: ellipsis;
 	max-width: 200px;
-	white-space: nowrap;
-	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
+/* Keine Deckkraft mehr: die Regel stammt aus der Zeit, in der hier ein
+   graues Symbol stand, das gedimmt werden sollte. Im Redesign traegt der
+   Knopf den Text "Trennen" in --oco-danger-ink (owncloud-online-screens.css);
+   mit 0.6 stand er auf Weiss bei 2,74:1 statt 5,8:1 (WCAG 1.4.3). */
 #apppasswords .token-list td a.icon-delete,
 #sessions .token-list td a.icon-delete {
 	display: block;
-	opacity: 0.6;
 }
 
 #new-app-login-name,
@@ -179,43 +183,71 @@ table.nostyle td {
 }
 
 /* USERS */
-#newgroup-init a span { margin-left: 20px; }
+/* [10] Das Plus stand absolut am Anker (left 12, top -2) und damit über der
+   Textmitte - bei 38px Ankerhöhe und 150% Schriftgröße saß es sichtbar zu
+   hoch, der Text daneben rutschte per margin-left um 20px ein. Als Flexteil
+   des span steht es auf derselben Linie wie der Text; senkrecht zentriert der
+   Anker selbst (display:flex, core/css/owncloud-online-screens.css). */
+#newgroup-init a span {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
 #newgroup-init a span:before {
-	position: absolute;	left: 12px; top:-2px;
-	content: '+'; font-weight: bold; font-size: 150%;
+	content: '+';
+	font-weight: 600;
+	font-size: 16px;
+	line-height: 1;
 }
 
+/* Feld und Plus-Knopf stehen als Flex-Zeile nebeneinander.
+   Vorher lag der Knopf absolut IM Feld und verliess sich auf padding-right:
+   40px. Das verliert gegen die Feldregel der Schale
+   (owncloud-online-screens.css, `padding: 0 13px` mit hoeherer Genauigkeit) -
+   ein langer Gruppenname lief deshalb unter den Knopf, und dessen Fokusring
+   lag innerhalb des Feldes.
+   Hoehe 40 wie das Feld, Rahmen und Radius wie das Feld.
+   Die Beschriftung nimmt die erste Zeile, Feld und Knopf folgen darunter. */
 #newgroup-form {
-	height: 44px;
+	height: auto;
 }
-/* OC-A11Y-02 (WCAG 2.4.7): Das Feld sass mit 6px Rand an der Kante, der
- * Fokusring (2px Staerke, 2px Versatz) reichte damit bis auf 2px an den Rand
- * der Liste heran und wirkte abgeschnitten. 10px Rand geben ihm 6px Luft.
- * Der Plus-Knopf wandert mit, sonst stuende er 3px ueber dem Feld. */
+#newgroup-form form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	padding: 6px 10px;
+	box-sizing: border-box;
+}
+/* Beschriftung über dem Feld wie im Feldpaar (MASSSTAB 3.2) */
+#body-settings.oco-shell #newgroup-form label {
+	flex: 0 0 100%;
+	font: 500 12px/1.35 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+/* Basis 0: im umbrechenden Band zählt sonst die natürliche Breite des Felds,
+   und der Knopf rutschte in der schmalen Gruppenleiste in eine eigene Zeile. */
 #newgroupname {
-	margin: 6px 10px;
-	width: calc(100% - 20px);
-	/* 32px Knopfbreite plus 8px Luft - mit den vorherigen 34px stiess der
-	   eingegebene Text unmittelbar an den Knopf. */
-	padding-right: 40px;
-	box-sizing: border-box
+	flex: 1 1 0;
+	min-width: 0;
+	width: auto;
+	margin: 0;
 }
 #newgroup-form .button {
-	position: absolute;
-	/* margin:0 zusaetzlich zu right:10px: der Knopf erbt aus inputs.css einen
-	   Aussenabstand von 3px, wodurch seine rechte Kante sonst 3px innerhalb der
-	   Feldkante laege statt buendig damit. */
-	right: 10px;
+	flex: 0 0 auto;
+	position: static;
+	width: 40px;
+	height: 40px;
 	margin: 0;
-	top: 3px;
-	height: 32px;
-	width: 32px;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-nav);
+	background-color: var(--oco-surface);
 }
 
+/* Der Gruppenname bricht um, statt gekürzt zu werden. */
 .isgroup .groupname {
 	max-width: 80%;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 	float: left;
 }
 .isgroup.active .groupname {
@@ -268,8 +300,24 @@ table.grid {
 table.grid th { height:2em; color:#999; }
 table.grid th, table.grid td { border-bottom:1px solid #ddd; padding:0 .5em; padding-left:.8em; text-align:left; font-weight:normal; }
 td.name, td.password { padding-left:.8em; }
-td.password>img,td.displayName>img, td.remove>a, td.quota>img { visibility:hidden; }
-td.password, td.quota, td.displayName { width:12em; cursor:pointer; }
+/* Die Stifte waren bis zum Mauskontakt unsichtbar. Damit sah die Spalte
+   "Passwort" aus, als zeige sie nur Punkte ohne Zweck - und mit der Tastatur
+   war die Aktion gar nicht zu finden (WCAG 2.4.7/1.4.13). Jetzt dauerhaft
+   sichtbar, nur zurueckgenommen, und bei Kontakt oder Fokus voll da.
+   [12] Die Stifte sind seit dem Knopf-Umbau <button class="action"> und keine
+   nackten <img> mehr - die alten >img-Selektoren griffen ins Leere, die
+   Knoepfe standen deshalb ungestaltet in der Zeile. Rund gestaltet werden sie
+   am Ende dieser Datei (Sichtrunde 4); hier bleibt nur die zurueckgenommene
+   Ruhedeckkraft samt Loesch- und Einladungsanker. */
+/* #userlist davor: styles.css setzt fuer td.remove>a ein hoeheres Gewicht
+   (0,1,2) und gewann gegen die frueher hier stehende Kurzform - die
+   Ruhedeckkraft galt fuer den Loeschanker nie. */
+#userlist tbody button.action, #userlist td.remove>a, #userlist td.resendInvitationEmail>a { visibility:visible; opacity:.45; }
+#userlist tbody button.action:focus-visible, #userlist td.remove>a:focus-visible, #userlist td.resendInvitationEmail>a:focus-visible { opacity:1; outline:2px solid var(--oco-teal-ink); outline-offset:1px; }
+/* Die Breite stand hier an den td. Bei table-layout: fixed zaehlt allein die
+   erste Zeile der Tabelle - an einer Datenzelle ist eine Breite wirkungslos.
+   Uebrig bleibt der Zeiger, der sagt, dass die Zelle sich bearbeiten laesst. */
+td.password, td.quota, td.displayName { cursor:pointer; }
 td.password>span, td.quota>span, rd.displayName>span { margin-right: 1.2em; color: #C7C7C7; }
 span.usersCreationTimeTooltip { white-space: nowrap; }
 span.usersLastLoginTooltip { white-space: nowrap; }
@@ -284,11 +332,9 @@ span.usersLastLoginTooltip { white-space: nowrap; }
 #userlist .enabled,
 #userlist .storageLocation,
 #userlist .userBackend,
-#userlist .creationTime {
-         display : none;
-},
+#userlist .creationTime,
 #userlist .lastLogin {
-	display : none;
+	display: none;
 }
 
 /* because of accessibility the name cell is <th> - therefore we enforce the black color */
@@ -312,18 +358,16 @@ span.usersLastLoginTooltip { white-space: nowrap; }
 	cursor: pointer;
 }
 
-#newuser .groupsListContainer.hidden,
-#userlist .groupsListContainer.hidden {
-	display: none;
-}
-
-tr:hover>td.password>span, tr:hover>td.displayName>span { margin:0; cursor:pointer; }
-tr:hover>td.remove>a, tr:hover>td.password>img,tr:hover>td.displayName>img, tr:hover>td.quota>img { visibility:visible; cursor:pointer; }
+/* Ohne margin: 0 – das nahm den Punkten beim Überfahren ihren Abstand
+   (1,2em), und der Stift „Neues Passwort setzen“ sprang 15 px nach links. */
+tr:hover>td.password>span, tr:hover>td.displayName>span { cursor:pointer; }
+/* [12] Beim Zeigen auf die Zeile treten alle Zeilenaktionen voll hervor -
+   frueher ueber die >img-Selektoren, jetzt ueber die Knoepfe und Anker.
+   Das float:left am Loeschanker ist entfallen: es riss den Anker aus dem
+   Kreis der neuen runden Trefferflaeche. */
+#userlist tr:hover>td.remove>a, #userlist tr:hover>td.resendInvitationEmail>a, #userlist tbody tr:hover button.action { visibility:visible; opacity:1; cursor:pointer; }
 td.remove {
 	width: 25px;
-}
-tr:hover>td.remove>a {
-	float: left;
 }
 
 div.recoveryPassword { left:50em; display:block; position:absolute; top:-1px; }
@@ -573,6 +617,9 @@ table.grid td.date {
 }
 
 /* Protokollansicht (panels/logviewer.js) */
+/* Protokollansicht (aus dem Kern, fc56a341fc/762ae23d9d): Farben, Rahmen und
+   Fokus folgen den Redesign-Tokens (owncloud-tokens.css), die Kernwerte
+   bleiben als Rückfall. */
 #log-viewer {
 	margin-top: 24px;
 }
@@ -602,6 +649,19 @@ table.grid td.date {
 	max-width: 100%;
 }
 
+/* Schmal steht jedes Feld in einer eigenen Zeile über die ganze Breite.
+   Nebeneinander blieb dem Auswahlfeld der Stufe bei 390 px ein Drittel weniger
+   Platz, als die gewählte Stufe braucht - der Text war abgeschnitten. */
+@media (max-width: 767px) {
+	#log-viewer .log-viewer-field {
+		flex: 1 1 100%;
+	}
+
+	#log-viewer .log-viewer-field select {
+		width: 100%;
+	}
+}
+
 #log-viewer .log-viewer-field label {
 	font-weight: 600;
 }
@@ -622,7 +682,7 @@ table.grid td.date {
 
 #log-viewer table.log-viewer-table th {
 	/* table.grid th ist #999 auf Weiß (2,8:1) – zu blass */
-	color: #545454;
+	color: var(--oco-text-secondary, #545454);
 	font-weight: 600;
 	white-space: nowrap;
 	text-align: start;
@@ -681,11 +741,11 @@ table.grid td.date {
 }
 
 /* Kontrast Schrift/Fläche jeweils mindestens 4,5:1 */
-#log-viewer .log-level-0 { color: #374151; background-color: #f3f4f6; }
-#log-viewer .log-level-1 { color: #1e40af; background-color: #dbeafe; }
-#log-viewer .log-level-2 { color: #854d0e; background-color: #fef9c3; }
-#log-viewer .log-level-3 { color: #b91c1c; background-color: #fee2e2; }
-#log-viewer .log-level-4 { color: #ffffff; background-color: #991b1b; }
+#log-viewer .log-level-0 { color: var(--oco-inactive-ink, #374151); background-color: var(--oco-inactive-bg, #f3f4f6); }
+#log-viewer .log-level-1 { color: var(--oco-neutral-ink, #1e40af); background-color: var(--oco-neutral-bg, #dbeafe); }
+#log-viewer .log-level-2 { color: var(--oco-warn-ink, #854d0e); background-color: var(--oco-warn-bg, #fef9c3); }
+#log-viewer .log-level-3 { color: var(--oco-danger-ink, #b91c1c); background-color: var(--oco-danger-bg, #fee2e2); }
+#log-viewer .log-level-4 { color: #ffffff; background-color: var(--oco-danger-ink, #991b1b); }
 
 /* Die Meldung ist ein Knopf, der die Details auf- und zuklappt. */
 #log-viewer button.log-viewer-toggle {
@@ -730,12 +790,12 @@ table.grid td.date {
 }
 
 #log-viewer button.log-viewer-toggle:focus-visible {
-	outline: 2px solid #1d2d44;
+	outline: var(--oco-focus-width, 2px) solid var(--oco-focus-color, #1d2d44);
 	outline-offset: 2px;
 }
 
 #log-viewer tr.log-viewer-details td {
-	background-color: #f7f7f7;
+	background-color: var(--oco-surface-muted, #f7f7f7);
 }
 
 #log-viewer .log-viewer-detail {
@@ -758,8 +818,8 @@ table.grid td.date {
 	max-height: 24em;
 	overflow: auto;
 	padding: 8px;
-	border: 1px solid #ddd;
-	background-color: #fff;
+	border: 1px solid var(--oco-border, #ddd);
+	background-color: var(--oco-surface, #fff);
 	font-size: 12px;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -768,7 +828,7 @@ table.grid td.date {
 #log-viewer .log-viewer-error {
 	margin: 12px 0 0;
 	/* 6,5:1 auf Weiß */
-	color: #b91c1c;
+	color: var(--oco-danger-ink, #b91c1c);
 	font-weight: 600;
 }
 
@@ -819,7 +879,7 @@ table.grid td.date {
 		align-items: baseline;
 		gap: 4px 12px;
 		padding: 8px 0;
-		border-bottom: 1px solid #ddd;
+		border-bottom: 1px solid var(--oco-border-inner, #ddd);
 	}
 
 	#log-viewer table.log-viewer-table tr.log-viewer-row td {
@@ -849,7 +909,7 @@ table.grid td.date {
 
 	#log-viewer table.log-viewer-table tr.log-viewer-details td {
 		padding: 0 8px 8px;
-		border-bottom: 1px solid #ddd;
+		border-bottom: 1px solid var(--oco-border-inner, #ddd);
 	}
 }
 
@@ -958,16 +1018,20 @@ table.grid td.date {
 	min-width: 180px;
 }
 
-span.success {
+/* Nur die Statuspunkte (span.status: Hintergrundaufgaben, vertrauenswürdige
+   Server). Als span.success traf die Regel auch jede OC.msg-Meldung ohne
+   Klasse .msg – grauer Text auf Grün, 3,54:1. Der Rundung 50 % von
+   .status.success weicht sie nicht: border-radius steht deshalb nur beim
+   unbestimmten Punkt. Externer Speicher färbt seine Punkte selbst. */
+span.status.success {
 	background: #37ce02;
-	border-radius: 3px;
 }
 
-span.error {
+span.status.error {
 	background: #ce3702;
 }
 
-span.indeterminate {
+span.status.indeterminate {
 	background: #e6db00;
 	border-radius: 40% 0;
 }
@@ -1095,4 +1159,1598 @@ div.app-settings .section {
 	background-color: #041e42;
 	cursor: pointer;
 	clear: both;
+}
+
+/* ==========================================================================
+ * Benutzerverwaltung im Entwurf
+ *
+ * Zwei gemessene Mängel dieser Seite werden hier behoben. Alle Zahlen in
+ * den Kommentaren stammen aus tests/visual/pruefe-benutzer-karte.js (Abnahme)
+ * und tests/visual/pruefe-benutzertabelle-probe.js (stufenweise Messung der
+ * einzelnen Ursachen).
+ *
+ *   1. #app-content hatte keinen eigenen Grund (rgba(0,0,0,0)) und erbte die
+ *      graue Arbeitsfläche. Die Benutzerverwaltung ist die einzige
+ *      Einstellungsseite ohne .section-Karten - sie bekam damit als einzige
+ *      keine weiße Fläche.
+ *
+ *   2. #app-content lief waagerecht über: 411 px bei 1440, 123 px bei 1728.
+ *      Die Ursache lag nicht bei den festen Breiten der Tabelle (12em an
+ *      password/quota/displayName: gemessen 0 px Wirkung), sondern an zwei
+ *      anderen Stellen - der Inline-Breite, die core/js/js.js an #controls
+ *      schreibt, und den Spalten, die sich nach ihrem Inhalt bemessen
+ *      durften. Beides steht unten.
+ *
+ * Die Regeln hängen an body#body-settings.oco-shell und an der Kennung, die
+ * settings/templates/users/main.php an den Inhalt schreibt. Außerhalb der
+ * Benutzerverwaltung ändert sich dadurch nichts.
+ * ========================================================================== */
+
+/* Die weiße Karte. Grund, Rahmen, Radius und Schatten wie bei den Karten der
+   übrigen Einstellungsseiten (siehe .section in
+   core/css/owncloud-online-screens.css). Das Polster von 20/24 setzt dieselbe
+   Datei bereits an #app-content - es wird hier zum Innenpolster der Karte,
+   deshalb steht am Rand ein Abstand, damit der Radius überhaupt sichtbar
+   wird. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung {
+	background: var(--oco-surface);
+	/* Kartenrahmen auf 3:1, wie bei jeder anderen Karte.
+	   Gemessen trug diese Karte als EINZIGE noch --oco-border (#e3e8ef,
+	   1,15:1 auf der Arbeitsfläche #F5F7FA) - praktisch unsichtbar, während
+	   die Dateiliste daneben #7E90A8 (3,04:1) trägt. Genau das meldete der
+	   Nutzer: „jetzt bei Benutzer auch hier diese schwarze Rahmen wie um die
+	   Tabelle". Die .section-Karten der übrigen Einstellungsseiten wurden bei
+	   der gleichlautenden Entscheidung umgestellt (core/css/
+	   owncloud-online-screens.css, Block .oco-karte); diese Karte ist die
+	   einzige, die keine .section ist, und wurde dabei übersehen.
+	   Der Token --oco-border selbst bleibt unangetastet. */
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-card-lg);
+	margin: var(--oco-space-4);
+}
+
+/* Die Karte ist zugleich der waagerechte Rollbehälter (gemessen scrollWidth
+   1760 gegen clientWidth 932). Der Rahmen bleibt dabei stehen und der Inhalt
+   rollt in ihm - richtig so. Die Anlegen-Leiste rollte allerdings mit hinaus:
+   nach scrollLeft = 828 stand sie bei x = -313, also außerhalb des Sichtfelds.
+   Wer nach rechts rollt, um Kontingent oder „Aktiviert" zu erreichen, verlor
+   damit das Formular „Neuen Benutzer anlegen" aus dem Blick, obwohl es mit der
+   Tabellenbreite nichts zu tun hat.
+   `left: 0` klebt nur waagerecht. Senkrecht MUSS `top: auto` daneben stehen:
+   core/css/styles.css setzt `#controls { position: fixed; top: 45px }`, das
+   Redesign nimmt daraus nur `position: static` zurueck - `top: 45px` bleibt
+   stehen und war bis dahin wirkungslos. Sobald die Leiste `sticky` wird,
+   greift dieser Wert wieder, und die Leiste legte sich ueber den
+   Tabellenkopf (Sichtbefund: "Benutzername / E-Mail / Gruppen / Anlegen"
+   ueber "E-MAIL / GRUPPEN"). */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #controls {
+	position: sticky;
+	top: auto;
+	left: 0;
+}
+
+/* core/js/js.js rechnet die Breite der Steuerleiste aus #content minus
+   Navigation aus und schreibt sie als Inline-Stil an #controls (js.js:1809ff).
+   Das Polster von #app-content kennt die Rechnung nicht: die Leiste kam damit
+   995 statt 918 Pixel breit heraus und schob die Karte um 77 Pixel auf. Ein
+   Inline-Stil lässt sich nur mit !important zurücknehmen; als Block füllt die
+   Leiste ihren Platz von selbst.
+
+   Auch unterhalb von 768: core/css/mobile.css nagelt dort
+   `#body-settings #controls` auf `min-width: 768px !important` fest. Das war
+   die Vorgabe der alten Oberflaeche (waagerecht rollende Benutzerleiste); im
+   Entwurf bricht die Anlegezeile stattdessen um, und die Mindestbreite hielt
+   sie mit 768 Pixeln aus einem 320 Pixel breiten Fenster heraus - der
+   Anlegen-Knopf war nur durch seitliches Rollen erreichbar (WCAG 1.4.10). */
+#body-settings.oco-shell #controls {
+	width: auto !important;
+	min-width: 0 !important;
+}
+
+/* Die Tabelle bemisst ihre Spalten nach dem Inhalt (table-layout: auto) und
+   deckelt jede Textspalte mit einer Obergrenze.
+
+   Die feste Aufteilung davor gab jeder Spalte ihr Maß, ob der Inhalt es
+   brauchte oder nicht: „admin" bekam dieselben 200 Pixel wie ein langer
+   Doppelname, und mit den zuschaltbaren Nebenspalten summierte sich das auf
+   1712 Pixel - bei 932 Pixeln Platz in einem 1440er Fenster. Gerollt wurde
+   also auch dann, wenn in jeder Zelle drei Zeichen standen.
+
+   Mit der Inhaltsbreite nimmt jede Spalte, was ihr Wert wirklich braucht.
+   Damit einzelne lange Werte die Tabelle nicht wieder aufblähen, tragen die
+   Textspalten eine Obergrenze (max-width) statt eines festen Maßes; was
+   darüber hinausgeht, endet mit einem Auslassungszeichen (die Regeln dafür
+   stehen weiter unten und bleiben unverändert). Die Spalten mit
+   Bedienelementen behalten ihr Maß: dort bestimmt nicht der Text die Breite,
+   sondern das Eingabefeld, das Auswahlfeld oder der Knopf darin.
+
+   Ein Behälter mit eigenem Querlauf bleibt weiterhin ausgeschlossen: das
+   Überlaufmenü der Zeile (.oco-row-menu) klappt absolut unter der letzten
+   Zeile auf und würde von einem solchen Behälter abgeschnitten. */
+#body-settings.oco-shell #userlist {
+	table-layout: auto;
+	width: 100%;
+	/* Nach unten braucht die Tabelle trotzdem eine Grenze: unter etwa 900
+	   Pixeln bleibt selbst bei kurzen Werten kein Raum mehr fuer die Spalten
+	   mit Bedienelementen (Passwortfeld 196, Kontingent 132, Belegung 150,
+	   Loeschen 44, Mehr 56 - zusammen 578), und der Kopf braeche auf einen
+	   Buchstaben je Zeile um. Darunter rollt die Karte waagerecht, statt die
+	   Werte weiter zu quetschen.
+
+	   900 statt der frueheren 1270: die alte Zahl war die Summe fester
+	   Spaltenmasse und erzwang das Rollen auch bei kurzen Werten. Jetzt zaehlt
+	   nur noch, was die Bedienelemente wirklich brauchen (578) plus vier
+	   Textspalten mit ihrer Untergrenze von je 80. */
+	min-width: 900px;
+}
+
+/* Zellen rechnen von Haus aus nach dem Inhaltskasten: eine Breite von 96
+   ergab mit dem Polster von zweimal 18 eine Spalte von 132. Erst mit
+   border-box bedeutet die Zahl, was sie sagt. */
+#body-settings.oco-shell #userlist thead th,
+#body-settings.oco-shell #userlist tbody th,
+#body-settings.oco-shell #userlist tbody td {
+	box-sizing: border-box;
+}
+
+/* Das Polster der Tabelle: 12 statt 18 je Seite.
+   Bei neun Spalten sind das 108 Pixel, die dem Inhalt zugutekommen - genug,
+   damit "Keine Gruppe" in seine Spalte passt statt als "Keine …" zu enden.
+   Die senkrechten Maße bleiben, wie der Entwurf sie setzt.
+
+   Die Kennung der Karte steht im Selektor, weil sie sonst wirkungslos wäre:
+   core/css/owncloud-online-screens.css setzt dasselbe Polster mit genau
+   derselben Genauigkeit (#body-settings.oco-shell #userlist tbody td) und
+   wird später geladen - bei Gleichstand gewinnt das spätere Blatt. Gemessen
+   hat die Zelle vorher trotz dieser Regel 18 Pixel getragen. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist thead th,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody th,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td {
+	padding-left: var(--oco-space-3);
+	padding-right: var(--oco-space-3);
+}
+
+/* Die schmalen Spalten bekommen ihr Maß, den Rest teilen sich die
+   Textspalten (Name, E-Mail, Gruppen, Gruppenadmin, letzte Anmeldung) zu
+   gleichen Teilen. Bei fester Aufteilung zählt allein die erste Zeile der
+   Tabelle - deshalb stehen die Breiten an den Kopfzellen. Gleiche Teile und
+   nicht für jede Spalte ein eigener Anteil: die Nebenspalten lassen sich
+   einzeln zu- und abschalten, eine feste Aufteilung in Prozent ginge dabei
+   nicht auf.
+
+   Die Namensspalte trägt zusätzlich das Profilbild (28 breit plus 10
+   Abstand). Sie stand lange auf 17 Prozent - das waren 243 Pixel bei 1440
+   und wuchs mit dem Fenster weiter, obwohl der Inhalt es nicht tut. Gemessen
+   braucht die längste Kennung im Bestand 171 Pixel samt Bild und Polster,
+   die Überschrift „Benutzername" 104. 200 sind Maß plus Reserve; überzähliger
+   Platz wird jetzt auf ALLE Spalten verteilt statt auf die zwei, die keine
+   Breite hatten. */
+#body-settings.oco-shell #userlist thead th#headerName {
+	/* Obergrenze statt festem Mass: die laengste Kennung im Bestand braucht
+	   171 Pixel samt Profilbild und Polster, kurze Namen kommen mit weniger
+	   aus. Untergrenze 130, damit Bild (28) und Abstand (10) neben einer
+	   dreistelligen Kennung bleiben. */
+	max-width: 200px;
+	min-width: 130px;
+}
+
+/* Der vollständige Name hatte als einzige der vorderen Spalten überhaupt kein
+   Maß und schluckte damit den gesamten Rest: gemessen 333 Pixel bei 1440,
+   für einen Wert von 86. Zusammen mit der Namensspalte gingen so 576 von
+   1428 Pixeln an zwei kurze Werte, während „Belegt" hinten abschnitt.
+   200 sind der Wert eines langen Doppelnamens („Dr. Maximiliane
+   Schmidt-Wolkenstein" misst 261 und endet jetzt mit Auslassungszeichen). */
+#body-settings.oco-shell #userlist thead th#headerDisplayName {
+	max-width: 200px;
+	min-width: 100px;
+}
+
+/* Die beiden zuschaltbaren Textspalten hatten ebenfalls kein Maß und teilten
+   sich mit „Vollständiger Name" den Rest. Die Klasse steht im Selektor, weil
+   beide keine Kennung tragen.
+
+   220 für die Anschrift: eine ausgeschriebene Adresse misst gemessene 454
+   Pixel, das ist keine Spaltenbreite. 150 für die Anmeldung: „vor einem
+   Monat" braucht 97, die längste Übersetzung etwas mehr. */
+#body-settings.oco-shell #userlist thead th.mailAddress {
+	max-width: 220px;
+	min-width: 120px;
+}
+
+#body-settings.oco-shell #userlist thead th.lastLogin {
+	max-width: 150px;
+	min-width: 100px;
+}
+
+/* Die Passwortspalte bemisst sich am Ruhezustand - sieben Punkte und der
+   Stift brauchen gemessene 113 Pixel samt Polster. Das Eingabefeld, das der
+   Stift oeffnet, ist mit 172 Pixeln breiter; es legt sich beim Bearbeiten
+   ueber die Nachbarspalte, statt die Spalte dauerhaft auf sein Mass zu
+   zwingen (Regel am Feld weiter unten). Vorher trug die Spalte durchgehend
+   196 Pixel fuer ein Feld, das nur waehrend der Eingabe sichtbar ist. */
+#body-settings.oco-shell #userlist thead th#headerPassword {
+	width: 120px;
+	min-width: 120px;
+}
+
+/* „Keine Gruppe" misst 84 Pixel. Dazu die Zone des Dreiecks (22), das linke
+   Polster (10), der Rahmen (2) und das Zellpolster (zweimal 12): 142. Bei
+   118 blieben 72 Pixel Text und in jeder Zeile ohne Gruppe stand
+   „Keine Gru..". Gemessen, nicht geschaetzt.
+
+   146 statt 142: bei 142 passte der Satz auf den Pixel genau, ohne jede
+   Reserve - eine andere Schriftfassung oder eine Uebersetzung mit einem
+   Buchstaben mehr haette ihn wieder gekappt. */
+#body-settings.oco-shell #userlist thead th#headerGroups,
+#body-settings.oco-shell #userlist thead th#headerSubAdmins {
+	/* Untergrenze 118: darunter stand „Keine Gruppe" samt Dreieck als
+	   „Keine Gru.." da (gemessen 84 Pixel Text, 22 fuer das Dreieck). */
+	max-width: 146px;
+	min-width: 118px;
+}
+
+#body-settings.oco-shell #userlist thead th#headerQuota {
+	/* 132: die Spalte traegt nur noch das Auswahlfeld. Der laengste Eintrag
+	   ist „Unbegrenzt" (74 Pixel) samt Pfeilfeld (26) und Polster (2 x 12).
+	   Der Belegungssatz, fuer den hier einst 160 standen, hat seit dem
+	   Umbau seine eigene Spalte daneben. */
+	width: 132px;
+	min-width: 132px;
+}
+
+/* Die Belegung: Spur über dem Satz (Regeln an .oco-quota-bar weiter unten).
+   Die Spalte ist so breit wie ihr längster Satz samt Polster – „360,9 MB /
+   5 GB“ misst 86 Pixel. 96 halten der Spur auch in Zeilen mit kurzem Satz
+   („163 B“) 72 Pixel. Nebeneinander brauchten Spur (40), Abstand (8) und
+   Satz 158 Pixel; bei 1440 lag „Belegt“ dann mit eingeschalteten Spalten
+   E-Mail und Aktiviert halb unter den klebenden Aktionen (Abnahme OP-259). */
+#body-settings.oco-shell #userlist thead th#headerUsage {
+	width: 96px;
+	min-width: 96px;
+}
+
+#body-settings.oco-shell #userlist thead th.enabled {
+	width: 72px;
+	min-width: 72px;
+}
+
+/* 56 und nicht 48: der Knopf im Überlaufmenü ist 32 breit, dazu zweimal 12
+   Polster. Bei 48 ragte er acht Pixel aus seiner Zelle - die Tabelle meldete
+   889 Pixel Rollbreite bei 884 Pixel Breite. */
+/* Das Löschzeichen ist 16 breit, dazu zweimal 12 Polster. */
+#body-settings.oco-shell #userlist thead th#headerRemove {
+	width: 44px;
+	min-width: 44px;
+}
+
+/* Lange Werte enden mit einem Auslassungszeichen statt aus ihrer Spalte zu
+   treten.
+
+   Aufgezählt und nicht pauschal über alle Zellen: zwei Spalten tragen
+   Klappmenüs, die absolut aus der Zelle heraus aufgehen - das Überlaufmenü
+   am Zeilenende (.oco-row-menu) und die Gruppenliste, die
+   core/js/multiselect.js in td.groups beziehungsweise td.subadmins hängt.
+   Ein overflow: hidden an diesen Zellen würde beide abschneiden. Dort
+   begrenzt stattdessen der Knopf selbst seine Breite (weiter unten). */
+#body-settings.oco-shell #userlist tbody th.name,
+#body-settings.oco-shell #userlist tbody td.quota,
+#body-settings.oco-shell #userlist tbody td.usage,
+#body-settings.oco-shell #userlist tbody td.lastLogin {
+	overflow-wrap: break-word;
+}
+
+/* Drei dieser Zellen tragen hinter ihrem Wert einen Knopf zum Ändern (32
+   breit). Ohne eigene Grenze nimmt der Wert die ganze Zelle ein, und der
+   Knopf rutscht hinaus. Also begrenzt der Wert seine Breite - und bricht
+   darin um, auch eine lange E-Mail-Adresse mitten im Wort. Vorher wurde er
+   mit Auslassungspunkten gekürzt: von
+   „maximiliane-sophie.von-hohenzollern-sigmaringen@…“ fehlte die Domain.
+   Die Zeile wird dafür höher; die Tabelle rollt weiter waagerecht in
+   ihrem eigenen Kasten (Datentabelle, siehe owncloud-online-screens.css). */
+#body-settings.oco-shell #userlist tbody td.displayName > span,
+#body-settings.oco-shell #userlist tbody td.password > span,
+#body-settings.oco-shell #userlist tbody td.mailAddress > span {
+	display: inline-block;
+	max-width: calc(100% - 38px);
+	white-space: normal;
+	overflow-wrap: break-word;
+	vertical-align: middle;
+}
+
+/* Die Obergrenze der Spalte haengt am INHALT, nicht an der Zelle: max-width
+   gilt fuer Elemente mit display: table-cell nicht (CSS 2.1, 17.5.2). Bei
+   der Inhaltsbreite waere die Spalte deshalb mit dem laengsten Wert
+   weitergewachsen - gemessen 406 Pixel fuer einen Doppelnamen, obwohl an der
+   Kopfzelle 200 stehen. Begrenzt wird darum, was in der Zelle steht; die
+   Spalte kann dann gar nicht breiter werden.
+
+   Die Zahlen sind die Obergrenze der Kopfzelle abzueglich Zellpolster (24)
+   und, wo ein Aenderungsknopf danebensteht, dessen Breite (38). */
+#body-settings.oco-shell #userlist tbody td.displayName > span {
+	max-width: min(calc(100% - 38px), 138px);
+}
+
+#body-settings.oco-shell #userlist tbody td.mailAddress > span {
+	max-width: min(calc(100% - 38px), 158px);
+}
+
+/* Die Namenszelle traegt Profilbild und Kennung nebeneinander; begrenzt wird
+   die Kennung (200 minus Polster 24, Bild 28 und Abstand 10). */
+#body-settings.oco-shell #userlist tbody th.name > span,
+#body-settings.oco-shell #userlist tbody th.name > .name {
+	display: inline-block;
+	max-width: 138px;
+	white-space: normal;
+	overflow-wrap: break-word;
+	vertical-align: middle;
+}
+
+/* Die Obergrenze gehoert an die DATENzellen, nicht nur an die Kopfzelle:
+   bei der Inhaltsbreite berechnet der Browser die Spalte aus dem laengsten
+   Wert der ganzen Spalte. Gemessen: mit max-width allein am Kopf wuchs die
+   Spalte des vollstaendigen Namens auf 406 Pixel (Tabelle 1690), mit
+   derselben Grenze an der Datenzelle bleibt sie bei 200 (Tabelle 1484).
+   Die Werte sind dieselben wie an den Kopfzellen. */
+#body-settings.oco-shell #userlist tbody th.name {
+	max-width: 200px;
+}
+
+#body-settings.oco-shell #userlist tbody td.displayName {
+	max-width: 200px;
+}
+
+#body-settings.oco-shell #userlist tbody td.mailAddress {
+	max-width: 220px;
+}
+
+#body-settings.oco-shell #userlist tbody td.lastLogin {
+	max-width: 150px;
+}
+
+#body-settings.oco-shell #userlist tbody td.groups,
+#body-settings.oco-shell #userlist tbody td.subadmins {
+	max-width: 146px;
+}
+
+/* Die letzte Anmeldung traegt ihren Wert ohne eigenes Element; gekuerzt wird
+   dort von der Zelle selbst (Regel weiter oben, overflow und
+   text-overflow). */
+
+/* Die Kopfzeilen dürfen umbrechen - "Gruppenadministrator für" wäre sonst
+   als Erstes abgeschnitten. Getrennt wird nach den Regeln der Sprache
+   (das Dokument traegt sein lang-Attribut, siehe core/templates/layout.user.php);
+   erst wenn ein Wort auch dann nicht passt, bricht es an beliebiger Stelle.
+   Ohne die Trennung stand im Kopf "GRUPPENA DMINISTR ATOR FÜR". */
+#body-settings.oco-shell #userlist thead th {
+	white-space: normal;
+	hyphens: auto;
+	overflow-wrap: break-word;
+}
+
+/* Die Auswahl des Kontingents stand auf 10em (120 px) und wäre damit aus
+   ihrer Spalte getreten; sie füllt jetzt die Zelle.
+   display: block, weil hinter der Auswahl im Quelltext ein Leerzeichen
+   steht: als Zeile aus Auswahl plus Leerzeichen lief die Zeile über, und das
+   Auslassungszeichen der Zelle erschien als "…" neben dem Feld. */
+#body-settings.oco-shell #userlist select.quota-user {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+
+/* Das Passwortfeld, das der Stift oeffnet, fuellt seine Zelle. Es lag
+   frueher 172 breit ueber der Nachbarspalte - bei 320 Pixeln damit halb
+   ausserhalb der Karte, und dort, wo rechts eine klebende Spalte stand,
+   unter ihr (Befund K1, Bild 47). Die Spalte haelt dafuer ihre Breite
+   (th#headerPassword, weiter unten: 120 bis 176 je nach Fenster). */
+#body-settings.oco-shell #userlist tbody td.password > input[type='password'] {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+/* Ebenso der Knopf, der die Gruppenliste öffnet - er begrenzt sich selbst,
+   damit die Zelle darum herum offen bleiben kann.
+
+   min-width: core/css/multiselect.css zwingt jedem div.multiselect 150 Pixel
+   auf, und zwar mit !important. In einer Spalte von 106 Pixeln stand der
+   Knopf damit 44 Pixel über seinen Rand hinaus; mit ihm das Dreieck, das
+   rechts in ihm klebt (position: absolute; right: 8px) - im Fenster von 1440
+   war von der Gruppenwahl nur ein angeschnittener Kasten ohne Pfeil zu
+   sehen. Gleiche Wichtigkeit lässt sich nur mit gleicher Wichtigkeit
+   zurücknehmen; die höhere Genauigkeit des Selektors entscheidet. */
+#body-settings.oco-shell #userlist td.groups .groupsListContainer,
+#body-settings.oco-shell #userlist td.subadmins .groupsListContainer {
+	box-sizing: border-box;
+	/* [13] Flex statt Block: der Knopf füllt weiter seine Spalte (width
+	   100%), zentriert seine Beschriftung aber jetzt senkrecht - er ist
+	   40 hoch geworden. Als schrumpfender Inline-Kasten blieb er einst
+	   hinter der Spaltenbreite zurück und kürzte "Keine Gruppe" ohne Not. */
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-width: 0 !important;
+	max-width: 100%;
+	overflow: hidden;
+	/* [13] Optik wie die Kontingentauswahl daneben: dieselbe Höhe, derselbe
+	   Rahmen, derselbe Radius wie die Felder des Blatts
+	   (core/css/owncloud-online-screens.css, "Felder": 40px,
+	   --oco-border-control, --oco-radius-nav). Vorher trug der Knopf den
+	   grauen .button-Kasten von 2012: 28 hoch, Radius 3, graue Füllung.
+	   40 ist die Mindesthöhe: brechen die Gruppen um, wird der Knopf höher.
+	   Auf Touch 44 wie die Felder (--oco-input-height, Befund L1). */
+	height: auto;
+	min-height: var(--oco-input-height);
+	/* 22 rechts statt 26: das Dreieck ist 8 breit und klebt 8 vom Rand
+	   (core/css/multiselect.css), 22 lassen ihm sechs Pixel Luft und geben
+	   dem Text vier zurueck. 10 links statt 12 aus demselben Grund. */
+	padding: 6px 22px 6px 10px;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-nav);
+	background: var(--oco-surface);
+	color: var(--oco-text-primary);
+	cursor: pointer;
+}
+
+#body-settings.oco-shell #userlist td.groups .groupsListContainer:hover,
+#body-settings.oco-shell #userlist td.subadmins .groupsListContainer:hover {
+	background-color: var(--oco-surface-muted);
+}
+
+/* Die Knöpfe tragen tabindex und Rolle - der Fokus zeigt sich wie an den
+   übrigen Feldern des Blatts. */
+#body-settings.oco-shell #userlist td.groups .groupsListContainer:focus-visible,
+#body-settings.oco-shell #userlist td.subadmins .groupsListContainer:focus-visible {
+	border-color: var(--oco-teal-strong);
+}
+
+/* Die Beschriftung im Knopf.
+   core/css/multiselect.css gibt ihr 90 Prozent Breite und 32 Pixel Abstand
+   nach rechts - beides zusammen ist in einer Spalte von 106 Pixeln mehr, als
+   sie hat: von "Keine Gruppe" blieb "Kei…". Der Abstand muss nur das
+   Dreieck freihalten, das rechts im Knopf sitzt: es ist 16 breit und endet
+   8 Pixel vor dem Rand, braucht also 24. Der Knopf bringt 10 Pixel Polster
+   mit, 16 kommen hier dazu - 26 zusammen, zwei mehr als nötig. Mit 20 lag
+   das Dreieck auf dem letzten Buchstaben, mit 28 war "Keine Gruppe" um ein
+   Haar zu lang für seine 103 Pixel. */
+#body-settings.oco-shell #userlist .groupsListContainer .groupsList {
+	/* display: block, sonst greift nichts davon. Als schwebender Inline-Kasten
+	   (float: left aus multiselect.css) blieben overflow, text-overflow und
+	   der rechte Abstand ohne Wirkung - der Text lief unter dem Dreieck
+	   hindurch, statt vor ihm zu enden.
+	   [13] Im Flexknopf hält jetzt dessen rechtes Polster (26px) das Dreieck
+	   frei - der alte Abstand von 16 käme dazu und kostete die schmale
+	   Spalte grundlos Platz. min-width 0, sonst weigert sich der Flexteil
+	   zu schrumpfen.
+	   Einzeilig mit „…“ (Befund U4): Brach die Liste um, wurde der Knopf
+	   bis zu fünf Zeilen hoch und die Zeile sprang mit („Geschäftsführung,
+	   IT, Nordwerk, …“). Die ganze Liste steht im Hinweis (title,
+	   UserList._updateGroupListLabel) und im Namen des Knopfs. */
+	display: block;
+	float: none;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: auto;
+	margin-right: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+ * Benutzerverwaltung, Sichtrunde 4 (Befunde vom 21.08.)
+ *
+ * Alle Zahlen stammen aus tests/visual/pruefe-benutzer-sicht4.js und
+ * tests/visual/pruefe-benutzer-sicht4-nav.js (Vorher-Messung bei 1440x900).
+ * ========================================================================== */
+
+/* --- [8] Grundloses senkrechtes Rollen der Gruppenleiste ------------------
+ *
+ * Gemessen: #app-navigation rollte um 61 Pixel (scrollHeight 897 bei
+ * clientHeight 836), obwohl die Gruppenliste nur vier Einträge zu je 38
+ * Pixeln trug. Die Ursache in zwei Schritten:
+ *
+ *   1. core/css/apps.css streckt jede Navigationsliste auf die volle Höhe
+ *      (#app-navigation > ul { height: 100% }) - die Liste maß 796 Pixel bei
+ *      152 Pixeln Inhalt.
+ *   2. Dahinter folgt der Einstellungsbereich: 45 Pixel Block plus 16 Pixel
+ *      Abstand (core/css/owncloud-online-screens.css). 796 + 61 ist mehr,
+ *      als die Spalte hat - der Rollbalken kam also aus dem Zusammenspiel
+ *      zweier Regeln, nicht aus Inhalt.
+ *
+ * Die Spalte wird zum Flexverbund: die Liste wächst nur so weit, wie nach
+ * dem Einstellungsbereich Platz ist (flex: 1 0 auto verteilt den Rest,
+ * height: auto löst die 100%-Streckung ab). Bei vielen Gruppen wächst die
+ * Liste über die Spalte hinaus und die Spalte rollt wie bisher - nur eben
+ * erst dann, wenn Inhalt da ist; der Einstellungsbereich bleibt dabei per
+ * sticky sichtbar.
+ *
+ * :has, weil die Regel nur die Benutzerverwaltung treffen darf: die übrigen
+ * Einstellungsseiten haben eine andere Liste in derselben Navigation. Das
+ * Muster samt Rückfallebene stammt aus core/css/owncloud-online-screens.css
+ * (Gruppenspalte). */
+#body-settings.oco-shell #app-navigation:has(#usergrouplist) {
+	display: flex;
+	flex-direction: column;
+}
+
+#body-settings.oco-shell #app-navigation #usergrouplist {
+	height: auto;
+	flex: 1 0 auto;
+}
+
+#body-settings.oco-shell #app-navigation #app-settings {
+	flex: 0 0 auto;
+}
+
+/* Wo :has fehlt, entfällt nur das Anheften unten: die Liste endet nach dem
+   letzten Eintrag und der Einstellungsbereich folgt unmittelbar - gerollt
+   wird auch dann nicht ohne Inhalt. */
+@supports not selector(:has(*)) {
+	#body-settings.oco-shell #app-navigation #usergrouplist {
+		flex: none;
+	}
+}
+
+/* --- [9] Der Bereich "Einstellungen" unten in der Gruppenleiste -----------
+ *
+ * Der Knopf trug noch die Kernform aus core/css/apps.css: 44 hoch, Open
+ * Sans, Zahnradsymbol mit 42 Pixeln Einzug, weiße Füllung ohne Radius - in
+ * der gestalteten Leiste wirkte das wie ein Fremdkörper. Jetzt trägt er
+ * Zeile, Schrift und Trefferfläche der Gruppeneinträge darüber
+ * (core/css/owncloud-online-screens.css, #app-navigation li > a: 38 hoch,
+ * Polster 0 13, Radius --oco-radius-nav). */
+#body-settings.oco-shell #app-navigation .settings-button {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	width: 100%;
+	height: 38px;
+	padding: 0 13px;
+	border: none;
+	border-radius: var(--oco-radius-nav);
+	background: none;
+	color: var(--oco-text-secondary);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-align: left;
+	cursor: pointer;
+}
+
+/* Wie die Gruppeneinträge: weiße Fläche unter dem Zeiger. Deshalb liegt der
+   Bereich selbst auf der Arbeitsfläche statt auf Weiß - deckend muss er
+   bleiben, weil die Liste beim Rollen unter ihm durchläuft (sticky). Drei
+   Kennungen im Selektor, weil das spätere Blatt (owncloud-online-screens.css)
+   dieselbe Fläche mit zweien auf Weiß setzt. */
+#body-settings.oco-shell #app-navigation #app-settings {
+	background: var(--oco-canvas);
+}
+
+#body-settings.oco-shell #app-navigation .settings-button:hover,
+#body-settings.oco-shell #app-navigation .settings-button:focus {
+	background-color: var(--oco-surface);
+}
+
+/* Der aufgeklappte Inhalt übernimmt den Einzug der Einträge. */
+#body-settings.oco-shell #app-navigation #app-settings-content {
+	padding: 6px 13px 10px;
+}
+
+/* --- [11] Anlege-Zeile (Benutzername, E-Mail, Gruppen, Anlegen) -----------
+ *
+ * Die Textfelder tragen längst die Feldform des Blatts (40 hoch, Radius
+ * --oco-radius-nav, Rahmen --oco-border-control); Knopf und Gruppenwahl
+ * standen daneben aber noch als graue Kästen von 36 mit Radius 3. Die Zeile
+ * wird ein Flexband, der Knopf eine Pille wie die Primärknöpfe
+ * (button.primary in owncloud-online-screens.css), die Gruppenwahl ein Feld
+ * wie die Auswahlfelder. Jedes Feld ist ein Feldpaar mit der Beschriftung
+ * darüber (WCAG 3.3.2); das Band richtet an der Unterkante aus, so stehen
+ * Felder, Gruppenwahl und Anlegen-Knopf auf einer Linie. */
+#body-settings.oco-shell #controls #newuser {
+	display: flex;
+	/* Oben bündig: die Beschriftungen stehen auf einer Linie, die Felder
+	   darunter auch - unter einem Feld darf ein Fehlertext stehen, ohne die
+	   Nachbarn zu verschieben. Ohne Fehler sind alle Feldpaare gleich hoch,
+	   das Bild bleibt dasselbe. */
+	align-items: flex-start;
+	/* Umbruch statt waagerechtem Rollen: auf 320 und 720 Pixel Breite ragte
+	   die Zeile aus dem Fenster, der Anlegen-Knopf war nur durch seitliches
+	   Rollen erreichbar (WCAG 1.4.10). Die Benutzertabelle darunter darf als
+	   Datentabelle weiter rollen. */
+	flex-wrap: wrap;
+	gap: var(--oco-space-2);
+	row-gap: var(--oco-space-2);
+	padding-left: 0;
+}
+
+/* Den Abstand gibt das Band. Der Rand der allgemeinen Feldpaar-Regel
+   (.oco-feldpaar + .oco-feldpaar, core/css/owncloud-online-screens.css)
+   setzte jedes Paar nach dem ersten 12 px tiefer. */
+#body-settings.oco-shell #controls #newuser > .oco-feldpaar {
+	margin-top: 0;
+}
+
+/* Das Feld als Block ohne den Rand aus core/css/inputs.css: das Feldpaar
+   endet mit dem Feld, nicht 3 px darunter. */
+#body-settings.oco-shell #controls #newuser .oco-feldpaar input {
+	display: block;
+	margin: 0;
+}
+
+/* Die Beschriftung der Gruppenwahl ist ein span - ein <label> kann keinen
+   Knopf beschriften. Sie sieht aus wie die der Textfelder, auch in der
+   Höhe: deren label haben die Mindesthöhe 24 (#app-content label), sonst
+   stand dieser Text 2 px tiefer als die Nachbarn. */
+#body-settings.oco-shell #controls #newuser .oco-feldpaar-titel {
+	display: block;
+	min-height: 24px;
+	margin-bottom: 6px;
+	font: 500 12px/1.35 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+#body-settings.oco-shell #controls #newuser .groups {
+	display: flex;
+	align-items: center;
+}
+
+/* Die Altregel oben schiebt die Gruppenwahl um -1 nach oben (top: -1px);
+   an der gemeinsamen Unterkante stünde sie damit 1 px höher als die Felder.
+   position bleibt relativ, das Klappmenü misst an diesem Kasten. */
+#body-settings.oco-shell #controls #newuser .multiselect,
+/* Hier stand eine Regel fuer "#newusergroups + input[type='submit']".
+   Ein Element #newusergroups gibt es im Markup nicht (nur noch als
+   Kommentar in settings/js/users/users.js) - die Regel traf nie zu.
+   Der Anlegen-Knopf wird ueber #newuser input[type='submit'] gestaltet. */
+
+#body-settings.oco-shell #controls #newuser .groupsListContainer {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	top: 0;
+	/* Ohne den Rand der Knopfregel aus core/css/inputs.css (3 px): mit ihm
+	   endete die Gruppenwahl 3 px über der Unterkante der Felder. */
+	margin: 0;
+	/* Nie breiter als die Zeile - sonst schiebt die Gruppenwahl den
+	   Inhaltsbereich auf schmalen Fenstern auf. */
+	max-width: 100%;
+	/* Mindesthöhe wie die Felder daneben (40, auf Touch 44): brechen die
+	   gewählten Gruppen um, wird das Feld höher. */
+	min-height: var(--oco-input-height);
+	padding: 6px 30px 6px 13px;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-nav);
+	background: var(--oco-surface);
+	color: var(--oco-text-primary);
+	font: 400 13px/1.25 var(--oco-font-text);
+	cursor: pointer;
+}
+
+#body-settings.oco-shell #controls #newuser .groupsListContainer:hover {
+	background-color: var(--oco-surface-muted);
+}
+
+#body-settings.oco-shell #controls #newuser .groupsListContainer:focus-visible {
+	border-color: var(--oco-teal-strong);
+}
+
+/* Die Beschriftung im Feld: multiselect.css lässt sie schweben (float, 90%,
+   32 Abstand) - im Flexfeld übernimmt die Achse, das rechte Polster des
+   Feldes hält das Dreieck frei. */
+#body-settings.oco-shell #controls #newuser .groupsListContainer .groupsList {
+	float: none;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: auto;
+	margin-right: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+/* Der Anlegen-Knopf als Pille, Maße wie button.primary im Redesign-Blatt.
+   Der Rand ist keine Zier: --oco-teal auf Weiß sind 1,64:1, die Füllung ist
+   die einzige Information "hier ist ein Knopf" (WCAG 1.4.11 verlangt 3:1).
+   --oco-teal-deep trägt 8,42:1 nach außen und 5,14:1 gegen die Füllung. Die
+   Höhe bleibt: border-box. */
+#body-settings.oco-shell #controls #newuser input[type='submit'] {
+	box-sizing: border-box;
+	height: var(--oco-btn-pill);
+	margin: 0;
+	padding: 0 18px;
+	border: 1px solid var(--oco-teal-deep);
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+	font: 700 13px/1.25 var(--oco-font-ui);
+	cursor: pointer;
+	/* Der Knopf hat keine Beschriftung über sich und steht an der
+	   Unterkante der Zeile, auf der Linie der Felder. */
+	align-self: flex-end;
+}
+
+/* Steht unter einem Feld ein Fehlertext, ist die Zeile höher; an der
+   Unterkante stünde der Knopf dann unter dem Fehler. Er bleibt auf der
+   Linie der Felder: Beschriftung 24 + 6, Feld 40, Unterkanten bündig. */
+#body-settings.oco-shell #controls #newuser:has(> .oco-feldpaar > .oco-feldfehler) input[type='submit'] {
+	align-self: flex-start;
+	margin-top: calc(30px + 40px - var(--oco-btn-pill));
+}
+
+#body-settings.oco-shell #controls #newuser input[type='submit']:hover {
+	background: var(--oco-teal-strong);
+}
+
+/* Gesperrt, solange kein Benutzername eingetragen ist (settings/js/users):
+   gedaempfte Flaeche statt Teal, sonst sieht der Knopf bereit aus.
+   --oco-inactive-ink auf --oco-inactive-bg traegt 4,77:1. */
+#body-settings.oco-shell #controls #newuser input[type='submit']:disabled,
+#body-settings.oco-shell #controls #newuser input[type='submit']:disabled:hover {
+	background: var(--oco-inactive-bg);
+	border-color: var(--oco-inactive-bar);
+	color: var(--oco-inactive-ink);
+	cursor: not-allowed;
+}
+
+/* Fehler beim Anlegen (settings/js/users/users.js): unter dem Feld, das er
+   meint, ohne Feldbezug als eigene Zeile unter der Anlegezeile. Vorher stand
+   er als Meldung oben und verdeckte die Beschriftungen. Gefahrfarbe 5,9:1
+   auf Weiß. */
+#body-settings.oco-shell #controls #newuser .oco-feldfehler {
+	box-sizing: border-box;
+	/* So breit wie das Feld: ohne width 0 zöge ein langer Text das
+	   Feldpaar und mit ihm das Feld in die Breite. */
+	width: 0;
+	min-width: 100%;
+	margin: 4px 0 0;
+	font: 400 12px/1.35 var(--oco-font-ui);
+	color: var(--oco-danger-ink);
+}
+
+#body-settings.oco-shell #controls #newuser .oco-feldfehler--zeile {
+	flex: 1 1 100%;
+	width: auto;
+	min-width: 0;
+	margin: 0;
+}
+
+/* WCAG 1.4.1: nicht nur über die Farbe. Das Zeichen liest keine
+   Sprachausgabe vor (leerer Alternativtext). */
+#body-settings.oco-shell #controls #newuser .oco-feldfehler::before {
+	content: "\2717\00a0";
+	content: "\2717\00a0" / "";
+}
+
+#body-settings.oco-shell #controls #newuser input[aria-invalid='true'] {
+	border-color: var(--oco-danger-ink);
+}
+
+/* Das Wiederherstellungspasswort (Verschlüsselung mit Admin-Wiederherstellung)
+   steht als Feldpaar unter der Anlegezeile. Die Altregel oben setzte es
+   absolut 50em nach rechts - mitten auf die Anlegezeile. */
+#body-settings.oco-shell #controls div.recoveryPassword {
+	position: static;
+	width: max-content;
+	max-width: 100%;
+	margin-top: var(--oco-space-3);
+}
+
+#body-settings.oco-shell #controls #recoveryPassword {
+	display: block;
+	margin: 0;
+}
+
+/* --- [12] Bearbeiten-Stifte und Zeilenanker als runde Trefferfläche -------
+ *
+ * Die Stifte (Name, Passwort, E-Mail) erbten den allgemeinen Knopfumriss der
+ * Einstellungen (36 hoch, Rahmen, Pillenform, Polster 15) - ein gerahmter
+ * Kasten um ein 16er-Symbol, gemessen 32x36 mit beschnittenem Bild. Jetzt
+ * sind sie ein 24er-Kreis mit zentriertem Symbol, wie die Zeilenaktionen der
+ * übrigen Blätter (.oco-row-more); Löschen und Einladung ziehen mit. Die
+ * Ruhedeckkraft von .45 und das Aufhellen bei Zeilenkontakt stehen weiter
+ * oben im USERS-Abschnitt. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody button.action,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.remove > a,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.resendInvitationEmail > a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 24px;
+	/* min-Maße ausdrücklich: core/css/inputs.css gibt jedem button
+	   min-width 25 - eine Mindestbreite schlägt die Breite, der Kreis
+	   geriete ein Pixel breiter als hoch. min-height 36 ebenso
+	   (owncloud-online-screens.css, allgemeiner Knopfumriss). */
+	min-width: 24px;
+	height: 24px;
+	min-height: 24px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody button.action:hover,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.remove > a:hover,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.resendInvitationEmail > a:hover {
+	background: var(--oco-surface-muted);
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody button.action img,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.remove > a img,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.resendInvitationEmail > a img {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+/* --- [14] Belegung unter der Kontingent-Auswahl ---------------------------
+ *
+ * Seit dem Umbau steht die Belegung in einer eigenen Spalte (td.usage).
+ * Vorher stapelte sie sich unter dem Auswahlfeld in derselben Zelle: 40 fuer
+ * das Feld plus Balken plus Textzeile ergaben 74 Pixel in einer 66 Pixel
+ * hohen Zeile - der Satz wurde unten abgeschnitten, das Feld stand nicht
+ * mehr mittig, und die Zelle wirkte gestopft. Jetzt liegen Balken und Satz
+ * frei nebeneinander in ihrer Spalte und das Feld sitzt allein und mittig
+ * in seiner. */
+/* .hidden zuerst, und mit derselben Genauigkeit wie die Regel darunter:
+   _renderQuotaBar versteckt den Behaelter, solange die Belegung unbekannt
+   ist. Ohne diese Zeile gewann display: flex - sichtbar wurde das als
+   durchgehend gruener Balken in einer Zeile ohne jede Zahl (die Spur stand
+   da, ihre Fuellung hatte nie eine Breite bekommen und nahm deshalb die
+   volle Spur ein). Dieselbe Falle hatte zuvor die Gruppenwahl entstellt. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-quota-bar.hidden {
+	display: none;
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-quota-bar {
+	display: flex;
+	/* Spur über dem Satz, wie im Speicher-Kästchen der Seitenleiste:
+	   Nebeneinander kostete die Spur die Spalte 48 Pixel Breite (siehe
+	   th#headerUsage), übereinander keine. */
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	/* Namensvetter: core/css/owncloud-online-shell.css kennt .oco-quota-bar
+	   als die Balkenspur des Speicher-Kaestchens in der Seitenleiste - feste
+	   Hoehe, Spur-Hintergrund. Hier ist dieselbe Klasse der BEHAELTER um Spur
+	   und Satz: mit der geerbten festen Hoehe quoll der Satz heraus, und in
+	   Zeilen ohne Balken blieb eine leere Spur als grauer Strich stehen. Die
+	   Spur zeichnet allein .oco-bar darunter. */
+	height: auto;
+	background: none;
+	/* Ebenfalls geerbt: overflow: hidden aus der Seitenleiste schnitt die
+	   Ränder der Ziffern ab, und margin-top: 8px aus dem früheren Stapel unter
+	   dem Auswahlfeld (owncloud-online-screens.css, td.quota – die Zelle trägt
+	   die Klasse mit) setzte den Satz 6,5 Pixel unter die Zeilenmitte. */
+	overflow: visible;
+	margin: 0;
+}
+
+/* Die Spur nimmt die Breite der Spalte, fällt aber nie unter 40 Pixel -
+   darunter ist ein Anteil nicht mehr ablesbar. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-bar {
+	flex: none;
+	align-self: stretch;
+	min-width: 40px;
+}
+
+/* Wer 3.6 MB von einem Gigabyte belegt hat, steht bei 0,35 Prozent - die
+   Fuellung waere null Pixel breit und die Spur saehe leer aus wie bei einem
+   unbenutzten Konto. Zwei Pixel Mindestbreite zeigen: hier liegt etwas.
+   Greift nur, wenn ueberhaupt eine Breite gesetzt ist (das Skript setzt sie
+   in Prozent), nicht im ungesetzten Zustand. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-bar > span[style] {
+	min-width: 2px;
+}
+
+/* Der Satz behält seine Zeile und gibt der Spalte ihre Breite – zu kürzen
+   gibt es nichts, deshalb kein overflow: hidden mehr. margin: 0 gegen die
+   6 Pixel aus dem früheren Stapel (siehe oben). */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-bar-text {
+	margin: 0;
+	font: 400 11px/1.2 var(--oco-font-text);
+	white-space: nowrap;
+}
+
+/* Ohne bekanntes Kontingent versteckt das Skript die Spur (_renderQuotaBar).
+   Dann traegt der Satz die Spalte allein und steht links, nicht in der
+   Mitte einer Luecke, in der nichts steht. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.usage .oco-bar.hidden {
+	display: none;
+}
+
+/* Das Auswahlfeld steht allein in seiner Zelle - mittig, ohne den
+   Aussenabstand aus core/css/inputs.css, der es im alten Stapel nach unten
+   drueckte. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.quota {
+	vertical-align: middle;
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist td.quota select.quota-user {
+	margin: 0;
+}
+
+/* --- [13] Das Dreieck der Gruppenwahl -------------------------------------
+ *
+ * multiselect.css heftet es 8 Pixel unter die Oberkante - im 28er-Kasten
+ * von früher war das mittig, im 40er-Feld hinge es oben. Mitte über die
+ * Hälfte, unabhängig von der Feldhöhe. Gilt für die Felder der Tabelle wie
+ * für das in der Anlege-Zeile. */
+#body-settings.oco-shell #userlist .groupsListContainer > .icon-triangle-s,
+#body-settings.oco-shell #controls #newuser .groupsListContainer > .icon-triangle-s {
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+/* --- Gruppenwahl offen: der Auslöser bleibt, die Liste schwebt daran ------
+ *
+ * Bis 01.10.2026 versteckte settings/js/users/users.js den Auslöser beim
+ * Öffnen, und an seine Stelle trat der Knopf, den core/js/multiselect.js
+ * selbst baut. Zwei Knöpfe, zwei Regelsätze - sie liefen auseinander: Radius
+ * 9 gegen 10, Polster rechts 22 gegen 10, das Dreieck saß drei Pixel höher,
+ * und die Liste hing ohne Oberkante an den runden unteren Ecken des zweiten
+ * Knopfs (Nutzerbefund: „Button wird kleiner beim anklicken … oben irgendwie
+ * abgeschnitten“). Jetzt bleibt der Auslöser stehen, wie er ist. Der Knopf
+ * aus multiselect.js dient nur noch als Anker, an dem das Plugin Öffnen und
+ * Schließen festmacht, und ist unsichtbar; seine Regeln für den offenen
+ * Zustand und die .hidden-Regeln des Auslösers sind gelöscht.
+ *
+ * !important, weil die Feldregel der Anlegezeile (#controls #newuser
+ * .multiselect, drei Kennungen) ihm display: inline-flex gibt. */
+#body-settings.oco-shell .oco-group-select-anchor {
+	display: none !important;
+}
+
+/* Offen: Rahmen in der Fokusfarbe (--oco-teal-deep, 8,42:1 auf Weiß), das
+   Dreieck zeigt nach oben. Steht hinter den :hover-Regeln gleicher
+   Genauigkeit, damit der hellere Hover-Rahmen den offenen Zustand nicht
+   überdeckt, solange der Zeiger noch auf dem Feld liegt. */
+#body-settings.oco-shell #userlist td.groups .groupsListContainer[aria-expanded='true'],
+#body-settings.oco-shell #userlist td.subadmins .groupsListContainer[aria-expanded='true'],
+#body-settings.oco-shell #controls #newuser .groupsListContainer[aria-expanded='true'] {
+	border-color: var(--oco-teal-deep);
+}
+
+#body-settings.oco-shell #userlist .groupsListContainer[aria-expanded='true'] > .icon-triangle-s,
+#body-settings.oco-shell #controls #newuser .groupsListContainer[aria-expanded='true'] > .icon-triangle-s {
+	transform: translateY(-50%) rotate(180deg);
+}
+
+/* Die Zellen sind der Bezugskasten der Liste. Sie liegt ÜBER der Tabelle
+   statt in ihr: im Fluss wuchs die Zeile beim Aufklappen von 66 auf 93
+   Pixel, die Tabelle rechnete ihre Spalten neu und beim Zuklappen sprang die
+   ganze Spalte um 24 Pixel zurück. */
+#body-settings.oco-shell #userlist td.groups,
+#body-settings.oco-shell #userlist td.subadmins {
+	position: relative;
+}
+
+/* Die Liste: eine schwebende Ebene wie das Zeilenmenü (.oco-row-menu in
+ * owncloud-online-screens.css) - rundum Rahmen und Radius, Schatten, vier
+ * Pixel Abstand zum Feld. Lage, Mindestbreite und verfügbare Höhe misst
+ * settings/js/users/users.js (_placeGroupList) im sichtbaren Bereich
+ * und reicht sie als --oco-list-* herein: darunter, oder darüber, wenn
+ * unten der Platz fehlt. Die Klasse setzt allein _triggerGroupEdit - andere
+ * Mehrfachauswahlen bleiben unberührt.
+ *
+ * Die Lagewerte tragen !important: core/js/multiselect.js schreibt top,
+ * left, width und max-height inline (Zeile 373 ff.) und animiert width und
+ * left bei jedem Haken nach (Zeile 262) - inline schlägt jede Regel ohne
+ * Nachdruck. Seine Richtungswahl (.up/.down) misst am Dokument, das in der
+ * Schale nicht rollt; sie wird hier überstimmt. */
+#body-settings.oco-shell #app-content ul.multiselectoptions.oco-group-select-list {
+	--oco-list-max-height: 264px;
+	position: absolute;
+	top: var(--oco-list-top, auto) !important;
+	bottom: var(--oco-list-bottom, auto) !important;
+	left: var(--oco-list-left, 0) !important;
+	right: auto !important;
+	z-index: 120;
+	box-sizing: border-box;
+	/* Breiter als das Feld darf sie werden, damit lange Gruppennamen nicht
+	   nach neun Zeichen abbrechen - aber nie breiter als das Fenster. */
+	width: max-content !important;
+	min-width: var(--oco-list-min-width, 0) !important;
+	max-width: min(300px, calc(100vw - 16px)) !important;
+	max-height: min(var(--oco-list-space, var(--oco-list-max-height)), var(--oco-list-max-height)) !important;
+	margin: 0;
+	padding: 4px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+	background: var(--oco-surface);
+	box-shadow: var(--oco-shadow-float);
+}
+
+/* Einträge: eine Zeile je Gruppe, 40 hoch. */
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 8px;
+	border-radius: var(--oco-radius-sm);
+}
+
+/* Unter dem Zeiger und mit dem Tastaturfokus hebt sich der Eintrag ab -
+   ohne Übergang (siehe --oco-motion-base). Gesperrte Gruppen und der
+   Leersatz reagieren nicht. */
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li:not(.oco-leere-wahl):not(:has(> input:disabled)):hover,
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li:has(> input:focus-visible) {
+	background: var(--oco-surface-muted);
+}
+
+/* Kästchen und Name. core/css/multiselect.css gibt der Beschriftung 27
+ * Pixel Polster links wie rechts samt -27 Rand (damit auch die Fläche um
+ * das Kästchen klickbar ist) und dem gezeichneten Kästchen 7 Pixel Rand -
+ * rechts blieben so 27 Pixel leer, und die Liste wurde um sie breiter.
+ * Hier füllt die Beschriftung den Eintrag (die ganze Zeile bleibt
+ * klickbar), Kästchen und Name halten 10 Pixel Abstand.
+ *
+ * owncloud-online-screens.css macht jede Beschriftung des
+ * Einstellungsbereichs zu einem Flexkasten (display: inline-flex); darin
+ * gibt es keinen Wortzwischenraum - ohne column-gap klebte der Name mit 0,0
+ * Pixeln am Kästchen. Schrift und Farbe wie im Auslöser: die Regel für
+ * Formularbeschriftungen (#body-settings.oco-shell label) gab dem Namen
+ * 12 Pixel, halbfett und --oco-text-secondary - gemessen wirkte die Liste
+ * dadurch blasser als das Feld, das sie öffnet. Zwei Kennungen, weil die
+ * Beschriftungsregeln des Blatts selbst bis zu zwei tragen. */
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li > input[type='checkbox'].checkbox + label {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: auto;
+	margin: 0;
+	padding: 7px 2px;
+	/* Den Abstand zum Kästchen hält jetzt das Kästchen selbst
+	   (core/css/multiselect.css, 10 Pixel) - ein column-gap käme dazu. */
+	column-gap: 0;
+	font: 400 13px/1.25 var(--oco-font-text);
+	color: var(--oco-text-primary);
+	cursor: pointer;
+}
+
+/* Gesperrte Gruppen (nicht zuweisbar oder nicht entfernbar): die Farbe
+   setzt core/css/inputs.css (#999 !important), die Zeigehand der Regel
+   darüber nimmt diese hier zurück. Die Pfeiltasten springen über sie
+   hinweg (settings/js/users/users.js, _focusGroupOption). */
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li > input[type='checkbox'].checkbox:disabled + label {
+	cursor: default;
+}
+
+#body-settings.oco-shell #app-content ul.oco-group-select-list > li > input[type='checkbox'].checkbox + label::before {
+	flex: none;
+	margin: 0 10px 0 0;
+}
+
+/* Bleibt die Liste leer - im Gruppenadministrator-Feld einer frischen
+   Instanz gibt es außer "admin" nichts, und "admin" ist dort
+   ausgeschlossen -, stand hier ein leerer weißer Streifen ohne jede
+   Aussage. Den Satz, der stattdessen erscheint, hängt
+   settings/js/users/users.js an (_triggerGroupEdit); er ist Aussage, kein
+   Eintrag - gedämpft und ohne Zeigehand. core/css/multiselect.css
+   verbietet jedem Eintrag den Umbruch (white-space: nowrap) - der Satz darf
+   umbrechen. */
+#body-settings.oco-shell #app-content ul.oco-group-select-list li.oco-leere-wahl {
+	color: var(--oco-text-muted);
+	cursor: default;
+	white-space: normal;
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+
+/* ------------------------------------------------------------------
+   Nachtraege aus der Fehlerjagd
+   ------------------------------------------------------------------ */
+
+/* Apps-Suche ohne Treffer: der Leerzustand klebte am unteren Kartenrand.
+   Zwei Ursachen wirkten zusammen - `#apps-list` behielt mit `height: 100%`
+   und `min-height: 100px` die Hoehe der ausgeblendeten Liste, und
+   core/css/styles.css schiebt jeden `.emptycontent` mit `margin-top: 30vh`
+   in die Bildmitte. Gemessen standen dadurch rund 450 Pixel weisse Flaeche
+   zwischen Suchleiste und Meldung. In dieser Karte steht die Meldung direkt
+   unter der Suche. */
+#body-settings.oco-shell #apps-list-empty.emptycontent {
+	margin-top: 0;
+	padding: 40px 0;
+}
+
+/* Bleibt keine Zeile uebrig, darf die Liste auch keine Mindesthoehe mehr
+   halten - sonst schiebt sie den Leerzustand um weitere 100 Pixel nach unten.
+   Die Zeilen werden mit dem hidden-Attribut weggenommen (siehe
+   settings/js/panels/apps-liste.js), nicht mit einer Klasse. */
+#body-settings.oco-shell #apps-list:not(:has(.oco-app-zeile:not([hidden]))) {
+	min-height: 0;
+}
+
+/* Zwei-Faktor-Karte: die Zwischenueberschrift klebte am Fliesstext darueber,
+   und die beiden Voraussetzungen waren zwar eingerueckt, trugen aber keine
+   Aufzaehlungszeichen - anders als die Warnliste der Verschluesselungskarte
+   auf derselben Seite (#encryptionAPI li weiter oben). Beides wird hier
+   nachgezogen, damit die Seite EINE Formensprache hat. */
+/* Zwei Kennungen im Vorlauf, weil die Grundregel fuer Kartenueberschriften
+   im Schalen-Blatt (`#body-settings.oco-shell #app-content .section > h3`)
+   genau so viele traegt und `margin: 0 0 14px` setzt. Mit nur einer verlor
+   diese Regel und der Abstand blieb bei 0 - nachgemessen. */
+#body-settings.oco-shell #app-content #\32 fa h3 {
+	margin-top: 24px;
+}
+
+/* Nur die Liste der Voraussetzungen: "#2fa li" traf auch die Eintraege des
+   select2-Felds der ausgenommenen Gruppen - das Feld wurde 44 statt 42 hoch,
+   die Chips rueckten um 20 Pixel ein und trugen Aufzaehlungspunkte. */
+#body-settings.oco-shell #app-content #\32 fa > ul > li {
+	list-style-type: initial;
+	margin-left: 20px;
+	padding: 5px 0;
+}
+
+/* Benutzertabelle: die Karte ist waagerecht rollbar (die Regel dazu steht in
+   core/css/owncloud-online-screens.css). Beim Rollen nach rechts lief die
+   Namensspalte aus dem Bild - man setzte ein Kontingent oder einen
+   Aktiviert-Haken, ohne noch zu sehen, zu wem die Zeile gehoert. Die
+   Namensspalte bleibt jetzt stehen. Der Hintergrund ist Pflicht: eine
+   klebende Zelle ohne eigene Fuellung laesst die durchlaufenden Zellen
+   durchscheinen. Das Vorbild dafuer ist die klebende Steuerleiste weiter
+   oben in dieser Datei. */
+#body-settings.oco-shell #userlist thead th#headerName {
+	position: sticky;
+	left: 0;
+	z-index: 3;
+	background: var(--oco-surface, #fff);
+}
+
+#body-settings.oco-shell #userlist tbody th.name {
+	position: sticky;
+	left: 0;
+	z-index: 2;
+	background: var(--oco-zeile, var(--oco-surface));
+}
+
+/* Die Spalte klebt am Rand der Karte, nicht an der Innenkante ihres
+   Polsters: Mit left: 0 blieb zwischen Kartenrand und Namensspalte ein
+   Streifen von 24 Pixeln, durch den die Zellen beim Rollen sichtbar
+   hindurchliefen. Das Polster der Karte ist 24, bis 600 Pixel Breite 14
+   (gleiche Grenze wie in core/css/owncloud-online-screens.css). */
+#body-settings.oco-shell #userlist thead th#headerName,
+#body-settings.oco-shell #userlist tbody th.name {
+	left: calc(-1 * var(--oco-space-6));
+}
+
+@media (max-width: 600px) {
+	#body-settings.oco-shell #userlist thead th#headerName,
+	#body-settings.oco-shell #userlist tbody th.name {
+		left: -14px;
+	}
+}
+
+/* Keine klebenden Spalten am rechten Rand mehr (Befund K1, Bild 47).
+   Löschen und „Mehr“ klebten dort ab 601 Pixeln, damit sie bei 1440 nicht
+   jenseits des Sichtbereichs lagen (Abnahme OP-259). Was unter ihnen
+   durchlief, verschwand aber hinter ihnen: Stifte von E-Mail und Passwort,
+   der Aktiviert-Haken, das geöffnete Passwortfeld - je nach Breite eine
+   andere Spalte, auch bei 1920. „Mehr“ steht jetzt in der Namenszelle, die
+   links klebt; Löschen ist ein Eintrag darin (owncloud-online-screens.js,
+   S.userRowMenu). Die Spalte Löschen bleibt im Markup (die App hängt den
+   Anker dort ein), wird aber nicht mehr gezeigt. */
+#body-settings.oco-shell #userlist thead th#headerRemove,
+#body-settings.oco-shell #userlist tbody td.remove {
+	display: none;
+}
+
+/* Die Namenszelle trägt rechts den Knopf „Mehr“ (32 breit, 8 Rand). */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody th.name {
+	padding-right: 52px;
+}
+
+#body-settings.oco-shell #userlist tbody th.name .oco-name-mehr {
+	position: absolute;
+	top: 50%;
+	right: 8px;
+	transform: translateY(-50%);
+}
+
+/* Das aufgeklappte Menü hängt in der klebenden Namenszelle; ohne Anhebung
+   legten sich die Namenszellen der Zeilen darunter darüber. Es klappt nach
+   rechts in die Tabelle auf, nicht über den linken Kartenrand. */
+#body-settings.oco-shell #userlist tbody th.name:has(.oco-row-menu:not([hidden])) {
+	z-index: 4;
+}
+
+#body-settings.oco-shell #userlist tbody th.name .oco-row-menu {
+	right: auto;
+	left: 0;
+}
+
+/* Gastkonten: der Chip rückt vor den Knopf (owncloud-online-screens.css
+   setzt ihn an die rechte Kante). */
+#body-settings.oco-shell #userlist tbody th.name .oco-chip--gast {
+	right: 48px;
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody tr.oco-gastzeile th.name {
+	padding-right: 112px;
+}
+
+/* Beim Tabben rollt der Browser das fokussierte Feld nur so weit, bis es im
+   Rollbehälter steht – die klebende Namensspalte zählt er dabei nicht mit.
+   Gemessen lag der Knopf „Vollständigen Namen ändern“ danach unter ihr. Die
+   Polsterung hält ihre Breite (höchstens 200, siehe unten) frei; die Spalte
+   klebt am Rand der Karte, das scroll-padding zählt ab demselben Rand. Die
+   übrigen 8 Pixel tragen den Fokusring. */
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung {
+	scroll-padding-left: calc(200px + 8px);
+}
+
+/* Mindestbreiten, damit Namen und Gruppen nur zwischen Wörtern umbrechen.
+   Die Tabelle ist breiter als ihre Karte und bekommt deshalb nur die
+   Mindestbreite ihrer Spalten. Mit overflow-wrap: anywhere war die fast null,
+   und es stand „Neum / ann“ und „Geschäft / sleitung“ da (gemessen bei 1440:
+   Spalte Name 100, Gruppen 118). 140 trägt einen Namen mit Stift daneben, 176
+   „Geschäftsleitung,“ im Knopf mit Pfeil. */
+#body-settings.oco-shell #userlist thead th#headerDisplayName {
+	min-width: 140px;
+}
+
+#body-settings.oco-shell #userlist thead th#headerGroups,
+#body-settings.oco-shell #userlist thead th#headerSubAdmins {
+	min-width: 176px;
+}
+
+
+/* Kopfzeilen: "AKTI-VIERT" sah wie ein Anzeigefehler aus. Getrennt wurde,
+   weil die Spalte 72 Pixel breit ist und "AKTIVIERT" dort nicht in eine Zeile
+   passt. Die Trennung selbst bleibt (fuer echte Bandwuermer wie
+   "GRUPPENADMINISTRATOR FÜR" ist sie besser als ein willkuerlicher Umbruch);
+   die kurzen Koepfe bekommen stattdessen den Platz, den ihr Wort braucht.
+   Für „Aktiviert“ sind das 68 Pixel. Die Spalte trägt sonst nur ein
+   Kästchen, ihr Polster ist deshalb 6 statt 12 (80 statt 92 breit, damit
+   bei 1440 „Belegt“ neben die klebenden Aktionen passt, Abnahme OP-259). */
+#body-settings.oco-shell #userlist thead th.enabled {
+	min-width: 80px;
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist thead th.enabled,
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody td.enabled {
+	padding-left: 6px;
+	padding-right: 6px;
+}
+
+#body-settings.oco-shell #userlist thead th#headerQuota,
+#body-settings.oco-shell #userlist thead th.lastLogin {
+	hyphens: manual;
+}
+
+/* Einstellungs-Panel unter der Gruppenliste: eine Beschriftung, die umbricht,
+   setzte ihre zweite Zeile unter das Kaestchen statt eingerueckt darunter.
+   Kaestchen und Text stehen jetzt als zwei Spalten nebeneinander, der Text
+   behaelt seinen eigenen Block - das ist der haengende Einzug. */
+#body-settings.oco-shell #userlistoptions label {
+	display: grid;
+	grid-template-columns: 16px 1fr;
+	align-items: start;
+	column-gap: 8px;
+}
+
+/* Die gezeichnete Box ist ein ::before der Beschriftung und wird damit zur
+   ersten Rasterzelle; ohne diese Korrektur saesse sie an der Textkante statt
+   an der ersten Zeile. */
+#body-settings.oco-shell #userlistoptions label::before {
+	margin-top: 2px;
+}
+
+/* Der Leerzustand einer Einstellungsseite trug seinen Satz frueher als <h2>
+   und damit dessen Gewicht. Als Absatz braucht er es weiterhin - nur ohne die
+   Rolle einer Ueberschrift. */
+#body-settings.oco-shell .emptycontent .oco-leer-titel {
+	margin: 0 0 6px;
+	font: 600 15px/1.35 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+}
+
+/* Leere Kategorie (settingsPage.php, z. B. Verwaltung → Verschlüsselung bei
+   Admins ohne Verschlüsselungs-App): Die Kernregel .emptycontent
+   { margin-top: 30vh } aus core/css/styles.css gilt der leeren Dateiliste, die
+   frei in der Seite steht. In der Karte schob sie Symbol und Satz um ein
+   Drittel der Fensterhöhe nach unten, die Karte wuchs mit. Hier steht der
+   Hinweis oben, die Karte ist so hoch wie ihr Inhalt. Nur in den
+   Einstellungen; Leerzustände von Dateien und Suche bleiben, wie sie sind. */
+#body-settings.oco-shell .section > .emptycontent {
+	margin-top: 0;
+}
+
+/* Umschalter unter einer begrenzten Sitzungs-/Token-Liste.
+
+   Die Sitzungsliste hatte kein Ende: gemessen war die Karte ueber 26 000 Pixel
+   hoch, alles darunter praktisch unerreichbar. settings/js/panels/
+   authtoken_view.js zeigt jetzt die juengsten Eintraege und haengt darunter
+   diese Zeile. Sie ist kein Datensatz - deshalb ohne Trennlinie und in der
+   ruhigen Schriftfarbe. */
+#body-settings .token-list .oco-token-mehr-zeile > td {
+	/* Der Innenabstand ist kein Schmuck: Zelle UND Tabelle schneiden ab
+	   (overflow), und der Fokusring des Knopfes steht 4 px ausserhalb seiner
+	   Kante. Ohne Platz waere er an drei Seiten weggeschnitten - gemessen
+	   fehlten 4 px (tests/visual/pruefe-tabweg.js). */
+	padding: 10px 8px 8px;
+	border-top: 0;
+	overflow: visible;
+}
+
+#body-settings .token-list button.oco-token-mehr {
+	background: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font: 600 13px/1.4 var(--oco-font-ui, inherit);
+	color: var(--oco-accent, #0a5a96);
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+#body-settings .token-list button.oco-token-mehr:hover,
+#body-settings .token-list button.oco-token-mehr:focus-visible {
+	color: var(--oco-accent-strong, #084a7c);
+}
+
+#body-settings .token-list .oco-token-mehr-hinweis {
+	margin-left: 10px;
+	font: 400 12px/1.4 var(--oco-font-ui, inherit);
+	color: var(--oco-text-muted, #6b7280);
+}
+
+/* Leerzustand der Benutzerliste: der Kasten steht unter der Tabelle und darf
+   nicht auf die volle Bildschirmhoehe wachsen, wie es .emptycontent im Kern
+   tut - er sitzt hier IN der Karte. */
+#body-settings.oco-shell #userlist-empty {
+	position: static;
+	height: auto;
+	margin: 24px auto;
+	padding: 8px 0 24px;
+	text-align: center;
+}
+
+#body-settings.oco-shell #userlist-empty .oco-leer-hinweis {
+	margin: 0;
+	font: 400 13px/1.45 var(--oco-font-ui, inherit);
+	color: var(--oco-text-muted, #6b7280);
+}
+
+/* Passwortstaerke-Balken: keine Pixelmasse aus dem alten Layout mehr.
+
+   Die Regel weiter oben in dieser Datei setzt .strengthify-wrapper auf
+   position:absolute mit left:189px und width:131px - Werte aus der frueheren
+   Zweispaltenmaske. Im Entwurf steht das Passwortfeld in einem flexiblen
+   Feldpaar und ist deutlich breiter; der Balken sass dadurch neben dem Feld
+   und ragte gemessen ueber die Kartenkante in den Seitenhintergrund. Er nimmt
+   jetzt die Breite seines Feldes ein, statt eine eigene zu behaupten.
+
+   Die Balkenteile sind laut Vendor-Blatt absolut positioniert; das Polster
+   oben hält ihnen die 3 px frei. strengthify setzt den Behälter hinter die
+   Reihe aus Feld und „Passwort anzeigen“ (settings/js/panels/profile.js). */
+#body-settings.oco-shell #passwordform .strengthify-wrapper {
+	position: relative;
+	left: auto;
+	width: 100%;
+	margin-top: 6px;
+	padding-top: 3px;
+}
+
+/* Die Stärke steht als Text unter dem Balken, nicht als schwebende Blase
+   (die lag über dem Knopf und der Fehlermeldung). Die Zeile hält ihren Platz
+   auch, solange das Feld leer ist: Sonst wüchse die Karte beim ersten
+   Tastendruck um eine Zeile, und Knopf und Meldung rutschten nach unten. */
+#body-settings.oco-shell #passwordform .strengthify-tiles {
+	float: none;
+	display: block;
+	min-height: 1.4em;
+	padding-top: 6px;
+	font: 400 13px/1.4 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+	text-align: right;
+}
+
+/* Bei leerem Feld blendet strengthify den Text nur aus (opacity 0), er stünde
+   aber weiter im Vorlesebaum – nach einem geänderten Passwort hieße es dort
+   „Sehr schwaches Passwort“. visibility nimmt ihn heraus, der Platz bleibt. */
+#body-settings.oco-shell #passwordform .strengthify-tiles[style*="opacity: 0"] {
+	visibility: hidden;
+}
+
+#body-settings.oco-shell #passwordform .oco-passwort-knopf {
+	flex: 0 0 auto;
+}
+
+/* Karte "Dateien": Adresse über die ganze Breite, Beschriftung darüber */
+#body-settings.oco-shell #files-panel label[for='webdavurl'] {
+	display: block;
+	margin-bottom: var(--oco-space-1);
+}
+
+/* Die Adresse ist ein schreibgeschütztes mehrzeiliges Feld: sie bricht um,
+   statt bei 390 Pixeln am Ende gekürzt zu stehen. Wo sie passt, ist das Feld
+   so hoch wie ein Textfeld (--oco-input-height: 40, auf Touch 44); die Höhe
+   folgt dem Inhalt (field-sizing, sonst settings/js/panels/files.js). */
+#body-settings.oco-shell #files-panel #webdavurl {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	min-height: var(--oco-input-height);
+	padding: 10px 13px;
+	line-height: 1.4;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	resize: none;
+	field-sizing: content;
+}
+
+/* ==========================================================================
+ * Benutzertabelle, 01.12. (Bild 47, Befunde U2, U3, K1)
+ * ========================================================================== */
+
+/* Ein Grund für die ganze Zeile (U2). Die klebende Namenszelle braucht eine
+   deckende Fläche, sonst scheinen die durchlaufenden Zellen durch; sie
+   stand fest auf Weiß, die übrigen Zellen waren durchsichtig - mit Hover
+   wirkte die Zeile fleckig. Jetzt trägt jede Zelle den Grund ihrer Zeile. */
+#body-settings.oco-shell #userlist tbody tr {
+	--oco-zeile: var(--oco-surface);
+	background: var(--oco-zeile);
+}
+
+#body-settings.oco-shell #userlist tbody tr:hover,
+#body-settings.oco-shell #userlist tbody tr:focus-within {
+	--oco-zeile: var(--oco-row-hover, #f5f7fa);
+}
+
+#body-settings.oco-shell #userlist tbody tr > :is(td, th) {
+	background-color: var(--oco-zeile);
+}
+
+/* Die Namenszelle ist eine Zeilenüberschrift (th) und bekam die Trennlinie
+   der Datenzellen nicht - die Linien liefen unter ihr versetzt. */
+#body-settings.oco-shell #userlist tbody th.name {
+	border-bottom: 1px solid var(--oco-border-row);
+}
+
+/* Kante an der klebenden Namensspalte: was beim Rollen darunter
+   verschwindet, verschwindet sichtbar unter einer Kante und nicht in einem
+   Spalt. */
+#body-settings.oco-shell #userlist thead th#headerName,
+#body-settings.oco-shell #userlist tbody th.name {
+	box-shadow: 8px 0 8px -8px rgba(16, 42, 76, .18);
+}
+
+/* Köpfe einzeilig (U3): „VOLLSTÄNDIGER NAME“ stand auf allen Breiten
+   zweizeilig, bei 1920 dazu „GRUPPENADMINISTRATOR FÜR“ und „LETZTE
+   ANMELDUNG“. Die Spalte wird dafür so breit wie ihr Kopf; die Tabelle
+   rollt in ihrer Karte. */
+#body-settings.oco-shell #userlist thead th {
+	white-space: nowrap;
+	hyphens: manual;
+}
+
+/* Bearbeiten (K1): Das Feld füllt seine Zelle statt über die Nachbarspalte
+   zu ragen (gemessen 172 Pixel in einer Spalte von 120, „Letzte Anmeldung“
+   lag darunter). Die Spalten mit Feld tragen dafür eine Mindestbreite. */
+#body-settings.oco-shell #userlist tbody td :is(input[type='text'], input[type='password'], input[type='email']) {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+#body-settings.oco-shell #userlist thead th#headerPassword,
+#body-settings.oco-shell #userlist thead th.mailAddress {
+	min-width: 176px;
+}
+
+/* Die Anlegezeile beginnt an der Kante der Karte. core/css/mobile.css rückt
+   #controls unter 768 Pixeln für den Knopf der alten Wischnavigation um 44
+   ein (#app-navigation + #app-content #controls); den gibt es hier nicht -
+   die Felder standen 44 Pixel eingerückt neben einer leeren Spalte. */
+#body-settings.oco-shell #app-content #controls {
+	padding-left: 0;
+}
+
+/* „Passwort anzeigen“ so hoch wie sein Feld (Befund U6): 32 neben 40 war
+   eine zweite Steuerhöhe in derselben Zeile. */
+#body-settings.oco-shell #app-content #passwordform button.oco-passwort-knopf[class*='icon-']:empty:not(#oco-g1) {
+	width: var(--oco-input-height);
+	height: var(--oco-input-height);
+	min-height: var(--oco-input-height);
+}
+
+/* Schmale Karten (K1, 390 und 320 Pixel): Die klebende Namensspalte nahm
+   200 von 356 Pixeln, für das geöffnete Passwortfeld (172) blieb neben ihr
+   kein Platz - es lag halb außerhalb der Karte. Die Spalte wird mit dem
+   Fenster schmaler (höchstens 200, mindestens 140), das Profilbild weicht
+   unter 480 Pixeln dem Namen, und die Spalten mit Bearbeiten-Feld sind auf
+   schmalen Fenstern schmaler. Das Rollpolster folgt der Spaltenbreite. */
+#body-settings.oco-shell #userlist thead th#headerName,
+#body-settings.oco-shell #userlist tbody th.name {
+	max-width: clamp(140px, 35vw, 200px);
+}
+
+#body-settings.oco-shell #userlist tbody th.name > span,
+#body-settings.oco-shell #userlist tbody th.name > .name {
+	max-width: calc(clamp(140px, 35vw, 200px) - 62px);
+}
+
+#body-settings.oco-shell #app-content.oco-benutzerverwaltung {
+	scroll-padding-left: calc(clamp(140px, 35vw, 200px) + 8px);
+}
+
+#body-settings.oco-shell #userlist thead th#headerPassword,
+#body-settings.oco-shell #userlist thead th.mailAddress {
+	min-width: clamp(120px, 40vw, 176px);
+}
+
+@media (max-width: 480px) {
+	#body-settings.oco-shell #userlist tbody th.name .avatardiv {
+		display: none;
+	}
+
+	#body-settings.oco-shell #userlist tbody th.name > span,
+	#body-settings.oco-shell #userlist tbody th.name > .name {
+		max-width: calc(clamp(140px, 35vw, 200px) - 24px);
+	}
+}
+
+/* Der Kopf „Gruppenadministrator für“ ragte einzeilig 20 Pixel aus seiner
+   Zelle (1920): die Mindestbreite von 176 stammt aus der Zeit, als er
+   umbrach. Jetzt so breit wie sein Text, in jeder Sprache. */
+#body-settings.oco-shell #userlist thead th#headerSubAdmins,
+#body-settings.oco-shell #userlist thead th#headerDisplayName,
+#body-settings.oco-shell #userlist thead th.lastLogin {
+	min-width: max-content;
+}
+
+/* Die Obergrenze 146 der Gruppenadministrations-Spalte (Kopf und Zellen)
+   galt dem umbrechenden Kopf; einzeilig hielt sie ihn auf 146 und er ragte
+   50 Pixel hinaus (1920). Der Knopf in der Zelle kürzt selbst mit „…“. */
+#body-settings.oco-shell #userlist thead th#headerSubAdmins,
+#body-settings.oco-shell #userlist tbody td.subadmins {
+	max-width: none;
+}
+
+/* Touch (Befund L1): „Mehr“ in der Namenszelle und die Stifte der Zeilen
+   44 x 44; die Namenszelle hält dem größeren Knopf Platz frei. */
+@media (max-width: 600px), (pointer: coarse) {
+	#body-settings.oco-shell #userlist .oco-row-more {
+		width: 44px;
+		height: 44px;
+	}
+
+	#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody th.name {
+		padding-right: 60px;
+	}
+
+	/* Dieselbe Gewichtung wie die Grundregel der Stifte (drei Kennungen),
+	   sonst gewann deren 24er-Maß. Das Symbol darin bleibt 16. */
+	#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody button.action {
+		width: 44px;
+		min-width: 44px;
+		height: 44px;
+		min-height: 44px;
+	}
+
+	/* „Einstellungen“ unter der Gruppenliste: 44 wie die Einträge darüber
+	   (auf Touch --oco-nav-item-height), am Desktop bleibt er 38. */
+	#body-settings.oco-shell #app-navigation .settings-button {
+		height: 44px;
+	}
+}
+
+
+/* Touch (Befund L1): die Liste der Hilfe-Verweise (Verwaltung → Hilfe &
+   Tipps) ist eine Liste von Zielen, kein Fließtext - auf Touch je Eintrag
+   44 hoch statt 26. */
+@media (max-width: 600px), (pointer: coarse) {
+	#body-settings.oco-shell #admin-tips li > a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
 }

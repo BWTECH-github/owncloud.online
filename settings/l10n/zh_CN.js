@@ -418,6 +418,21 @@ OC.L10N.register(
     "change full name" : "更改全名",
     "set new password" : "设置新密码",
     "change email address" : "修改电子邮箱地址",
-    "Default" : "默认"
+    "Default" : "默认",
+    "Rating: {score}/5" : "评分: {score}/5",
+    "Full" : "已满",
+    "No entries" : "无条目",
+    "More" : "更多",
+    "Profile" : "个人资料",
+    "Notifications" : "通知",
+    "Language and region" : "语言和地区",
+    "Change picture" : "更换图片",
+    "Upgrade storage" : "扩展存储",
+    "%s additionally in the trash bin, not counted towards your quota" : "回收站中另有 %s，不计入配额",
+    "Active" : "活跃",
+    "Inactive" : "不活跃",
+    "This session" : "当前会话",
+    "Access from other websites" : "来自其他网站的访问",
+    "Quota of {uid} set to {quota}" : "已将 {uid} 的配额设置为 {quota}"
 },
 "nplurals=1; plural=0;");

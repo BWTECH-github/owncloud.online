@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Non se atoparon entradas neste cartafol",
     "Select all" : "Seleccionar todo",
     "Name" : "Nome",
-    "Deleted" : "Eliminado"
+    "Deleted" : "Eliminado",
+    "Original location" : "Localización orixinal",
+    "Deleted in" : "Elimínase en",
+    "Empty trash" : "Baleirar o lixo"
 },
 "nplurals=2; plural=(n != 1);");

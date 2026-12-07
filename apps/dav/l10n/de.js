@@ -1,7 +1,9 @@
 OC.L10N.register(
     "dav",
     {
-    "Contact birthdays" : "Geburtstage Deiner Kontakte",
+    "Invitation: %s" : "Einladung: %s",
+    "Cancelled: %s" : "Abgesagt: %s",
+    "Contact birthdays" : "Geburtstage deiner Kontakte",
     "User unknown" : "Unbekannter Benutzer",
     "User disabled" : "Nutzer deaktiviert",
     "Personal" : "Persönlich",

@@ -1,0 +1,28 @@
+OC.L10N.register(
+    "dashboard",
+    {
+    "Start" : "Start",
+    "Good morning" : "Gudde Moien",
+    "Hello" : "Moien",
+    "Good evening" : "Gudden Owend",
+    "Recently used" : "Zulescht benotzt",
+    "Pinned" : "Ugepinnt",
+    "Activity" : "Aktivitéit",
+    "All files" : "All d'Fichieren",
+    "Name" : "Numm",
+    "Shared with" : "Gedeelt mat",
+    "Size" : "Gréisst",
+    "Modified" : "Geännert",
+    "Link" : "Link",
+    "Drag files here to upload" : "Fichieren hei erathéien fir eropzelueden",
+    "_%n entry_::_%n entries_" : ["%n Andrag","%n Andréi"],
+    "Nothing here yet — files you work on show up here." : "Hei ass nach näischt — Fichieren, un deenen s du schaffs, erschéngen hei.",
+    "Mark a folder as a favourite and it appears here." : "Markéier en Dossier als Favorit, dann erschéngt en hei.",
+    "No files in here" : "Hei sinn keng Fichieren",
+    "No activity yet" : "Bis elo keng Aktivitéit",
+    "Download" : "Download",
+    "Share" : "Deelen",
+    "Select all" : "All auswielen",
+    "{selection} selected" : "{selection} ausgewielt"
+},
+"nplurals=2; plural=(n != 1);");

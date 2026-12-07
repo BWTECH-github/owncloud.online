@@ -4,7 +4,14 @@ var MailTestUtil;
 	MailTestUtil = {
 		sendTestMail: function (mailToAddress) {
 		if (mailToAddress === '') {
-			OC.Notification.showTemporary('Please provide an test receiver email');
+			// Die Meldung stand als nackte Zeichenkette im Code, lief also nie
+			// durch t() - auf einer deutschen Oberflaeche erschien deshalb
+			// englischer (und falscher) Text. Jetzt kommt sie aus dem
+			// Textkatalog und landet zusaetzlich in der Live-Region der Karte,
+			// damit eine Sprachausgabe sie mitbekommt.
+			OC.Notification.showTemporary(t('settings', 'Please enter a recipient address for the test email.'));
+			$('#sendtestmail_msg').removeClass('success').addClass('error')
+				.text(t('settings', 'Please enter a recipient address for the test email.'));
 			return;
 		}
 
@@ -12,9 +19,16 @@ var MailTestUtil;
 		$.post(OC.generateUrl('/settings/admin/mailtest'),
 			{
 				'mail_to_address': mailToAddress
-			},
-			function (data) {
-				OC.msg.finishedAction('#sendtestmail_msg', data);
+			})
+			.done(function (data) {
+				OC.Settings.meldeErgebnis('#sendtestmail_msg', data,
+					t('settings', 'An error occurred. Please try again later.'));
+			})
+			.fail(function (jqXHR) {
+				// Ohne .fail blieb nach einem Serverfehler "Sende ..." stehen:
+				// der Administrator wartete auf eine Meldung, die nie kam.
+				OC.Settings.meldeErgebnis('#sendtestmail_msg', jqXHR,
+					t('settings', 'An error occurred. Please try again later.'));
 			});
 	}
 	};
@@ -50,17 +64,29 @@ $(document).ready(function() {
 	$('#mail_general_settings_form').change(function () {
 		OC.msg.startSaving('#mail_settings_msg');
 		var post = $("#mail_general_settings_form").serialize();
-		$.post(OC.generateUrl('/settings/admin/mailsettings'), post, function (data) {
-			OC.msg.finishedSaving('#mail_settings_msg', data);
-		});
+		$.post(OC.generateUrl('/settings/admin/mailsettings'), post)
+			.done(function (data) {
+				OC.Settings.meldeErgebnis('#mail_settings_msg', data, t('settings', 'Saved'));
+			})
+			.fail(function (jqXHR) {
+				// Es gab keinen Fehlerzweig: schlug das Speichern fehl, blieb
+				// "Speichern..." stehen und die Einstellung galt als gesichert.
+				OC.Settings.meldeErgebnis('#mail_settings_msg', jqXHR,
+					t('settings', 'An error occurred. Please try again later.'));
+			});
 	});
 
 	$('#mail_credentials_settings_submit').click(function () {
 		OC.msg.startSaving('#mail_settings_msg');
 		var post = $("#mail_credentials_settings").serialize();
-		$.post(OC.generateUrl('/settings/admin/mailsettings/credentials'), post, function (data) {
-			OC.msg.finishedSaving('#mail_settings_msg', data);
-		});
+		$.post(OC.generateUrl('/settings/admin/mailsettings/credentials'), post)
+			.done(function (data) {
+				OC.Settings.meldeErgebnis('#mail_settings_msg', data, t('settings', 'Saved'));
+			})
+			.fail(function (jqXHR) {
+				OC.Settings.meldeErgebnis('#mail_settings_msg', jqXHR,
+					t('settings', 'An error occurred. Please try again later.'));
+			});
 	});
 
 	$('#sendtestmail').click(function (event) {

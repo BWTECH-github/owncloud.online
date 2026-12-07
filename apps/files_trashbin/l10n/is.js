@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Engar skrár fundust í þessari möppu",
     "Select all" : "Velja allt",
     "Name" : "Heiti",
-    "Deleted" : "Eytt"
+    "Deleted" : "Eytt",
+    "Original location" : "Upprunaleg staðsetning",
+    "Deleted in" : "Eytt eftir",
+    "Empty trash" : "Tæma ruslið"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

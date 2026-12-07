@@ -1,5 +1,0 @@
-Bugfix: The Market is completely translated into German
-
-The bundled Market app is updated to 0.11.2. Its messages and its user
-interface have German texts everywhere, also for German (Switzerland) and
-German (Austria), which previously showed English.

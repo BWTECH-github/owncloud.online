@@ -13,6 +13,7 @@
     "{count} unread comments" : "{count} nelegitaj komentoj",
     "Comment" : "Komento",
     "%1$s commented" : "%1$s komentis",
-    "%1$s commented on %2$s" : "%1$s komentis %2$s"
+    "%1$s commented on %2$s" : "%1$s komentis %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n nelegita komento","%n nelegitaj komentoj"]
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

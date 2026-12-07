@@ -73,7 +73,9 @@ OC.L10N.register(
     "sharing is disabled" : "kunhavigo malkapablas",
     "For more info, please ask the person who sent this link." : "Por plia informo, bonvolu peti al la persono, kiu sendis ĉi tiun ligilon.",
     "Download" : "Elŝuti",
-    "Download %s" : "Elŝuti %s",
-    "Direct link" : "Direkta ligilo"
+    "Direct link" : "Direkta ligilo",
+    "Rights" : "Rajtoj",
+    "Can edit" : "Povas redakti",
+    "Can view" : "Povas vidi"
 },
 "nplurals=2; plural=(n != 1);");

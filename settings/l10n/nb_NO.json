@@ -380,6 +380,21 @@
     "change full name" : "endre fullt navn",
     "set new password" : "sett nytt passord",
     "change email address" : "endre e-postadresse",
-    "Default" : "Standard"
+    "Default" : "Standard",
+    "Rating: {score}/5" : "Vurdering: {score}/5",
+    "Full" : "Full",
+    "No entries" : "Ingen oppføringer",
+    "More" : "Mer",
+    "Profile" : "Profil",
+    "Notifications" : "Varsler",
+    "Language and region" : "Språk og region",
+    "Change picture" : "Endre bilde",
+    "Upgrade storage" : "Utvid lagring",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s i tillegg i papirkurven, teller ikke mot kvoten din",
+    "Active" : "Aktiv",
+    "Inactive" : "Inaktiv",
+    "This session" : "Denne økten",
+    "Access from other websites" : "Tilgang fra andre nettsteder",
+    "Quota of {uid} set to {quota}" : "Kvote for {uid} satt til {quota}"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

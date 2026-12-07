@@ -147,6 +147,11 @@ OC.L10N.register(
     "No favorites" : "Нет избранного",
     "Files and folders you mark as favorite will show up here" : "Здесь появятся файлы и каталоги, отмеченные как избранные",
     "Text file" : "Текстовый файл",
-    "New text file.txt" : "Новый текстовый документ.txt"
+    "New text file.txt" : "Новый текстовый документ.txt",
+    "This folder is still empty" : "Эта папка пока пуста",
+    "Open" : "Открыть",
+    "Folder \"{name}\" created" : "Каталог «{name}» создан",
+    "\"{name}\" created in \"All files\"" : "«{name}» создан в «Все файлы»",
+    "Uploaded to \"All files\"" : "Загружено в «Все файлы»"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

@@ -56,6 +56,19 @@
 	};
 
 	/**
+	 * Element, das den Zustand meldet: der Ausloeser selbst, wenn er ein Knopf
+	 * oder Link ist, sonst der Knopf darin (Kalender: div.new-entity um
+	 * span[role=button]). An einem div ohne Rolle ist aria-expanded unzulaessig
+	 * (axe aria-allowed-attr, WCAG 4.1.2); ohne Knopf bleibt es weg.
+	 */
+	var zustandsTraeger = function (button) {
+		if ($(button).is('button, a[href], [role=button], [role=link], [role=combobox], [role=menuitem], [role=tab]')) {
+			return button;
+		}
+		return $(button).find('button, a[href], [role=button]').get(0) || null;
+	};
+
+	/**
 	 * Provides a way to slide down a target area through a button and slide it
 	 * up if the user clicks somewhere else. Used for the news app settings and
 	 * add new field.
@@ -67,6 +80,15 @@
 	var registerAppsSlideToggle = function () {
 		var buttons = $('[data-apps-slide-toggle]');
 
+		// Der Knopf meldet, ob sein Bereich offen ist (WCAG 4.1.2), etwa
+		// "Einstellungen & Importieren" im Kalender
+		buttons.each(function (index, button) {
+			var traeger = zustandsTraeger(button);
+			if (traeger && !traeger.hasAttribute('aria-expanded')) {
+				traeger.setAttribute('aria-expanded', $($(button).data('apps-slide-toggle')).is(':visible') ? 'true' : 'false');
+			}
+		});
+
 		$(document).click(function (event) {
 
 			if (dynamicSlideToggleEnabled) {
@@ -77,13 +99,20 @@
 
 				var areaSelector = $(button).data('apps-slide-toggle');
 				var area = $(areaSelector);
+				var traeger = zustandsTraeger(button);
 
 				function hideArea() {
+					if (traeger) {
+						traeger.setAttribute('aria-expanded', 'false');
+					}
 					area.slideUp(OC.menuSpeed*4, function() {
 						area.trigger(new $.Event('hide'));
 					});
 				}
 				function showArea() {
+					if (traeger) {
+						traeger.setAttribute('aria-expanded', 'true');
+					}
 					area.slideDown(OC.menuSpeed*4, function() {
 						area.trigger(new $.Event('show'));
 					});

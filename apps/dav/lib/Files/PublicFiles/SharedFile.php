@@ -59,7 +59,26 @@ class SharedFile extends File implements IACL, IFileNode, IPublicSharedNode {
 		}
 	}
 
+	/**
+	 * Wie Connector/Sabre/File::getContentType(): PROPFIND nennt den echten
+	 * Typ, ausgeliefert wird der sichere (text/html und image/svg+xml als
+	 * text/plain). Sonst zeigte der Browser hochgeladenes HTML unter der
+	 * Adresse des Kunden als Seite an.
+	 */
 	public function getContentType() {
+		$mimeType = $this->file->getMimeType();
+		if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'PROPFIND') {
+			return $mimeType;
+		}
+		return \OC::$server->getMimeTypeDetector()->getSecureMimeType($mimeType);
+	}
+
+	/**
+	 * Echter Typ der Datei (ohne Rücksicht auf die Anfrage)
+	 *
+	 * @return string
+	 */
+	public function getRealContentType() {
 		return $this->file->getMimeType();
 	}
 

@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Chưa có mục nào trong thư mục",
     "Select all" : "Chọn tất cả",
     "Name" : "Tên",
-    "Deleted" : "Đã xóa"
+    "Deleted" : "Đã xóa",
+    "Original location" : "Vị trí gốc",
+    "Deleted in" : "Xoá sau",
+    "Empty trash" : "Dọn thùng rác"
 },
 "nplurals=1; plural=0;");

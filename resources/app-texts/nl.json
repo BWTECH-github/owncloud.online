@@ -1,0 +1,266 @@
+{
+  "language": "nl",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "de oorspronkelijke auteurs",
+    "modifiedBy": "%1$s, gewijzigd door %2$s",
+    "basedOn": "%1$s, gebaseerd op werk van %2$s"
+  },
+  "apps": {
+    "activity": {
+      "name": "Activiteit",
+      "summary": "Houd gebeurtenissen bij met de activiteitenstroom en e-mailmeldingen",
+      "description": "Toont in één stroom wat er met bestanden en mappen gebeurt: nieuwe, gewijzigde, verwijderde en teruggezette bestanden, shares, reacties, tags en downloads via openbare links. Elke gebruiker bepaalt in de persoonlijke instellingen welke gebeurtenissen in de stroom verschijnen en welke ook per e-mail worden verstuurd – elk uur, dagelijks of wekelijks. Filters en een weergave die beperkt is tot favorieten houden de stroom overzichtelijk."
+    },
+    "announcementcenter": {
+      "name": "Aankondigingen",
+      "summary": "Stuur meldingen naar alle gebruikers",
+      "description": "Beheerders sturen aankondigingen naar alle gebruikers, bijvoorbeeld over gepland onderhoud of gewijzigde functies. Gebruikers zien ze onder de bel in de webinterface en in de desktop- en mobiele apps; activiteiten-e-mails nemen ze ook op."
+    },
+    "audit_log": {
+      "name": "Auditlogboek",
+      "summary": "Leg acties van gebruikers en beheerders vast voor audits",
+      "description": "Legt acties van gebruikers en beheerders vast: aanmeldingen en afmeldingen, bestandsbewerkingen, delen, gebruikers- en groepsbeheer, tags, reacties, appbeheer en opdrachtregelaanroepen. Het logboek wordt als JSON geschreven en kan worden geëvalueerd met Splunk, ELK en andere SIEM-tools. Wachtwoorden en geheimen in vastgelegde opdrachten worden gemaskeerd."
+    },
+    "brute_force_protection": {
+      "name": "Brute Force beveiliging",
+      "summary": "Voorkom dat aanvallers wachtwoorden van gebruikers raden",
+      "description": "Maakt het raden van wachtwoorden veel moeilijker. Na een instelbaar aantal mislukte aanmeldingen bij een account vanaf hetzelfde IP-adres worden verdere aanmeldpogingen vanaf dat adres gedurende een instelbare tijd geblokkeerd. Accounts zijn nog beter beveiligd in combinatie met sterke wachtwoorden (Wachtwoordbeleid) en een tweede factor (Tweefactorauthenticatie)."
+    },
+    "calendar": {
+      "name": "Kalender",
+      "summary": "Kalender-app met CalDAV-synchronisatie voor owncloud.online",
+      "description": "De webinterface voor de CalDAV-server die in owncloud.online is ingebouwd. Maand-, week- en dagweergave met slepen en neerzetten, deelnemers en herinneringen. Kalenders kunnen worden gedeeld met gebruikers en groepen en worden gepubliceerd via een openbare link of insluitcode, en externe kalenders kunnen worden geabonneerd (WebCal). Afspraken synchroniseren via CalDAV met uw eigen apparaten.\n\nGebaseerd op de Calendar-app van Georg Ehrke, Raghu Nayyar, Bernhard Fröhler, Julian Müller en anderen (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Beheerder-configuratierapport",
+      "summary": "Genereer een configuratierapport",
+      "description": "Maakt met één druk op de knop een momentopname van dit systeem: versie, actieve apps met hun versies, databasetype en tabelgroottes, PHP-versie en extensies, gekoppelde externe opslag, totalen van shares en opslag, en de inhoud van config.php. Bedoeld voor supportzaken: in plaats van een dozijn vragen en antwoorden beantwoordt één bestand ze.\n\nWachtwoorden en geheimen worden verwijderd: `passwordsalt`, `secret`, `dbpassword` en de inloggegevens van externe opslag worden vervangen door een plaatsaanduiding voordat het rapport wordt geschreven. Lees het toch door voordat u het doorgeeft: paden, hostnamen en accountnamen blijven erin staan.\n\nTwee manieren om het te krijgen: in de beheerinstellingen onder Algemeen, of op de opdrachtregel met `occ configreport:generate`. De opdrachtregel is de betrouwbaardere, omdat die ook werkt als de webinterface dat niet doet. In tegenstelling tot de oorspronkelijke app stuurt deze versie nooit zelf gegevens naar een server; het rapport verlaat het systeem alleen als u het doorgeeft."
+    },
+    "customgroups": {
+      "name": "Aangepaste groepen",
+      "summary": "Verbeter de samenwerking met door gebruikers gedefinieerde deelgroepen",
+      "description": "Gebruikers maken hun eigen groepen om mee te delen zonder een beheerder te vragen – in de instellingen onder Aangepaste groepen. Leden delen met de groep, zien wie erbij hoort en kunnen de groep verlaten; groepsbeheerders kunnen ook leden toevoegen en verwijderen, de groep hernoemen of verwijderen en rollen toewijzen. Een aangepaste groep is alleen zichtbaar voor de leden; beheerders zien en wijzigen ze allemaal. Delen met deze groepen werkt in de webinterface en in de desktop- en mobiele apps."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "End-to-end versleutelde mappen en shares",
+      "description": "Versleuteling op het apparaat voor mappen en shares: bestanden worden op het apparaat van de gebruiker versleuteld en op de server alleen als versleutelde tekst opgeslagen. Compatibel met het E2EE-bestandsformaat v1 (Outlook-invoegtoepassing, E2eeReader, sleutelserver)."
+    },
+    "encryption": {
+      "name": "Standaard cryptomodule",
+      "summary": "Sla bestanden versleuteld op de server op",
+      "description": "Versleuteling aan de serverzijde slaat bestanden als versleutelde tekst op in de opslag. Iedereen die de opslag kan lezen – een hostingprovider, een gestolen schijf, een back-uptape, een S3-bucket – ziet AES-256-versleutelde tekst in plaats van uw documenten. Het beschermt niet tegen een aanvaller die de draaiende server beheerst, omdat de sleutel daar wordt bewaard.\n\nBestanden worden bij het schrijven versleuteld en bij het lezen ontsleuteld. Delen, versies, verwijderde bestanden en de desktop- en mobiele apps blijven werken; gebruikers merken niets. Er zijn twee modi beschikbaar: één hoofdsleutel voor het hele systeem (aanbevolen, geen interactie van de gebruiker) of sleutels per account, afgeleid van het aanmeldwachtwoord.\n\nHet inschakelen ervan is praktisch definitief. `occ encryption:decrypt-all` meldt succes maar laat bestandsversies en verwijderde bestanden versleuteld, en `occ encryption:disable` weigert zolang er nog een versleuteld bestand is. Teruggaan betekent daarom dat u eerst alle bestandsversies moet verwijderen en alle prullenbakken moet legen. Beslis voordat u het inschakelt, niet erna.\n\nBestaande bestanden worden niet automatisch versleuteld – gebruik daarvoor `occ encryption:encrypt-all`. Maak een back-up van de sleutelopslag (`data/files_encryption`): zonder die opslag zijn versleutelde bestanden voorgoed verloren."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Regelgebaseerde toegangscontrole voor bestanden",
+      "description": "Staat bestandsbewerkingen toe of weigert ze op basis van regels. Mogelijke voorwaarden: gebruikersgroep, uploadgrootte, clientapparaat, IP-adres, tijdstip van de dag, bestandstype (MIME-type), systeemtags, openbare links, aanvraagtype en aanvraagadres, en reguliere expressies. Regels worden beheerd in de beheerinstellingen, met occ-opdrachten of via de REST API. Ontwikkeld door BW-Tech GmbH voor owncloud.online."
+    },
+    "files_antivirus": {
+      "name": "Antivirus",
+      "summary": "Bescherm gebruikers tegen virussen en andere kwaadaardige software",
+      "description": "Controleert bestanden op virussen en andere malware wanneer ze worden geüpload, voordat ze worden opgeslagen. Geïnfecteerde bestanden kunnen worden vastgelegd en geweigerd. Werkt met ClamAV en met elke scanner die ICAP ondersteunt, zodat de controle op een aparte server kan draaien. In de geavanceerde modus bepalen regels hoe scanresultaten worden afgehandeld. Elke upload kost extra verwerkingstijd, vooral als de scanner op dezelfde server draait, en de virusdefinities moeten actueel worden gehouden. De instellingen staan in de beheerinstellingen onder Beveiliging."
+    },
+    "files_external_s3": {
+      "name": "Externe opslag: S3",
+      "summary": "Integreer S3-objectopslag als externe opslag",
+      "description": "Koppelt S3-compatibele objectopslag (S3 HTTP API) als externe opslag. Beheerders – en gebruikers, indien toegestaan – stellen dit in onder Opslag in de instellingen. De bucket verschijnt dan als map, kan met de desktop-app worden gesynchroniseerd en net als elke andere map worden gedeeld; de bestanden blijven in de objectopslag."
+    },
+    "files_mediaviewer": {
+      "name": "Mediaviewer",
+      "summary": "Ontdek, toon en deel uw mediacollecties",
+      "description": "Opent afbeeldingen en video's uit de bestandslijst en vanuit openbare links in een volledigschermweergave: zoomen, diavoorstelling, afbeeldingen draaien, sorteren op naam of datum en rechtstreeks downloaden vanuit de weergave. Ondersteunt veel afbeeldings- en videoformaten (afhankelijk van de serverconfiguratie), SVG en mobiele apparaten."
+    },
+    "files_pdfviewer": {
+      "name": "PDF-viewer",
+      "summary": "Viewer voor PDF-bestanden",
+      "description": "Toont PDF-bestanden rechtstreeks in de browser zonder ze eerst te downloaden – ook in openbare links. Gebaseerd op PDF.js van Mozilla; vereist een actuele browser."
+    },
+    "files_primary_s3": {
+      "name": "Primaire S3-objectopslag",
+      "summary": "Gebruik objectopslag via S3 als primaire opslag",
+      "description": "Gebruikt S3-compatibele objectopslag (bijvoorbeeld Ceph of Scality RING) als primaire opslag van owncloud.online in plaats van het lokale bestandssysteem. Objectopslag groeit mee met de hoeveelheid gegevens en brengt replicatie en hoge beschikbaarheid. Ondersteunt multipart-uploads (bestanden groter dan 5 GB) en S3-versiebeheer.\n\nFork van een open-source-app (GPL-2.0), voor owncloud.online aangepast door BW-Tech GmbH."
+    },
+    "files_texteditor": {
+      "name": "Teksteditor",
+      "summary": "Bewerk tekstbestanden direct",
+      "description": "Opent en bewerkt tekstbestanden rechtstreeks in de bestandslijst: een klik op een tekstbestand opent het in de editor, en nieuwe tekstbestanden worden gemaakt via het menu voor nieuwe bestanden. Gedeelde bestanden kunnen ook worden bewerkt als de share dat toestaat."
+    },
+    "firstrunwizard": {
+      "name": "Eerste start-wizard",
+      "summary": "Verwelkom nieuwe gebruikers bij hun eerste aanmelding",
+      "description": "Toont bij de eerste aanmelding een welkomstvenster met links naar de desktop- en mobiele apps en het WebDAV-adres. Gebruikers kunnen het op elk moment opnieuw openen via hun persoonlijke instellingen."
+    },
+    "gallery": {
+      "name": "Album",
+      "summary": "Ontdek, toon en deel uw afbeeldingscollecties",
+      "description": "Toont afbeeldingen uit de bestandslijst en vanuit openbare links als album met een afbeeldingenraster, plus een volledigschermweergave en diavoorstelling. Sorteer op naam of datum, voeg per album een beschrijving en een copyrightvermelding toe, download afbeeldingen rechtstreeks en schakel tussen album en bestandslijst. Mappen die een bestand met de naam “.nomedia” bevatten, worden overgeslagen."
+    },
+    "guests": {
+      "name": "Gasten",
+      "summary": "Deel eenvoudig met externen via e-mailadres",
+      "description": "Delen met mensen buiten de organisatie: hun e-mailadres in het deeldialoogvenster is genoeg. Ze ontvangen een e-mail met een activeringslink, kiezen een wachtwoord en melden zich aan met hun e-mailadres – ook in de desktop- en mobiele apps. Gasten kunnen alleen de apps gebruiken die een beheerder toestaat (onder Delen in de beheerinstellingen) en staan in een eigen groep in het gebruikersbeheer. Verder zijn het gewone accounts en ze krijgen de standaardquota van de server."
+    },
+    "impersonate": {
+      "name": "Imiteren",
+      "summary": "Bied hulp door als een andere gebruiker aan te melden",
+      "description": "Beheerders en groepsbeheerders melden zich aan als een andere gebruiker om bij problemen te helpen en precies te zien wat die gebruiker ziet. Dit gebeurt via het menu van de gebruiker in het gebruikersbeheer; een balk toont welk account in gebruik is en leidt op elk moment terug naar het eigen account. Voor welke groepen dit is toegestaan, kan worden beperkt in de beheerinstellingen onder Gebruiker authenticatie."
+    },
+    "notifications": {
+      "name": "Meldingen",
+      "summary": "Meldingssysteem voor interne gebeurtenissen",
+      "description": "Brengt meldingen naar owncloud.online: apps zoals Aankondigingen of Aangepaste groepen sturen ze, en ze verschijnen onder de bel in de header van de webinterface. De desktop- en mobiele apps lezen ze via de API. Elke gebruiker stelt e-mailmeldingen in via de persoonlijke instellingen onder Meldingen."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "Op tokens gebaseerde OAuth2-autorisatie-interface",
+      "description": "Koppelt de desktop- en mobiele apps en toepassingen van derden via de OAuth2-standaard in plaats van met het wachtwoord. Gebruikers melden zich één keer aan in de browser; de app ontvangt een eigen toegangstoken en ziet het wachtwoord nooit. Elk apparaat en elke toepassing krijgt een eigen token, dat gebruikers in hun persoonlijke instellingen kunnen bekijken en verwijderen – bijvoorbeeld als een apparaat zoek is."
+    },
+    "oco_expire": {
+      "name": "Automatisch verlopen",
+      "summary": "Verplaats oude bestanden automatisch naar de prullenbak na een instelbaar aantal dagen",
+      "description": "Verplaatst één keer per dag bestanden naar de prullenbak die langer dan het ingestelde aantal dagen geleden zijn geüpload en voor het laatst zijn gewijzigd; gebruikers kunnen ze daar nog terugzetten. De bewaartermijn wordt ingesteld onder Workflows & Tags in de beheerinstellingen, en groepen zoals beheerders kunnen worden uitgesloten. Mappen, externe opslag en ontvangen shares worden nooit aangeraakt. Een proefrun toont eerst de bestanden: `occ oco_expire:run --dry-run`. Als een uitgesloten groep niet kan worden gevonden, wordt er niets verwijderd."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Bewerk documenten, spreadsheets en presentaties in de browser met Collabora Online – met SecureView voor vertrouwelijke shares",
+      "description": "Opent en bewerkt tekstdocumenten, spreadsheets en presentaties (ODF- en Microsoft Office-formaten) in de browser met Collabora Online. De documenten blijven op uw eigen server; opslaan maakt versies zoals gebruikelijk.\n\nSecureView voor shares met gebruikers en groepen: ontvangers bekijken het document alleen, met een watermerk; downloaden, synchroniseren en kopiëren zijn geblokkeerd. Afdrukken, tekst kopiëren en bewerken kunnen per share worden toegestaan.\n\nInstellen: voer het adres van de Collabora Online-server in onder Extra in de beheerinstellingen. Vereist Redis en een Collabora Online-server; draai bij gebruik van SecureView niet tegelijk een andere office-app."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Link naar het zelfserviceportaal",
+      "description": "Voegt een link naar het zelfserviceportaal van owncloud.online toe."
+    },
+    "oco_webtools": {
+      "name": "Webtools",
+      "summary": "Koppelt owncloud.online aan webtools zoals Moodle en WebUntis",
+      "description": "Voegt links naar externe webtools, elk met een eigen pictogram, toe aan het menu van owncloud.online. Beheerders stellen ze in via de beheerinstellingen onder Algemeen; elke aangemelde gebruiker vindt ze dan in het menu en opent ze in een nieuw tabblad."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "ONLYOFFICE-connector",
+      "description": "Verbindt owncloud.online met een ONLYOFFICE Docs-server: maak en bewerk tekstdocumenten, spreadsheets en presentaties in de browser – ook samen in realtime, met wijzigingen bijhouden, versiegeschiedenis en reacties. Vul PDF-formulieren in, annoteer PDF's en converteer oudere formaten naar DOCX, XLSX en PPTX; meer dan 50 bestandsformaten worden ondersteund. Het serveradres wordt in de beheerinstellingen ingevoerd."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Authenticatie en SSO met OpenID Connect (OIDC)",
+      "description": "Gebruikers melden zich aan via een externe identiteitsprovider die OpenID Connect ondersteunt, zoals Keycloak, Microsoft Entra ID of ADFS. Dit brengt single sign-on en de beveiligingsfuncties van de provider – bijvoorbeeld multifactorauthenticatie – en beheert clients centraal bij de provider.\n\nFork van de open-source openidconnect-app, voor owncloud.online aangepast door BW-Tech GmbH."
+    },
+    "password_policy": {
+      "name": "Wachtwoordbeleid",
+      "summary": "Definieer wachtwoordbeleid voor gebruikers- en openbare-linkwachtwoorden",
+      "description": "Stelt regels in voor wachtwoorden van gebruikersaccounts en openbare links: minimale lengte, cijfers, hoofd- en kleine letters en speciale tekens. Het kan ook hergebruik van eerdere wachtwoorden voorkomen, bij de eerste aanmelding een nieuw wachtwoord vereisen, wachtwoorden na een periode laten verlopen (met een herinnering vooraf) en een uiterste vervaldatum voor openbare links instellen, afhankelijk van of ze een wachtwoord hebben. Geldt voor lokale accounts en gasten, niet voor accounts uit LDAP of andere gebruikersmappen. De instellingen staan in de beheerinstellingen onder Beveiliging."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Bewerk officedocumenten rechtstreeks in uw browser.",
+      "description": "Opent en bewerkt officedocumenten rechtstreeks in de browser met een Collabora Online-server; owncloud.online slaat de bestanden op (WOPI). Documenten kunnen ook offline worden bewerkt met de Collabora Office-app voor Android en iOS."
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online-thema",
+      "summary": "De look van owncloud.online",
+      "description": "Zorgt voor de look van owncloud.online en de link naar het zelfserviceportaal."
+    },
+    "twofactor_totp": {
+      "name": "Tweefactorauthenticatie",
+      "summary": "Verhoog de toegangsbeveiliging met 2FA/TOTP",
+      "description": "Voegt een tweede factor toe aan het aanmelden: naast het wachtwoord wordt een zescijferige code uit een authenticator-app (TOTP) ingevoerd, bijvoorbeeld op een telefoon. Een gestolen wachtwoord alleen is dan niet meer genoeg. Beheerders kunnen de tweede factor van afzonderlijke gebruikers uitschakelen, bijvoorbeeld als een telefoon zoek is."
+    },
+    "user_ldap": {
+      "name": "LDAP-integratie",
+      "summary": "Integreer LDAP-gebruikersmappen",
+      "description": "Verbindt owncloud.online met een of meer LDAP-mappen of Active Directory. Gebruikers melden zich aan met hun mapaccount; wachtwoorden blijven in de map en worden niet opgeslagen. Groepen en attributen zoals e-mailadres, quota en profielfoto kunnen met filters uit de map worden overgenomen."
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO-integratie",
+      "summary": "Single sign-on met een SAML 2.0-identiteitsprovider via de Shibboleth-serviceprovider",
+      "description": "Aanmelden via de SAML 2.0-identiteitsprovider van uw organisatie. De Shibboleth-serviceprovider in de Apache-webserver controleert wie iemand is; de app wijst die persoon toe aan een account – een account dat de app bij de eerste aanmelding aanmaakt, of een account uit een andere gebruikersmap zoals LDAP. De gevraagde pagina blijft behouden tijdens het aanmelden, afmelden kan ook de sessie bij de serviceprovider beëindigen, en occ-opdrachten helpen bij modus, mapping en controles. Werkt met PHP-FPM en mod_php."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "Integratie van SMB/CIFS Windows-netwerkschijven",
+      "description": "Koppelt Windows-netwerkschijven (SMB/CIFS) als externe opslag. Ondersteunt wijzigingsmeldingen, Windows-rechten (ACL's) samen met LDAP, aanmelden via Kerberos, een samenwerkingsmodus met gedeelde bestands-ID's en bescherming tegen accountvergrendeling door verkeerde wachtwoorden. Wijzigingen verschijnen in de activiteitenstroom. Ontwikkeld door BW-Tech GmbH voor owncloud.online."
+    },
+    "workflow": {
+      "name": "Workflow",
+      "summary": "Geautomatiseerde bestandsbewerkingen op basis van meewerkende labels",
+      "description": "Automatiseert de afhandeling van bestanden met tags. Automatisch taggen: beheerders definiëren voorwaarden – zoals bestandsgrootte, bestandstype of groepslidmaatschap – waaronder geüploade bestanden automatisch een tag krijgen. Bewaren: elke tag kan een termijn hebben waarna een achtergrondtaak bestanden en mappen verwijdert die de tag zelf of op een bovenliggende map dragen."
+    },
+    "comments": {
+      "name": "Reacties",
+      "summary": "Reageer op bestanden",
+      "description": "Voegt reacties toe aan bestanden en mappen. Ze verschijnen in de details van een bestand in de bestandslijst en zijn zichtbaar voor iedereen die toegang tot het bestand heeft."
+    },
+    "dashboard": {
+      "name": "Start",
+      "summary": "Startpagina na het aanmelden",
+      "description": "De startpagina na het aanmelden: onlangs gebruikte bestanden, vastgezette mappen, de bestandslijst en de activiteitenstroom in één oogopslag."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Toegang via WebDAV, CalDAV en CardDAV",
+      "description": "Biedt de WebDAV-interface van owncloud.online, die de desktop- en mobiele apps en andere WebDAV-programma's gebruiken, evenals CalDAV en CardDAV voor agenda's en contacten."
+    },
+    "federatedfilesharing": {
+      "name": "Gefedereerd bestanden delen",
+      "summary": "Deel bestanden met gebruikers op andere servers",
+      "description": "Gebruikers delen bestanden en mappen met gebruikers op andere servers via hun Gefedereerde Cloud-ID (gebruiker@server)."
+    },
+    "federation": {
+      "name": "Federatie",
+      "summary": "Verbind vertrouwde servers",
+      "description": "Verbindt owncloud.online met andere vertrouwde servers om hun gebruikersmappen uit te wisselen. Bij delen tussen servers kunnen gebruikers dan mensen op die servers op naam vinden."
+    },
+    "files": {
+      "name": "Bestanden",
+      "summary": "Bestandsbeheer",
+      "description": "Het bestandsbeheer van owncloud.online: upload, organiseer en deel bestanden en mappen in de browser."
+    },
+    "files_external": {
+      "name": "Ondersteuning voor externe opslag",
+      "summary": "Koppel externe opslag zoals SMB, SFTP of WebDAV",
+      "description": "Beheerders koppelen externe opslag – bijvoorbeeld Windows-shares (SMB/CIFS), SFTP, WebDAV of andere owncloud.online-servers – voor afzonderlijke gebruikers, groepen of iedereen; indien toegestaan kunnen gebruikers ook zelf opslag toevoegen. Elke opslag verschijnt als map in de bestandslijst en kan net als elke andere map worden gedeeld. Het wordt ingesteld onder Opslag in de instellingen of op de opdrachtregel."
+    },
+    "files_sharing": {
+      "name": "Bestanden delen",
+      "summary": "Deel bestanden en mappen met gebruikers, groepen en openbare links",
+      "description": "Gebruikers delen bestanden en mappen met andere gebruikers en groepen en – als beheerders dat toestaan – met iedereen via een openbare link. Beheerders bepalen welke groepen mogen delen en kunnen een wachtwoord en een vervaldatum voor links verplicht stellen. Als de app wordt uitgeschakeld, verdwijnen alle bestaande shares voor alle ontvangers."
+    },
+    "files_trashbin": {
+      "name": "Verwijderde bestanden",
+      "summary": "Zet verwijderde bestanden terug",
+      "description": "Verwijderde bestanden gaan eerst naar de prullenbak. Daar kunnen ze samen met hun versies worden teruggezet of definitief worden verwijderd. Bestanden die uit een share zijn verwijderd, kunnen ook worden teruggezet, maar worden dan niet meer gedeeld. Standaard blijven bestanden 30 dagen in de prullenbak; die neemt nooit meer dan de helft van de vrije opslag van een gebruiker in beslag, anders worden de oudste bestanden eerst verwijderd."
+    },
+    "files_versions": {
+      "name": "Versies",
+      "summary": "Bewaar oudere versies van gewijzigde bestanden",
+      "description": "Bewaart oudere versies van bestanden wanneer ze worden gewijzigd. Gebruikers kunnen op elk moment een eerdere versie terugzetten; het vervangen bestand wordt zelf een versie. Oude versies worden automatisch uitgedund en nemen nooit meer dan de helft van de vrije opslag van een gebruiker in beslag – anders worden de oudste eerst verwijderd."
+    },
+    "market": {
+      "name": "Markt",
+      "summary": "Blader door apps, installeer en update ze vanuit de marktplaats of een lokale catalogus in owncloud.online",
+      "description": "Zoek, installeer en update apps rechtstreeks in owncloud.online. Maakt standaard verbinding met de owncloud.online-marktplaats; een lokale catalogus werkt ook zonder internettoegang. Beheerdersrechten zijn vereist.\n\nGebaseerd op open-sourcecode van de oorspronkelijke auteurs, aangepast door BW-Tech GmbH."
+    },
+    "oco_mcp": {
+      "name": "MCP-connector",
+      "summary": "Model Context Protocol-server — stelt owncloud.online beschikbaar voor AI-assistenten",
+      "description": "Verandert owncloud.online in een Model Context Protocol (MCP)-server. AI-assistenten kunnen bestanden weergeven, lezen, zoeken, schrijven, delen en taggen en – voor beheerders – gebruikers en groepen beheren, altijd als de aangemelde gebruiker met dezelfde rechten. Standaard alleen-lezen; schrijven vereist de app-instellingen `enable_write` en `write_groups` (minstens één groep). Aanmelden met een app-wachtwoord; browsersessies worden geweigerd. Het eindpunt is `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "Provisioning-API",
+      "summary": "Beheer gebruikers, groepen en apps via een API",
+      "description": "Externe systemen beheren owncloud.online via een HTTP-interface: gebruikers maken, wijzigen, verwijderen en opvragen, groepen en quota beheren, het gebruikte opslagvolume opvragen en apps in- of uitschakelen. Groepsbeheerders kunnen hetzelfde doen voor de groepen die ze beheren."
+    },
+    "systemtags": {
+      "name": "Samenwerkingslabels",
+      "summary": "Tag bestanden samen met anderen",
+      "description": "Gebruikers voegen tags toe aan bestanden en mappen. De tags gelden voor alle gebruikers – handig voor teams en voor regels in de Workflow-app. Op systemen die door meerdere organisaties worden gedeeld, is het beter deze app uit te schakelen, omdat tagnamen voor iedereen zichtbaar zijn."
+    },
+    "updatenotification": {
+      "name": "Updatemelding",
+      "summary": "Informeer beheerders over updates",
+      "description": "Toont beheerders wanneer een nieuwe versie van owncloud.online beschikbaar is en verzorgt de aanmelding voor de updater."
+    }
+  }
+}

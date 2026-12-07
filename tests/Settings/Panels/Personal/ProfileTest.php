@@ -67,16 +67,24 @@ class ProfileTest extends \Test\TestCase {
 		$group2->method('getDisplayName')->willReturn('group2');
 		$user = $this->createMock(IUser::class);
 		$user->expects($this->once())->method('getEMailAddress')->will($this->returnValue('test@example.com'));
-		$this->userSession->expects($this->exactly(9))->method('getUser')->will($this->returnValue($user));
+		// Profile::getPanel() fragt die Sitzung exakt achtmal nach dem
+		// Benutzer (E-Mail, Anzeigename, vier Faehigkeiten, Gruppen, UID).
+		$this->userSession->expects($this->exactly(8))->method('getUser')->will($this->returnValue($user));
 		$this->groupManager->expects($this->once())->method('getUserGroups')->willReturn([$group1, $group2]);
-		$this->lfactory->expects($this->once())->method('findLanguage')->will($this->returnValue('en'));
-		$this->config->expects($this->once())->method('getUserValue')->will($this->returnValue(''));
-		$this->lfactory->expects($this->once())->method('findAvailableLanguages')->will($this->returnValue([]));
+		// Redesign: der Sprachwaehler wohnt im Locale-Panel ("Sprache und
+		// Region"). Das Profil fasst weder die Sprachfabrik noch die
+		// Nutzer-Konfiguration mehr an - und genau das sichert der Test ab.
+		$this->lfactory->expects($this->never())->method('findLanguage');
+		$this->lfactory->expects($this->never())->method('findAvailableLanguages');
+		$this->config->expects($this->never())->method('getUserValue');
 		$templateHtml = $this->panel->getPanel()->fetchPage();
 		$this->assertStringContainsString('test@example.com', $templateHtml);
-		$this->assertStringContainsString('<div id="groups" class="section">', $templateHtml);
-		$this->assertStringContainsString('group2', $templateHtml);
-		$this->assertStringContainsString('<select id="languageinput" name="lang"', $templateHtml);
+		// Seit 09157380ff ist die Gruppenliste ein Teil der Kontokarte
+		// (oco-account-part) statt einer eigenen Karte; jede Gruppe ist ein Chip.
+		$this->assertStringContainsString('<div id="groups" class="oco-account-part oco-gruppen">', $templateHtml);
+		$this->assertStringContainsString('<span class="oco-chip oco-chip--neutral">group1</span>', $templateHtml);
+		$this->assertStringContainsString('<span class="oco-chip oco-chip--neutral">group2</span>', $templateHtml);
+		$this->assertStringNotContainsString('languageinput', $templateHtml);
 	}
 
 	/**

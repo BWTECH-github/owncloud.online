@@ -26,6 +26,8 @@
 // 2021 nicht mehr (Upstream 8d1cea74346 „Improve login screen“), ihre Regeln
 // stecken in styles.css. Der Aufruf lief bei jedem Seitenaufruf ins Leere.
 script('core', 'lostpassword');
+// Fenstertitel „Passwort zurücksetzen - owncloud.online“ (WCAG 2.4.2)
+$this->assign('pageTitle', $l->t('Reset password'));
 ?>
 
 <?php /* Das Etikett „Passwort bestätigen“ zeigte mit for="password" auf das erste
@@ -38,14 +40,15 @@ script('core', 'lostpassword');
 			echo ' shake';
 		} ?>">
 			<label for="password"><?php p($l->t('New password')); ?></label>
-			<input type="password" name="password" id="password" value="" autocomplete="off" required autofocus aria-label="<?php p($l->t('New password')); ?>" aria-describedby="message" placeholder="<?php p($l->t('New password')); ?>" />
+			<input type="password" name="password" id="password" value="" autocomplete="new-password" required autofocus aria-label="<?php p($l->t('New password')); ?>" aria-describedby="message" placeholder="<?php p($l->t('New password')); ?>" />
 		</div>
 
 		<div class="groupbottom<?php if (!empty($_['invalidpassword'])) {
 			echo ' shake';
-		} ?>">
+		} ?>">	
+			<?php /* for zeigte auf das erste Feld (Doppelzuordnung) */ ?>
 			<label for="retypepassword"><?php p($l->t('Confirm Password')); ?></label>
-			<input type="password" name="retypepassword" id="retypepassword" value="" aria-label="<?php p($l->t('Confirm password')); ?>" aria-describedby="message" placeholder="<?php p($l->t('Confirm Password')); ?>" />
+			<input type="password" name="retypepassword" id="retypepassword" value="" autocomplete="new-password" aria-required="true" aria-label="<?php p($l->t('Confirm password')); ?>" aria-describedby="message" placeholder="<?php p($l->t('Confirm Password')); ?>" />
 		</div>
 		<div class="submit-wrap">
 			<span id="message" role="alert"></span>

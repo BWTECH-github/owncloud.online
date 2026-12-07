@@ -76,8 +76,62 @@
 		var self = this;
 		self.menuDirection = 'down';
 
+		// Escape schliesst die Liste. Bisher ging das nur mit der Maus, per
+		// Klick nach aussen - und weil der Ausloeser waehrenddessen auf
+		// display:none steht, gab es fuer die Tastatur ueberhaupt keinen Weg
+		// zurueck.
+		//
+		// Das war nicht nur unbequem: erst beim Schliessen feuert
+		// 'dropdownclosed', und erst dieser Weg schreibt die getroffene
+		// Auswahl in die Daten des Feldes (settings/js/users/users.js). Ohne
+		// Schliessen kam eine per Tastatur gewaehlte Gruppe also nie an.
+		//
+		// Der Handler haengt am Dokument, darf dort aber nur leben, solange
+		// die Liste offen ist: sonst sammelt die Benutzerliste mit jedem
+		// Oeffnen der Gruppenauswahl einen weiteren, nie abgemeldeten
+		// Handler an. Der Namensraum traegt deshalb die Instanznummer -
+		// ein gemeinsamer Namensraum wuerde beim Abmelden auch die Handler
+		// aller anderen Auswahlfelder mit loeschen. multiSelectId ist eine
+		// im Plugin geteilte Zaehlvariable, die spaetere Aufrufe
+		// weiterzaehlen; der Name wird darum hier einmal festgehalten.
+		var escapeEvent = 'keydown.ocoMultiselect' + multiSelectId;
+
+		function onEscape(event) {
+			if (event.key !== 'Escape' && event.keyCode !== 27) {
+				return;
+			}
+			// Nur reagieren, wenn diese Liste wirklich offen steht.
+			if (!button.parent().children('ul').length) {
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			closeDropDown();
+			// Der Fokus gehoert zurueck an den Ausloeser, sobald er wieder
+			// sichtbar ist - das Ausblenden laeuft ueber slideUp/fadeOut.
+			var ausloeser = button.closest('td, .groups').find('.groupsListContainer');
+			window.setTimeout(function () {
+				if (ausloeser.length) {
+					ausloeser.first().focus();
+				} else {
+					button.focus();
+				}
+			}, slideDuration + 80);
+		}
+
+		function escapeAnmelden() {
+			// off() davor, damit ein zweites Oeffnen keinen zweiten Handler
+			// hinterlaesst.
+			$(document).off(escapeEvent).on(escapeEvent, onEscape);
+		}
+
+		function escapeAbmelden() {
+			$(document).off(escapeEvent);
+		}
+
 		function closeDropDown() {
 			if(!button.parent().data('preventHide')) {
+				escapeAbmelden();
 				// How can I save the effect in a var?
 				if(self.menuDirection === 'down') {
 					button.parent().children('ul').slideUp(slideDuration,function() {
@@ -99,6 +153,10 @@
 
 			var button=$(this);
 			if(button.parent().children('ul').length>0) {
+				// Zweiter Klick auf den Ausloeser schliesst die Liste -
+				// dieser Zweig laeuft an closeDropDown vorbei, muss den
+				// Escape-Handler also selbst abmelden.
+				escapeAbmelden();
 				if(self.menuDirection === 'down') {
 					button.parent().children('ul').slideUp(slideDuration,function() {
 						button.parent().children('ul').remove();
@@ -339,41 +397,11 @@
 				event.stopPropagation();
 			});
 			list.one('shut', closeDropDown);
+			// Erst jetzt steht die Liste offen - ab hier darf Escape greifen.
+			escapeAnmelden();
 		});
 
 		$(window).click(closeDropDown);
-
-		// Escape schliesst die Liste. Bisher ging das nur mit der Maus, per
-		// Klick nach aussen - und weil der Ausloeser waehrenddessen auf
-		// display:none steht, gab es fuer die Tastatur ueberhaupt keinen Weg
-		// zurueck.
-		//
-		// Das war nicht nur unbequem: erst beim Schliessen feuert
-		// 'dropdownclosed', und erst dieser Weg schreibt die getroffene
-		// Auswahl in die Daten des Feldes (settings/js/users/users.js). Ohne
-		// Schliessen kam eine per Tastatur gewaehlte Gruppe also nie an.
-		$(document).on('keydown.ocoMultiselect', function (event) {
-			if (event.key !== 'Escape' && event.keyCode !== 27) {
-				return;
-			}
-			// Nur reagieren, wenn diese Liste wirklich offen steht.
-			if (!button.parent().children('ul').length) {
-				return;
-			}
-			event.preventDefault();
-			event.stopPropagation();
-			closeDropDown();
-			// Der Fokus gehoert zurueck an den Ausloeser, sobald er wieder
-			// sichtbar ist - das Ausblenden laeuft ueber slideUp/fadeOut.
-			var ausloeser = button.closest('td, .groups').find('.groupsListContainer');
-			window.setTimeout(function () {
-				if (ausloeser.length) {
-					ausloeser.first().focus();
-				} else {
-					button.focus();
-				}
-			}, slideDuration + 80);
-		});
 
 		return span;
 	};

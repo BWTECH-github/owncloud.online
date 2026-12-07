@@ -35,8 +35,12 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Share;
 use OCP\Share\Exceptions\GenericShareException;
+use OCO\Security\Bruteforce\Throttler;
 
 class NotificationController extends OCSController {
+	/** Empfänger je Aufruf - Deckel gegen Massenversand über diese Route. */
+	public const MAX_RECIPIENTS = 20;
+
 	/** @var MailNotifications */
 	private $mailNotifications;
 	/** @var IUserSession */
@@ -50,6 +54,15 @@ class NotificationController extends OCSController {
 	/** @var IL10N */
 	private $l;
 	private TrustedDomainHelper $trustedDomainHelper;
+	private ?Throttler $throttler;
+
+	/**
+	 * Höchstzahl an Empfängern je Konto und Stunde. Die Mails gehen mit dem
+	 * Absender der Instanz über den Mailserver des Betreibers; ohne Grenze
+	 * wäre die Route ein Versandkanal für beliebig viel Spam oder Phishing.
+	 */
+	public const MAX_RECIPIENTS_PER_HOUR = 100;
+	public const THROTTLE_ACTION = 'link_mail';
 
 	public function __construct(
 		string $appName,
@@ -60,7 +73,8 @@ class NotificationController extends OCSController {
 		IGroupManager $groupManager,
 		IRootFolder $rootFolder,
 		IL10N $l,
-		TrustedDomainHelper $trustedDomainHelper
+		TrustedDomainHelper $trustedDomainHelper,
+		?Throttler $throttler = null
 	) {
 		parent::__construct($appName, $request);
 		$this->mailNotifications = $mailNotifications;
@@ -70,6 +84,7 @@ class NotificationController extends OCSController {
 		$this->rootFolder = $rootFolder;
 		$this->l = $l;
 		$this->trustedDomainHelper = $trustedDomainHelper;
+		$this->throttler = $throttler;
 	}
 
 	/**
@@ -79,25 +94,59 @@ class NotificationController extends OCSController {
 	 * @param string $link URL of the shared link
 	 * @param string[] $recipients
 	 * @param string $personalNote Sender's personal note about share
+	 * @param string|null $password Klartextpasswort des Links, falls es in der
+	 *                              Mail mitgehen soll (nur der Dialog kennt es,
+	 *                              gespeichert ist der Hash)
 	 * @return Result
 	 */
-	public function notifyPublicLinkRecipientsByEmail($link, $recipients, $personalNote) {
+	public function notifyPublicLinkRecipientsByEmail($link, $recipients, $personalNote, $password = null) {
 		# verify that the link is for a trusted domain
 		if (!$this->trustedDomainHelper->isUrlTrusted($link)) {
 			return new Result(null, 400, "Invalid shared link");
 		}
+
+		// Empfaenger pruefen, bevor irgendetwas versendet wird: jeder
+		// angemeldete Nutzer kann diese Route rufen - ohne Deckel und ohne
+		// Adressprüfung waere sie ein Versandkanal fuer beliebige Mengen.
+		if (!\is_array($recipients)) {
+			$recipients = [$recipients];
+		}
+		$recipients = \array_values(\array_unique(\array_map('trim', \array_filter($recipients, 'is_string'))));
+		if (\count($recipients) === 0) {
+			return new Result(null, 400, $this->l->t('No recipients given'));
+		}
+		if (\count($recipients) > self::MAX_RECIPIENTS) {
+			return new Result(null, 400, $this->l->t('Too many recipients (at most %s)', [self::MAX_RECIPIENTS]));
+		}
+		foreach ($recipients as $recipient) {
+			if (\filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+				return new Result(null, 400, $this->l->t('Invalid email address: %s', [$recipient]));
+			}
+		}
+		$password = (\is_string($password) && $password !== '') ? $password : null;
 
 		$message = null;
 		$code = 100;
 		$sender = $this->userSession->getUser();
 		$result = $recipients;
 		if ($sender) {
+			if ($this->throttler !== null) {
+				$sent = $this->throttler->countRecentForIdentifier(self::THROTTLE_ACTION, $sender->getUID(), 3600);
+				if ($sent + \count($recipients) > self::MAX_RECIPIENTS_PER_HOUR) {
+					return new Result(null, 429, $this->l->t('Too many emails sent. Try again later.'));
+				}
+				$ip = $this->request->getRemoteAddress();
+				foreach ($recipients as $recipient) {
+					$this->throttler->registerAttempt(self::THROTTLE_ACTION, $ip, $sender->getUID());
+				}
+			}
 			try {
 				$result = $this->mailNotifications->sendLinkShareMail(
 					$sender,
 					$recipients,
 					$link,
-					$personalNote
+					$personalNote,
+					$password
 				);
 			} catch (GenericShareException | NotFoundException $e) {
 				$code = $e->getCode() === 0 ? 403 : $e->getCode();

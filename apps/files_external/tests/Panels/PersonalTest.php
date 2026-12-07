@@ -24,6 +24,7 @@ namespace OCA\Files_External\Tests\Panels;
 use OC\Encryption\Manager;
 use OCA\Files_External\Panels\Personal;
 use OCP\Files\External\IStoragesBackendService;
+use OCP\Files\External\Service\IUserGlobalStoragesService;
 use OCP\Files\External\Service\IUserStoragesService;
 use OCP\IConfig;
 
@@ -37,6 +38,8 @@ class PersonalTest extends \Test\TestCase {
 	private $backendService;
 	/** @var IUserStoragesService */
 	private $storagesService;
+	/** @var IUserGlobalStoragesService */
+	private $userGlobalStoragesService;
 	/** @var IConfig */
 	private $config;
 	/** @var Manager */
@@ -48,11 +51,13 @@ class PersonalTest extends \Test\TestCase {
 		$this->storagesService = $this->createMock(IUserStoragesService::class);
 		$this->config = $this->createMock(IConfig::class);
 		$this->encManager = $this->createMock(Manager::class);
+		$this->userGlobalStoragesService = $this->createMock(IUserGlobalStoragesService::class);
 		$this->panel = new Personal(
 			$this->backendService,
 			$this->storagesService,
 			$this->config,
-			$this->encManager
+			$this->encManager,
+			$this->userGlobalStoragesService
 		);
 	}
 
@@ -67,10 +72,24 @@ class PersonalTest extends \Test\TestCase {
 	}
 
 	public function testGetPanel() {
+		$this->config->method('getAppValue')->willReturnCallback(function ($app, $key, $default = '') {
+			return ($app === 'core' && $key === 'enable_external_storage') ? 'yes' : $default;
+		});
+		$this->backendService->method('isUserMountingAllowed')->willReturn(true);
+		$this->storagesService->method('getStorages')->willReturn([]);
+		$this->userGlobalStoragesService->method('getUniqueStorages')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getAuthMechanisms')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getBackends')->willReturn([]);
 		$this->backendService->expects($this->once())->method('getAvailableBackends')->willReturn([]);
 		$templateHtml = $this->panel->getPanel()->fetchPage();
 		$this->assertStringContainsString('<h2 class="app-name">External Storage</h2>', $templateHtml);
+	}
+
+	public function testGetPanelWithoutContentWhenDisabledAndNoOwnStorages() {
+		$this->config->method('getAppValue')->willReturnCallback(function ($app, $key, $default = '') {
+			return ($app === 'core' && $key === 'enable_external_storage') ? 'no' : $default;
+		});
+		$this->storagesService->method('getStorages')->willReturn([]);
+		$this->assertNull($this->panel->getPanel());
 	}
 }

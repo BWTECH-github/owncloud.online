@@ -45,7 +45,7 @@
     "File name is a reserved word" : "File name is a reserved word",
     "File name contains at least one invalid character" : "File name contains at least one invalid character",
     "File name is too long" : "File name is too long",
-    "__language_name__" : "English (British English)",
+    "__language_name__" : "English (American English)",
     "App directory already exists" : "App directory already exists",
     "Can't create app folder. Please fix permissions. %s" : "Can't create app folder. Please fix permissions. %s",
     "Archive does not contain a directory named %s" : "Archive does not contain a directory named %s",
@@ -199,6 +199,9 @@
     "Storage connection error. %s" : "Storage connection error. %s",
     "Storage is temporarily not available" : "Storage is temporarily not available",
     "Storage connection timeout. %s" : "Storage connection timeout. %s",
-    "\"%s\" is locked" : "\"%s\" is locked"
+    "\"%s\" is locked" : "\"%s\" is locked",
+    "Profile" : "Profile",
+    "Notifications" : "Notifications",
+    "Language and region" : "Language and region"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -9,6 +9,47 @@
  */
 
 (function() {
+
+	/**
+	 * Ergaenzt an fremden Verweisen einer Systemmeldung target und rel.
+	 *
+	 * Die Warnungen dieser Datei tragen ihre Verweise MITTEN im uebersetzten
+	 * Satz. Zwei davon waren falsch ausgezeichnet: die HTTP-Warnung
+	 * ('<a href="{docUrl}">security tips</a>') hatte weder target noch rel,
+	 * die HSTS-Warnung nur rel. Alle uebrigen Meldungen derselben Datei
+	 * schreiben 'target="_blank" rel="noreferrer"'. In der Verwaltung fuehrte
+	 * der Verweis deshalb IM SELBEN Reiter nach draussen - mitten aus einer
+	 * begonnenen Konfiguration heraus und ohne die Ansage "(oeffnet in einem
+	 * neuen Fenster)", die OCO.markNewWindowLinks an a[target=_blank] haengt.
+	 *
+	 * Warum hier und nicht im Quelltext der Meldung: die Zeichenkette IST der
+	 * Katalogschluessel. Wer sie aendert, findet keine Uebersetzung mehr - die
+	 * Warnung stuende in jeder Sprache wieder englisch da. Der Satz bleibt
+	 * deshalb, wie er ist; ergaenzt wird erst das fertige Ergebnis. Das deckt
+	 * zugleich jede kuenftige Meldung, die das Attribut vergisst.
+	 *
+	 * @param {string} html Fertig uebersetzte Meldung
+	 * @return {string} dieselbe Meldung mit vollstaendig ausgezeichneten Verweisen
+	 */
+	function externeVerweise(html) {
+		return html.replace(/<a\b[^>]*>/gi, function (marke) {
+			// Nur absolute fremde Adressen. Verweise auf eigene Endpunkte
+			// (Integritaetsbericht, Neupruefung) bleiben im selben Reiter -
+			// sie gehoeren zur Verwaltung.
+			if (!/href="https?:/i.test(marke)) {
+				return marke;
+			}
+			var neu = marke;
+			if (!/\btarget\s*=/i.test(neu)) {
+				neu = neu.replace(/^<a\b/i, '<a target="_blank"');
+			}
+			if (!/\brel\s*=/i.test(neu)) {
+				neu = neu.replace(/^<a\b/i, '<a rel="noreferrer noopener"');
+			}
+			return neu;
+		});
+	}
+
 	OC.SetupChecks = {
 
 		/* Message types */
@@ -315,17 +356,17 @@
 					var minimumSeconds = 15552000;
 					if(isNaN(transportSecurityValidity) || transportSecurityValidity <= (minimumSeconds - 1)) {
 						messages.push({
-							msg: t('core',
+							msg: externeVerweise(t('core',
 								'The "Strict-Transport-Security" HTTP header is not configured to at least "{seconds}" seconds. For enhanced security we recommend enabling HSTS as described in our <a href="{docUrl}" rel="noreferrer">security tips</a>.',
-								{'seconds': minimumSeconds, docUrl: docPlaceholderUrl.replace('PLACEHOLDER', 'enable-http-strict-transport-security')}),
+								{'seconds': minimumSeconds, docUrl: docPlaceholderUrl.replace('PLACEHOLDER', 'enable-http-strict-transport-security')})),
 							type: OC.SetupChecks.MESSAGE_TYPE_WARNING
 						});
 					}
 				} else {
 					messages.push({
-						msg: t('core',
+						msg: externeVerweise(t('core',
 							'You are accessing this site via HTTP. We strongly suggest you configure your server to require using HTTPS instead as described in our <a href="{docUrl}">security tips</a>.',
-							{docUrl: docPlaceholderUrl.replace('PLACEHOLDER', 'use-https')}),
+							{docUrl: docPlaceholderUrl.replace('PLACEHOLDER', 'use-https')})),
 						type: OC.SetupChecks.MESSAGE_TYPE_WARNING
 					});
 				}

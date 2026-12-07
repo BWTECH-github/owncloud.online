@@ -115,6 +115,11 @@ OC.L10N.register(
     "No favorites" : "Žádné oblíbené",
     "Files and folders you mark as favorite will show up here" : "Soubory a adresáře označené jako oblíbené budou zobrazeny zde",
     "Text file" : "Textový soubor",
-    "New text file.txt" : "Nový textový soubor.txt"
+    "New text file.txt" : "Nový textový soubor.txt",
+    "This folder is still empty" : "Tato složka je zatím prázdná",
+    "Open" : "Otevřít",
+    "Folder \"{name}\" created" : "Adresář „{name}“ vytvořen",
+    "\"{name}\" created in \"All files\"" : "„{name}“ vytvořeno ve „Všechny soubory“",
+    "Uploaded to \"All files\"" : "Odesláno do „Všechny soubory“"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

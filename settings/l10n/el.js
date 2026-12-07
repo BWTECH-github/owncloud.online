@@ -416,6 +416,19 @@ OC.L10N.register(
     "change full name" : "αλλαγή πλήρους ονόματος",
     "set new password" : "επιλογή νέου συνθηματικού",
     "change email address" : "αλλαγή διεύθυνσης ηλ. αλληλογραφίας",
-    "Default" : "Προεπιλεγμένο"
+    "Default" : "Προεπιλεγμένο",
+    "Rating: {score}/5" : "Βαθμολογία: {score}/5",
+    "Full" : "Πλήρες",
+    "No entries" : "Καμία καταχώριση",
+    "More" : "Περισσότερα",
+    "Profile" : "Προφίλ",
+    "Notifications" : "Ειδοποιήσεις",
+    "Language and region" : "Γλώσσα και περιοχή",
+    "Change picture" : "Αλλαγή εικόνας",
+    "Upgrade storage" : "Αναβάθμιση αποθήκευσης",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s επιπλέον στον κάδο απορριμμάτων, δεν προσμετρώνται στο όριό σας",
+    "Active" : "Ενεργή",
+    "Inactive" : "Ανενεργή",
+    "This session" : "Αυτή η συνεδρία"
 },
 "nplurals=2; plural=(n != 1);");

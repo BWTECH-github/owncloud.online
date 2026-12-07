@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "Ei kohteita tässä kansiossa",
     "Select all" : "Valitse kaikki",
     "Name" : "Nimi",
-    "Deleted" : "Poistettu"
+    "Deleted" : "Poistettu",
+    "Original location" : "Alkuperäinen sijainti",
+    "Deleted in" : "Poistetaan",
+    "Empty trash" : "Tyhjennä roskakori",
+    "Delete all files in the trash permanently?" : "Poistetaanko kaikki roskakorin tiedostot pysyvästi?"
 },
 "nplurals=2; plural=(n != 1);");

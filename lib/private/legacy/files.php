@@ -173,7 +173,8 @@ class OC_Files {
 					}
 				}
 			} elseif ($getType === self::ZIP_DIR) {
-				$file = "{$dir}/{$listOfFiles[0]}";
+				// Ohne Auswahl der ganze Ordner (siehe oben)
+				$file = \count($listOfFiles) === 0 ? $dir : "{$dir}/{$listOfFiles[0]}";
 				$streamer->addDirRecursive($file);
 			}
 			$streamer->finalize();

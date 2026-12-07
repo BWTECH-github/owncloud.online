@@ -3,28 +3,30 @@
 		<?php foreach ($_['navigationItems'] as $item) {
 			?>
 		<li data-id="<?php p($item['id']) ?>" class="nav-<?php p($item['id']) ?>">
-			<a href="<?php p(isset($item['href']) ? $item['href'] : '#') ?>"
+			<?php /* Die Beschriftung steht in einem eigenen <span>.
+					Als nackter Textknoten war sie ein anonymer Flex-Kasten, und
+					ein solcher nimmt kein text-overflow an: die vorhandene
+					Kuerzungsregel (core/css/owncloud-online-shell.css,
+					li > a span) griff hier deshalb nie. Gekuerzt hat allein der
+					Anker - und der schneidet hart ab, ohne Auslassungspunkte.
+					Gemessen an „Geteilt über einen Link“: Textbreite 138,7 px bei
+					133 px Platz, scrollWidth 221 gegen clientWidth 215.
+					Der Titel haelt den vollen Text erreichbar, falls doch
+					einmal gekuerzt wird. */ ?>
+			<?php /* Ohne Ziel waere der Eintrag ein Anker auf "#": nicht als
+					Bedienelement erkennbar und ohne Rolle (WCAG 4.1.2) -
+					gemessen sieben Stueck je Dateiseite. Das Ziel liefert
+					jetzt der Controller (ViewController::getNavigationItems,
+					?view=<kennung>); der Rueckfall bleibt als Fallschirm
+					stehen und traegt dann wenigstens die Rolle. */ ?>
+			<?php $ocoZiel = !empty($item['href']) ? $item['href'] : '#'; ?>
+			<a href="<?php p($ocoZiel) ?>"<?php print_unescaped($ocoZiel === '#' ? ' role="button"' : ''); ?>
+				title="<?php p($item['name']) ?>"
 				class="nav-icon-<?php p($item['icon'] !== '' ? $item['icon'] : $item['id']) ?> svg">
-				<?php p($item['name']); ?>
+				<span><?php p($item['name']); ?></span>
 			</a>
 		</li>
 		<?php
 		} ?>
 	</ul>
-	<div id="app-settings">
-		<div id="app-settings-header">
-			<button class="settings-button" data-apps-slide-toggle="#app-settings-content">
-				<?php p($l->t('Settings'));?>
-			</button>
-		</div>
-		<div id="app-settings-content">
-			<div id="files-setting-showhidden">
-				<input class="checkbox" id="showhiddenfilesToggle" checked="checked" type="checkbox">
-				<label for="showhiddenfilesToggle"><?php p($l->t('Show hidden files')); ?></label>
-			</div>
-			<label for="webdavurl"><?php p($l->t('WebDAV'));?></label>
-			<input id="webdavurl" type="text" readonly="readonly" value="<?php p($_['webdavUrl']); ?>" />
-			<em><?php print_unescaped($l->t('Use this address to <a href="%s" target="_blank" rel="noreferrer">access your Files via WebDAV</a>', [link_to_docs(\OCP\Constants::DOCS_USER_WEB_DAV)]));?></em>
-		</div>
-	</div>
 </div>

@@ -1,6 +1,12 @@
 OC.L10N.register(
     "settings",
     {
+    "Delete" : "का",
+    "Share" : "वाटा",
+    "Name" : "नाव",
+    "Settings" : "सेटिंग्ज",
+    "Other" : "इतर",
+    "Rating: {score}/5" : "रेटिंग: {score}/5",
     "Log entries" : "लॉग नोंदी",
     "Level" : "स्तर",
     "App" : "ॲप",
@@ -30,11 +36,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["खूप जास्त विनंत्या. कृपया %n सेकंदानंतर पुन्हा प्रयत्न करा.","खूप जास्त विनंत्या. कृपया %n सेकंदानंतर पुन्हा प्रयत्न करा."],
     "Only administrators can read the log." : "फक्त प्रशासकच लॉग वाचू शकतात.",
     "The log file is not available." : "लॉग फाइल उपलब्ध नाही.",
-    "Trace (cause {number})" : "ट्रेस (कारण {number})",
-    "Delete" : "का",
-    "Share" : "वाटा",
-    "Name" : "नाव",
-    "Settings" : "सेटिंग्ज",
-    "Other" : "इतर"
+    "Trace (cause {number})" : "ट्रेस (कारण {number})"
 },
 "nplurals=2; plural=(n != 1);");

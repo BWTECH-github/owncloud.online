@@ -17,6 +17,12 @@ OC.L10N.register(
     "Share" : "Freigeben",
     "Name" : "Name",
     "Folder name" : "Ordner Name",
-    "Delete" : "Löschen"
+    "Delete" : "Löschen",
+    "Storage with id \"%d\" not found" : "Speicher mit der ID \"%d\" wurde nicht gefunden",
+    "Status" : "Status",
+    "Do you want to review the mount point configuration in the admin settings?" : "Möchtest du diesen Speicher in der Verwaltung prüfen?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Möchtest du diesen Speicher in deinen persönlichen Einstellungen prüfen?",
+    "Connected" : "Verbunden",
+    "Checking connection …" : "Verbindung wird geprüft …"
 },
 "nplurals=2; plural=(n != 1);");

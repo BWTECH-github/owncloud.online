@@ -92,14 +92,14 @@ if (\in_array($action, ['setValue', 'deleteKey'], true)) {
 // The third arm is the deleteKey counterpart of the gate above: that action
 // deliberately accepts a non-canonical app id, so that a row written under one
 // before the gate existed stays removable, but only key by key and only for a
-// plainly harmless key. isCoreApp() compares a normalized string and cannot see a
+// plainly harmless key. isCoreAppId() compares a normalized string and cannot see a
 // spelling that only the collation folds onto "core", so deleting
 // "córe"/"public_webdav" would otherwise remove core's registered handler.
 if (isset($app)) {
 	$appIsCanonical = OC_App::isCanonicalAppId($app);
 	foreach ($rawKeys as $rawKey) {
 		if (OC_App::isProtectedCoreServiceKey($app, $rawKey)
-			|| (OC_App::isCoreApp($app) && !OC_App::isCanonicalConfigKey($rawKey))
+			|| (OC_App::isCoreAppId($app) && !OC_App::isCanonicalConfigKey($rawKey))
 			|| ($action === 'deleteKey' && !$appIsCanonical
 				&& (!OC_App::isCanonicalConfigKey($rawKey) || OC_App::isServiceHandlerKey($rawKey)))
 		) {
@@ -112,7 +112,7 @@ if (isset($app)) {
 // Deleting the whole "core" appconfig would drop the programmatically managed
 // remote_/public_ service handlers (and all other core config). The guard above
 // only fires for a request that carries a key, so deleteApp needs its own.
-if ($action === 'deleteApp' && isset($app) && OC_App::isCoreApp($app)) {
+if ($action === 'deleteApp' && isset($app) && OC_App::isCoreAppId($app)) {
 	OC_JSON::error(['data' => ['message' => 'Unexpected error!']]);
 	return;
 }

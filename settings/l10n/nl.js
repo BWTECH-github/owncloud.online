@@ -381,6 +381,21 @@ OC.L10N.register(
     "change full name" : "wijzigen volledige naam",
     "set new password" : "Instellen nieuw wachtwoord",
     "change email address" : "wijzig e-mailadres",
-    "Default" : "Standaard"
+    "Default" : "Standaard",
+    "Rating: {score}/5" : "Beoordeling: {score}/5",
+    "Full" : "Vol",
+    "No entries" : "Geen items",
+    "More" : "Meer",
+    "Profile" : "Profiel",
+    "Notifications" : "Meldingen",
+    "Language and region" : "Taal en regio",
+    "Change picture" : "Afbeelding wijzigen",
+    "Upgrade storage" : "Opslag uitbreiden",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s extra in de prullenbak, telt niet mee voor je quotum",
+    "Active" : "Actief",
+    "Inactive" : "Inactief",
+    "This session" : "Deze sessie",
+    "Access from other websites" : "Toegang vanaf andere websites",
+    "Quota of {uid} set to {quota}" : "Limiet van {uid} ingesteld op {quota}"
 },
 "nplurals=2; plural=(n != 1);");

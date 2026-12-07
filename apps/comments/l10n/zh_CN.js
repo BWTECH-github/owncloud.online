@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "您的评论",
     "%1$s commented" : "%1$s 已评论",
     "You commented on %2$s" : "你评论了 %2$s",
-    "%1$s commented on %2$s" : "%1$s 评论了 %2$s"
+    "%1$s commented on %2$s" : "%1$s 评论了 %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n 条未读评论"]
 },
 "nplurals=1; plural=0;");

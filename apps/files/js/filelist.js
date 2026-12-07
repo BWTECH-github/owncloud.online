@@ -10,10 +10,134 @@
 
 (function() {
 
-	var TEMPLATE_ADDBUTTON = '<a href="#" class="button new">' +
+	// Länge des Verlaufs beim Laden der Seite, bevor Betrachter eigene
+	// Einträge anlegen (Texteditor: #editor) - Grenze für den Rückweg nach
+	// Start (beobachteRueckweg).
+	var VERLAUF_BEIM_LADEN = window.history.length;
+
+	// Anker ohne Ziel ist ein Knopf: role sagt es an, die Leertaste liefert
+	// der zentrale Handler der Schale.
+	var TEMPLATE_ADDBUTTON = '<a href="#" class="button new" role="button">' +
 		'<span class="icon {{iconClass}}"></span>' +
 		'<span class="hidden-visually">{{addText}}</span>' +
 		'</a>';
+
+	/**
+	 * Laufende Nummer für den Ereignis-Namensraum je Instanz.
+	 *
+	 * Mehrere Dateilisten (Alle Dateien, Geteilt, Papierkorb, ...) hängen
+	 * gleichzeitig an denselben gemeinsamen Zielen: $(window), #app-content und
+	 * dem Scroll-Container. Ohne eigenen Namensraum würde destroy() der einen
+	 * Liste die Handler aller anderen mit abmelden.
+	 */
+	var nextInstanceId = 1;
+
+	/**
+	 * Grund einer Ablehnung, die „dieser Abruf wurde aufgegeben" bedeutet.
+	 *
+	 * Aufgegeben ist weder Erfolg noch Fehlschlag: es gibt schlicht kein
+	 * Ergebnis, weil die Liste abgebaut wurde oder ein neuerer Abruf übernommen
+	 * hat. Die eigene Marke hält das auseinander von einer Ablehnung, die aus
+	 * einem Fehler in der Verarbeitung stammt — die darf nicht stillschweigend
+	 * verschwinden.
+	 */
+	var ABGEBROCHEN = {aufgegeben: true};
+
+	/**
+	 * Trennzeichen im Dateinamen, hinter denen eine Zeile enden darf.
+	 */
+	var NAMENSTRENNER = /[-_.]/;
+
+	/**
+	 * Schreibt den Namen ohne Endung in seine Spanne – mit Umbruchstellen.
+	 *
+	 * Lange Namen brechen um (apps/files/css/files.css, .innernametext). Von
+	 * sich aus kennt der Browser darin nur Leerzeichen und Bindestriche vor
+	 * Buchstaben als Umbruchstellen: „Abnahme_Upload_20261008_083419“ ist für
+	 * ihn EIN Wort, und in einer schmalen Spalte brach es irgendwo mitten
+	 * darin („…083419.t / xt“, Nutzerbefund 08.10.2026 bei 1280 Pixeln mit
+	 * offener Seitenleiste). Hinter Bindestrich, Unterstrich und Punkt steht
+	 * deshalb ein <wbr>: dort darf die Zeile enden. Mitten in einem Stück
+	 * bricht sie nur noch, wenn das Stück allein nicht in die Zeile passt
+	 * (overflow-wrap im Blatt).
+	 *
+	 * Bei einer kurzen Endung stehen die letzten bis zu drei Zeichen in
+	 * .oco-name-schluss: das Blatt hält sie mit der Endung zusammen, damit
+	 * „.txt“ nie allein in einer Zeile steht (core/css/owncloud-online-screens.css).
+	 *
+	 * textContent bleibt der Name: <wbr> trägt keinen Text, .text(),
+	 * Vorlesen und Kopieren sehen ihn unverändert.
+	 *
+	 * @param {HTMLElement} inner die Spanne .innernametext
+	 * @param {string} basename Name ohne Endung
+	 * @param {boolean} festeEndung Schluss mit der Endung zusammenhalten
+	 * @param {boolean} endungFrei es folgt eine lange Endung, die in eine
+	 *     eigene Zeile darf
+	 */
+	function setzeNamenstext(inner, basename, festeEndung, endungFrei) {
+		var zeichen = Array.from ? Array.from(basename) : basename.split('');
+		var start = festeEndung ? Math.max(0, zeichen.length - 3) : zeichen.length;
+		var i, naechstes, span;
+		// Steht ein Trenner oder Leerzeichen in den letzten drei Zeichen,
+		// beginnt der Schluss dahinter – sonst ginge die Umbruchstelle davor
+		// verloren („Version_3.md“ brach als „Version_3.m / d“).
+		for (i = start; i < zeichen.length; i++) {
+			if (NAMENSTRENNER.test(zeichen[i]) || /\s/.test(zeichen[i])) {
+				start = i + 1;
+			}
+		}
+		var schluss = zeichen.slice(start);
+		var vorne = zeichen.slice(0, start);
+		var stueck = '';
+		inner.textContent = '';
+		for (i = 0; i < vorne.length; i++) {
+			stueck += vorne[i];
+			naechstes = (i + 1 < vorne.length) ? vorne[i + 1] : schluss[0];
+			// Nicht am Ende und nicht vor einem weiteren Trenner oder
+			// Leerzeichen: „a__b“ soll nicht zwischen den Strichen brechen.
+			if (NAMENSTRENNER.test(vorne[i]) && naechstes !== undefined &&
+				!NAMENSTRENNER.test(naechstes) && !/\s/.test(naechstes)) {
+				inner.appendChild(document.createTextNode(stueck));
+				inner.appendChild(document.createElement('wbr'));
+				stueck = '';
+			}
+		}
+		if (stueck) {
+			inner.appendChild(document.createTextNode(stueck));
+		}
+		// Eine lange Endung ohne Klammer darf in eine eigene Zeile:
+		// „archiv / .sehrlangeendung“ statt „archiv.sehrlangeendun / g“.
+		if (endungFrei && zeichen.length) {
+			inner.appendChild(document.createElement('wbr'));
+		}
+		if (schluss.length) {
+			span = document.createElement('span');
+			span.className = 'oco-name-schluss';
+			span.textContent = schluss.join('');
+			inner.appendChild(span);
+		}
+	}
+
+	/**
+	 * Füllt den Namensteil einer Namensspanne (.nametext) und markiert, ob
+	 * seine Endung am Namen bleibt.
+	 *
+	 * Eine lange Endung (mehr als sechs Zeichen samt Punkt) und ein
+	 * versteckter Name ganz ohne Namensteil bleiben ohne Klammer: sie dürften
+	 * sonst nicht umbrechen und liefen aus einer schmalen Spalte.
+	 *
+	 * @param {jQuery} $nameSpan die Spanne .nametext
+	 * @param {string} basename Name ohne Endung
+	 * @param {string|false} extension Endung samt Punkt
+	 */
+	function setzeNamensspanne($nameSpan, basename, extension) {
+		var festeEndung = !!(extension && basename && extension.length <= 6);
+		var endungFrei = !!(extension && basename && !festeEndung);
+		$nameSpan.toggleClass('oco-endung-fest', festeEndung);
+		$nameSpan.find('span.innernametext').each(function() {
+			setzeNamenstext(this, basename, festeEndung, endungFrei);
+		});
+	}
 
 	/**
 	 * @class OCA.Files.FileList
@@ -26,7 +150,8 @@
 	 * @param $el container element with existing markup for the #controls
 	 * and a table
 	 * @param {Object} [options] map of options, see other parameters
-	 * @param {Object} [options.scrollContainer] scrollable container, defaults to $(window)
+	 * @param {Object} [options.scrollContainer] scrollable container, defaults to the
+ * view container #app-content-view, or $(window) outside the shell
 	 * @param {Object} [options.dragOptions] drag options, disabled by default
 	 * @param {Object} [options.folderDropOptions] folder drop options, disabled by default
 	 * @param {boolean} [options.detailsViewEnabled=true] whether to enable details view
@@ -99,10 +224,16 @@
 		/**
 		 * Number of files per page
 		 *
+		 * Nie kleiner als zwanzig: hat der Rollbehälter beim Aufbau noch keine
+		 * Höhe - schmales Fenster, Ansichtswechsel, verzögertes Layout -, käme
+		 * sonst 0 heraus. Eine Seite von null Zeilen rendert nichts, während
+		 * die Leermeldung versteckt bleibt (die Liste ist ja nicht leer): eine
+		 * leere Karte ohne jede Erklärung.
+		 *
 		 * @return {int} page size
 		 */
 		pageSize: function() {
-			return Math.ceil(this.$container.height() / 50);
+			return Math.max(20, Math.ceil(this.$container.height() / 50));
 		},
 
 		/**
@@ -149,6 +280,14 @@
 		 * @type String
 		 */
 		_filter: '',
+
+		/**
+		 * Die Kriterien der Suchchips (Art, Zeitraum, nur Freigaben) - oder
+		 * null, wenn keines gesetzt ist. Der Namensfilter oben und diese
+		 * Kriterien wirken zusammen als UND.
+		 * @type Object|null
+		 */
+		_filterCriteria: null,
 
 		/**
 		 * @type Backbone.Model
@@ -202,12 +341,21 @@
 		_uploader: null,
 
 		/**
+		 * Ereignis-Namensraum dieser Instanz, mit führendem Punkt.
+		 * Jede Bindung außerhalb der eigenen Zeilen trägt ihn, damit destroy()
+		 * sie punktgenau wieder lösen kann.
+		 * @type String
+		 */
+		_eventNamespace: null,
+
+		/**
 		 * Initialize the file list and its components
 		 *
 		 * @param $el container element with existing markup for the #controls
 		 * and a table
 		 * @param options map of options, see other parameters
-		 * @param options.scrollContainer scrollable container, defaults to $(window)
+		 * @param options.scrollContainer scrollable container, defaults to the
+		 * view container #app-content-view, or $(window) outside the shell
 		 * @param options.dragOptions drag options, disabled by default
 		 * @param options.folderDropOptions folder drop options, disabled by default
 		 * @param options.scrollTo name of file to scroll to after the first load
@@ -221,6 +369,9 @@
 			if (this.initialized) {
 				return;
 			}
+
+			// Eigener Ereignis-Namensraum, bevor die erste Bindung gesetzt wird
+			var ns = this._eventNamespace = '.filelist' + (nextInstanceId++);
 
 			if (options.config) {
 				this._filesConfig = options.config;
@@ -249,29 +400,55 @@
 			if (options.id) {
 				this.id = options.id;
 			}
-			this.$container = options.scrollContainer || $(window);
+			// Rollbehaelter. Im Entwurf rollt genau EIN Kasten: der
+			// Ansichtsbehaelter #app-content-view. Das darueberliegende
+			// #app-content traegt overflow:hidden (owncloud-online-screens.css)
+			// und kann gar kein scroll-Ereignis mehr feuern.
+			//
+			// Frueher nannte jede Ansicht ihren Behaelter selbst, und jede
+			// nannte #app-content - acht gleiche Zeilen in sechs Dateien. Wer
+			// sie vergass (Favoriten, Tags, Externe Speicher), bekam eine
+			// Liste, die nach der ersten Seite nichts mehr nachlud: bei 34
+			// Favoriten standen 16 Zeilen da, die uebrigen 18 waren ohne Umweg
+			// nicht erreichbar (gemessen am 01.09.2026). Deshalb steht die
+			// Antwort jetzt an EINER Stelle, und keine Ansicht kann sie mehr
+			// verfehlen.
+			//
+			// closest() schliesst das Element selbst ein - die Ansichten
+			// bekommen den Behaelter als $el uebergeben. Ausserhalb der Schale
+			// (oeffentliche Linkseite, Testaufbauten ohne Dokument) bleibt es
+			// beim Fenster; die Linkseite nennt ihren eigenen Kasten.
+			this.$container = options.scrollContainer || $el.closest('#app-content-view');
+			if (!this.$container || !this.$container.length) {
+				this.$container = $(window);
+			}
 			this.$table = $el.find('table:first');
 			this.$fileList = $el.find('#fileList');
 
 			if (!_.isUndefined(this._filesConfig)) {
-				this._filesConfig.on('change:showhidden', function() {
-					var showHidden = this.get('showhidden');
-					self.$el.toggleClass('hide-hidden-files', !showHidden);
-					self.updateSelectionSummary();
-
-					if (!showHidden) {
-						// hiding files could make the page too small, need to try rendering next page
-						self._onScroll();
-					}
-				});
+				// Das Konfigurationsmodell gehört der Files-App und überlebt diese
+				// Liste. Deshalb mit Kontext binden: destroy() kann genau diese
+				// Bindung wieder lösen, ohne die der übrigen Listen zu treffen.
+				this._filesConfig.on('change:showhidden', this._onShowHiddenChanged, this);
 
 				this.$el.toggleClass('hide-hidden-files', !this._filesConfig.get('showhidden'));
 			}
 
 			if (_.isUndefined(options.detailsViewEnabled) || options.detailsViewEnabled) {
 				this._detailsView = new OCA.Files.DetailsView();
-				this._detailsView.$el.insertBefore(this.$el);
+				// Die Leiste steht im Baum HINTER der Liste - so laeuft der
+				// Tabulator von der Liste in die Leiste und nicht rueckwaerts.
+				// Die Reihenfolge in der Sicht macht die Flex-Reihe, nicht
+				// mehr 'order' (siehe owncloud-online-screens.css).
+				this._detailsView.$el.insertAfter(this.$el);
 				this._detailsView.$el.addClass('disappear');
+				// Wer die angeheftete Leiste mit dem Kreuz schließt, will sie nicht
+				// mehr dauernd sehen: Das löst sie auch.
+				this._detailsView.$el.on('click' + ns, 'a.close', _.bind(function() {
+					if (this._filesConfig && this._filesConfig.get('detailspinned')) {
+						this.setDetailsPinned(false);
+					}
+				}, this));
 			}
 
 			this._initFileActions(options.fileActions);
@@ -322,26 +499,64 @@
 
 			this._renderNewButton();
 
-			this.$el.find('thead th .columntitle').click(_.bind(this._onClickHeader, this));
+			// Alle Bedienelemente delegiert am eigenen Container binden statt
+			// direkt am jeweiligen Knopf: der Container bleibt beim Abbau im
+			// Dokument stehen, delegierte Bindungen löst destroy() mit einem
+			// einzigen off(ns) wieder — und ein neu gerendertes Markup (Kopfzeile,
+			// Auswahlleiste) bleibt ohne Nachbinden bedienbar.
+			this.$el.on('click' + ns, 'thead th .columntitle', _.bind(this._onClickHeader, this));
 
 			this._onResize = _.debounce(_.bind(this._onResize, this), 100);
-			$('#app-content').on('appresized', this._onResize);
-			$(window).resize(this._onResize);
+			$('#app-content').on('appresized' + ns, this._onResize);
+			$(window).on('resize' + ns, this._onResize);
 
-			this.$el.on('show', this._onResize);
+			this.$el.on('show' + ns, this._onResize);
 
 			this.updateSearch();
 
-			this.$fileList.on('click','td.filename>a.name, td.filesize, td.date', _.bind(this._onClickFile, this));
+			this.$fileList.on('click' + ns, 'td.filename>a.name, td.filesize, td.date', _.bind(this._onClickFile, this));
+			// Rand und Zwischenräume der Namenszelle (siehe _onClickNameCell)
+			this.$fileList.on('click' + ns, 'td.filename', _.bind(this._onClickNameCell, this));
+			// Symbol der Zeile: öffnet wie der Name (siehe _onClickThumbnail)
+			this.$fileList.on('click' + ns, 'td.filename>label>.thumbnail, td.filename>.thumbnail', _.bind(this._onClickThumbnail, this));
 
-			this.$fileList.on('change', 'td.filename>.selectCheckBox', _.bind(this._onClickFileCheckbox, this));
-			// use namespaced event because "bind" will get in the way to remove the event later
-			// note that the jquery element won't be removed, so it's possible to register
-			// the same listener twice or more. We'll remove the listener in the destroy method.
-			this.$el.on('urlChanged.filelistbound', _.bind(this._onUrlChanged, this));
-			this.$el.find('.select-all').click(_.bind(this._onClickSelectAll, this));
-			this.$el.find('.download').click(_.bind(this._onClickDownloadSelected, this));
-			this.$el.find('.delete-selected').click(_.bind(this._onClickDeleteSelected, this));
+			// Rechtsklick auf eine Zeile öffnet ihr Aktionsmenü („…“). Dort
+			// stehen die Aktionen, die nicht Standard sind - etwa „In Galerie
+			// öffnen“, wenn der Media Viewer die Bilder öffnet. Mit gedrückter
+			// Umschalttaste bleibt das Menü des Browsers.
+			this.$fileList.on('contextmenu' + ns, 'tr[data-file]', _.bind(this._onContextMenuFile, this));
+
+			// Tastatur auf dem Namen: eigener Zuhörer statt Raten am Klick.
+			// Die Leertaste erzeugt auf einem Anker überhaupt keinen Klick
+			// (der Browser rollt nur die Seite), Enter erzeugt einen, der von
+			// einem Mausklick nicht zu unterscheiden ist. Beides ist nur über
+			// keydown sauber zu fassen.
+			this.$fileList.on('keydown' + ns, 'td.filename>a.name', _.bind(this._onKeyDownFileName, this));
+			// Tastatur über die Zeilen: Tabulator und Pfeil hoch/runter springen
+			// von Zeile zu Zeile, Pfeil links/rechts durch die Bedienelemente der
+			// Zeile (_onKeyDownRow). Bekommt ein Name per Tastatur den Fokus,
+			// zeigt die offene Detailleiste seine Datei (_onFocusName).
+			this.$fileList.on('keydown' + ns, 'tr[data-file]', _.bind(this._onKeyDownRow, this));
+			// Klicks, die zwischen zwei Zellen oder Zeilen enden (Druck in der
+			// einen, Loslassen in der nächsten), meldet der Browser an der Zeile
+			// bzw. am Tabellenrumpf - dort hörte niemand zu (_onClickZwischenraum).
+			this.$fileList.on('mousedown' + ns, _.bind(function(event) {
+				this._druckZeile = $(event.target).closest('tr[data-file]')[0] || null;
+			}, this));
+			this.$fileList.on('click' + ns, _.bind(this._onClickZwischenraum, this));
+			this.$fileList.on('focusin' + ns, 'td.filename>a.name', _.bind(this._onFocusName, this));
+
+			// 'click' statt 'change': das change-Ereignis kennt keine
+			// Modifikatortasten, e.shiftKey war dort immer false und der
+			// Umschalt-Klick auf das Kaestchen waehlte deshalb keinen Bereich
+			// aus. Der Klick auf die Beschriftung erzeugt ebenfalls einen Klick
+			// auf das Kaestchen, und die Leertaste tut es auch - die
+			// Tastaturbedienung bleibt also erhalten.
+			this.$fileList.on('click' + ns, 'td.filename>.selectCheckBox', _.bind(this._onClickFileCheckbox, this));
+			this.$el.on('urlChanged' + ns, _.bind(this._onUrlChanged, this));
+			this.$el.on('click' + ns, '.select-all', _.bind(this._onClickSelectAll, this));
+			this.$el.on('click' + ns, '.download', _.bind(this._onClickDownloadSelected, this));
+			this.$el.on('click' + ns, '.delete-selected', _.bind(this._onClickDeleteSelected, this));
 
 			// Auch <button>: in apps/files sind die Bedienelemente der Auswahl-Leiste
 			// Buttons, in den uebrigen Listen-Templates noch <a>. [OC-WCAG-181..184]
@@ -360,13 +575,40 @@
 			// sonst feuern Layout-Reads bei jedem Scroll-Tick
 			this._onScroll = _.throttle(_.bind(this._onScroll, this), 100);
 
-			// namespaced event based on this jquery element, to be removed when is destroyed
-			// note that the listener is attached to the container, not to the element
-			this.$container.on('scroll.' + this.$el.attr('id'), this._onScroll);
+			// Der Rollbehälter ist der Ansichtsbehälter #app-content-view; er
+			// überlebt die Liste, denn beim Ansichtswechsel wird nur sein Inhalt
+			// ausgetauscht. Der Namensraum der Instanz trägt auch dann, wenn der
+			// Behälter gar keine Kennung hat.
+			this.$container.on('scroll' + ns, this._onScroll);
 
-			if (options.scrollTo) {
+			// scrollTo und openFile haengen NICHT aneinander: die Weiterleitung
+			// ueber fileid (ViewController::showFile) baut die Adresse neu und
+			// setzt scrollto selbst - openfile kann dabei allein ankommen.
+			if (options.scrollTo || options.openFile) {
 				this.$fileList.one('updated', function() {
-					self.scrollTo(options.scrollTo, options.detailTabId);
+					// Die Startseite nennt Ordner und Namen, wie sie sie beim
+					// Zeichnen kannte, und spart so die Weiterleitung über
+					// fileid (eine zweite volle Anfrage je Klick). Liegt die
+					// Datei inzwischen woanders oder heißt anders, sucht der
+					// Server sie über ihre Kennung (ViewController::showFile).
+					if (self._sucheUeberKennung(options)) {
+						return;
+					}
+					if (options.scrollTo) {
+						self.scrollTo(options.scrollTo, options.detailTabId);
+					}
+					// openfile=<name> fuehrt die Standardaktion aus. Damit
+					// oeffnet die Startseite eine Datei wirklich, statt nur zu
+					// ihr zu springen; welcher Betrachter zustaendig ist,
+					// entscheidet weiterhin die Dateiliste (Medienbetrachter,
+					// Texteditor, Galerie ...).
+					if (options.openFile) {
+						var ausgefuehrt = self.openFileByName(options.openFile);
+						// Rueckweg erst danach: der Beobachter wartet auf die
+						// Flaeche, die die Aktion gerade aufmacht - oder, beim
+						// Herunterladen, auf das Startsignal des Downloads.
+						self.beobachteRueckweg(options.zurueck, ausgefuehrt);
+					}
 				});
 			}
 
@@ -391,35 +633,214 @@
 		},
 
 		/**
-		 * Destroy / uninitialize this instance.
+		 * Ereignis-Handler: die Einstellung "versteckte Dateien anzeigen" hat
+		 * sich geändert.
+		 */
+		_onShowHiddenChanged: function() {
+			var showHidden = !!this._filesConfig.get('showhidden');
+			this.$el.toggleClass('hide-hidden-files', !showHidden);
+			this.updateSelectionSummary();
+
+			if (!showHidden) {
+				// Ausblenden kann die Seite zu kurz machen — dann muss die
+				// nächste Seite nachgerendert werden.
+				this._onScroll();
+			}
+		},
+
+		/**
+		 * Baut diese Instanz vollständig ab.
+		 *
+		 * Der Container ($el) bleibt im Dokument stehen, deshalb genügt es nicht,
+		 * ihn wegzuwerfen: jede Bindung, die initialize() gesetzt hat, muss hier
+		 * wieder abgemeldet werden. Nach dem Aufruf hält kein gemeinsam genutztes
+		 * Objekt mehr eine Referenz auf diese Liste — weder das
+		 * Konfigurationsmodell, die Dateiaktionen, die globale Suche und die
+		 * Plugin-Registrierung noch $(window), #app-content oder der
+		 * Scroll-Container.
+		 *
+		 * Auch keine offene Versprechenskette: ein laufender Abruf wird
+		 * abgebrochen, und sein Rückruf erkennt die abgeräumte Liste (siehe
+		 * abortReload und _makeReloadCallback). Ohne das lief reloadCallback
+		 * nach dem Abbau weiter und griff auf fileSummary zu, das hier auf null
+		 * gesetzt wird — „Cannot read properties of null (reading 'calculate')".
 		 */
 		destroy: function() {
+			// Der Namensraum ist die Lebendigkeitsmarke dieser Liste: gesetzt von
+			// initialize(), gelöscht am Ende dieser Methode. Ein zweiter Aufruf hat
+			// nichts mehr abzubauen — und dürfte es auch nicht versuchen, denn
+			// off(null) räumt in jQuery jeden Handler eines Elements ab, auch die
+			// der übrigen Dateilisten am window und am Scroll-Container.
+			if (!this._eventNamespace) {
+				return;
+			}
+			var ns = this._eventNamespace;
+
+			// 1. Gedrosselte Handler stoppen und laufende Abrufe abbrechen, damit
+			//    kein wartender Aufruf mehr in eine halb abgebaute Liste läuft.
+			this._onResize.cancel();
+			this._onScroll.cancel();
+			this._onFileActionsUpdated.cancel();
+			this.abortReload();
+			// Der Rückweg-Takt hängt an keinem Ereignis und überlebt den Abbau
+			// sonst — er würde später in eine ganz andere Ansicht umleiten.
+			this.rueckwegAbbrechen();
+
+			// 2. Bindungen an gemeinsam genutzten Elementen lösen.
+			$(window).off(ns);
+			$('#app-content').off(ns);
+			this.$container.off(ns);
+
+			// 3. Bindungen am eigenen Container lösen — er überlebt den Abbau.
+			//    Was am Markup hängt, wird über die eigene Tabelle gesucht, nicht
+			//    über den Container: der trägt beim Abbau einer verwaisten Liste
+			//    schon das Markup der nächsten Ansicht, und deren Bedienelemente
+			//    gehen diese Liste nichts an.
+			this.$el.off(ns);
+			this.$fileList.off(ns);
+			this.$fileList.tooltip('destroy');
+			this.$table.find('.selectedActions a, .selectedActions button').tooltip('destroy');
+
+			// 4. Beobachter auf geteilten Modellen abmelden.
+			this.fileActions.off('registerAction', this._onFileActionsUpdated);
+			this.fileActions.off('setDefault', this._onFileActionsUpdated);
+			if (this._filesConfig) {
+				this._filesConfig.off('change:showhidden', this._onShowHiddenChanged, this);
+			}
+			if (this._currentFileModel) {
+				this._currentFileModel.off();
+				this._currentFileModel = null;
+			}
+
+			// 5. Untergeordnete Bestandteile abbauen; jeder hängt seinerseits an
+			//    geteilten Objekten oder an Markup außerhalb der Tabelle.
+			if (this.fileSummary) {
+				this.fileSummary.destroy();
+				this.fileSummary = null;
+			}
+			if (this._selectionSummary) {
+				this._selectionSummary.destroy();
+				this._selectionSummary = null;
+			}
+			if (this.breadcrumb) {
+				this.breadcrumb.$el.remove();
+				this.breadcrumb = null;
+			}
 			if (this._newFileMenu) {
 				this._newFileMenu.remove();
+				this._newFileMenu = null;
 			}
 			if (this._newButton) {
+				this._newButton.tooltip('destroy');
 				this._newButton.remove();
+				this._newButton = null;
 			}
 			if (this._detailsView) {
 				this._detailsView.remove();
+				this._detailsView = null;
 			}
-			// TODO: also unregister other event handlers
-			this.fileActions.off('registerAction', this._onFileActionsUpdated);
-			this.fileActions.off('setDefault', this._onFileActionsUpdated);
+			if (this._uploader) {
+				this._uploader.destroy();
+				this._uploader = null;
+			}
+
+			// 6. Globale Verweise auf diese Liste auflösen.
+			if (OCA.Search && OCA.Search.files && OCA.Search.files.fileList === this) {
+				OCA.Search.files.setFileList(null);
+			}
 			OC.Plugins.detach('OCA.Files.FileList', this);
-			$('#app-content').off('appresized', this._onResize);
-			// HACK: this will make reload work when reused
-			this.$el.find('#dir').val('');
-			// remove summary
-			this.$el.find('tfoot tr.summary').remove();
-			// detach click event handler, this ensures that older _onClickFile events won't be triggered
-			this.$fileList.off('click');
+
+			// 7. Eigene Zeilen wegräumen. Nur die eigenen: das Verzeichnisfeld
+			//    (#dir) wurde hier früher über den Container gesucht und
+			//    geleert — beim Abbau einer verwaisten Liste hätte das das Feld
+			//    der bereits eingehängten nächsten Ansicht getroffen. Nötig ist
+			//    es ohnehin nicht: der Behälter wirft nach 'hide' sein ganzes
+			//    Markup weg, ein neuer Aufbau startet auf frischer Vorlage.
 			this.$fileList.empty();
-			// remove events attached to the $el
-			this.$el.off('show', this._onResize);
-			this.$el.off('urlChanged.filelistbound');
-			// remove events attached to the $container
-			this.$container.off('scroll.' + this.$el.attr('id'));
+
+			// 8. Marke löschen: ab hier gilt die Liste als abgebaut.
+			this._eventNamespace = null;
+		},
+
+		/**
+		 * Sagt, ob destroy() schon gelaufen ist.
+		 *
+		 * Der Ereignis-Namensraum ist die Lebendigkeitsmarke: initialize() setzt
+		 * ihn, destroy() löscht ihn als letztes. Ein Rückruf, der nach dem Abbau
+		 * noch ankommt, erkennt daran, dass er nichts mehr anfassen darf.
+		 *
+		 * @return {boolean}
+		 */
+		isDestroyed: function() {
+			return !this._eventNamespace;
+		},
+
+		/**
+		 * Sagt, ob diese Liste noch an dem Markup hängt, das im Dokument steht.
+		 *
+		 * Der Container ($el) ist der gemeinsame Ansichtsbehälter und bleibt
+		 * immer im Dokument — er taugt nicht als Probe. Die Tabelle dagegen
+		 * gehört dieser Liste: sie kommt mit dem Markup der Ansicht und geht mit
+		 * ihm. Hängt der eigene <tbody> nicht mehr im Dokument, schreibt die
+		 * Liste in einen herausgerissenen Knoten, den niemand mehr sieht.
+		 *
+		 * @return {boolean}
+		 */
+		isAttached: function() {
+			var knoten = this.$fileList && this.$fileList.length ? this.$fileList[0] : null;
+			return !!knoten && $.contains(document.documentElement, knoten);
+		},
+
+		/**
+		 * Bricht einen laufenden Abruf ab.
+		 *
+		 * Zwei Sorten Abruf landen in _reloadCall. Was $.ajax liefert, trägt
+		 * abort() und lässt sich wirklich abbrechen. Die Promise aus
+		 * OC.Files.Client (WebDAV) trägt es nicht — dort bleibt es dabei, dass
+		 * der Rückruf ins Leere läuft, dafür sorgt _makeReloadCallback. Beides
+		 * zusammen heißt: nach diesem Aufruf fasst der alte Abruf die Liste
+		 * nicht mehr an.
+		 *
+		 * Die Zuweisung auf null steht VOR dem abort(): jQuery ruft die
+		 * fail-Handler noch im abort() auf, und die sollen die Liste bereits als
+		 * „kein laufender Abruf mehr" vorfinden.
+		 */
+		abortReload: function() {
+			var call = this._reloadCall;
+			this._reloadCall = null;
+			if (call && typeof call.abort === 'function') {
+				call.abort();
+			}
+		},
+
+		/**
+		 * Erzeugt den Rückruf für den gerade gestarteten Abruf.
+		 *
+		 * Der Rückruf gilt nur für genau diesen Abruf. Ist inzwischen ein
+		 * anderer unterwegs oder wurde die Liste abgebaut, läuft er ins Leere,
+		 * statt in eine Liste zu schreiben, die es so nicht mehr gibt. Eine
+		 * Promise lässt sich nicht abbestellen — der Rückruf muss selbst
+		 * erkennen, dass er zu spät kommt.
+		 *
+		 * Aufgegeben ist nicht dasselbe wie fehlgeschlagen, deshalb die
+		 * Ablehnung statt eines Rückgabewerts: reloadCallback meldet einen
+		 * echten Fehlschlag mit false, und changeDirectory springt daraufhin ins
+		 * alte Verzeichnis zurück. Genau das wäre hier falsch — der Abruf hat
+		 * kein Ergebnis, weil niemand mehr eines braucht.
+		 *
+		 * Muss aufgerufen werden, NACHDEM _reloadCall gesetzt wurde.
+		 *
+		 * @return {Function}
+		 */
+		_makeReloadCallback: function() {
+			var self = this;
+			var call = this._reloadCall;
+			return function() {
+				if (self.isDestroyed() || self._reloadCall !== call) {
+					return $.Deferred().reject(ABGEBROCHEN).promise();
+				}
+				return self.reloadCallback.apply(self, arguments);
+			};
 		},
 
 		/**
@@ -553,7 +974,6 @@
 			if (oldFileInfo) {
 				// TODO: use more efficient way, maybe track the highlight
 				this.$fileList.children().filterAttr('data-id', '' + oldFileInfo.get('id')).removeClass('highlighted');
-				oldFileInfo.off('change', this._onSelectedModelChanged, this);
 			}
 
 			if (!fileName) {
@@ -562,7 +982,11 @@
 					this._currentFileModel.off();
 				}
 				this._currentFileModel = null;
-				OC.Apps.hideAppSidebar(this._detailsView.$el);
+				// Angeheftet bleibt die Leiste offen; ist die Liste geladen, zeigt
+				// sie wieder eine Datei (_angehefteteLeisteFuellen).
+				if (!this._detailsAngeheftet()) {
+					OC.Apps.hideAppSidebar(this._detailsView.$el);
+				}
 				return;
 			}
 
@@ -617,7 +1041,16 @@
 						return;
 					}
 				}
-				this.changeDirectory(e.dir, false, true);
+				// Scheitert der Wechsel, lehnt changeDirectory die Zusage ab.
+				// Hier hoerte niemand zu - die Ablehnung verliess die Seite als
+				// unbehandelter Fehler ("Could not load directory"), gemessen
+				// beim Aufruf eines Ordners, den es nicht mehr gibt. Der Nutzer
+				// hat seinen Hinweis da laengst bekommen (reloadCallback zeigt
+				// ihn) und steht wieder im Wurzelverzeichnis; hier bleibt nur,
+				// es fuer die Fehlersuche zu vermerken.
+				this.changeDirectory(e.dir, false, true).catch(function (fehler) {
+					console.warn('Verzeichniswechsel fehlgeschlagen', fehler);
+				});
 			}
 		},
 
@@ -647,7 +1080,7 @@
 				delete this._selectedFiles[$tr.data('id')];
 				this._selectionSummary.remove(data);
 			}
-			if (this._detailsView && !this._detailsView.$el.hasClass('disappear')) {
+			if (this._detailsView && !this._detailsView.$el.hasClass('disappear') && !this._detailsAngeheftet()) {
 				// hide sidebar
 				this._updateDetailsView(null);
 			}
@@ -655,9 +1088,57 @@
 		},
 
 		/**
+		 * Rechtsklick auf eine Dateizeile: Aktionsmenü der Zeile öffnen.
+		 *
+		 * @param {Event} event
+		 */
+		_onContextMenuFile: function(event) {
+			if (event.shiftKey) {
+				return;
+			}
+			var $trigger = $(event.currentTarget).find('.fileactions .action-menu').first();
+			if (!$trigger.length) {
+				return;
+			}
+			event.preventDefault();
+			$trigger.trigger('click');
+		},
+
+		/**
+		 * Zweiter Klick einer Folge (Doppelklick)?
+		 *
+		 * Wer vom Explorer kommt, öffnet mit Doppelklick. Hier öffnet schon
+		 * der erste Klick; der zweite traf die Zeile, die in der neuen Liste
+		 * an derselben Stelle stand, und öffnete auch die (gemessen am
+		 * 02.12.2026: Doppelklick auf einen Ordner öffnete danach eine Datei
+		 * im Editor), oder löste dieselbe Aktion ein zweites Mal aus. Der
+		 * Browser zählt die Klicks einer Folge selbst (detail), unabhängig
+		 * davon, was unter dem Zeiger liegt.
+		 *
+		 * In der angemeldeten Oberfläche fängt das schon die Schale ab
+		 * (owncloud-online-shell.js, OCO.mehrfachklickSchutz); die Linkseite
+		 * lädt die Schale nicht. Tastatur und per Skript ausgelöste Klicks
+		 * tragen detail 0 bzw. kein Ursprungsereignis. Nur der zweite Klick
+		 * zählt als Folgeklick: wer danach weiterklickt, meint es so, und
+		 * würde sonst bis zur nächsten Pause ins Leere klicken.
+		 *
+		 * @param {Object} event Klick
+		 * @returns {boolean}
+		 */
+		_istFolgeklick: function(event) {
+			var ursprung = event && event.originalEvent;
+			return !!(ursprung && ursprung.isTrusted && ursprung.detail === 2);
+		},
+
+		/**
 		 * Event handler for when clicking on files to select them
 		 */
 		_onClickFile: function(event) {
+			if (this._istFolgeklick(event)) {
+				// auch dem Anker nicht zu seinem href folgen lassen
+				event.preventDefault();
+				return;
+			}
 			this._setCurrentRow($(event.currentTarget).closest('tr'));
 
 			var $link = $(event.target).closest('a');
@@ -672,22 +1153,7 @@
 			if (this._allowSelection && (event.ctrlKey || event.shiftKey)) {
 				event.preventDefault();
 				if (event.shiftKey) {
-					var $lastTr = $(this._lastChecked);
-					var lastIndex = $lastTr.index();
-					var currentIndex = $tr.index();
-					var $rows = this.$fileList.children('tr');
-
-					// last clicked checkbox below current one ?
-					if (lastIndex > currentIndex) {
-						var aux = lastIndex;
-						lastIndex = currentIndex;
-						currentIndex = aux;
-					}
-
-					// auto-select everything in-between
-					for (var i = lastIndex + 1; i < currentIndex; i++) {
-						this._selectFileEl($rows.eq(i), true);
-					}
+					this._selectRangeTo($tr);
 				}
 				else {
 					this._lastChecked = $tr;
@@ -696,45 +1162,556 @@
 				this._selectFileEl($tr, !$checkbox.prop('checked'));
 				this.updateSelectionSummary();
 			} else {
-				// clicked directly on the name
-				if (!this._detailsView || $(event.target).is('.nametext') || $(event.target).closest('.nametext').length) {
-					var filename = $tr.attr('data-file');
-					var renaming = $tr.data('renaming');
-					if (!renaming) {
-						this.fileActions.currentFile = $tr.find('td');
-						var mime = this.fileActions.getCurrentMimeType();
-						var type = this.fileActions.getCurrentType();
-						var permissions = this.fileActions.getCurrentPermissions();
-						var defaultActions = this.fileActions.getDefaultFileActions(mime,type, permissions);
-						var context = {
-							$file: $tr,
-							fileList: this,
-							fileActions: this.fileActions,
-							dir: $tr.attr('data-path') || this.getCurrentDirectory()
-						};
-
-						// don't show app drawer for directories as we want to open them per default
-						if (defaultActions.length > 1 && type !== 'dir') {
-							var appSelectMenu = new OCA.Files.FileActionsApplicationSelectMenu();
-							appSelectMenu.show(context, $tr.find('td.filename'));
-							event.preventDefault();
-							return;
-						}
-
-						var action = this.fileActions.getDefault(mime,type, permissions);
-						if (action) {
-							event.preventDefault();
-							// also set on global object for legacy apps
-							window.FileActions.currentFile = this.fileActions.currentFile;
-							action(filename, context);
-						}
-						// deselect row
-						$(event.target).closest('a').blur();
-					}
+				// Nur ein Klick auf den Namen selbst loest die Standardaktion aus
+				// (Datei herunterladen, Ordner oeffnen). Der Anker um den Namen ist
+				// deutlich breiter als der Text - fileactions.js haengt die
+				// Zeilenaktionen mit hinein, gemessen reicht er 417 bis 785 Pixel
+				// ueber das Namensende hinaus. Wer rechts daneben auf die leere
+				// Flaeche klickt, meint die Zeile, nicht die Datei.
+				//
+				// Die Pruefung hing bisher zusaetzlich an einer vorhandenen
+				// Detailleiste: ohne sie (oeffentliche Linkseite) galt JEDER Klick
+				// in der Zeile als Klick auf den Namen und startete den Download.
+				// Jetzt entscheidet allein, wo geklickt wurde; fehlt die
+				// Detailleiste, bleibt der Klick daneben folgenlos.
+				//
+				// Die Tastatur läuft NICHT über diesen Weg, sondern über
+				// _onKeyDownFileName. Sie hier am Klick zu erraten - an
+				// originalEvent.detail === 0 - war falsch: dieselbe Kennung
+				// tragen auch alle per Skript ausgelösten Klicks
+				// (element.click() aus Hilfstechnik, fremden Anwendungen und
+				// Prüfskripten). Die öffneten damit Ordner bzw. starteten
+				// Downloads, statt die Detailleiste zu zeigen.
+				//
+				// Ordner sind davon ausgenommen: bei ihnen öffnet der ganze
+				// Anker den Ordner, nicht nur der Text. Ein Ordner lädt nichts
+				// herunter und startet keinen Editor - ein Fehlklick kostet dort
+				// einen Schritt zurück, kein ungewolltes Dokument. Gemessen
+				// (1440 Pixel): 42 Pixel Text in einem 628 Pixel breiten Anker;
+				// wer daneben klickte, bekam die Detailleiste statt des Ordners.
+				// Die Details eines Ordners bleiben über Größe und Datum (laufen
+				// auch hier durch, aber nicht durch a.name) und über die
+				// Zeilenaktionen erreichbar.
+				var $ziel = $(event.target);
+				var aufDemNamen = $ziel.is('.nametext')
+					|| $ziel.closest('.nametext').length > 0
+					|| (this._istOrdnerZeile($tr) && $ziel.closest('a.name').length > 0);
+				if (aufDemNamen) {
+					this._triggerDefaultAction($tr, event);
+				} else if (this._detailsView) {
+					this._zeileWaehlenPerKlick($tr);
+					event.preventDefault();
 				} else {
-					this._updateDetailsView($tr.attr('data-file'));
+					// Ohne Detailleiste gibt es hier nichts zu zeigen. Der Klick
+					// wird trotzdem angehalten, damit der Anker um den Namen nicht
+					// doch noch seinem href folgt.
 					event.preventDefault();
 				}
+			}
+		},
+
+		/**
+		 * @param {jQuery} $tr Zeile
+		 * @returns {boolean} true für einen Ordner
+		 */
+		_istOrdnerZeile: function($tr) {
+			return $tr.attr('data-type') === 'dir';
+		},
+
+		/**
+		 * Klick auf die Namenszelle selbst - ihren Rand und die Zwischenräume
+		 * zwischen Stern, Kästchen, Name und Zeilenaktionen (Flex-Reihe mit
+		 * 14 Pixeln Abstand und 18 Pixeln Polster, zusammen rund 80 Pixel je
+		 * Zeile).
+		 *
+		 * Bei einem Ordner öffnet auch diese Fläche den Ordner, damit die ganze
+		 * Namenszelle gilt und nicht nur der Anker darin. Bei Dateien bleibt sie
+		 * ohne Wirkung wie bisher. Alles, was ein eigenes Ziel hat - Stern,
+		 * Kästchen samt Beschriftung, Anker, Zeilenaktionen, das Feld beim
+		 * Umbenennen -, kommt hier nicht an: es zählt nur der Klick, dessen
+		 * Ziel die Zelle selbst ist. Mit Strg oder Umschalt bleibt es wie
+		 * bisher bei keiner Wirkung; die Mehrfachauswahl läuft über den Namen
+		 * und das Kästchen.
+		 *
+		 * @param {Object} event Klick
+		 */
+		_onClickNameCell: function(event) {
+			if (event.target !== event.currentTarget || this._istFolgeklick(event)) {
+				return;
+			}
+			if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+				return;
+			}
+			var $tr = $(event.currentTarget).closest('tr');
+			if ($tr.hasClass('dragging') || $tr.data('renaming')) {
+				return;
+			}
+			if (!this._istOrdnerZeile($tr)) {
+				// Bei Dateien wählt die freie Fläche der Namenszelle die Zeile wie
+				// ein Klick neben den Namen. Vorher blieb sie ohne Wirkung: Klicks
+				// auf den Rand der Zeile, zwischen Symbol und Name kamen nicht an
+				// (Rückmeldung 04.12.2026, gemessen: 4 von 11 Stellen).
+				this._zeileWaehlenPerKlick($tr);
+				return;
+			}
+			var $link = $(event.currentTarget).children('a.name');
+			if (!$link.length || $link.attr('href') === '#' || $link.hasClass('disable-click')) {
+				return;
+			}
+			this._setCurrentRow($tr);
+			this._triggerDefaultAction($tr, event);
+		},
+
+		/**
+		 * Klick auf das Symbol einer Zeile: öffnet wie der Klick auf den Namen.
+		 *
+		 * Das Symbol steckt in der Beschriftung des Kästchens (<label>): ein
+		 * Klick darauf wählte die Zeile aus, statt sie zu öffnen. Wer auf das
+		 * Ordnersymbol klickte - das größte Ziel der Zeile -, bekam ein
+		 * Häkchen und die Auswahlleiste und musste ein zweites Mal klicken,
+		 * diesmal auf den Namen (Befund 02.12.2026: „nimmt nicht alle Klicks
+		 * an“). Symbol und Name sind ein Ding; zum Auswählen steht das
+		 * Kästchen sichtbar daneben.
+		 *
+		 * Mit Strg oder Umschalt bleibt es beim Auswählen (Mehrfachauswahl).
+		 * Gibt es für die Zeile nichts zu öffnen (Papierkorb, ausstehende
+		 * Freigabe), bleibt es ebenfalls dabei: preventDefault ruft nur
+		 * _triggerDefaultAction, wenn es eine Aktion ausgelöst hat.
+		 *
+		 * @param {Object} event Klick
+		 */
+		_onClickThumbnail: function(event) {
+			if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+				return;
+			}
+			if (this._istFolgeklick(event)) {
+				// weder öffnen noch (über die Beschriftung) auswählen
+				event.preventDefault();
+				return;
+			}
+			var $tr = $(event.currentTarget).closest('tr');
+			if (!$tr.attr('data-file') || $tr.hasClass('dragging') || $tr.data('renaming')) {
+				return;
+			}
+			var $link = $tr.find('td.filename>a.name');
+			if (!$link.length || $link.attr('href') === '#' || $link.hasClass('disable-click')) {
+				return;
+			}
+			this._setCurrentRow($tr);
+			this._triggerDefaultAction($tr, event);
+		},
+
+		/**
+		 * Löst die Standardaktion einer Zeile aus: Ordner öffnen, Datei mit
+		 * der eingetragenen Anwendung öffnen bzw. herunterladen.
+		 *
+		 * Gemeinsamer Rumpf für Maus (_onClickFile) und Tastatur
+		 * (_onKeyDownFileName) - beide müssen dasselbe tun, und zwar
+		 * nachweislich dasselbe und nicht zweimal Ähnliches.
+		 *
+		 * @param {jQuery} $tr angesprochene Zeile
+		 * @param {Object} event auslösendes Ereignis (Klick oder Tastendruck)
+		 * @returns {boolean} true, wenn eine Aktion ausgelöst wurde
+		 */
+		_triggerDefaultAction: function($tr, event) {
+			if ($tr.data('renaming')) {
+				return false;
+			}
+			var filename = $tr.attr('data-file');
+			this.fileActions.currentFile = $tr.find('td');
+			var mime = this.fileActions.getCurrentMimeType();
+			var type = this.fileActions.getCurrentType();
+			var permissions = this.fileActions.getCurrentPermissions();
+			var defaultActions = this.fileActions.getDefaultFileActions(mime, type, permissions);
+			var context = {
+				$file: $tr,
+				fileList: this,
+				fileActions: this.fileActions,
+				dir: $tr.attr('data-path') || this.getCurrentDirectory()
+			};
+
+			// don't show app drawer for directories as we want to open them per default
+			if (defaultActions.length > 1 && type !== 'dir') {
+				var appSelectMenu = new OCA.Files.FileActionsApplicationSelectMenu();
+				appSelectMenu.show(context, $tr.find('td.filename'));
+				event.preventDefault();
+				return true;
+			}
+
+			var action = this.fileActions.getDefault(mime, type, permissions);
+			if (!action && type !== 'dir') {
+				// Für Dateien ist ab Werk KEINE Standardaktion eingetragen
+				// (setDefault gibt es nur für 'dir'). Der Klick auf den Namen
+				// lief deshalb ohne preventDefault durch und der Anker folgte
+				// seinem href - der WebDAV-Adresse der Datei. War sie inzwischen
+				// in einem anderen Reiter gelöscht, antwortete der Server mit
+				// 404 und der Browser verließ die Anwendung zugunsten einer
+				// rohen XML-Fehlerseite; eine Meldung bekam der Nutzer nie. Die
+				// eingetragene Aktion "Herunterladen" lädt dieselbe Adresse,
+				// prüft aber vorher, ob es die Datei noch gibt, und sagt sonst
+				// Bescheid. Denselben Rückfall nimmt triggerAction() bereits.
+				action = this.fileActions.get(mime, type, permissions)['Download'];
+			}
+			var ausgeloest = false;
+			if (action) {
+				event.preventDefault();
+				// also set on global object for legacy apps
+				window.FileActions.currentFile = this.fileActions.currentFile;
+				if (type === 'dir') {
+					// Der angeklickte Ordner bleibt hervorgehoben, bis seine
+					// Liste da ist - :active endet mit dem Loslassen, und ohne
+					// diese Marke stünde die alte Liste bis dahin unverändert
+					// da (hideMask nimmt sie wieder weg).
+					$tr.addClass('oco-oeffnet');
+				}
+				if (type !== 'dir') {
+					this.fileActions.meldeGeoeffnet(parseInt($tr.attr('data-id'), 10));
+				}
+				action(filename, context);
+				ausgeloest = true;
+			}
+			if (event.type !== 'keydown') {
+				// deselect row - nur nach dem Mausklick. Bei Tastaturbedienung
+				// wäre der Fokusverlust ein Fehler: der Fokus fiele auf <body>
+				// und man müsste sich in die Liste zurück tabben.
+				$(event.target).closest('a').blur();
+			}
+			return ausgeloest;
+		},
+
+		/**
+		 * Enter und Leertaste auf dem Dateinamen lösen dieselbe Aktion aus wie
+		 * ein Klick auf den Namenstext.
+		 *
+		 * Warum eigens: Der Anker <a class="name"> trägt ein echtes href, aber
+		 * die Zielprüfung des Klickwegs verlangt die innere Span .nametext -
+		 * und die ist bei Tastaturbedienung nie das Ziel, weil Spans keinen
+		 * Fokus tragen. Enter landete deshalb im Zweig für die Detailleiste
+		 * bzw. folgte am Ende doch dem href (ganzer Seitenaufbau statt
+		 * Ordnerwechsel), und die Leertaste tat gar nichts: auf einem Verweis
+		 * löst sie keinen Klick aus, sondern rollt die Seite.
+		 */
+		_onKeyDownFileName: function(event) {
+			if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') {
+				return;
+			}
+			// Nur der Anker selbst. Die Zeilenaktionen stehen als
+			// <span class="fileactions"> neben diesem Anker in td.filename
+			// (fileactions.js, OC-WCAG-286); ihre eigenen Tastendrücke dürfen
+			// auch künftig nicht zusätzlich die Datei öffnen.
+			if (event.target !== event.currentTarget) {
+				return;
+			}
+			// Mit Modifikator ist etwas anderes gemeint (neues Fenster, Auswahl).
+			if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+				return;
+			}
+			var $link = $(event.currentTarget);
+			// Führt der Name nirgends hin - im Papierkorb ist href="#" -, bleibt
+			// es beim bisherigen Weg über role="button" und OCO.wireButtonAnchors.
+			if ($link.attr('href') === '#' || $link.hasClass('disable-click')) {
+				return;
+			}
+			var $tr = $link.closest('tr');
+			if ($tr.hasClass('dragging') || $tr.data('renaming')) {
+				return;
+			}
+			this._setCurrentRow($tr);
+			if (this._triggerDefaultAction($tr, event)) {
+				event.preventDefault();
+				return;
+			}
+			// Keine Aktion eingetragen: dann soll die Leertaste wenigstens das
+			// tun, was Enter von selbst täte - dem Verweis folgen. Sonst
+			// rollte sie nur die Liste weg.
+			if (event.key !== 'Enter') {
+				event.preventDefault();
+				var ziel = $link.attr('href');
+				if (ziel) {
+					OC.redirect(ziel);
+				}
+			}
+		},
+
+		/**
+		 * Tastatur über die Zeilen der Liste.
+		 *
+		 * Jede Zeile hat bis zu fünf Bedienelemente (Stern, Kästchen, Name,
+		 * Teilen, Menü). Mit dem Tabulator brauchte es fünf Schritte bis zur
+		 * nächsten Datei, und die Detailleiste blieb bei der alten
+		 * (Rückmeldung 04.12.2026). Jetzt:
+		 * - Tabulator und Pfeil runter: Name der nächsten Zeile; Umschalt+Tab
+		 *   und Pfeil hoch: der vorigen. Am Rand der Liste geht der Tabulator
+		 *   wie gewohnt weiter, aus der Liste hinaus.
+		 * - Pfeil links/rechts: durch die Bedienelemente der Zeile. So bleibt
+		 *   jedes per Tastatur erreichbar (WCAG 2.1.1).
+		 * Menüs, Umbenennen und Eingabefelder in der Zeile behalten ihre Tasten.
+		 *
+		 * @param {Event} event keydown
+		 */
+		_onKeyDownRow: function(event) {
+			if (event.altKey || event.ctrlKey || event.metaKey || event.isDefaultPrevented()) {
+				return;
+			}
+			var $tr = $(event.currentTarget);
+			var $ziel = $(event.target);
+			if ($tr.data('renaming') || $ziel.is('input:not([type="checkbox"]), textarea, select')
+				|| $ziel.closest('.fileActionsMenu, [role="menu"]').length) {
+				return;
+			}
+			var taste = event.key;
+			if (taste === 'Tab' || ((taste === 'ArrowDown' || taste === 'ArrowUp') && !event.shiftKey)) {
+				var zurueck = taste === 'ArrowUp' || (taste === 'Tab' && event.shiftKey);
+				var nachbar = this._nachbarZeile($tr[0], zurueck);
+				if (nachbar) {
+					event.preventDefault();
+					this._zeileFokussieren(nachbar);
+				} else if (taste === 'Tab') {
+					// Am Rand: vom äußersten Bedienelement der Zeile aus lässt der
+					// Browser den Tabulator die Liste verlassen.
+					var dinge = this._bedienelemente($tr[0]);
+					var rand = zurueck ? dinge[0] : dinge[dinge.length - 1];
+					if (rand && rand !== document.activeElement) {
+						rand.focus();
+					}
+				}
+				return;
+			}
+			if (taste === 'ArrowRight' || taste === 'ArrowLeft') {
+				var liste = this._bedienelemente($tr[0]);
+				var i = liste.indexOf(document.activeElement);
+				var j = i + (taste === 'ArrowRight' ? 1 : -1);
+				if (i >= 0 && j >= 0 && j < liste.length) {
+					event.preventDefault();
+					liste[j].focus();
+				}
+			}
+		},
+
+		/**
+		 * Klick, den keine Zelle bekommt: Druck und Loslassen lagen in zwei
+		 * Zellen (der Browser meldet ihn an der Zeile) oder in zwei Zeilen (am
+		 * Tabellenrumpf). Gemeint war die Zeile, in der gedrückt wurde.
+		 *
+		 * @param {Event} event click am Tabellenrumpf
+		 */
+		_onClickZwischenraum: function(event) {
+			var ziel = event.target;
+			var tr = ziel === this.$fileList[0] ? this._druckZeile
+				: (ziel.nodeType === 1 && ziel.matches('tr[data-file]') ? ziel : null);
+			if (!tr || !tr.isConnected || event.button !== 0
+				|| event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || this._istFolgeklick(event)) {
+				return;
+			}
+			var $tr = $(tr);
+			if ($tr.hasClass('dragging') || $tr.data('renaming')) {
+				return;
+			}
+			this._zeileWaehlenPerKlick($tr);
+		},
+
+		/**
+		 * Mausklick auf eine Zeile ohne Öffnen: Die Leiste zeigt die Datei, der
+		 * Fokus bleibt in der Liste, auf dieser Zeile. Von hier geht der
+		 * Tabulator zur nächsten. Ohne Fokus „fing“ ihn die Leiste ein
+		 * (owncloud-online-screens.js) und legte ihn mit Rahmen auf ihre
+		 * Überschrift - nach jedem Mausklick.
+		 *
+		 * @param {jQuery} $tr Zeile
+		 */
+		_zeileWaehlenPerKlick: function($tr) {
+			if (!this._detailsView || !$tr.attr('data-file')) {
+				return;
+			}
+			this._setCurrentRow($tr);
+			this._updateDetailsView($tr.attr('data-file'));
+			var name = $tr.find('td.filename>a.name')[0];
+			if (name && name.getClientRects().length && !$tr[0].contains(document.activeElement)) {
+				// Ohne Tastaturrahmen: Die Zeile ist hervorgehoben. Mit der ersten
+				// Taste (oder wenn der Fokus geht) gilt wieder der Rahmen.
+				var ohneRahmen = function() {
+					name.classList.remove('oco-zeigerfokus');
+					name.removeEventListener('keydown', ohneRahmen);
+					name.removeEventListener('blur', ohneRahmen);
+				};
+				name.classList.add('oco-zeigerfokus');
+				name.addEventListener('keydown', ohneRahmen);
+				name.addEventListener('blur', ohneRahmen);
+				name.focus({preventScroll: true});
+			}
+		},
+
+		/**
+		 * Sichtbare Dateizeile neben der gegebenen. Fehlt die nächste, weil die
+		 * Liste erst die ersten Seiten gezeichnet hat, wird die nächste Seite
+		 * gezeichnet.
+		 *
+		 * @param {Element} tr Zeile
+		 * @param {boolean} zurueck vorige statt nächste
+		 * @return {Element|null}
+		 */
+		_nachbarZeile: function(tr, zurueck) {
+			var suche = function() {
+				var el = zurueck ? tr.previousElementSibling : tr.nextElementSibling;
+				while (el && (!el.hasAttribute('data-file') || el.offsetParent === null)) {
+					el = zurueck ? el.previousElementSibling : el.nextElementSibling;
+				}
+				return el;
+			};
+			var el = suche();
+			if (!el && !zurueck) {
+				var neu = this._nextPage(false);
+				el = neu && neu.length ? suche() : null;
+			}
+			return el;
+		},
+
+		/**
+		 * Fokussierbare Bedienelemente einer Zeile, in Lesereihenfolge.
+		 *
+		 * @param {Element} tr Zeile
+		 * @return {Element[]}
+		 */
+		_bedienelemente: function(tr) {
+			return _.filter(tr.querySelectorAll('a[href], button, input, [tabindex]'), function(el) {
+				return el !== tr && el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
+			});
+		},
+
+		/**
+		 * Fokus auf eine Zeile: auf ihren Namen, sonst auf die Zeile selbst.
+		 *
+		 * @param {Element} tr Zeile
+		 */
+		_zeileFokussieren: function(tr) {
+			var name = tr.querySelector('td.filename>a.name');
+			var ziel = name && name.getClientRects().length ? name : tr;
+			if (ziel === tr && !tr.hasAttribute('tabindex')) {
+				tr.setAttribute('tabindex', '-1');
+			}
+			ziel.focus();
+		},
+
+		/**
+		 * Bekommt ein Name per Tastatur den Fokus, wird seine Zeile die
+		 * gewählte: die Markierung sofort, die offene oder angeheftete
+		 * Detailleiste zeigt die Datei nach einer kurzen Pause - wer den
+		 * Tabulator gedrückt hält, lädt die Leiste nicht für jede überflogene
+		 * Zeile. Ein Mausklick fokussiert den Namen ebenfalls, wählt aber über
+		 * _onClickFile; :focus-visible trennt die beiden.
+		 *
+		 * @param {Event} event focusin
+		 */
+		_onFocusName: function(event) {
+			var name = event.currentTarget;
+			if (!this._detailsView || !this._perTastatur(name)) {
+				return;
+			}
+			if (this._detailsView.$el.hasClass('disappear') && !this._detailsAngeheftet()) {
+				return;
+			}
+			var $tr = $(name).closest('tr');
+			var datei = $tr.attr('data-file');
+			this.$fileList.children('.highlighted').not($tr).removeClass('highlighted');
+			$tr.addClass('highlighted');
+			clearTimeout(this._fokusWahl);
+			if (this._currentFileModel && this._currentFileModel.get('name') === datei
+				&& !this._detailsView.$el.hasClass('disappear')) {
+				return;
+			}
+			var self = this;
+			this._fokusWahl = setTimeout(function() {
+				if (document.activeElement === name && $tr[0].isConnected) {
+					self._updateDetailsView(datei);
+				}
+			}, 120);
+		},
+
+		/**
+		 * @param {Element} el
+		 * @return {boolean} true, wenn der Fokus per Tastatur kam
+		 */
+		_perTastatur: function(el) {
+			try {
+				return el.matches(':focus-visible');
+			} catch (e) {
+				// ältere Browser ohne :focus-visible
+				return false;
+			}
+		},
+
+		/**
+		 * Angeheftete Detailleiste: Sie bleibt offen - beim Wechsel des
+		 * Ordners, nach dem Neuladen, beim nächsten Besuch - und zeigt immer
+		 * eine Datei, ohne Auswahl die erste. Gilt je Benutzer
+		 * (files/details_pinned) und nur, wo die Leiste eine Spalte neben der
+		 * Liste ist (ab 1280 Pixel); darunter läge sie über der Liste.
+		 *
+		 * @return {boolean}
+		 */
+		_detailsAngeheftet: function() {
+			return !!(this._detailsView && this._filesConfig && this._filesConfig.get('detailspinned'))
+				&& !(window.matchMedia && !window.matchMedia('(min-width: 1280px)').matches);
+		},
+
+		/**
+		 * Heftet die Detailleiste an oder löst sie (Knopf oben links in der
+		 * Leiste) und merkt es sich beim Benutzer.
+		 *
+		 * @param {boolean} anheften
+		 */
+		setDetailsPinned: function(anheften) {
+			anheften = !!anheften;
+			if (this._filesConfig) {
+				this._filesConfig.set('detailspinned', anheften);
+			}
+			$.post(OC.generateUrl('/apps/files/api/v1/detailspinned'), {pin: anheften});
+			this._angehefteteLeisteFuellen();
+		},
+
+		/**
+		 * Angeheftet, aber keine Datei in der Leiste: die markierte, sonst die
+		 * erste der Liste.
+		 */
+		_angehefteteLeisteFuellen: function() {
+			if (!this._detailsAngeheftet()) {
+				return;
+			}
+			if (this._currentFileModel && !this._detailsView.$el.hasClass('disappear')
+				&& this.findFileEl(this._currentFileModel.get('name')).length) {
+				return;
+			}
+			var $tr = this.$fileList.children('tr.highlighted[data-file]').first();
+			if (!$tr.length) {
+				$tr = this.$fileList.children('tr[data-file]').first();
+			}
+			if ($tr.length) {
+				this._updateDetailsView($tr.attr('data-file'));
+			}
+		},
+
+		/**
+		 * Waehlt alle Zeilen zwischen der zuletzt angeklickten und der
+		 * uebergebenen aus - der Bereich beim Umschalt-Klick.
+		 *
+		 * @param {jQuery} $tr angeklickte Zeile
+		 */
+		_selectRangeTo: function($tr) {
+			var $lastTr = $(this._lastChecked);
+			var lastIndex = $lastTr.index();
+			var currentIndex = $tr.index();
+			var $rows = this.$fileList.children('tr');
+
+			// last clicked checkbox below current one ?
+			if (lastIndex > currentIndex) {
+				var aux = lastIndex;
+				lastIndex = currentIndex;
+				currentIndex = aux;
+			}
+
+			// auto-select everything in-between
+			for (var i = lastIndex + 1; i < currentIndex; i++) {
+				this._selectFileEl($rows.eq(i), true);
 			}
 		},
 
@@ -744,10 +1721,21 @@
 		_onClickFileCheckbox: function(e) {
 			var $tr = $(e.target).closest('tr');
 			var state = !$tr.hasClass('selected');
+			// Umschalt-Klick waehlt den Bereich seit der zuletzt angeklickten
+			// Zeile - genau wie der Umschalt-Klick auf die Zeile selbst. Hier
+			// fehlte die Auswertung ganz: das Kaestchen ist im neuen Layout aber
+			// das naechstliegende Ziel, und ein Bereich liess sich damit nicht
+			// mehr waehlen.
+			if (this._allowSelection && e.shiftKey) {
+				this._selectRangeTo($tr);
+				this._selectFileEl($tr, state);
+				this.updateSelectionSummary();
+				return;
+			}
 			this._selectFileEl($tr, state);
 			this._lastChecked = $tr;
 			this.updateSelectionSummary();
-			if (this._detailsView && !this._detailsView.$el.hasClass('disappear')) {
+			if (this._detailsView && !this._detailsView.$el.hasClass('disappear') && !this._detailsAngeheftet()) {
 				// hide sidebar
 				this._updateDetailsView(null);
 			}
@@ -775,7 +1763,7 @@
 				}
 			}
 			this.updateSelectionSummary();
-			if (this._detailsView && !this._detailsView.$el.hasClass('disappear')) {
+			if (this._detailsView && !this._detailsView.$el.hasClass('disappear') && !this._detailsAngeheftet()) {
 				// hide sidebar
 				this._updateDetailsView(null);
 			}
@@ -867,7 +1855,10 @@
 
 			if ($targetDir !== undefined && e.which === 1) {
 				e.preventDefault();
-				this.changeDirectory($targetDir);
+				// Auch hier gilt: die Ablehnung ist bereits gemeldet worden.
+				this.changeDirectory($targetDir).catch(function (fehler) {
+					console.warn('Verzeichniswechsel fehlgeschlagen', fehler);
+				});
 				this.updateSearch();
 			}
 		},
@@ -877,6 +1868,21 @@
 		 * This appends/renders the next page of entries when reaching the bottom.
 		 */
 		_onScroll: function(e) {
+			var behaelter = this.$container[0];
+			// Rollt der Behälter selbst - im Entwurf ist das der Regelfall -,
+			// ist SEINE Rollhöhe das Maß. Verglichen wurde früher die Höhe der
+			// Liste; seit Behälter und Liste dasselbe Element sind
+			// (#app-content-view), lautete die Bedingung sinngemäß
+			// "scrollTop > -300" und war damit bei jedem Rollereignis wahr -
+			// auch am obersten Rand.
+			if (behaelter && behaelter.nodeType === 1) {
+				if (behaelter.scrollTop + behaelter.clientHeight > behaelter.scrollHeight - 300) {
+					this._nextPage(true);
+				}
+				return;
+			}
+			// Rollt statt dessen das Fenster (öffentliche Linkseite), zählt die
+			// Höhe der Liste - sie ist dort der wachsende Teil der Seite.
 			if (this.$container.scrollTop() + this.$container.height() > this.$el.height() - 300) {
 				this._nextPage(true);
 			}
@@ -1024,13 +2030,21 @@
 				return false;
 			}
 
+			// Die geladene Liste gehört zu einem anderen Verzeichnis: der
+			// Wechsel ist angestoßen, die neue Liste noch unterwegs. Ein
+			// Rollereignis aus dieser Lücke - etwa der nachlaufende Aufruf des
+			// gedrosselten _onScroll nach dem Klick auf einen Ordner weit unten -
+			// hängte sonst Zeilen des alten Verzeichnisses an, gerendert mit dem
+			// Pfad des neuen. Im Papierkorb fehlte ihnen dabei zusätzlich die
+			// Endung .d<Zeit>: jede Vorschau zielte auf eine Datei, die es dort
+			// nicht gibt (500 und Konsolenfehler).
+			if (this._filesDirectory !== this.getCurrentDirectory()) {
+				return false;
+			}
+
 			while (count > 0 && index < this.files.length) {
 				fileData = this.files[index];
-				if (this._filter) {
-					hidden = fileData.name.toLowerCase().indexOf(this._filter.toLowerCase()) === -1;
-				} else {
-					hidden = false;
-				}
+				hidden = !this._rowMatches(fileData);
 				tr = this._renderRow(fileData, {updateSummary: false, silent: true, hidden: hidden});
 				this.$fileList.append(tr);
 				if (isAllSelected || this._selectedFiles[fileData.id]) {
@@ -1084,6 +2098,41 @@
 		},
 
 		/**
+		 * Blättert so lange nach, bis der Rollbehälter überläuft.
+		 *
+		 * Eine Seite ist so bemessen, dass sie den sichtbaren Bereich füllt
+		 * (pageSize = Höhe / 50). Bei Zeilen von 52 px reicht das knapp - und
+		 * bei einem Behälter, der beim Aufbau noch keine Höhe hat, gar nicht:
+		 * pageSize wäre dann 0 und es entstünde keine einzige Zeile, während
+		 * die Leermeldung versteckt bleibt (isEmpty ist false). Es stünde eine
+		 * leere Karte ohne Erklärung da.
+		 *
+		 * Läuft der Behälter nicht über, gibt es auch kein Rollereignis - und
+		 * ohne Rollereignis kein Nachladen. Deshalb wird hier von Hand
+		 * nachgelegt, bis entweder der Behälter überläuft oder nichts mehr
+		 * übrig ist. Die Schranke von 40 Runden ist eine Notbremse gegen einen
+		 * Behälter, der nie überläuft (Höhe 0); mehr als 40 Seiten wären auch
+		 * kein Nachladen mehr.
+		 *
+		 * @private
+		 */
+		_behaelterFuellen: function() {
+			var behaelter = this.$container[0];
+			if (!behaelter || behaelter.nodeType !== 1) {
+				return;
+			}
+			for (var runde = 0; runde < 40; runde++) {
+				if (behaelter.scrollHeight > behaelter.clientHeight + 1) {
+					return;
+				}
+				var neue = this._nextPage(false);
+				if (!neue || !neue.length) {
+					return;
+				}
+			}
+		},
+
+		/**
 		 * Sets the files to be displayed in the list.
 		 * This operation will re-render the list and update the summary.
 		 * @param filesArray array of file data (map)
@@ -1093,6 +2142,8 @@
 
 			// detach to make adding multiple rows faster
 			this.files = filesArray;
+			// Zu welchem Verzeichnis diese Liste gehört - siehe _nextPage.
+			this._filesDirectory = this.getCurrentDirectory();
 
 			this.$fileList.empty();
 
@@ -1103,6 +2154,7 @@
 
 			this.isEmpty = this.files.length === 0;
 			this._nextPage();
+			this._behaelterFuellen();
 
 			this.updateEmptyContent();
 
@@ -1114,6 +2166,7 @@
 			$(window).scrollTop(0);
 
 			this.$fileList.trigger(jQuery.Event('updated'));
+			this._angehefteteLeisteFuellen();
 
 			_.defer(function() {
 				self.$el.closest('#app-content').trigger(jQuery.Event('apprendered'));
@@ -1159,7 +2212,7 @@
 		 * @return new tr element (not appended to the table)
 		 */
 		_createRow: function(fileData, options) {
-			var td, simpleSize, basename, extension, sizeColor,
+			var td, simpleSize, basename, extension,
 				icon = fileData.icon || this._getIconUrl(fileData),
 				name = fileData.name,
 				// TODO: get rid of type, only use mime type
@@ -1238,17 +2291,43 @@
 				td.append(
 					'<input id="select-' + this.id + '-' + fileData.id +
 					'" type="checkbox" class="selectCheckBox checkbox"/><label for="select-' + this.id + '-' + fileData.id + '">' +
-					'<div class="thumbnail" style="background-image:url(' + icon + '); background-size: 32px;"></div>' +
+					'<div class="thumbnail" style="background-image:url(' + icon + ');"></div>' +
 					'<span class="hidden-visually">' + t('files', 'Select') + '</span>' +
 					'</label>'
 				);
 			} else {
-				td.append('<div class="thumbnail" style="background-image:url(' + icon + '); background-size: 32px;"></div>');
+				// Groesse und Ausschnitt gehoeren ins Blatt (files.css): der
+				// Inline-Wert 32px schlug jede Regel und schnitt das 22 px
+				// breite Symbol links und rechts ab.
+				td.append('<div class="thumbnail" style="background-image:url(' + icon + ');"></div>');
 			}
 			var linkElem = $('<a></a>').attr({
-				"class": "name",
-				"href": linkUrl
+				"class": "name"
 			});
+
+			// Fuehrt der Name nirgends hin, ist er kein Bedienelement.
+			//
+			// Im Papierkorb liefert getDownloadUrl() '#' - geloeschte Dateien
+			// kann man nicht herunterladen (apps/files_trashbin/js/filelist.js).
+			// _onClickFile bricht bei diesem Ziel ab und macht nur die Zeile zur
+			// laufenden.
+			//
+			// Der Anker trug hier zuerst gar nichts (Sprachausgabe: "Verweis",
+			// der nirgends hinfuehrt), danach role="button". Beides war falsch:
+			// die Aktionsanker der Zeile - im Papierkorb "Wiederherstellen" und
+			// das Menue - liegen INNERHALB dieses Ankers, und die Kinder eines
+			// Knopfes gelten als rein darstellend (ARIA: presentational
+			// children). Mit der Rolle verschwanden genau die beiden Aktionen
+			// aus dem Baum der Sprachausgabe, die den Papierkorb ausmachen.
+			//
+			// Ohne href ist das <a> gar kein Bedienelement mehr: kein Tabhalt,
+			// keine Ansage als Verweis, keine Verschachtelung - und die
+			// Aktionen darin bleiben einzeln erreichbar. Klasse und Klickpfad
+			// bleiben unveraendert, Blatt und Fremdcode greifen weiter ueber
+			// a.name zu.
+			if (linkUrl !== '#') {
+				linkElem.attr('href', linkUrl);
+			}
 
 			// from here work on the display name
 			name = fileData.displayName || name;
@@ -1266,12 +2345,13 @@
 				extension = false;
 			}
 			var nameSpan=$('<span></span>').addClass('nametext');
-			var innernameSpan = $('<span></span>').addClass('innernametext').text(basename);
+			var innernameSpan = $('<span></span>').addClass('innernametext');
 			nameSpan.append(innernameSpan);
 			linkElem.append(nameSpan);
 			if (extension) {
 				nameSpan.append($('<span></span>').addClass('extension').text(extension));
 			}
+			setzeNamensspanne(nameSpan, basename, extension);
 			if (fileData.extraData) {
 				if (fileData.extraData.charAt(0) === '/') {
 					fileData.extraData = fileData.extraData.substr(1);
@@ -1290,26 +2370,30 @@
 			tr.append(td);
 
 			// size column
+			//
+			// Keine Einfaerbung nach Dateigroesse mehr. Sie stand als
+			// style-Attribut in der Zelle und schlug damit jede Regel des
+			// Blattes; gedeckelt war sie auf #757575, was auf Weiss 4,61:1
+			// traegt - auf einer markierten Zeile (Mint) aber nur noch 3,99:1
+			// und damit unter der Grenze von WCAG 1.4.3. Ausserdem trug allein
+			// die Farbe die Aussage "grosse Datei" (1.4.1); die Zahl daneben
+			// sagt dasselbe genauer. Die Farbe kommt jetzt aus dem Blatt
+			// (--oco-text-secondary, 5,05:1 auf der Mint-Zeile).
 			if (typeof(fileData.size) !== 'undefined' && fileData.size >= 0) {
 				simpleSize = humanFileSize(parseInt(fileData.size, 10), true);
-				sizeColor = Math.round(117-Math.pow((fileData.size/(1024*1024)),2)); // OC-A11Y-03: Basis 117 (#757575) statt 160 -> kleinste Dateien >=4,5:1
 			} else {
 				simpleSize = t('files', 'Pending');
 			}
 
-			td = $('<td></td>').attr({
-				"class": "filesize",
-				"style": 'color:rgb(' + sizeColor + ',' + sizeColor + ',' + sizeColor + ')'
-			}).text(simpleSize);
+			td = $('<td></td>').attr({ "class": "filesize" }).text(simpleSize);
 			tr.append(td);
 
-			// date column (1000 milliseconds to seconds, 60 seconds, 60 minutes, 24 hours)
-			// difference in days multiplied by 5 - brightest shade for files older than ~23 days (117/5)
-			var modifiedColor = Math.round(((new Date()).getTime() - mtime )/1000/60/60/24*5 );
-			// ensure that the brightest color is still readable
-			if (modifiedColor >= 117) { // OC-A11Y-03: Deckel 117 (#757575) statt 160 -> WCAG 1.4.3
-				modifiedColor = 117;
-			}
+			// date column
+			//
+			// Auch hier keine Einfaerbung nach Alter mehr - gleiche Begruendung
+			// wie bei der Groesse: sie stand inline, schlug das Blatt und fiel
+			// auf getoenten Zeilen unter 4,5:1. Der Text "vor 9 Tagen" sagt das
+			// Alter ohnehin.
 			var formatted;
 			var text;
 			if (mtime > 0) {
@@ -1323,8 +2407,7 @@
 			// Tooltip wird delegiert am $fileList-Container gehandhabt (s. initialize)
 			td.append($('<span></span>').attr({
 				"class": "modified",
-				"title": formatted,
-				"style": 'color:rgb('+modifiedColor+','+modifiedColor+','+modifiedColor+')'
+				"title": formatted
 			}).text(text)
 			);
 			tr.find('.filesize').text(simpleSize);
@@ -1463,7 +2546,7 @@
 			// display actions
 			this.fileActions.display(filenameTd, !options.silent, this);
 
-			if (mime !== 'httpd/unix-directory') {
+			if (this._canHavePreview(fileData, mime)) {
 				var iconDiv = filenameTd.find('.thumbnail');
 				// lazy load / newly inserted td ?
 				// the typeof check ensures that the default value of animate is true
@@ -1478,6 +2561,9 @@
 						path: path + '/' + fileData.name,
 						mime: mime,
 						etag: fileData.etag,
+						// Seitenverhaeltnis wahren: der Mittenausschnitt des
+						// Servers schnitt Breitbilder links und rechts ab.
+						a: 1,
 						callback: function(url) {
 							iconDiv.css('background-image', 'url("' + url + '")');
 						}
@@ -1496,6 +2582,22 @@
 			}
 			return tr;
 		},
+		/**
+		 * Ob es für die Zeile überhaupt eine Vorschau geben kann.
+		 *
+		 * Eine leere Datei hat bei keinem Vorschaudienst eine Vorschau
+		 * (OC\Preview\TXT::isAvailable verlangt Inhalt, ein Bild ohne Bytes
+		 * lässt sich nicht lesen). Die Anfrage endete mit 404 und einem
+		 * Konsolenfehler; die Zeile behält das Typsymbol aus _createRow.
+		 *
+		 * @param {OC.Files.FileInfo} fileData
+		 * @param {string} mime
+		 * @return {boolean}
+		 */
+		_canHavePreview: function(fileData, mime) {
+			return mime !== 'httpd/unix-directory' && parseInt(fileData.size, 10) !== 0;
+		},
+
 		/**
 		 * Returns the current directory
 		 * @method getCurrentDirectory
@@ -1530,14 +2632,25 @@
 					resolve();
 					return;
 				}
+				// Wer selbst weiternavigiert, will nicht mehr zurückgebracht
+				// werden — der Rückweg gilt nur für die Datei, die er von der
+				// Startseite aus geöffnet hat.
+				self.rueckwegAbbrechen();
+				var herkunft = self._wechselHerkunft();
 				self._setCurrentDir(targetDir, changeUrl, fileId);
 				// discard finished uploads list, we'll get it through a regular reload
 				self._uploads = {};
 				self.reload().then(function(success){
 					if (!success) {
+						// Echter Fehlschlag: zurück ins alte Verzeichnis. Danach
+						// ist hier Schluss — ohne das return holte die Liste
+						// anschließend noch den Freigabebaum eines Verzeichnisses,
+						// das sie gerade wieder verlassen hat.
 						self.changeDirectory(currentDir, true);
-						reject();
+						reject(new Error('Could not load directory "' + targetDir + '"'));
+						return;
 					}
+					self._fokusNachWechsel(herkunft, currentDir, targetDir);
 					self._updateShareTree().then(function() {
 						self._setShareTreeIcons();
 					}).catch(function(error) {
@@ -1546,9 +2659,116 @@
 						console.error('Could not update share tree', error);
 					});
 					resolve();
+				}, function(grund) {
+					// Aufgegeben: die Liste ist abgebaut, oder ein neuerer Abruf hat
+					// übernommen. Dann gibt es hier nichts mehr zu tun — und erst
+					// recht nichts zurückzunehmen: ins alte Verzeichnis
+					// zurückzuspringen käme dem Wechsel in die Quere, der gerade
+					// läuft. Eingelöst wird trotzdem, damit kein Versprechen offen
+					// hängen bleibt.
+					// false ist kein Fehler mehr: reloadCallback hat eine
+					// gescheiterte Abfrage (401, 403, 404, 500, 503) schon selbst
+					// behandelt - Meldung gezeigt, zur Wurzel gewechselt - und gibt
+					// das mit false zurück. jQuery 2 reicht den Rückgabewert eines
+					// Fehlerrückrufs in then() als Ablehnung weiter.
+					if (grund !== ABGEBROCHEN && grund !== false) {
+						// Kein aufgegebener Abruf, sondern ein Fehler beim
+						// Verarbeiten der Antwort. Der darf nicht spurlos in dieser
+						// Zusage verschwinden.
+						console.error('Could not process directory listing', grund);
+					}
+					resolve();
 				});
 			});
 		},
+
+		/**
+		 * Woher ein Ordnerwechsel kommt: 'liste' (Ordner in der Liste
+		 * geöffnet), 'krume' (Brotkrume) oder null - dann bleibt der Fokus, wo
+		 * er ist (Seitenleiste, Adresse, Zurück im Browser, Mausklick).
+		 *
+		 * @return {string|null}
+		 */
+		_wechselHerkunft: function() {
+			var aktiv = document.activeElement;
+			if (!aktiv || aktiv === document.body) {
+				return null;
+			}
+			// Nur der Weg mit der Tastatur braucht den Fokus danach in der Liste;
+			// nach einem Mausklick stünde sonst ein Fokusring auf dem ersten Eintrag.
+			if (!this._fokusSichtbar(aktiv)) {
+				return null;
+			}
+			if (this.$el && $.contains(this.$el.get(0), aktiv)) {
+				return 'liste';
+			}
+			return $(aktiv).closest('#oco-breadcrumb-slot, .breadcrumb').length ? 'krume' : null;
+		},
+
+		/**
+		 * Zeigt der Browser den Fokus an diesem Element an (Tastatur statt Maus)?
+		 *
+		 * @param {Element} el fokussiertes Element
+		 * @return {boolean}
+		 */
+		_fokusSichtbar: function(el) {
+			try {
+				return el.matches(':focus-visible');
+			} catch (e) {
+				// Browser ohne :focus-visible
+				return true;
+			}
+		},
+
+		/**
+		 * Nach einem Wechsel aus der Liste oder der Brotkrume stand der Fokus
+		 * auf <body>: die Zeile bzw. Krume, auf der er lag, ist neu gezeichnet.
+		 * Eine Sprachausgabe sagte nichts, der nächste Tab begann irgendwo
+		 * (WCAG 2.4.3). Er geht in die neue Liste - beim Weg nach oben an den
+		 * Ordner, aus dem man kam, sonst an den ersten Eintrag, in einem leeren
+		 * Ordner an das Erste, was der Leerzustand anbietet. Aus der Liste nur,
+		 * wenn er wirklich verloren ist; die Brotkrume zeichnet die Schale erst
+		 * danach neu.
+		 *
+		 * @param {string|null} herkunft siehe _wechselHerkunft()
+		 * @param {string} vonDir bisheriges Verzeichnis
+		 * @param {string} nachDir neues Verzeichnis
+		 */
+		_fokusNachWechsel: function(herkunft, vonDir, nachDir) {
+			var self = this;
+			if (!herkunft) {
+				return;
+			}
+			var aktiv = document.activeElement;
+			if (herkunft === 'liste' && aktiv && aktiv !== document.body
+				&& $.contains(document.documentElement, aktiv)) {
+				return;
+			}
+			var $ziel = $();
+			var basis = nachDir === '/' ? '/' : nachDir + '/';
+			if (vonDir.indexOf(basis) === 0 && vonDir.length > basis.length) {
+				$ziel = this.findFileEl(vonDir.substr(basis.length).split('/')[0]);
+			}
+			if (!$ziel.length) {
+				$ziel = this.$fileList.find('tr').first();
+			}
+			$ziel = $ziel.find('td.filename a.name').first();
+			if ($ziel.length) {
+				$ziel.focus();
+				return;
+			}
+			// Leerer Ordner: die Knöpfe des Leerzustands setzt die Schale gleich
+			// danach ein (owncloud-online-screens.js, emptyState).
+			window.setTimeout(function() {
+				var jetzt = document.activeElement;
+				if (jetzt && jetzt !== document.body) {
+					return;
+				}
+				self.$el.find('#emptycontent:not(.hidden)').find('a[href], button')
+					.filter(':visible').first().focus();
+			}, 250);
+		},
+
 		linkTo: function(dir) {
 			return OC.linkTo('files', 'index.php')+"?dir="+ encodeURIComponent(dir).replace(/%2F/g, '/');
 		},
@@ -1692,6 +2912,10 @@
 			this._currentFileModel = null;
 			this.$el.find('.select-all').prop('checked', false);
 			this.showMask();
+			// Ein noch laufender Abruf gehört zu einem Verzeichnis, das niemand
+			// mehr sehen will. Er wird abgebrochen, damit er die Zeilen dieses
+			// Abrufs nicht überschreibt, wenn er später zurückkommt.
+			this.abortReload();
 			try {
 				this._reloadCall = this.filesClient.getFolderContents(
 					this.getCurrentDirectory(), {
@@ -1712,7 +2936,7 @@
 				// close sidebar
 				this._updateDetailsView(null);
 			}
-			var callBack = this.reloadCallback.bind(this);
+			var callBack = this._makeReloadCallback();
 			return this._reloadCall.then(callBack, callBack);
 		},
 		reloadCallback: function(status, result) {
@@ -1778,6 +3002,27 @@
 			// aborted ?
 			if (status === 0){
 				return true;
+			}
+
+			// Einen Ordner, den es nicht gibt, meldet der DAV-Client NICHT als
+			// 404: gemessen auf 18130 loest er mit Status 207 und einer LEEREN
+			// Liste auf. Keiner der Zweige oben greift dann, result.shift()
+			// liefert undefined, und die Abfrage der Rechte warf
+			// "Cannot read properties of undefined (reading 'permissions')".
+			// Die Folge war doppelt: kein Hinweis an den Nutzer, und der Rest
+			// dieser Funktion (setFiles) lief nie - die Liste blieb auf dem
+			// Stand des vorigen Ordners stehen.
+			//
+			// Ein Ordner, der wirklich leer ist, liefert immer mindestens
+			// seinen eigenen Knoten; eine Laenge von 0 heisst deshalb
+			// eindeutig "nicht da". Behandelt wird das wie der 404 oben.
+			if (!result.length) {
+				OC.Notification.show(
+					t('files', 'Directory "{dir}" not found', { dir: this.getCurrentDirectory() }),
+					{type: 'error'}
+				);
+				this.changeDirectory('/');
+				return false;
 			}
 
 			// TODO: parse remaining quota from PROPFIND response
@@ -1871,15 +3116,27 @@
 			};
 
 			return new Promise( function(resolve, reject) {
-				client.getFileInfo(dir, options).done(function(s, dir) {
+				client.getFileInfo(dir, options).done(function(s, dirInfo) {
 
-					var path = OC.joinPaths(dir.path, dir.name);
+					// Auf der oeffentlichen Linkseite liefert der DAV-Endpunkt
+					// keine Datei-Eigenschaften zurueck; core/js/files/client.js
+					// loest die Zusage dann mit undefined ein. Der Zugriff auf
+					// dirInfo.path warf deshalb bei JEDEM Ordnerwechsel ein
+					// "Cannot read properties of undefined (reading 'path')".
+					// Ohne Angaben gibt es hier schlicht nichts zwischenzu-
+					// speichern - die Zusage wird eingeloest, nicht abgelehnt.
+					if (!dirInfo) {
+						resolve();
+						return;
+					}
 
-					if (dir.shareTypes !== undefined) {
+					var path = OC.joinPaths(dirInfo.path, dirInfo.name);
+
+					if (dirInfo.shareTypes !== undefined) {
 						// Fetch all shares for directory in question
 						$.get( OC.linkToOCS('apps/files_sharing/api/v1', 2) + 'shares?' + OC.buildQueryString({format: 'json', path: path, reshares : true }), function(e) {
 							self._shareTreeCache[path] = {
-								name : dir.name,
+								name : dirInfo.name,
 								shares : e.ocs.data
 							};
 							resolve();
@@ -2178,6 +3435,8 @@
 				path: ($tr.attr('data-path') || this.getCurrentDirectory()) + '/' + $tr.attr('data-file'),
 				mime: $tr.attr('data-mime'),
 				etag: $tr.attr('data-etag'),
+				// Wie beim ersten Aufbau: Seitenverhaeltnis wahren.
+				a: 1,
 				callback: function(url) {
 					iconDiv.css('background-image', 'url("' + url + '")');
 				}
@@ -2302,74 +3561,239 @@
 			return low;
 		},
 		/**
-		 * Moves a file to a given target folder.
+		 * Normalisiert einen Ordnerpfad auf die Form '/a/b/' (Wurzel: '/').
 		 *
-		 * @param fileNames array of file names to move
-		 * @param targetPath absolute target path
+		 * @param {String} path Pfad
+		 * @return {String} Pfad mit führendem und schließendem Schrägstrich
 		 */
-		move: function(fileNames, targetPath) {
-			var self = this;
-			var dir = this.getCurrentDirectory();
-			if (dir.charAt(dir.length - 1) !== '/') {
-				dir += '/';
+		_normalizeDirPath: function(path) {
+			path = String(path || '/');
+			if (path.charAt(0) !== '/') {
+				path = '/' + path;
 			}
-			var target = OC.basename(targetPath);
+			return path.replace(/\/+$/, '') + '/';
+		},
+
+		/**
+		 * Moves or copies files to a given target folder.
+		 *
+		 * Die Quelle ist options.dir, nicht mehr nur der aktuelle Ordner: in
+		 * Favoriten und "Mit dir geteilt" liegen die Zeilen einer Liste in
+		 * verschiedenen Ordnern (data-path), dort wäre getCurrentDirectory()
+		 * der falsche Ausgangspunkt.
+		 *
+		 * @param {String} operation 'move' oder 'copy'
+		 * @param {Array} fileNames Dateinamen im Quellordner
+		 * @param {String} targetPath absoluter Zielordner
+		 * @param {Object} [options]
+		 * @param {String} [options.dir] Quellordner, Vorgabe: aktueller Ordner
+		 */
+		_moveOrCopy: function(operation, fileNames, targetPath, options) {
+			var self = this;
+			options = options || {};
+			var istKopie = (operation === 'copy');
+			var dir = this._normalizeDirPath(options.dir || this.getCurrentDirectory());
+			var ziel = this._normalizeDirPath(targetPath);
+			var zielName = OC.basename(ziel.replace(/\/$/, '')) || t('files', 'All files');
 			if (!_.isArray(fileNames)) {
 				fileNames = [fileNames];
 			}
+
+			var erfolge = 0;
+			var anfragen = [];
+			var zielInDieserListe = false;
+
+			var fehler = function(fileName, status, result) {
+				var message = (result && typeof result.message !== 'undefined') ? result.message : undefined;
+				// bekannte englische DAV-Meldungen übersetzt (sonst „konnte
+				// nicht verschoben werden: Rename operation failed“)
+				if (typeof message !== 'undefined' && OCA.Files.Files) {
+					message = OCA.Files.Files.translateServerMessage(message);
+				}
+				var text;
+				if (status === 412) {
+					// TODO: some day here we should invoke the conflict dialog
+					text = istKopie
+						? t('files', 'Could not copy "{file}", target exists', {file: fileName})
+						: t('files', 'Could not move "{file}", target exists', {file: fileName});
+				} else if (status === 423 && !istKopie) {
+					text = t('files', 'Could not move "{file}" because either the file or the target are locked.',
+						{file: fileName, message: message});
+				} else if (status === 507) {
+					text = t('files', 'Not enough free space', {file: fileName, message: message});
+				} else if (!istKopie && typeof message !== 'undefined') {
+					text = t('files', 'Could not move "{file}": {message}', {file: fileName, message: message});
+				} else {
+					text = istKopie
+						? t('files', 'Could not copy "{file}"', {file: fileName})
+						: t('files', 'Could not move "{file}"', {file: fileName});
+				}
+				OC.Notification.show(text, {type: 'error'});
+			};
+
 			_.each(fileNames, function(fileName) {
 				var $tr = self.findFileEl(fileName);
-				self.showFileBusyState($tr, true);
-				if (targetPath.charAt(targetPath.length - 1) !== '/') {
-					// make sure we move the files into the target dir,
-					// not overwrite it
-					targetPath = targetPath + '/';
+				var quelle = dir + fileName;
+
+				// Ein Ordner darf nicht in sich selbst oder in einen seiner
+				// Unterordner wandern - der Server lehnt das ab (403), die
+				// Meldung hier ist verständlicher und spart die Anfrage.
+				if ($tr.attr('data-type') === 'dir' && ziel.indexOf(quelle + '/') === 0) {
+					OC.Notification.showTemporary(t('files', 'Cannot move a folder into itself'));
+					return;
 				}
-				self.filesClient.move(dir + fileName, targetPath + fileName)
+				// Gleicher Ordner: dort liegt die Datei schon. Der Server
+				// antwortete darauf mit 412, und die Meldung dazu ("Ziel
+				// existiert") klang nach einem Fehler - dabei hat der Nutzer
+				// nur den Ordner nicht gewechselt.
+				if (ziel === dir) {
+					OC.Notification.showTemporary(t('files', '"{file}" is already in this folder', {file: fileName}));
+					return;
+				}
+
+				self.showFileBusyState($tr, true);
+				var anfrage = self.filesClient[istKopie ? 'copy' : 'move'](quelle, ziel + fileName)
 					.done(function() {
+						erfolge++;
 						// if still viewing the same directory
 						if (OC.joinPaths(self.getCurrentDirectory(), '/') === dir) {
-							// recalculate folder size
-							var oldFile = self.findFileEl(target);
-							var newFile = self.findFileEl(fileName);
-							var oldSize = oldFile.data('size');
-							var newSize = oldSize + newFile.data('size');
-							oldFile.data('size', newSize);
-							oldFile.find('td.filesize').text(OC.Util.humanFileSize(newSize));
-
-							// TODO: also update entry in FileList.files
-							self.remove(fileName);
+							// Ordnergröße nur nachrechnen, wenn der Zielordner in
+							// dieser Liste steht - sonst ist oldFile leer.
+							var oldFile = self.findFileEl(zielName);
+							if (ziel === dir + zielName + '/' && oldFile.length) {
+								zielInDieserListe = true;
+								var oldSize = oldFile.data('size') || 0;
+								var newSize = oldSize + ($tr.data('size') || 0);
+								oldFile.data('size', newSize);
+								oldFile.find('td.filesize').text(OC.Util.humanFileSize(newSize));
+							}
+							if (!istKopie) {
+								// TODO: also update entry in FileList.files
+								self.remove(fileName);
+							}
 						}
 					})
 					.fail(function(status, result) {
-						if (status === 412) {
-							// TODO: some day here we should invoke the conflict dialog
-							OC.Notification.show(t('files', 'Could not move "{file}", target exists',
-								{file: fileName}, null, {escape: false}), {type: 'error'}
-							);
-						} else if (status === 423) {
-							OC.Notification.show(t('files', 'Could not move "{file}" because either the file or the target are locked.',
-								{file: fileName, message: result.message}), {type: 'error'}
-							);
-						} else if (status === 507) {
-							OC.Notification.show(t('files', 'Not enough free space',
-								{file: fileName, message: result.message}), {type: 'error'}
-							);
-						} else if (result != null && typeof result.message !== "undefined") {
-							OC.Notification.show(t('files', 'Could not move "{file}": {message}',
-								{file: fileName, message: result.message}), {type: 'error'}
-							);
-						} else {
-							OC.Notification.show(t('files', 'Could not move "{file}"',
-								{file: fileName}), {type: 'error'}
-							);
-						}
+						fehler(fileName, status, result);
 					})
 					.always(function() {
 						self.showFileBusyState($tr, false);
 					});
+				anfragen.push(anfrage);
 			});
 
+			if (!anfragen.length) {
+				return;
+			}
+
+			// Eine Sammelmeldung nach der letzten Antwort - nicht eine je Datei.
+			$.when.apply($, anfragen).always(function() {
+				if (erfolge > 0) {
+					OC.Notification.showTemporary(istKopie
+						? n('files', 'Copied %n item to {target}', 'Copied %n items to {target}', erfolge, {target: zielName})
+						: n('files', 'Moved %n item to {target}', 'Moved %n items to {target}', erfolge, {target: zielName})
+					);
+				}
+				// Neu laden, wenn die Liste den neuen Stand nicht selbst kennt:
+				// Kopien in den gerade angezeigten Ordner, und Verschiebungen
+				// aus einem anderen Ordner als dem angezeigten (Favoriten,
+				// Geteilt: die Zeile bleibt, ihr data-path wäre veraltet).
+				var zielIstAktuell = (OC.joinPaths(self.getCurrentDirectory(), '/') === ziel);
+				var quelleIstAktuell = (OC.joinPaths(self.getCurrentDirectory(), '/') === dir);
+				if (erfolge > 0 && ((istKopie && zielIstAktuell) || (!istKopie && !quelleIstAktuell))) {
+					self.reload();
+				}
+			});
+		},
+
+		/**
+		 * Moves a file to a given target folder.
+		 *
+		 * @param fileNames array of file names to move
+		 * @param targetPath absolute target path
+		 * @param {Object} [options] siehe _moveOrCopy (options.dir = Quellordner)
+		 */
+		move: function(fileNames, targetPath, options) {
+			this._moveOrCopy('move', fileNames, targetPath, options);
+		},
+
+		/**
+		 * Copies a file to a given target folder.
+		 *
+		 * @param fileNames array of file names to copy
+		 * @param targetPath absolute target path
+		 * @param {Object} [options] siehe _moveOrCopy (options.dir = Quellordner)
+		 */
+		copy: function(fileNames, targetPath, options) {
+			this._moveOrCopy('copy', fileNames, targetPath, options);
+		},
+
+		/**
+		 * Öffnet die Ordnerwahl zum Verschieben oder Kopieren.
+		 *
+		 * @param {Array} files Dateinamen (Strings, im aktuellen Ordner) oder
+		 * Objekte {name, path?, permissions?} - path ist der Quellordner
+		 * (Vorgabe: aktueller Ordner), etwa aus data-path der Zeile in
+		 * Favoriten/Geteilt; getSelectedFiles() liefert genau diese Form.
+		 */
+		openMoveCopyDialog: function(files) {
+			var self = this;
+			if (!_.isArray(files)) {
+				files = [files];
+			}
+			var aktuell = this.getCurrentDirectory();
+			// Nach Quellordner gruppiert: je Gruppe ein move/copy-Aufruf.
+			var gruppen = {};
+			var verschiebbar = true;
+			_.each(files, function(datei) {
+				if (_.isString(datei)) {
+					datei = {name: datei};
+				}
+				if (!datei || !datei.name) {
+					return;
+				}
+				var quelle = self._normalizeDirPath(datei.path || aktuell);
+				if (!gruppen[quelle]) {
+					gruppen[quelle] = [];
+				}
+				gruppen[quelle].push(datei.name);
+				// Verschieben nur, wenn jede Datei gelöscht werden darf -
+				// dieselbe Regel wie beim Ziehen (_createRow); Kopieren geht
+				// mit Leserecht.
+				var rechte = datei.permissions;
+				if (_.isUndefined(rechte)) {
+					var $tr = self.findFileEl(datei.name);
+					rechte = $tr.length ? parseInt($tr.data('permissions'), 10) : 0;
+				}
+				if (!(rechte & OC.PERMISSION_DELETE)) {
+					verschiebbar = false;
+				}
+			});
+			if (_.isEmpty(gruppen)) {
+				return;
+			}
+
+			var knoepfe = [{text: t('files', 'Copy'), value: 'copy', defaultButton: !verschiebbar}];
+			if (verschiebbar) {
+				knoepfe.push({text: t('files', 'Move'), value: 'move', defaultButton: true});
+			}
+
+			OC.dialogs.filepicker(
+				t('files', 'Move or copy'),
+				function(ziel, aktion) {
+					var operation = (aktion === 'copy') ? 'copy' : 'move';
+					_.each(gruppen, function(namen, quelle) {
+						self[operation](namen, ziel, {dir: quelle});
+					});
+				},
+				false,
+				'httpd/unix-directory',
+				true,
+				{
+					startDir: (aktuell === '/') ? '' : aktuell,
+					buttons: knoepfe
+				}
+			);
 		},
 
 		/**
@@ -2382,13 +3806,74 @@
 		 * @return {Object} new row element
 		 */
 		updateRow: function($tr, fileInfo, options) {
-			this.files.splice($tr.index(), 1);
+			var index = $tr.index();
+			var bisher = this.files[index];
+			options = _.extend({silent: true}, options, {updateSummary: false});
+			// Bleibt der Sortierwert gleich, bleibt die Zeile, wo sie ist. Vorher
+			// wurde sie entfernt und neu einsortiert: bei gleichem Wert (Dateien
+			// derselben Minute) landete sie vor allen gleichen und sprang nach
+			// oben - gemessen am 04.12.2026 nach dem Klick auf eine Zeile, weil das
+			// Laden der Detailleiste sie neu zeichnet. Wer gleich die nächste
+			// anklickte, traf eine andere Datei oder die gerade verschwundene.
+			if (bisher && this._sortComparator(bisher, fileInfo) === 0) {
+				var fokus = this._fokusInZeile($tr);
+				var $neu = this._renderRow(fileInfo, options);
+				// Gleicher Stand der Datei: Die Vorschau bleibt stehen, bis die neue
+				// geladen ist, statt kurz dem Typsymbol zu weichen.
+				if (bisher.etag && bisher.etag === fileInfo.etag && $tr.attr('data-file') === fileInfo.name) {
+					$neu.find('.thumbnail').css('background-image', $tr.find('.thumbnail').css('background-image'));
+				}
+				$tr.replaceWith($neu);
+				this.files[index] = fileInfo;
+				this.$fileList.trigger($.Event('fileActionsReady', {fileList: this, $files: $neu}));
+				this._fokusZurueck($neu, fokus);
+				return $neu;
+			}
+			this.files.splice(index, 1);
 			$tr.remove();
-			options = _.extend({silent: true}, options);
-			options = _.extend(options, {updateSummary: false});
 			$tr = this.add(fileInfo, options);
+			// Kein Einblenden: Die Zeile war schon da, sie steht nur woanders.
+			$tr.removeClass('appear transparent');
 			this.$fileList.trigger($.Event('fileActionsReady', {fileList: this, $files: $tr}));
 			return $tr;
+		},
+
+		/**
+		 * Welches Element einer Zeile den Fokus hat, als Selektor - die Zeile
+		 * wird ersetzt, der Fokus soll bleiben, wo er war.
+		 *
+		 * @param {jQuery} $tr Zeile
+		 * @return {string|null}
+		 */
+		_fokusInZeile: function($tr) {
+			var aktiv = document.activeElement;
+			if (!aktiv || !$tr[0].contains(aktiv)) {
+				return null;
+			}
+			if (aktiv === $tr[0]) {
+				return 'tr';
+			}
+			var arten = ['td.filename>a.name', '.selectCheckBox', '.action-favorite', '.action-share', '.action-menu'];
+			for (var i = 0; i < arten.length; i++) {
+				if ($(aktiv).is(arten[i])) {
+					return arten[i];
+				}
+			}
+			return 'td.filename>a.name';
+		},
+
+		/**
+		 * @param {jQuery} $tr neue Zeile
+		 * @param {string|null} art Ergebnis von _fokusInZeile
+		 */
+		_fokusZurueck: function($tr, art) {
+			if (!art) {
+				return;
+			}
+			var ziel = art === 'tr' ? $tr[0] : ($tr.find(art)[0] || $tr.find('td.filename>a.name')[0]);
+			if (ziel) {
+				ziel.focus({preventScroll: true});
+			}
 		},
 
 		/**
@@ -2404,7 +3889,13 @@
 			var oldFileInfo = this.files[tr.index()];
 			tr.data('renaming',true);
 			td = tr.children('td.filename');
-			input = $('<input type="text" class="filename"/>').val(oldName);
+			// Das Feld ersetzt den Dateinamen und hat keine eigene
+			// Beschriftung; zu sehen ist nur der Spaltenkopf „Name“. Der
+			// Name des Feldes enthält ihn (WCAG 2.5.3) - „Umbenennen“ stand
+			// nirgends.
+			input = $('<input type="text" class="filename"/>')
+				.attr('aria-label', t('files', 'Name'))
+				.val(oldName);
 			form = $('<form></form>');
 			form.append(input);
 			td.children('a.name').hide();
@@ -2429,34 +3920,93 @@
 				return true;
 			};
 
+			// Meldung am Eingabefeld zeigen bzw. wieder abraeumen.
+			//
+			// container: 'body' - sonst haengt der Kasten in der Tabellenzelle
+			// und wird vom waagerechten Ueberlauf der Liste abgeschnitten.
+			var zeigeFehler = function (meldung) {
+				input.attr('title', meldung);
+				input.tooltip({placement: 'bottom', container: 'body', trigger: 'manual'});
+				input.tooltip('fixTitle');
+				input.tooltip('show');
+				input.addClass('error');
+			};
+
+			// Prueft den eingegebenen Namen und meldet ihn in einem Schritt.
+			// Rueckgabe: true, wenn der Name genommen werden kann.
+			var pruefeUndMelde = function () {
+				try {
+					checkInput();
+					input.tooltip('hide');
+					input.removeClass('error');
+					return true;
+				} catch (error) {
+					zeigeFehler(error);
+					return false;
+				}
+			};
+
 			function restore() {
-				input.tooltip('hide');
+				// destroy statt hide: mit container 'body' steht der Kasten
+				// nicht mehr im Feld, sondern im Dokumentrumpf - hide allein
+				// liesse ihn nach dem Entfernen des Feldes als Leiche stehen.
+				input.tooltip('destroy');
 				tr.data('renaming',false);
 				form.remove();
 				td.children('a.name').show();
 			}
 
+			// Nach Abbrechen oder Speichern verschwindet das Feld; ohne Ziel
+			// stand der Fokus auf dem Dokument und der naechste Tab begann oben
+			// auf der Seite (WCAG 2.4.3). Er geht an den Namen der Zeile - nicht,
+			// wenn der Nutzer ihn selbst weitergegeben hat (Tab, Klick: das Feld
+			// speichert dann beim Verlassen).
+			var perBlur = false;
+			function fokusZurueck() {
+				var aktiv = document.activeElement;
+				if (perBlur || (aktiv && aktiv !== document.body && $.contains(document.documentElement, aktiv))) {
+					return;
+				}
+				tr.find('td.filename a.name').first().focus();
+			}
+
 			function updateInList(newFileInfo, oldFileInfo) {
-				self.updateRow(tr, newFileInfo);
+				// updateRow ersetzt die Zeile; der Fokus gehoert an die neue
+				tr = self.updateRow(tr, newFileInfo);
 				self.fileSummary.updateHidden(newFileInfo, oldFileInfo);
 				self._updateDetailsView(newFileInfo.name, false);
+				fokusZurueck();
 			}
 
 			// TODO: too many nested blocks, move parts into functions
 			form.submit(function(event) {
 				event.stopPropagation();
 				event.preventDefault();
-				if (input.hasClass('error')) {
-					return;
+
+				var newName = input.val().trim();
+
+				// Die Namenspruefung muss VOR dem Entfernen des Formulars laufen.
+				// Vorher stand form.remove() davor: warf checkInput (Name bereits
+				// vergeben, ungueltiges Zeichen), hing die Fehlermeldung an einem
+				// Feld, das gar nicht mehr im Dokument stand, und das oben mit
+				// td.children('a.name').hide() versteckte Namensfeld kam nie
+				// wieder zum Vorschein - die Zeile blieb ohne Namen und ohne
+				// Aktionsmenue haengen, nur ein Neuladen half. Jetzt bleibt das
+				// Feld mit sichtbarer Meldung stehen und ist weiter bedienbar.
+				//
+				// Auch die alte Vorabpruefung auf die Klasse 'error' faellt weg:
+				// sie stammte aus dem keyup-Zweig und liess Enter nach einem
+				// eingefuegten (statt getippten) Namen wirkungslos verpuffen.
+				if (!pruefeUndMelde()) {
+					input.focus();
+					return false;
 				}
 
 				try {
-					var newName = input.val().trim();
-					input.tooltip('hide');
+					input.tooltip('destroy');
 					form.remove();
 
 					if (newName !== oldName) {
-						checkInput();
 						// mark as loading (temp element)
 						self.showFileBusyState(tr, true);
 						tr.attr('data-file', newName);
@@ -2470,8 +4020,9 @@
 							}
 							td.find('a.name span.nametext span.extension').text(extension);
 						}
-						td.find('a.name span.nametext span.innernametext').text(basename);
+						setzeNamensspanne(td.find('a.name span.nametext'), basename, extension || false);
 						td.children('a.name').show();
+						fokusZurueck();
 
 						var path = tr.attr('data-path') || self.getCurrentDirectory();
 						self.filesClient.move(OC.joinPaths(path, oldName), OC.joinPaths(path, newName))
@@ -2514,6 +4065,13 @@
 											type: 'error'
 										}
 									);
+								} else if (status === 401) {
+									// Gleiche Lage wie beim Anlegen: 401 heisst
+									// abgelaufene Sitzung, nicht "Name geht nicht".
+									OC.Notification.show(
+										t('files', 'Your session has expired. Please log in again.'),
+										{type: 'error'}
+									);
 								} else if (status === 423) {
 									// restore the item to its previous state
 									OC.Notification.show(t('files', 'The file "{fileName}" is locked and can not be renamed.',
@@ -2533,39 +4091,58 @@
 						tr.remove();
 						tr = self.add(oldFileInfo, {updateSummary: false, silent: true});
 						self.$fileList.trigger($.Event('fileActionsReady', {fileList: self, $files: $(tr)}));
+						fokusZurueck();
 					}
 				} catch (error) {
-					input.attr('title', error);
-					input.tooltip({placement: 'right', trigger: 'manual'});
-					input.tooltip('fixTitle');
-					input.tooltip('show');
-					input.addClass('error');
+					// Der Name ist oben schon geprueft - hier kann nur noch
+					// Unerwartetes landen. Damit die Zeile dann nicht namenlos
+					// und ohne Aktionsmenue zurueckbleibt, wird der Name wieder
+					// eingeblendet und der Grund genannt.
+					tr.data('renaming', false);
+					td.children('a.name').show();
+					fokusZurueck();
+					OC.Notification.show(String(error), {type: 'error'});
 				}
 				return false;
 			});
-			input.keyup(function(event) {
-				// verify filename on typing
-				try {
-					checkInput();
-					input.tooltip('hide');
-					input.removeClass('error');
-				} catch (error) {
-					input.attr('title', error);
-					input.tooltip({placement: 'right', trigger: 'manual'});
-					input.tooltip('fixTitle');
-					input.tooltip('show');
-					input.addClass('error');
-				}
-				if (event.keyCode === 27) {
+			// 'input' zusaetzlich zu 'keyup': beim Einfuegen ueber das
+			// Kontextmenue oder per Drag&Drop feuert kein keyup, der eingefuegte
+			// Name wurde deshalb nie geprueft und Enter loeschte kommentarlos
+			// Name und Aktionsmenue der Zeile.
+			input.on('keyup input', function(event) {
+				if (event.type === 'keyup' && event.keyCode === 27) {
 					restore();
+					fokusZurueck();
+					return;
 				}
+				// verify filename on typing
+				pruefeUndMelde();
 			});
 			input.click(function(event) {
 				event.stopPropagation();
 				event.preventDefault();
 			});
 			input.blur(function() {
+				// Mit dem Fokus verschwindet die Fehlermeldung, und Escape
+				// greift nicht mehr (der Ausstieg haengt an keyup IM Feld). Ein
+				// fehlerhafter Name darf hier deshalb nicht einfach stehen
+				// bleiben: das Umbenennen wird abgebrochen, die Zeile mit Namen
+				// und Aktionsmenue wiederhergestellt und der Grund als Meldung
+				// genannt.
+				var fehler = null;
+				try {
+					checkInput();
+				} catch (error) {
+					fehler = error;
+				}
+				if (fehler !== null) {
+					restore();
+					OC.Notification.show(String(fehler), {type: 'error', timeout: 7});
+					return;
+				}
+				perBlur = true;
 				form.trigger('submit');
+				perBlur = false;
 			});
 		},
 
@@ -2662,6 +4239,20 @@
 					});
 				})
 				.fail(function(createStatus) {
+					// Nach einer abgelaufenen Sitzung antwortet der Server mit 401.
+					// Der Zweig unten machte daraus "Der Ordner konnte nicht
+					// erstellt werden" - eine Auskunft, die zum Nachsehen am Namen
+					// verleitet, waehrend in Wahrheit die Anmeldung weg ist. Der
+					// wahre Grund wird jetzt genannt, die irrefuehrende Meldung
+					// unterbleibt.
+					if (createStatus === 401) {
+						OC.Notification.show(
+							t('files', 'Your session has expired. Please log in again.'),
+							{type: 'error'}
+						);
+						deferred.reject(createStatus);
+						return;
+					}
 					// method not allowed, folder might exist already
 					if (createStatus === 405) {
 						// add it to the list, for completeness
@@ -2910,15 +4501,266 @@
 			this.$el.append($mask);
 
 			$mask.removeClass('transparent');
+
+			// Schonfrist: Die meisten Abrufe sind in einem Augenblick da
+			// (gemessen am 02.12.2026: 110 bis 290 ms bei 120 ms Laufzeit je
+			// Anfrage). Die Platzhalterzeilen sofort zu zeigen, hieß bei
+			// jedem Ordnerwechsel: Liste weg, graue Balken, neue Liste - ein
+			// Aufblitzen, unruhiger als das kurze Warten selbst. Die bisherige
+			// Liste bleibt deshalb 250 ms stehen (owncloud-online-screens.css,
+			// .oco-liste-frist) und ist so lange gesperrt (inert): ihre
+			// Zeilen gehören zum alten Verzeichnis, eine Aktion darauf träfe
+			// den falschen Pfad. Erst danach kommen die Platzhalter.
+			// Maske und hidden-Klasse sitzen wie bisher sofort - wer danach
+			// fragt (Leerzustand, Filter), bekommt dieselbe Antwort wie vorher.
+			var self = this;
+			window.clearTimeout(this._maskFrist);
+			this.$el.addClass('oco-liste-frist');
+			this.$table.attr('inert', '');
+			this._maskFrist = window.setTimeout(function() {
+				self.$el.removeClass('oco-liste-frist');
+			}, 250);
 		},
 		/**
 		 * Hide the loading mask.
 		 * @see OCA.Files.FileList#showMask
 		 */
 		hideMask: function() {
+			window.clearTimeout(this._maskFrist);
+			this.$el.removeClass('oco-liste-frist');
+			this.$table.removeAttr('inert');
+			this.$fileList.children('.oco-oeffnet').removeClass('oco-oeffnet');
 			this.$el.find('.mask').remove();
 			this.$table.removeClass('hidden');
 		},
+		/**
+		 * Fuehrt die Standardaktion einer Datei aus, als haette der Nutzer sie
+		 * angeklickt. Gibt es keine (unbekannter Typ, fehlende Rechte), bleibt
+		 * es beim Sprung - die Zeile ist dann markiert, mehr passiert nicht.
+		 *
+		 * @param {String} name Dateiname in der aktuellen Ansicht
+		 * @returns {String|null} Name der ausgefuehrten Aktion, sonst null
+		 */
+		openFileByName: function(name) {
+			var modell = this.getModelForFile(name);
+			if (!modell) {
+				return null;
+			}
+			var aktion = this.fileActions.getDefaultFileAction(
+				modell.get('mimetype'),
+				modell.isDirectory() ? 'dir' : 'file',
+				modell.get('permissions')
+			);
+			if (!aktion) {
+				return null;
+			}
+			this.fileActions.triggerAction(aktion.name, modell, this);
+			return aktion.name;
+		},
+
+		/**
+		 * Fehlt die Datei, die scrollto/openfile meinen, in diesem Ordner,
+		 * geht es über ihre Kennung (fid) an ihren heutigen Ort - ohne neuen
+		 * Verlaufseintrag. Die Zieladresse trägt kein fid mehr, ein zweites
+		 * Mal sucht also niemand.
+		 *
+		 * @param {Object} options Optionen der Liste (scrollTo, openFile, zurueck, fileRef)
+		 * @returns {boolean} true, wenn die Seite zur Suche weitergeleitet wird
+		 */
+		_sucheUeberKennung: function(options) {
+			var gesucht = options.openFile || options.scrollTo;
+			// findFile fragt die geladenen Daten, nicht die Zeilen: große Ordner
+			// zeichnen ihre Zeilen erst beim Rollen.
+			if (!gesucht || !/^[1-9]\d*$/.test(String(options.fileRef || '')) || this.findFile(gesucht)) {
+				return false;
+			}
+			var ziel = OC.generateUrl('/apps/files/') + '?fileid=' + options.fileRef;
+			if (options.openFile) {
+				ziel += '&openfile=' + encodeURIComponent(options.openFile);
+				if (options.zurueck === 'dashboard') {
+					ziel += '&back=dashboard';
+				}
+			}
+			this._ersetzeAdresse(ziel);
+			return true;
+		},
+
+		/**
+		 * Eigene Methode, damit die Tests die Weiterleitung abfangen können.
+		 *
+		 * @param {String} ziel
+		 */
+		_ersetzeAdresse: function(ziel) {
+			window.location.replace(ziel);
+		},
+
+		/**
+		 * Bricht einen laufenden Rückweg-Beobachter ab.
+		 *
+		 * Muss überall greifen, wo die Liste den Boden unter den Füßen verliert
+		 * oder der Nutzer selbst weiternavigiert — sonst tickt der Takt weiter
+		 * und leitet später in eine Arbeit hinein um, die längst eine andere ist.
+		 */
+		rueckwegAbbrechen: function() {
+			if (this._rueckwegTakt) {
+				window.clearInterval(this._rueckwegTakt);
+				this._rueckwegTakt = null;
+			}
+		},
+
+		/**
+		 * Bringt den Nutzer nach dem Schließen dorthin zurück, wo er die
+		 * Datei geöffnet hat.
+		 *
+		 * Wer auf der Startseite eine Datei anklickt, will nach dem Schließen
+		 * wieder auf der Startseite sein — nicht in „Alle Dateien" stehen, wo
+		 * er nie hinwollte. Die Adresse trägt dafür back=dashboard.
+		 *
+		 * Warum ein Beobachter und kein Ereignis: die Betrachter sind fremde
+		 * Apps (Medienbetrachter, Galerie, Texteditor) und melden ihr Schließen
+		 * nicht einheitlich. Beobachtet wird deshalb, ob eine ihrer Flächen im
+		 * Dokument liegt.
+		 *
+		 * Kein Zeitlimit: eine Rückkehr, die nach Ablauf einer Frist von selbst
+		 * feuert, reißt den Nutzer aus dem Lesen (WCAG 2.2.1/2.2.4, Stufe A) —
+		 * am 09.09.2026 gegen 18130 mit 5577 ms nachgemessen. Umgeleitet wird
+		 * ausschließlich auf ein Ereignis hin:
+		 *   - Betrachter war offen und ist wieder zu, oder
+		 *   - der Download hat nachweislich begonnen (Keks ocDownloadStarted,
+		 *     den Files.handleDownload selbst setzt).
+		 * Passiert keines von beidem, bleibt die Seite einfach stehen.
+		 *
+		 * @param {String} ziel Name des Rückwegs, derzeit nur 'dashboard'
+		 * @param {String|null} aktion Name der ausgeführten Standardaktion
+		 */
+		beobachteRueckweg: function(ziel, aktion) {
+			if (ziel !== 'dashboard' || !aktion) {
+				return;
+			}
+			// Steht die Seite schon dort, wäre die Weiterleitung ein Wettlauf
+			// mit der laufenden Navigation — im Abnahmelauf einmal als
+			// „Avoided redundant navigation" aufgetaucht.
+			if (window.location.pathname.indexOf('/apps/dashboard') !== -1) {
+				return;
+			}
+			var self = this;
+			// Kein .oc-dialog: das ist die Klasse *jedes* Kerndialogs
+			// (Konflikt, Löschen, Umbenennen). Nur echte Betrachterflächen.
+			var WAEHLER = '#files_mediaviewer .wrapper, #slideshow, #editor, #editor_container, #pdframe';
+			var offen = function() {
+				var treffer = document.querySelectorAll(WAEHLER);
+				for (var i = 0; i < treffer.length; i++) {
+					var el = treffer[i];
+					// Abgelegte, aber ausgeblendete Flächen zählen nicht.
+					// Geprüft wird der berechnete Stil, nicht offsetParent:
+					// die Betrachter liegen position:fixed über der Seite, und
+					// dort ist offsetParent immer null - die Prüfung hätte jede
+					// Fläche für geschlossen gehalten.
+					if (el.hidden || el.classList.contains('hidden')) {
+						continue;
+					}
+					var stil = window.getComputedStyle(el);
+					if (stil.display === 'none' || stil.visibility === 'hidden') {
+						continue;
+					}
+					var r = el.getBoundingClientRect();
+					if (r.width > 100 && r.height > 100) {
+						return true;
+					}
+				}
+				return false;
+			};
+			// Zurück nach Start ohne neuen Verlaufseintrag. Vorher legte
+			// OC.redirect einen an: das erste Zurück von Start führte in den
+			// Ordner der Datei, das zweite öffnete den Betrachter wieder. Kam
+			// der Aufruf aus Start in diesem Reiter (Merker aus dashboard.js),
+			// geht es im Verlauf Schritt für Schritt zurück, bis Start lädt -
+			// so zählt nicht, wie viele Einträge ein Betrachter angelegt oder
+			// beim Schließen schon selbst zurückgenommen hat. Sonst ersetzt
+			// Start die laufende Seite.
+			var vonStart = false;
+			try {
+				vonStart = window.sessionStorage.getItem('oco.vonStart') === '1';
+				window.sessionStorage.removeItem('oco.vonStart');
+			} catch (e) {
+				vonStart = false;
+			}
+			var startErsetzt = function() {
+				window.location.replace(OC.generateUrl('/apps/dashboard/'));
+			};
+			var zurueck = function() {
+				self.rueckwegAbbrechen();
+				if (!vonStart || VERLAUF_BEIM_LADEN < 2) {
+					startErsetzt();
+					return;
+				}
+				// Jeder Schritt innerhalb dieser Seite meldet popstate; der
+				// Schritt auf Start verlässt sie. Mehr Schritte, als die Seite
+				// Einträge angelegt hat, gibt es nicht.
+				var rest = window.history.length - VERLAUF_BEIM_LADEN + 1;
+				var ende = function() {
+					window.removeEventListener('popstate', schritt);
+					window.removeEventListener('pagehide', ende);
+				};
+				var schritt = function() {
+					if (rest-- <= 0) {
+						ende();
+						startErsetzt();
+						return;
+					}
+					window.history.back();
+				};
+				window.addEventListener('popstate', schritt);
+				// Kommt die Seite später aus dem Zwischenspeicher zurück
+				// (Vorwärts), darf sie nicht weiter zurückschreiten.
+				window.addEventListener('pagehide', ende);
+				schritt();
+			};
+
+			this.rueckwegAbbrechen();
+
+			if (aktion === 'Download') {
+				// Der Download läuft über OC.redirect auf die DAV-Adresse; erst
+				// wenn der Server den Keks gesetzt hat, ist er angestoßen und
+				// eine eigene Navigation bricht ihn nicht mehr ab.
+				var vorher = document.cookie;
+				var wartenAufDownload = 0;
+				this._rueckwegTakt = window.setInterval(function() {
+					if (document.cookie !== vorher && /(^|;\s*)ocDownloadStarted=/.test(document.cookie)) {
+						zurueck();
+						return;
+					}
+					// Kommt das Startsignal nicht, wird nur der Takt beendet.
+					// Der Nutzer bleibt stehen, wo er ist — kein Zeitlimit.
+					wartenAufDownload += 200;
+					if (wartenAufDownload >= 60000) {
+						self.rueckwegAbbrechen();
+					}
+				}, 200);
+				return;
+			}
+
+			var wargeoeffnet = false;
+			var wartenAufOeffnen = 0;
+			this._rueckwegTakt = window.setInterval(function() {
+				if (offen()) {
+					wargeoeffnet = true;
+					wartenAufOeffnen = 0;
+					return;
+				}
+				if (wargeoeffnet) {
+					zurueck();
+					return;
+				}
+				// Macht binnen zwei Minuten nichts auf, gibt der Takt auf —
+				// wieder ohne Weiterleitung, damit kein Zeitlimit entsteht.
+				wartenAufOeffnen += 400;
+				if (wartenAufOeffnen >= 120000) {
+					self.rueckwegAbbrechen();
+				}
+			}, 400);
+		},
+
 		scrollTo:function(file, detailTabId) {
 			if (!_.isArray(file)) {
 				file = [file];
@@ -2939,11 +4781,28 @@
 				}
 				this.showDetailsView(filename, detailTabId);
 			}
+			// Die Markierung bleibt, bis der Nutzer selbst weitermacht: den
+			// Zeiger von der Zeile nimmt oder irgendwo klickt. Vorher hing sie
+			// an $tr.one('hover') (jquery-migrate bildet es auf mouseenter ab):
+			// der erste Zeigerkontakt nahm sie weg - auch wenn der Zeiger nach
+			// dem Sprung von der Startseite bloß zufällig über der Zeile stand.
+			// Tasten heben sie NICHT auf: wer per Tastatur kommt, muss erst mit
+			// Tab zur Zeile, der erste Tastendruck darf sie nicht löschen. Die
+			// Zeile bekommt den Fokus (tabindex -1), damit die Tabfolge dort
+			// weitergeht und Vorlesesoftware sie nennt.
 			this.highlightFiles(file, function($tr) {
 				$tr.addClass('searchresult');
-				$tr.one('hover', function() {
+				var aufheben = function() {
 					$tr.removeClass('searchresult');
-				});
+					$tr.off('mouseleave', aufheben);
+					$(document).off('mousedown', aufheben);
+				};
+				$tr.on('mouseleave', aufheben);
+				$(document).on('mousedown', aufheben);
+				if (!$tr.attr('tabindex')) {
+					$tr.attr('tabindex', '-1');
+				}
+				$tr[0].focus({ preventScroll: true });
 			});
 		},
 		/**
@@ -2960,27 +4819,40 @@
 		},
 		/**
 		 * hide files matching the given filter
-		 * @param filter
+		 * @param filter Namensfilter (Teilzeichenkette, ohne Gross/Klein)
+		 * @param criteria optional die Kriterien der Suchchips:
+		 *   {kind: ''|'folder'|'document'|'image'|'media'|'other',
+		 *    days: 0|Zahl, sharedOnly: bool}. null oder leer heisst "keine".
+		 *   "person" bleibt dem Server ueberlassen - die Zeilen tragen keinen
+		 *   Eigentuemer.
 		 */
-		setFilter:function(filter) {
+		setFilter:function(filter, criteria) {
 			var self = this;
 			var total = 0;
-			if (this._filter === filter) {
+			criteria = this._normalizeFilterCriteria(criteria);
+			if (this._filter === filter
+				&& JSON.stringify(this._filterCriteria) === JSON.stringify(criteria)) {
 				return;
 			}
 			this._filter = filter;
-			this.fileSummary.setFilter(filter, this.files);
+			this._filterCriteria = criteria;
+			// Die Zusammenfassung kennt nur den Namensfilter (filesummary.js).
+			// Sie bekommt deshalb nur die Dateien, die die Chips durchlassen -
+			// so stimmen Fusszeile und Kartenkopf (data-gesamt) ohne
+			// Aenderung dort.
+			this.fileSummary.setFilter(filter, criteria
+				? _.filter(this.files, _.bind(this._matchesFilterCriteria, this))
+				: this.files);
 			total = this.fileSummary.getTotal();
 			if (!this.$el.find('.mask').exists()) {
 				this.hideIrrelevantUIWhenNoFilesMatch();
 			}
 
 			var visibleCount = 0;
-			filter = filter.toLowerCase();
 
 			function filterRows(tr) {
 				var $e = $(tr);
-				if ($e.data('file').toString().toLowerCase().indexOf(filter) === -1) {
+				if (!self._rowMatches(self.elementToFile($e))) {
 					$e.addClass('hidden');
 				} else {
 					visibleCount++;
@@ -2996,23 +4868,135 @@
 
 				// prerender the file list until all items are found.
 				// skip this with an empty filter to keep the pagination.
-				if (visibleCount < total && filter !== '') {
+				if (visibleCount < total && (filter !== '' || criteria)) {
 					$trs = this._nextPage(false);
 				}
 			} while (visibleCount < total && $trs.length > 0);
 
 			this.$container.trigger('scroll');
 		},
+		/**
+		 * Bringt die Kriterien auf eine Form: null, wenn keines greift.
+		 */
+		_normalizeFilterCriteria: function(criteria) {
+			if (!criteria) {
+				return null;
+			}
+			var kind = criteria.kind || '';
+			var days = parseInt(criteria.days, 10) || 0;
+			var sharedOnly = !!criteria.sharedOnly;
+			if (kind === '' && days <= 0 && !sharedOnly) {
+				return null;
+			}
+			return {kind: kind, days: days, sharedOnly: sharedOnly};
+		},
+		/**
+		 * Ob eine Zeile Namensfilter UND Chipkriterien besteht.
+		 * @param fileInfo Eintrag aus this.files oder aus elementToFile
+		 */
+		_rowMatches: function(fileInfo) {
+			if (this._filter
+				&& String(fileInfo.name).toLowerCase().indexOf(this._filter.toLowerCase()) === -1) {
+				return false;
+			}
+			return this._matchesFilterCriteria(fileInfo);
+		},
+		/**
+		 * Spiegel von lib/private/Search/ResultFilter.php (matchesKind,
+		 * isDocument): dieselbe Zuordnung Mimetyp zu Chip, damit Trefferkarte
+		 * und Ordnerliste dasselbe meinen.
+		 */
+		_matchesFilterCriteria: function(fileInfo) {
+			var criteria = this._filterCriteria;
+			if (!criteria) {
+				return true;
+			}
+			var mime = fileInfo.mimetype || fileInfo.mime || '';
+			var isDir = fileInfo.type === 'dir' || mime === 'httpd/unix-directory';
+			if (criteria.kind === 'folder') {
+				if (!isDir) {
+					return false;
+				}
+			} else if (criteria.kind !== '') {
+				// Ein Ordner ist weder Bild noch Dokument; ohne diese Zeile
+				// fiele er unter "Sonstige".
+				if (isDir) {
+					return false;
+				}
+				var isImage = mime.indexOf('image/') === 0;
+				var isMedia = mime.indexOf('audio/') === 0 || mime.indexOf('video/') === 0;
+				var isDocument = this._isDocumentMimetype(mime);
+				switch (criteria.kind) {
+					case 'image':
+						if (!isImage) { return false; }
+						break;
+					case 'media':
+						if (!isMedia) { return false; }
+						break;
+					case 'document':
+						if (!isDocument) { return false; }
+						break;
+					case 'other':
+						if (isImage || isMedia || isDocument) { return false; }
+						break;
+				}
+			}
+			if (criteria.days > 0) {
+				// mtime in Millisekunden (client.js getTime, data-mtime)
+				var mtime = parseInt(fileInfo.mtime, 10);
+				if (!mtime || mtime < Date.now() - criteria.days * 86400000) {
+					return false;
+				}
+			}
+			if (criteria.sharedOnly && !this._isSharedEntry(fileInfo)
+				&& !(this.dirInfo && this._isSharedEntry(this.dirInfo))) {
+				// Der zweite Blick gilt dem Ordner selbst: liegt er in einer
+				// Freigabe, liegt auch sein Inhalt darin - so rechnet der
+				// Server (ResultFilter::isOwnShare ueber die Vorfahren).
+				return false;
+			}
+			return true;
+		},
+		/**
+		 * Eigene Freigabe (shareTypes), empfangene Freigabe (shareOwner,
+		 * Einhaengepunkt) - die Attribute setzt apps/files_sharing/js/share.js.
+		 */
+		_isSharedEntry: function(fileInfo) {
+			if (!fileInfo) {
+				return false;
+			}
+			var mountType = fileInfo.mountType;
+			return (fileInfo.shareTypes && fileInfo.shareTypes.length > 0)
+				|| !!fileInfo.shareOwner
+				|| mountType === 'shared' || mountType === 'shared-root';
+		},
+		_isDocumentMimetype: function(mime) {
+			if (mime.indexOf('text/') === 0) {
+				return true;
+			}
+			if (_.contains(['application/pdf', 'application/rtf',
+				'application/msword', 'application/epub+zip'], mime)) {
+				return true;
+			}
+			return _.some(['application/vnd.openxmlformats-officedocument.',
+				'application/vnd.oasis.opendocument.', 'application/vnd.ms-'],
+				function(prefix) { return mime.indexOf(prefix) === 0; });
+		},
 		hideIrrelevantUIWhenNoFilesMatch:function() {
-			if (this._filter && this.fileSummary.summary.totalDirs + this.fileSummary.summary.totalFiles === 0) {
+			if ((this._filter || this._filterCriteria)
+				&& this.fileSummary.summary.totalDirs + this.fileSummary.summary.totalFiles === 0) {
 				this.$el.find('#filestable thead th').addClass('hidden');
 				this.$el.find('#emptycontent').addClass('hidden');
 				$('#searchresults').addClass('filter-empty');
 				$('#searchresults .emptycontent').addClass('emptycontent-search');
-				if ( $('#searchresults').length === 0 || $('#searchresults').hasClass('hidden') ) {
-					this.$el.find('.nofilterresults').removeClass('hidden').
-						find('p').text(t('files', 'No entries in this folder match {filter}', {filter:this._filter}));
-				}
+				// Die Meldung stand frueher nur dann in der Liste, wenn es gar
+				// keine Trefferkarte gab. Das stammt aus dem alten Aufbau, in
+				// dem die Trefferliste UEBER der Dateiliste lag und sie
+				// verdeckte. Im Entwurf steht sie als eigene Karte darunter -
+				// die Bedingung liess die obere Karte damit als leere weisse
+				// Flaeche ohne jeden Hinweis stehen.
+				this.$el.find('.nofilterresults').removeClass('hidden').
+					find('p').text(t('files', 'No entries in this folder match {filter}', {filter:this._filter}));
 			} else {
 				$('#searchresults').removeClass('filter-empty');
 				$('#searchresults .emptycontent').removeClass('emptycontent-search');
@@ -3029,6 +5013,12 @@
 		 */
 		getFilter:function(filter) {
 			return this._filter;
+		},
+		/**
+		 * Die Kriterien der Suchchips, null wenn keines gesetzt ist.
+		 */
+		getFilterCriteria:function() {
+			return this._filterCriteria;
 		},
 		/**
 		 * update the search object to use this filelist when filtering
@@ -3496,7 +5486,9 @@
 		 * 0 if they are identify, 1 otherwise.
 		 */
 		size: function(fileInfo1, fileInfo2) {
-			return fileInfo1.size - fileInfo2.size;
+			// Bei gleicher Größe nach Name: eine feste Reihenfolge, sonst konnte
+			// eine neu gezeichnete Zeile ihren Platz unter gleichen wechseln.
+			return (fileInfo1.size - fileInfo2.size) || FileList.Comparators.name(fileInfo1, fileInfo2);
 		},
 		/**
 		 * Compares two file infos by timestamp.
@@ -3507,7 +5499,8 @@
 		 * 0 if they are identify, 1 otherwise.
 		 */
 		mtime: function(fileInfo1, fileInfo2) {
-			return fileInfo1.mtime - fileInfo2.mtime;
+			// Bei gleicher Zeit nach Name, wie bei der Größe.
+			return (fileInfo1.mtime - fileInfo2.mtime) || FileList.Comparators.name(fileInfo1, fileInfo2);
 		}
 	};
 
@@ -3534,7 +5527,7 @@ $(document).ready(function() {
 			OCA.Files.FileList.lastAction();
 		}
 	});
-	// pagehide instead of unload (Chrome blocks unload, see core/js/js.js).
+	// pagehide statt unload (Chrome blockiert unload, siehe core/js/js.js).
 	$(window).on('pagehide', function () {
 		$(window).trigger('beforeunload');
 	});

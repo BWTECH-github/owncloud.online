@@ -1,10 +1,10 @@
-<ul class="error-wide">
-	<?php foreach ($_["errors"] as $error):?>
-		<li class='error'>
-			<?php p($error['error']) ?><br>
-			<?php if (isset($error['hint']) && $error['hint']): ?>
-				<p class='hint'><?php p($error['hint']) ?></p>
-			<?php endif;?>
-		</li>
-	<?php endforeach ?>
-</ul>
+<?php
+/*
+ * Fehlerseite ohne Schale (Layouts „guest“ und „error“). Inhalt und Rückweg aus
+ * error.part.php; $_['wege'] ersetzt den Standardweg (Start bzw. Anmeldung).
+ */
+$fehler = [];
+foreach ($_['errors'] as $error) {
+	$fehler[] = [(string)$error['error'], isset($error['hint']) ? (string)$error['hint'] : ''];
+}
+print_unescaped($this->inc('error.part', ['app' => 'core', 'fehler' => $fehler]));

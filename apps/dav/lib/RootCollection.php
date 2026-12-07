@@ -69,7 +69,10 @@ class RootCollection extends SimpleCollection {
 		$caldavBackend = new CalDavBackend($db, $userPrincipalBackend, $groupPrincipalBackend, $random);
 		$calendarRoot = new CalendarRoot($userPrincipalBackend, $caldavBackend, 'principals/users');
 		$calendarRoot->disableListing = $disableListing;
-		$publicCalendarRoot = new PublicCalendarRoot($caldavBackend);
+		$publicCalendarRoot = new PublicCalendarRoot(
+			$caldavBackend,
+			new CalDAV\Publishing\PublicLinkPolicy(\OC::$server->getShareManager())
+		);
 		$publicCalendarRoot->disableListing = $disableListing;
 		$publicFilesRoot = new Files\PublicFiles\RootCollection();
 		$publicFilesRoot->disableListing = $disableListing;

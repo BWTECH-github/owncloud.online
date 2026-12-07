@@ -254,6 +254,20 @@ OC.L10N.register(
     "change full name" : "canvia el nom complet",
     "set new password" : "estableix nova contrasenya",
     "change email address" : "canvi d'adreça de correu electrònic",
-    "Default" : "Per defecte"
+    "Default" : "Per defecte",
+    "Rating: {score}/5" : "Valoració: {score}/5",
+    "Full" : "Ple",
+    "No entries" : "Cap entrada",
+    "More" : "Més",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificacions",
+    "Language and region" : "Idioma i regió",
+    "Change picture" : "Canvia la imatge",
+    "Upgrade storage" : "Amplia l'emmagatzematge",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s addicionals a la paperera, no compten per a la vostra quota",
+    "Active" : "Activa",
+    "Inactive" : "Inactiva",
+    "This session" : "Aquesta sessió",
+    "Disconnect" : "Desconnecta"
 },
 "nplurals=2; plural=(n != 1);");

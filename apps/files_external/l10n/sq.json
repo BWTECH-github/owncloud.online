@@ -116,6 +116,11 @@
     "Delete" : "Fshije",
     "Allow users to mount external storage" : "Lejoju përdoruesve të montojnë depozita të jashtme",
     "Allow users to mount the following external storage" : "Lejoju përdoruesve të montojnë depozitën e jashtme vijuese",
-    "Allow sharing on user-mounted external storages" : "Lejo ndarje me të tjerë që nga depo të jashtme të montuara nga përdorues"
+    "Allow sharing on user-mounted external storages" : "Lejo ndarje me të tjerë që nga depo të jashtme të montuara nga përdorues",
+    "Storage with id \"%d\" not found" : "S'u gjet depozitë me id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Dëshironi të shqyrtoni konfigurimin e pikës së montimit te rregullimet e administratorit?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Dëshironi të shqyrtoni konfigurimin e pikës së montimit te rregullimet tuaja personale?",
+    "Connected" : "I lidhur",
+    "Checking connection …" : "Po kontrollohet lidhja …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

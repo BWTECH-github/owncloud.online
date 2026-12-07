@@ -53,6 +53,10 @@ OC.L10N.register(
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Datoteke koje pokušavate učitati prelaze maksimalnu veličinu za učitavanje datoteka na ovom serveru.",
     "No favorites" : "Nema favorita",
     "Files and folders you mark as favorite will show up here" : "Datoteke i direktorij koje ste označili kao favorite će biti prikazane ovdje",
-    "Text file" : "Tekstualna datoteka"
+    "Text file" : "Tekstualna datoteka",
+    "_%n byte_::_%n bytes_" : ["%n bajt", "%n bajta", "%n bajtova"],
+    "_including %n hidden_::_including %n hidden_" : ["uključujući %n skrivenu", "uključujući %n skrivene", "uključujući %n skrivenih"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["odgovara '{filter}'", "odgovaraju '{filter}'", "odgovara '{filter}'"],
+    "This folder is still empty" : "Ova mapa je još uvijek prazna"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

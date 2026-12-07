@@ -38,9 +38,10 @@ body {
 	display: inline-block;
 }
 
-a.two-factor-cancel {
-	color: #fff;
-}
+/* „Anmelden abbrechen" (a.two-factor-cancel) stand hier weiß – gedacht für
+   den dunklen Anmeldehintergrund von früher. Auf der weißen Karte des
+   Redesigns war der Verweis damit unsichtbar. Die Gestaltung steht jetzt in
+   owncloud-online-modern.css neben „Passwort vergessen?". */
 
 .float-spinner {
 	height: 32px;
@@ -51,33 +52,33 @@ a.two-factor-cancel {
 	padding-top: 32px;
 }
 
+/* Hinweis ohne JavaScript (core/templates/layout.noscript.warning.php): eine
+   Karte auf dem Schleier, in Schrift und Farben der Schale. Vorher stand
+   weißer 24-px-Text halb durchsichtig über der Seite, auf hellen Flächen
+   kaum lesbar. Auf allen Seiten (angemeldet, Anmeldung, öffentlicher Link),
+   deshalb ohne body.oco-shell; die Tokens gelten überall. Ebene der
+   Meldungen (3300, MASSSTAB 1.3): über allem, was ohne Skript stehen bleibt. */
 #nojavascript {
 	position: fixed;
-	top: 0;
-	bottom: 0;
-	height: 100%;
-	width: 100%;
-	z-index: 9000;
-	text-align: center;
-	background-color: rgba(0,0,0,0.5);
-	color: #fff;
-	line-height: 125%;
-	font-size: 24px;
+	inset: 0;
+	z-index: 3300;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background-color: var(--oco-scrim);
 }
-#nojavascript div {
-	display: block;
-	position: relative;
-	width: 50%;
-	top: 35%;
-	margin: 0px auto;
-}
-#nojavascript a {
-	color: #fff;
-	border-bottom: 2px dotted #fff;
-}
-#nojavascript a:hover,
-#nojavascript a:focus {
-	color: #ddd;
+#nojavascript p {
+	box-sizing: border-box;
+	max-width: 28rem;
+	margin: 0;
+	padding: 20px 24px;
+	border-radius: var(--oco-radius-card);
+	background: var(--oco-surface);
+	box-shadow: var(--oco-shadow-float);
+	color: var(--oco-text-heading);
+	font: 400 15px/1.5 var(--oco-font-text);
+	text-align: left;
 }
 
 /* SCROLLING */
@@ -150,7 +151,13 @@ a.two-factor-cancel {
 #controls .button,
 #controls button,
 #controls input[type='submit'],
-#controls input[type='text'],
+/* :not(.select2-input) - das Suchfeld von select2 ist kein Feld, sondern
+   die Schreibstelle IM Auswahlfeld. Die Tags-Ansicht ist die einzige,
+   die ihr Auswahlfeld in #controls haengt; dort machte diese Regel es
+   36px hoch und gab ihm 7px/10px Polster, waehrend dasselbe Feld auf
+   jeder Einstellungsseite 26px trug. Gestaltet wird es im select2-Block
+   von core/css/owncloud-online-screens.css. */
+#controls input[type='text']:not(.select2-input),
 #controls input[type='password'],
 #controls select {
 	box-sizing: border-box;
@@ -184,9 +191,13 @@ a.two-factor-cancel {
 	overflow-x: auto;
 }
 
+/* Die Farbe kommt aus dem Token, nicht aus einem eigenen Grau. #888 trug auf
+   der Flaeche der Schale (#f5f7fa) gemessen 3,3:1 bei 14 Pixeln und verfehlte
+   damit WCAG 1.4.3 - ausgerechnet an dem Text, den jemand liest, der sonst
+   nichts sieht. --oco-text-secondary traegt dort 5,43:1. */
 #emptycontent,
 .emptycontent {
-	color: #888;
+	color: var(--oco-text-secondary);
 	text-align: center;
 	margin-top: 30vh;
 	width: 100%;
@@ -270,10 +281,15 @@ a.two-factor-cancel {
 	-ms-user-select: none;
 	user-select: none;
 }
+/* Trefferfläche 24 px hoch (WCAG 2.2 SC 2.5.8), ohne die Nachbarzeile zu
+   überdecken: die Links sind inline-block (footer .info a), 13 px Polster mit
+   -13 px Rand ergaben 46 px hohe Flächen auf 21 px Zeilenabstand - ein Klick
+   auf die untere Hälfte von „owncloud.online“ öffnete das Impressum. Ohne
+   negativen Rand oben/unten weitet sich die Zeile auf die Fläche auf. */
 #body-login p.info a {
 	font-weight: 600;
-	padding: 13px;
-	margin: -13px;
+	padding: 2px 4px;
+	margin: 0 -4px;
 }
 
 #body-login form {
@@ -317,6 +333,10 @@ a.two-factor-cancel {
 }
 #body-login #showAdvanced {
 	padding: 13px; /* increase clickable area of Advanced dropdown */
+	background: none;
+	border: 0;
+	font: inherit;
+	cursor: pointer;
 }
 #body-login #showAdvanced img {
 	vertical-align: bottom; /* adjust position of Advanced dropdown arrow */
@@ -332,26 +352,11 @@ a.two-factor-cancel {
 
 #body-login footer * {
 	transform: translate(0, 150%);
-	transition: all .5s;
+	transition: transform .5s;
 }
 
 #body-login footer *.show {
 	transform: translate(0, 0);
-}
-
-/* strengthify wrapper */
-#body-login .strengthify-wrapper {
-	display: inline-block;
-	position: relative;
-	left: 15px;
-	bottom: 3px;
-	width: 252px;
-}
-
-/* tipsy for the strengthify wrapper looks better with following font settings */
-#body-login .tipsy-inner {
-	font-weight: bold;
-	color: #ccc;
 }
 
 /* General new input field look */
@@ -499,48 +504,6 @@ a.two-factor-cancel {
 	opacity: .6;
 }
 
-/* Show password toggle */
-#showadminpass, #showdbpass {
-	position: absolute;
-	right: 1em;
-	top: .8em;
-	float: right;
-}
-#showadminpass, #showdbpass, #personal-show {
-	display: none;
-}
-#showadminpass + label, #showdbpass + label {
-	right: 10px;
-	bottom: 11px !important;
-	margin: -14px !important;
-	padding: 14px !important;
-}
-#showadminpass:checked + label, #showdbpass:checked + label, #personal-show:checked + label {
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=80)";
-	opacity: .8;
-}
-#showadminpass + label, #showdbpass + label, #personal-show + label {
-	position: absolute !important;
-	height: 20px;
-	width: 24px;
-	background-image: url('../img/actions/toggle.svg');
-	background-repeat: no-repeat;
-	background-position: center;
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=30)";
-	opacity: .3;
-}
-#showadminpass + label:before, #showdbpass + label:before, #personal-show + label:before {
-	display: none;
-}
-#pass2, input[name="personal-password-clone"] {
-	padding: .6em 2.5em .4em .4em;
-	width: 8em;
-}
-#personal-show + label {
-	height: 14px;
-	margin-top: 14px;
-	margin-left: -36px;
-}
 #passwordbutton {
 	margin-left: .5em;
 }
@@ -554,13 +517,11 @@ a.two-factor-cancel {
 #body-login form #selectDbType .info {
 	white-space: normal;
 }
+/* Datenbankwahl: Ink auf Teal 9,28:1 (vorher #888 auf #f8f8f8 = 2,17:1); der
+   gewaehlte Typ hebt sich mit --oco-teal-strong ab (Ink darauf 7,17:1). */
 #body-login form #selectDbType label {
 	position:static; margin:0 -3px 5px; padding:.4em;
-	/* OC-WCAG-085: wirksamer Grund ist #00E4BD (Zeile 572), nicht #f8f8f8.
-	   #888 = 2,17:1, #6d6d6d nur 3,16:1. #26384d = 7,31:1 auf Teal und
-	   11,27:1 auf #f8f8f8 - haelt also auch bei Ruecknahme von Zeile 572.
-	   Gleicher Wert wie #body-login form label (Zeile 234). */
-	font-size:12px; background:#f8f8f8; color:#26384d; cursor:pointer;
+	font-size:12px; background-color: var(--oco-teal); color: var(--oco-ink); cursor:pointer;
 	border: 1px solid #ddd;
 }
 
@@ -568,10 +529,7 @@ a.two-factor-cancel {
 	cursor: pointer;
 }
 
-#body-login form #selectDbType label {
-	background-color: #00E4BD;
-}
-#body-login form #selectDbType label.ui-state-hover, #body-login form #selectDbType label.ui-state-active { background-color:#00E4BD; }
+#body-login form #selectDbType label.ui-state-hover, #body-login form #selectDbType label.ui-state-active { background-color: var(--oco-teal-strong); }
 
 
 /* Warnings and errors are the same */
@@ -615,13 +573,18 @@ a.two-factor-cancel {
 	border-radius: 3px;
 }
 
+/* :not(.login-button): Ein Anmeldeknopf in einem Hinweis- oder Fehlerkasten
+   (oauth2: Nutzerwechsel, Weiterleitung) ist ein Knopf, kein Textverweis.
+   Ohne die Ausnahme färbten diese Regeln seine Schrift mit !important grau
+   (#555 auf Teal, kaum lesbar) bzw. Teal auf Teal; die Knopfregel des
+   Redesigns (#body-login .v-align .login-button) kam nicht zum Zug. */
 .warning legend,
-.warning a,
-.error a {
+.warning a:not(.login-button),
+.error a:not(.login-button) {
 	color: #007a67 !important;
 	font-weight: 600 !important;
 }
-.error a.button {
+.error a.button:not(.login-button) {
 	color: #555 !important;
 	display: inline-block;
 	text-align: center;
@@ -758,28 +721,54 @@ form#alternative-logins {
 }
 #alternative-logins ul {text-align: center;}
 #alternative-logins legend { margin-bottom:16px; }
-#alternative-logins li {
-	height:40px;
-	display:inline-block;
-	white-space:nowrap;
-	width: 100%;
-	margin-top: 1.2em;
+/* Das fieldset um legend+ul (login.php) darf keinen Browser-Rahmen zeichnen. */
+#alternative-logins fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#alternative-logins ul {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
 }
 
-#alternative-logins li:first-child {
-	margin-top: 0;
+/* Weitere Anmeldewege sind Nebenknöpfe: je Karte bleibt „Anmelden“ der einzige Hauptknopf. */
+#alternative-logins li a.button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: 52px;
+	margin: 0;
+	padding: 8px 16px;
+	background: var(--oco-surface);
+	border: 1px solid var(--oco-border-control);
+	border-radius: 10px;
+	color: var(--oco-text-heading);
+	font-size: 1rem;
+	font-weight: 600;
+	text-align: center;
+	white-space: normal;
+	cursor: pointer;
+	transition: none;
 }
 
-#alternative-logins li a.button,
+#alternative-logins li a.button:hover {
+	background: var(--oco-surface-muted);
+}
+
+#alternative-logins li a.button img {
+	max-height: 28px;
+	width: auto;
+}
+
 html #body-login input[type="submit"],
 html #body-login button[type="submit"] {
 	display: block;
-	color: #26384d;
+	color: var(--oco-ink);
 	border-width: 1px;
 	border-color: rgba(0,0,0,0);
 	font-size: 1rem;
 	font-weight: 600;
-	background-color: #00E4BD;
+	background-color: var(--oco-teal);
 	transition: all 300ms ease 0ms;
 	padding: 0.65rem;
 	text-align: center;
@@ -787,42 +776,34 @@ html #body-login button[type="submit"] {
 	cursor: pointer;
 }
 
-#alternative-logins li a.button span,
 html #body-login input[type="submit"] span,
 html #body-login button[type="submit"] span {
 	cursor: pointer;
 }
 
-#alternative-logins li a.button:hover,
 html #body-login input[type="submit"]:hover,
 html #body-login button[type="submit"]:hover {
-	color: #ffffff;
-	border-color: rgb(66, 116, 176);
+	color: var(--oco-ink);
+	border-color: var(--oco-teal-strong);
 	border-width: 1px;
 	background-image: initial;
-	background-color: rgb(66, 116, 176);
+	background-color: var(--oco-teal-strong);
 }
 
 /*
- * The login button while the brute-force countdown blocks it (js/login.js). There
- * was no disabled state at all before, so the browser default left the brand
- * turquoise looking merely broken. Muted surface with dark text instead: #4a5568
- * on #e6eaef is 6.23:1. The enabled state used to read white on the brand
- * turquoise at 1.64:1 (OC-WCAG-018); it is dark text on the same turquoise now,
- * 7.31:1, so both states match in treatment.
- *
- * Must come AFTER the :hover rule above: same specificity, so the later rule
- * wins, and :hover still matches a disabled button - the blue hover background
- * would otherwise paint over the disabled look.
+ * Der Anmeldeknopf, solange die Brute-Force-Sperre ihn blockiert (js/login.js):
+ * gedaempfte Flaeche mit dunklem Text (--oco-inactive-ink auf --oco-inactive-bg
+ * 4,77:1). Muss NACH der :hover-Regel stehen: gleiche Spezifitaet, die spaetere
+ * gewinnt, und :hover trifft auch einen deaktivierten Knopf.
  */
 html #body-login button[type="submit"]:disabled,
 html #body-login button[type="submit"]:disabled:hover,
 html #body-login input[type="submit"]:disabled,
 html #body-login input[type="submit"]:disabled:hover {
-	background-color: #e6eaef;
+	background-color: var(--oco-inactive-bg);
 	background-image: none;
 	border-color: rgba(0,0,0,0);
-	color: #4a5568;
+	color: var(--oco-inactive-ink);
 	cursor: not-allowed;
 	box-shadow: none;
 }
@@ -920,8 +901,6 @@ td.avatar {
 	top: 0;
 	border-bottom-left-radius: 3px;
 	border-bottom-right-radius: 3px;
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=90)";
-	opacity: .9;
 }
 #notification span {
 	cursor: pointer;
@@ -1006,7 +985,10 @@ code { font-family:"Lucida Console", "Lucida Sans Typewriter", "DejaVu Sans Mono
 .pager { list-style:none; float:right; display:inline; margin:.7em 13em 0 0; }
 .pager li { display:inline-block; }
 
-.ui-state-default, .ui-widget-content .ui-state-default, .ui-widget-header .ui-state-default { overflow:hidden; text-overflow:ellipsis; }
+/* Beschriftungen von jQuery-UI-Knöpfen und -Reitern brechen um, statt mit
+   Auslassungspunkten gekürzt zu werden („Fortsetz…“ im LDAP-Assistenten bei
+   320 Pixeln). */
+.ui-state-default, .ui-widget-content .ui-state-default, .ui-widget-header .ui-state-default { max-width: 100%; overflow-wrap: anywhere; }
 .separator { display:inline; border-left:1px solid #d3d3d3; border-right:1px solid #fff; height:10px; width:0px; margin:4px; }
 
 a.bookmarklet { background-color:#ddd; border:1px solid #ccc; padding:5px;padding-top:0px;padding-bottom:2px; text-decoration:none; margin-top:5px }
@@ -1018,6 +1000,14 @@ a.bookmarklet { background-color:#ddd; border:1px solid #ccc; padding:5px;paddin
 .ui-icon-circle-triangle-w{ background-image:url('../img/actions/play-previous.svg'); }
 
 .ui-datepicker-prev,.ui-datepicker-next{ border:1px solid #ddd; background:#fff; }
+
+/* Ein fieldset ist ohne diese Zeile mindestens so breit wie sein breitester
+   Inhalt (Browservorgabe min-inline-size: min-content) - in schmalen Karten
+   ragte es hinaus und ließ den Inhalt waagerecht rollen (Antivirus,
+   LDAP-Assistent, gemessen +165 Pixel bei 320). */
+fieldset {
+	min-width: 0;
+}
 
 /* ---- DIALOGS ---- */
 #oc-dialog-filepicker-content .dirtree {width:92%; overflow:hidden; }
@@ -1044,17 +1034,24 @@ a.bookmarklet { background-color:#ddd; border:1px solid #ccc; padding:5px;paddin
 	margin-bottom: 10px;
 }
 
+/* gap: Ein langer Name, der bis an das Datum heranreicht, stieß ohne Abstand
+   daran an ("…NamenVor 20 Minuten"). */
 #oc-dialog-filepicker-content .filelist div {
 	display: flex;
 	justify-content: space-between;
+	gap: 12px;
 	width: 100%;
 }
 
+/* Der Ordnername bricht um, statt gekürzt zu werden. Vorher stand hier
+   max-width: 60 % mit nowrap und Auslassungspunkten: 60 % eines Behälters,
+   der sich nach dem Inhalt richtet - der Dialog nahm damit die volle Länge
+   des längsten Namens als Mindestbreite an und ragte zwischen 513 und
+   767 Pixeln auf beiden Seiten aus dem Fenster (gemessen 753 Pixel breit). */
 #oc-dialog-filepicker-content .filelist .filename {
-	max-width: 60%;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 #oc-dialog-filepicker-content .filelist img {
 	margin: 2px 1em 0 4px;
@@ -1062,6 +1059,7 @@ a.bookmarklet { background-color:#ddd; border:1px solid #ccc; padding:5px;paddin
 	height: 32px;
 }
 #oc-dialog-filepicker-content .filelist .date {
+	flex: 0 0 auto;
 	margin-right: 10px;
 }
 
@@ -1197,9 +1195,14 @@ div.crumb:active {
 	/* WCAG 2.1 AA (SC 1.4.3): #777777 on #ffffff is 4.48:1 and misses the 4.5:1 minimum. */
 	color: #757575;
 	font-weight: 600;
-	padding: 13px;
-	margin: -13px;
-	display: inline;
+	/* Wie #body-login p.info a: 24 px hohe Trefferfläche, die die
+	   Nachbarzeile nicht überdeckt. Inline mit 13 px Polster waren es 41 px
+	   auf 19 px Zeilenabstand; inline-block (footer .info a) weitet die
+	   Zeile stattdessen auf. Die Zeilenhöhe 20 px ergibt mit dem Polster
+	   genau 24 px - aus 12px/1.6 der Linkseite wären es nur 23. */
+	padding: 2px 4px;
+	margin: 0 -4px;
+	line-height: 20px;
 }
 
 footer .info a {

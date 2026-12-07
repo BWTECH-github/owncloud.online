@@ -24,6 +24,8 @@ namespace Tests\Core\Controller;
 
 use OC\Authentication\TwoFactorAuth\Manager;
 use OC\Core\Controller\TwoFactorChallengeController;
+use OC\User\Session as UserSession;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IRequest;
@@ -225,6 +227,66 @@ class TwoFactorChallengeControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->controller->solveChallenge('myprovider', 'token'));
 	}
 
+	public function testSolveChallengeSetsTheDeferredRememberMeCookie() {
+		$user = $this->createMock(IUser::class);
+		$provider = $this->createMock(IProvider::class);
+		$userSession = $this->createMock(UserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+		$controller = $this->getMockBuilder(TwoFactorChallengeController::class)
+			->setConstructorArgs(['core', $this->request, $this->twoFactorManager, $userSession, $this->session, $this->urlGenerator])
+			->setMethods(['getLogoutAttribute', 'getDefaultPageUrl'])
+			->getMock();
+		$controller->expects($this->any())->method('getDefaultPageUrl')->willReturn('getDefaultPageUrl');
+		$this->twoFactorManager->method('getProvider')->willReturn($provider);
+		$this->twoFactorManager->method('verifyChallenge')->willReturn(true);
+		$this->session->method('get')->with('two_factor_remember_login')->willReturn(true);
+		$this->session->expects($this->once())->method('remove')->with('two_factor_remember_login');
+		$userSession->expects($this->once())->method('setNewRememberMeTokenForLoggedInUser');
+
+		$this->assertEquals(new RedirectResponse('getDefaultPageUrl'), $controller->solveChallenge('myprovider', 'token'));
+	}
+
+	public function testSolveChallengeWithoutRememberMeSetsNoCookie() {
+		$user = $this->createMock(IUser::class);
+		$provider = $this->createMock(IProvider::class);
+		$userSession = $this->createMock(UserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+		$controller = $this->getMockBuilder(TwoFactorChallengeController::class)
+			->setConstructorArgs(['core', $this->request, $this->twoFactorManager, $userSession, $this->session, $this->urlGenerator])
+			->setMethods(['getLogoutAttribute', 'getDefaultPageUrl'])
+			->getMock();
+		$controller->expects($this->any())->method('getDefaultPageUrl')->willReturn('getDefaultPageUrl');
+		$this->twoFactorManager->method('getProvider')->willReturn($provider);
+		$this->twoFactorManager->method('verifyChallenge')->willReturn(true);
+		$this->session->method('get')->willReturn(null);
+		$userSession->expects($this->never())->method('setNewRememberMeTokenForLoggedInUser');
+
+		$controller->solveChallenge('myprovider', 'token');
+	}
+
+	/**
+	 * Zu viele falsche Codes: kein Absturz, sondern zurück zur Abfrage mit
+	 * eigener Meldung.
+	 */
+	public function testSolveChallengeWhileThrottled() {
+		$user = $this->createMock(IUser::class);
+		$provider = $this->createMock(IProvider::class);
+		$provider->method('getId')->willReturn('myprovider');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->twoFactorManager->method('getProvider')->willReturn($provider);
+		$this->twoFactorManager->method('verifyChallenge')
+			->willThrowException(new TooManyAttemptsException('2fa', 40));
+		$this->session->expects($this->exactly(2))
+			->method('set')
+			->withConsecutive(
+				['two_factor_auth_error_message', 'Too many wrong codes. Wait a moment and try again.'],
+				['two_factor_auth_error', true]
+			);
+		$this->urlGenerator->method('linkToRoute')->willReturn('show/url');
+
+		$this->assertEquals(new RedirectResponse('show/url'), $this->controller->solveChallenge('myprovider', '123456'));
+	}
+
 	public function testSolveChallengeInvalidProvider() {
 		$user = $this->createMock(IUser::class);
 
@@ -332,12 +394,41 @@ class TwoFactorChallengeControllerTest extends TestCase {
 		$this->userSession->method('getUser')->willReturn($user);
 		$this->twoFactorManager->method('getProvider')->willReturn($provider);
 		$provider->method('getTemplate')->willReturn($tmpl);
-		$tmpl->expects($this->once())
+		$assigned = [];
+		$tmpl->expects($this->exactly(2))
 			->method('assign')
-			->with('redirect_url', null);
+			->willReturnCallback(function ($key, $value) use (&$assigned) {
+				$assigned[$key] = $value;
+				return true;
+			});
 		$tmpl->method('fetchPage')->willReturn('<html/>');
 
 		$this->controller->showChallenge('myprovider', ['x']);
+
+		$this->assertSame(['redirect_url' => null, 'error' => false], $assigned);
+	}
+
+	public function testShowChallengeTellsTheProviderTemplateAboutTheFailedAttempt() {
+		$user = $this->createMock(IUser::class);
+		$provider = $this->createMock(IProvider::class);
+		$tmpl = $this->getMockBuilder(Template::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->twoFactorManager->method('getProvider')->willReturn($provider);
+		$this->session->method('exists')->with('two_factor_auth_error')->willReturn(true);
+		$provider->method('getTemplate')->willReturn($tmpl);
+		$assigned = [];
+		$tmpl->method('assign')
+			->willReturnCallback(function ($key, $value) use (&$assigned) {
+				$assigned[$key] = $value;
+				return true;
+			});
+		$tmpl->method('fetchPage')->willReturn('<html/>');
+
+		$this->controller->showChallenge('myprovider', '/re/dir/ect/url');
+
+		$this->assertTrue($assigned['error']);
 	}
 
 	public function testSelectChallengeTreatsRedirectUrlArrayAsMissing() {

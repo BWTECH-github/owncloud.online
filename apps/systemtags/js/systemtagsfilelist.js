@@ -62,14 +62,37 @@
 			},
 
 			destroy: function () {
-				this.$filterField.remove();
+				OC.Plugins.detach('OCA.SystemTags.FileList', this);
+
+				if (this.$filterField) {
+					// select2 hängt Handler an document/body und legt einen eigenen
+					// Container neben das Feld — beides bleibt ohne 'destroy' stehen.
+					this.$filterField.select2('destroy');
+					this.$filterField.off();
+					this.$filterField.remove();
+					this.$filterField = null;
+				}
 
 				OCA.Files.FileList.prototype.destroy.apply(this, arguments);
 			},
 
 			_initFilterField: function ($container) {
-				this.$filterField = $('<input type="hidden" name="tags"/>');
-				$container.append(this.$filterField);
+				// Sichtbare Beschriftung über dem Feld (WCAG 3.3.2): Vorher
+				// stand dort nur der Platzhalter von select2, und der
+				// verschwindet mit dem ersten gewählten Tag. Den Namen des
+				// Suchfelds liest die Schale aus diesem label
+				// (owncloud-online-screens.js, S.feldName). Das label zeigt
+				// auf das versteckte Feld, ein Klick darauf öffnet deshalb
+				// ausdrücklich die Auswahl.
+				var $label = $('<label></label>')
+					.attr('for', 'systemtags-filter')
+					.text(t('systemtags', 'Tags'));
+				this.$filterField = $('<input type="hidden" name="tags" id="systemtags-filter"/>');
+				$container.append($label, this.$filterField);
+				$label.on('click', _.bind(function (event) {
+					event.preventDefault();
+					this.$filterField.select2('open');
+				}, this));
 				this.$filterField.select2({
 					placeholder: t('systemtags', 'Select tags to filter by'),
 					allowClear: false,
@@ -104,19 +127,27 @@
 						}
 					},
 
-					// Beide Formatierer geben das jQuery-Objekt zurueck, das
-					// getDescriptiveTag() ueber das DOM baut - der Schlagwortname
-					// steht darin als Text. Frueher ging die Auswahl als
-					// outerHTML-Zeichenkette hinaus und wurde von select2 roh
-					// eingesetzt (CVE-2016-10744). Ein Objekt ist ausserdem die
-					// Form, die Select2 4.x als einzige noch mit Markup annimmt.
 					formatResult: function (tag) {
+						// Ein jQuery-Objekt: durch Konstruktion sicher, der
+						// Wächter reicht es unverändert durch.
 						return OC.SystemTags.getDescriptiveTag(tag);
 					},
 
 					formatSelection: function (tag) {
-						return OC.SystemTags.getDescriptiveTag(tag);
+						// Hier muss es eine Zeichenkette bleiben: bei
+						// Mehrfachauswahl setzt select2 das Ergebnis per
+						// .html() ein (select2.js:3256), und .html() nimmt
+						// kein jQuery-Objekt. Die Marke ist gedeckt -
+						// getDescriptiveTag() setzt den Namen mit escapeHTML()
+						// ein (core/js/systemtags/systemtags.js).
+						return OC.safeMarkup(OC.SystemTags.getDescriptiveTag(tag)[0].outerHTML);
 					}
+					// escapeMarkup stand hier als "prevent double markup
+					// escape". Das war wirkungslos: das Ergebnis eigener
+					// Formatierer läuft nie durch escapeMarkup. Wirkung hatte
+					// es nur auf die Pfade, die select2 selbst formatiert -
+					// und die machte es unsicher. Der Wächter setzt den Wert
+					// ohnehin auf den strengen Standard zurück.
 				});
 				this.$filterField.on('change', _.bind(this._onTagsChanged, this));
 				return this.$filterField;
@@ -175,8 +206,14 @@
 					// root has special permissions
 					if (!this._systemTagIds.length) {
 						// no tags selected
+						// Der zweite Satz nennt den Weg. Ohne ihn steht ein Nutzer auf
+						// einer frischen Instanz vor einem leeren Feld und einer leeren
+						// Liste, ohne zu erfahren, dass Tags an der Datei vergeben
+						// werden. Er steht hier und nicht in der Vorlage, weil diese
+						// Zeile den ganzen Inhalt von #emptycontent ersetzt.
 						this.$el.find('#emptycontent').html('<div class="icon-systemtags"></div>' +
-							'<h2>' + t('systemtags', 'Please select tags to filter by') + '</h2>');
+							'<h2>' + t('systemtags', 'Please select tags to filter by') + '</h2>' +
+							'<p>' + t('systemtags', 'Tags are assigned on a file: select it, open the details sidebar and use the "Tags" tab. New tags are created there as well.') + '</p>');
 					} else {
 						// tags selected but no results
 						this.$el.find('#emptycontent').html('<div class="icon-systemtags"></div>' +
@@ -214,6 +251,9 @@
 				this._currentFileModel = null;
 				this.$el.find('.select-all').prop('checked', false);
 				this.showMask();
+				// Ein noch laufender Abruf gehört zu einer Auswahl von
+				// Schlagworten, die niemand mehr sehen will.
+				this.abortReload();
 				this._reloadCall = this.filesClient.getFilteredFiles(
 					{
 						systemTagIds: this._systemTagIds
@@ -226,7 +266,7 @@
 					// close sidebar
 					this._updateDetailsView(null);
 				}
-				var callBack = this.reloadCallback.bind(this);
+				var callBack = this._makeReloadCallback();
 				return this._reloadCall.then(callBack, callBack);
 			},
 

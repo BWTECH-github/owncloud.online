@@ -49,7 +49,9 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Para mayor información, contacte a la persona que le envió el enlace.",
     "%s is publicly shared" : "%s está compartido públicamente",
     "Download" : "Descargar",
-    "Download %s" : "Descargar %s",
-    "Direct link" : "Enlace directo"
+    "Direct link" : "Enlace directo",
+    "Rights" : "Permisos",
+    "Can edit" : "Puede editar",
+    "Can view" : "Puede ver"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

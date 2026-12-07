@@ -49,7 +49,9 @@ OC.L10N.register(
     "sharing is disabled" : "paylaşım dayandırılmışdır",
     "For more info, please ask the person who sent this link." : "Ətraflı məlumat üçün, xahiş olunur linkin kim tərəfindən göndərilməsini soruşun.",
     "Download" : "Yüklə",
-    "Download %s" : "Endir %s",
-    "Direct link" : "Birbaşa link"
+    "Direct link" : "Birbaşa link",
+    "Rights" : "Hüquqlar",
+    "Can edit" : "Redaktə edə bilər",
+    "Can view" : "Baxa bilər"
 },
 "nplurals=2; plural=(n != 1);");

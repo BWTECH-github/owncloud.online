@@ -44,6 +44,12 @@
 	opacity: 1;
 }
 
+/* Umbenennen und Löschen sind keine Anker mehr - der Zeiger zeigt trotzdem,
+   dass sie klickbar sind. */
+.systemtags-select2-dropdown .systemtags-actions .icon {
+	cursor: pointer;
+}
+
 .systemtags-select2-dropdown .systemtags-actions {
 	display: flex;
 }
@@ -57,9 +63,9 @@
 	width: 100%;
 }
 
+/* Kein nowrap am Behälter: es erbte sich in die Chips, und ein langer
+   Schlagwortname lief aus dem Feld (select2.css schneidet dort ab). */
 .systemtags-select2-container .select2-choices {
-	white-space: nowrap;
-	text-overflow: ellipsis;
 	background: #fff;
 	color: #555;
 	box-sizing: content-box;
@@ -141,17 +147,22 @@
 	box-shadow: none;
 }
 
+/* Ein langer Schlagwortname bricht im Chip um, statt rechts aus der
+   Detailleiste zu ragen (die schneidet waagerecht ab). */
 .system-tag-list .system-tag-list-item {
 	display: inline-block;
+	box-sizing: border-box;
+	max-width: 100%;
 	padding: .25em .4em;
 	font-size: 90%;
 	font-weight: 700;
-	line-height: 1;
+	line-height: 1.2;
 	text-align: center;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 	vertical-align: baseline;
 	border-radius: .25rem;
-	color: #26384d;
-	background-color: #00E4BD;
+	/* Ink auf Teal 9,28:1 - Weiss auf Teal lag bei 1,64:1. */
+	color: var(--oco-ink);
+	background-color: var(--oco-teal);
 	cursor: pointer;
 }

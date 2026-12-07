@@ -23,11 +23,11 @@
 
 <form action="<?php print_unescaped($_['link']) ?>" id="resendtoken" method="post">
 	<fieldset>
-		<p>
-			<label><?php p($l->t('The activation link has expired. Click the button below to request a new one and complete the registration.')); ?></label>
+		<p class="oco-fehlerseite-text">
+			<?php p($l->t('The activation link has expired. Click the button below to request a new one and complete the registration.')); ?>
 		</p>
-		<input type="submit" id="submit" value="<?php
-			p($l->t('Resend activation link'));
-?>" />
+		<button type="submit" id="submit" class="login-button">
+			<span><?php p($l->t('Resend activation link')); ?></span>
+		</button>
 	</fieldset>
 </form>

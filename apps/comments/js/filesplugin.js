@@ -17,9 +17,11 @@
 	});
 
 	var TEMPLATE_COMMENTS_UNREAD =
-		'<button type="button" class="action action-comment permanent" title="{{countMessage}}">' +
-		'<img class="svg" src="{{iconUrl}}"/>' +
-		'</button>';
+		// Der Anker traegt den Namen (das Bild ist Schmuck) und meldet sich
+		// als Knopf - er hat kein Ziel.
+		'<a class="action action-comment permanent" role="button" aria-label="{{countMessage}}" title="{{countMessage}}" href="#">' +
+		'<img class="svg" alt="" src="{{iconUrl}}"/>' +
+		'</a>';
 
 	OCA.Comments = _.extend({}, OCA.Comments);
 	if (!OCA.Comments) {
@@ -44,7 +46,9 @@
 			}
 			return this._commentsUnreadTemplate({
 				count: count,
-				countMessage: t('comments', '{count} unread comments', {count: count}),
+				// Einzahl und Mehrzahl getrennt: "{count} unread comments" las
+				// sich bei einem Kommentar als "1 ungelesene Kommentare".
+				countMessage: n('comments', '%n unread comment', '%n unread comments', count),
 				iconUrl: OC.imagePath('core', 'actions/comment')
 			});
 		},
@@ -74,7 +78,6 @@
 				return data;
 			});
 
-			fileList.$el.addClass('has-comments');
 			var oldCreateRow = fileList._createRow;
 			fileList._createRow = function(fileData) {
 				var $tr = oldCreateRow.apply(this, arguments);

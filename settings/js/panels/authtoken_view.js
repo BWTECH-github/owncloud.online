@@ -25,19 +25,50 @@
 
 	OC.Settings = OC.Settings || {};
 
+	// Die beiden Datenattribute tragen die Rohwerte: den Zeitstempel der
+	// letzten Aktivitaet und die Angabe, ob es die gerade laufende Sitzung ist
+	// (der Server setzt canDelete genau dafuer auf false). Die Zellen zeigen
+	// davon nur die aufbereitete Form ("vor 3 Minuten"), und die ist uebersetzt
+	// - wer daraus wieder eine Zahl lesen wollte, muesste Sprache raten. Das
+	// Redesign zeichnet daraus den Statuspunkt der Geraeteliste.
 	var TEMPLATE_TOKEN =
-		'<tr data-id="{{id}}">'
+		'<tr data-id="{{id}}" data-last-activity="{{lastActivityRaw}}"'
+		+ ' data-current="{{#unless canDelete}}1{{/unless}}">'
 		+ '<td class="has-tooltip" title="{{name}}"><span class="token-name">{{name}}</span></td>'
 		+ '<td><span class="last-activity has-tooltip" title="{{lastActivityTime}}">{{lastActivity}}</span></td>'
 		+ '{{#if canDelete}}'
-		+ '<td><a class="icon-delete has-tooltip" title="' + t('settings', 'Disconnect') + '"></a></td>'
+		// Der Kern baut hier ein <a> ohne href: weder fokussierbar noch als
+		// Bedienelement erkennbar - das Trennen war nur mit der Maus moeglich.
+		// Rolle und Fokusreihenfolge stehen deshalb schon in der Vorlage, damit
+		// die Zeile auch ohne die Schale bedienbar ist; die Tastenbehandlung
+		// haengt weiter unten am Behaelter.
+		+ '<td><a class="icon-delete has-tooltip" role="button" tabindex="0"'
+		+ ' title="' + t('settings', 'Disconnect') + '"'
+		+ ' aria-label="' + t('settings', 'Disconnect') + ': {{name}}"></a></td>'
 		+ '{{else}}'
 		+ '<td></td>'
 		+ '{{/if}}'
-		+ '<tr>';
+		// Hier stand '<tr>' statt '</tr>': die Zeile wurde nie geschlossen,
+		// der Parser schloss sie selbst und oeffnete sofort eine zweite,
+		// leere Zeile. Dadurch trug die Tabelle doppelt so viele <tr> wie
+		// Sitzungen. Das schliessende Tag beendet die Zeile sauber.
+		+ '</tr>';
+
+	// Wie viele Eintraege zuerst gezeigt werden.
+	//
+	// Die Sitzungsliste waechst mit jeder Anmeldung und hatte kein Ende: auf
+	// der Pruefinstanz war die Karte ueber 26 000 Pixel hoch, alles darunter
+	// lag praktisch ausserhalb der Seite. Gezeigt wird jetzt der juengste
+	// Teil; der Rest kommt auf Anforderung. Die Zahl ist bewusst klein genug,
+	// dass die Karte in ein Fenster passt, und gross genug, dass die eigene
+	// Sitzung und die typischen Geraete ohne Klick sichtbar sind.
+	var ERSTE_EINTRAEGE = 10;
 
 	var SubView = OC.Backbone.View.extend({
 		collection: null,
+
+		/** Ob der Nutzer die vollstaendige Liste angefordert hat. */
+		_alleZeigen: false,
 
 		/**
 		 * token type
@@ -72,14 +103,35 @@
 			var tokens = this.collection.filter(function(token) {
 				return parseInt(token.get('type'), 10) === _this.type;
 			});
+
+			// Juengste zuerst. Die Liste kam bisher in der Reihenfolge des
+			// Servers - wer viele Sitzungen hat, suchte die eigene irgendwo
+			// in der Mitte. Die laufende Sitzung (canDelete === false) steht
+			// immer ganz oben: sie ist der Bezugspunkt beim Aufraeumen.
+			tokens.sort(function(a, b) {
+				var aLaeuft = a.get('canDelete') === false;
+				var bLaeuft = b.get('canDelete') === false;
+				if (aLaeuft !== bLaeuft) {
+					return aLaeuft ? -1 : 1;
+				}
+				return (parseInt(b.get('lastActivity'), 10) || 0)
+					- (parseInt(a.get('lastActivity'), 10) || 0);
+			});
+
 			list.html('');
 
 			// Show header only if there are tokens to show
 			this._toggleHeader(tokens.length > 0);
 
-			tokens.forEach(function(token) {
+			var grenze = this._alleZeigen
+				? tokens.length
+				: Math.min(tokens.length, ERSTE_EINTRAEGE);
+
+			tokens.slice(0, grenze).forEach(function(token) {
 				var viewData = token.toJSON();
 				var ts = viewData.lastActivity * 1000;
+				// Der Rohwert wird gesichert, bevor er ueberschrieben wird.
+				viewData.lastActivityRaw = viewData.lastActivity;
 				viewData.lastActivity = OC.Util.relativeModifiedDate(ts);
 				viewData.lastActivityTime = OC.Util.formatDate(ts, 'LLL');
 				var html = _this.template(viewData);
@@ -87,6 +139,43 @@
 				$html.find('.has-tooltip').tooltip({container: 'body'});
 				list.append($html);
 			});
+
+			this._zeigeUmschalter(list, tokens.length, grenze);
+		},
+
+		/**
+		 * Haengt die Zeile "Alle anzeigen" bzw. "Weniger anzeigen" an.
+		 *
+		 * Sie traegt bewusst KEIN data-id: die Schale (core/js/
+		 * owncloud-online-screens.js) verziert nur Zeilen mit dieser Kennung
+		 * und laesst diese hier damit unangetastet.
+		 */
+		_zeigeUmschalter: function(list, gesamt, gezeigt) {
+			if (gesamt <= ERSTE_EINTRAEGE) {
+				return;
+			}
+			var _this = this;
+			var text = this._alleZeigen
+				? t('settings', 'Show fewer entries')
+				: t('settings', 'Show all {count} entries', {count: gesamt});
+			var $knopf = $('<button type="button" class="oco-token-mehr"></button>')
+				.text(text)
+				.attr('aria-expanded', this._alleZeigen ? 'true' : 'false');
+			$knopf.on('click', function() {
+				_this._alleZeigen = !_this._alleZeigen;
+				_this.render();
+				// Nach dem Neuaufbau ist der ausloesende Knopf weg - der Fokus
+				// gehoert auf seinen Nachfolger, sonst faellt er auf <body>.
+				_this.$('.oco-token-mehr').focus();
+			});
+			var $zelle = $('<td colspan="3"></td>').append($knopf);
+			list.append($('<tr class="oco-token-mehr-zeile"></tr>').append($zelle));
+			// Sonst bliebe unklar, dass unten noch etwas fehlt.
+			if (!this._alleZeigen) {
+				$zelle.append($('<span class="oco-token-mehr-hinweis"></span>').text(
+					t('settings', '{shown} of {total} shown', {shown: gezeigt, total: gesamt})
+				));
+			}
 		},
 
 		toggleLoading: function(state) {
@@ -134,6 +223,25 @@
 
 				var $el = $(el);
 				$el.on('click', 'a.icon-delete', _.bind(_this._onDeleteToken, _this));
+				// Tastenbedienung fuer den Trennen-Anker.
+				//
+				// Ein <a> ohne href loest bei Enter nichts aus, die Leertaste
+				// rollt nur die Seite - die Aktion war mit der Tastatur allein
+				// nicht erreichbar. Die Schale bringt fuer diese Anker eine
+				// eigene Behandlung mit und markiert sie dann mit
+				// data-oco-taste; wo die Marke steht, haelt sich dieser Zweig
+				// heraus, sonst wuerde zweimal getrennt.
+				$el.on('keydown', 'a.icon-delete', function(event) {
+					if (event.key !== 'Enter' && event.key !== ' '
+						&& event.key !== 'Spacebar') {
+						return;
+					}
+					if (this.hasAttribute('data-oco-taste')) {
+						return;
+					}
+					event.preventDefault();
+					$(this).trigger('click');
+				});
 			});
 
 			this._form = $('#app-password-form');

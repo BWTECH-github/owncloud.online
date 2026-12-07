@@ -27,6 +27,8 @@
 namespace OC\Core\Controller;
 
 use OC\Authentication\TwoFactorAuth\Manager;
+use OC\User\Session as UserSession;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\Authentication\TwoFactorAuth\TwoFactorException;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\RedirectResponse;
@@ -38,6 +40,12 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 
 class TwoFactorChallengeController extends Controller {
+	/**
+	 * Sitzungsvermerk: Bei der Anmeldung war „Angemeldet bleiben“ gewählt. Das
+	 * Dauercookie entsteht erst, wenn der zweite Faktor bestanden ist.
+	 */
+	public const REMEMBER_LOGIN_KEY = 'two_factor_remember_login';
+
 	/** @var Manager */
 	private $twoFactorManager;
 
@@ -161,6 +169,10 @@ class TwoFactorChallengeController extends Controller {
 		}
 		$tmpl = $provider->getTemplate($user);
 		$tmpl->assign('redirect_url', $redirect_url);
+		// Ob der letzte Versuch scheiterte: der Anbieter kann sein Codefeld damit
+		// als ungültig auszeichnen (aria-invalid, WCAG 3.3.1). Die Meldung selbst
+		// steht in der Kernvorlage (#two-factor-error).
+		$tmpl->assign('error', $error);
 		$data = [
 			'error' => $error,
 			'error_message' => $error_message,
@@ -203,6 +215,12 @@ class TwoFactorChallengeController extends Controller {
 
 		try {
 			if ($this->twoFactorManager->verifyChallenge($challengeProviderId, $user, $challenge)) {
+				if ($this->session->get(self::REMEMBER_LOGIN_KEY) === true) {
+					$this->session->remove(self::REMEMBER_LOGIN_KEY);
+					if ($this->userSession instanceof UserSession) {
+						$this->userSession->setNewRememberMeTokenForLoggedInUser();
+					}
+				}
 				if ($redirect_url !== null) {
 					return new RedirectResponse($this->urlGenerator->getAbsoluteURL(\urldecode($redirect_url)));
 				}
@@ -217,6 +235,13 @@ class TwoFactorChallengeController extends Controller {
 			$this->session->set(
 				'two_factor_auth_error_message',
 				$e->getMessage()
+			);
+		} catch (TooManyAttemptsException $e) {
+			// Zu viele falsche Codes: Dieser Code wurde nicht geprüft. Die
+			// Vorlage übersetzt die Meldung (p($l->t($error_message))).
+			$this->session->set(
+				'two_factor_auth_error_message',
+				'Too many wrong codes. Wait a moment and try again.'
 			);
 		}
 

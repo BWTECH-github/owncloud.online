@@ -1,24 +1,16 @@
 name: Docs
 
 on:
+  # Laeuft nur noch auf Ansage oder fuer ein Release.
+  #
+  # Vorher stiess jeder Push auf main einen vollstaendigen Lauf an. Bei der
+  # Taktung dieses Repos - viele kleine Commits am Tag - ist das teuer, ohne
+  # dass jemand die Ergebnisse einzeln liest. Wer den Lauf braucht, startet ihn
+  # ueber "Run workflow"; ein Tag v* loest ihn ohnehin aus.
+  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
-    paths:
-      - "docs/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-    paths:
-      - "docs/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-
+    tags:
+      - "v*"
 permissions:
   contents: read
 

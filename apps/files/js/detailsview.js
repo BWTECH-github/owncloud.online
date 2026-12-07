@@ -10,6 +10,16 @@
 
 (function() {
 	var TEMPLATE =
+		// Das Kreuz steht am Anfang: es ist der erste Halt in der Leiste, und
+		// die Sicht folgt der Dokumentordnung (das Blatt zog es frueher per
+		// order nach oben).
+		// aria-label statt alt: 'alt' gibt es an einem <a> nicht - der Anker
+		// hatte damit gar keinen Vorlesenamen (WCAG 2.1 SC 4.1.2).
+		// role="button": der Anker fuehrt nirgends hin, er schliesst die Leiste.
+		// Ohne Rolle blieb die Leertaste wirkungslos (gemessen: Enter schloss,
+		// Leertaste nicht) - erst die Rolle laesst den zentralen Handler der
+		// Schale greifen (OCO.wireButtonAnchors, WCAG 2.1.1 und 4.1.2).
+		'	<a class="close icon-close" href="#" role="button" aria-label="{{closeLabel}}"></a>' +
 		'	<div class="detailFileInfoContainer">' +
 		'	</div>' +
 		'	{{#if tabHeaders}}' +
@@ -22,8 +32,7 @@
 		'	</ul>' +
 		'	{{/if}}' +
 		'	<div class="tabsContainer">' +
-		'	</div>' +
-		'	<a class="close icon-close" href="#" alt="{{closeLabel}}"></a>';
+		'	</div>';
 
 	/**
 	 * @class OCA.Files.DetailsView

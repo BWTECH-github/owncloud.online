@@ -112,4 +112,21 @@ $(document).ready(function() {
 	$('#remember_login').click(OC.Login.rememberLogin);
 
 	OC.Login.initThrottleCountdown();
+
+	// Nach „Neues Passwort setzen“ (lostpassword.js, settings/js/setpassword.js) einmal bestätigen.
+	var gespeichert = false;
+	try {
+		gespeichert = sessionStorage.getItem('oco.passwordSaved') === '1';
+		sessionStorage.removeItem('oco.passwordSaved');
+	} catch (e) {
+		// ohne Speicher kein Hinweis
+	}
+	if (gespeichert) {
+		$('<p/>', {'class': 'login-notice', role: 'status'})
+			.text(t('core', 'Password saved. Log in with your new password.'))
+			.prependTo('form[name=login]');
+		if ($('#user').val()) {
+			$('#password').focus();
+		}
+	}
 });

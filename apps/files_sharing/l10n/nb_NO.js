@@ -118,9 +118,13 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "For mer informasjon, spør personen som sendte lenken.",
     "%s is publicly shared" : "%s er offentlig delt",
     "Download" : "Last ned",
-    "Download %s" : "Last ned %s",
     "Direct link" : "Direkte lenke",
     "Group Sharing Blacklist" : "Gruppedeling Blokkeringsliste",
-    "Exclude groups from receiving shares" : "Ekskluder grupper fra å motta delinger"
+    "Exclude groups from receiving shares" : "Ekskluder grupper fra å motta delinger",
+    "Rights" : "Rettigheter",
+    "Can edit" : "Kan redigere",
+    "Can view" : "Kan se",
+    "Active public links" : "Aktive offentlige lenker",
+    "Revoke" : "Trekk tilbake"
 },
 "nplurals=2; plural=(n != 1);");

@@ -45,7 +45,7 @@ class PublicLinkFilesPage extends FilesPageBasic {
 	protected $changeServerPromptXpath = ".//div[@class='oc-dialog' and not(contains(@style,'display: none'))]";
 	protected $changeServerPromptInputId = "oc-dialog-0-content-input";
 	protected $DownloadBtnXpath = "//a[@id='download']";
-	protected $directLinkXpath = "//input[@id='directLink']";
+	protected $directLinkXpath = "//textarea[@id='directLink']";
 	protected $downloadFileXpath = "//a[@id='downloadFile']";
 	protected $textPreviewContainerXpath = "//div[@class='text-preview']";
 	protected $remoteAddressInputId = "remote_address";
@@ -330,7 +330,7 @@ class PublicLinkFilesPage extends FilesPageBasic {
 		);
 		$url1 = $downloadBtn->getAttribute("href");
 		$url2 = $downloadFileBtn->getAttribute("href");
-		$url3 = $directLink->getAttribute("value");
+		$url3 = $directLink->getValue();
 		return [$url1, $url2, $url3];
 	}
 

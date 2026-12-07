@@ -308,6 +308,27 @@
 		client.resolveUrl = function() {
 			return options.url;
 		};
+		// Abgelaufene Sitzungen sollen auch hier auffallen.
+		//
+		// Jede Backbone-Sammlung, die ueber WebDAV geht - Kommentare,
+		// Systemschlagworte, die Inhalte der Detailleiste -, lief bisher an
+		// der globalen Fehlerbehandlung vorbei: dav.Client legt sein
+		// XMLHttpRequest selbst an (davclient.js: xhrProvider), und niemand
+		// meldete es bei OC.registerXHRForErrorProcessing an. Nach dem Verfall
+		// der Sitzung beantwortete der Server diese Anfragen mit 401, die
+		// Reiter blieben leer, und es kam ueber Minuten KEINE Meldung - der
+		// Nutzer klickte weiter in einer Oberflaeche, die nichts mehr
+		// speichern konnte.
+		//
+		// OC.Files.Client macht es an derselben Stelle seit je richtig
+		// (core/js/files/client.js:161); hier fehlte nur diese Anmeldung.
+		client.xhrProvider = function () {
+			var xhr = new XMLHttpRequest();
+			if (window.OC && typeof OC.registerXHRForErrorProcessing === 'function') {
+				OC.registerXHRForErrorProcessing(xhr);
+			}
+			return xhr;
+		};
 		var headers = _.extend({
 			'X-Requested-With': 'XMLHttpRequest',
 			'requesttoken': OC.requestToken

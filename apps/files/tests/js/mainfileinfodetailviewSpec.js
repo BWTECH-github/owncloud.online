@@ -23,6 +23,8 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 	var view, tooltipStub, fileActions, fileList, testFileInfo;
 
 	beforeEach(function() {
+		// Vorschauen gibt es nur mit der Medienansicht (81e22fabfe)
+		OC.appswebroots.files_mediaviewer = OC.webroot + '/apps/files_mediaviewer';
 		tooltipStub = sinon.stub($.fn, 'tooltip');
 		fileActions = new OCA.Files.FileActions();
 		fileList = new OCA.Files.FileList($('<table></table>'), {
@@ -44,6 +46,7 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 		});
 	});
 	afterEach(function() {
+		delete OC.appswebroots.files_mediaviewer;
 		view.remove();
 		view = undefined;
 		tooltipStub.restore();
@@ -82,17 +85,18 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 			testFileInfo.set('tags', [OC.TAG_FAVORITE]);
 			view.setFileInfo(testFileInfo);
 			var $star = view.$el.find('.action-favorite');
-			expect($star.prop('tagName')).toEqual('BUTTON');
-			expect($star.attr('type')).toEqual('button');
+			// Im Redesign ein Anker mit role="button"; der Name steht als
+			// aria-label am Anker, nicht als title am Kind (den raeumt
+			// .tooltip() weg).
+			expect($star.prop('tagName')).toEqual('A');
+			expect($star.attr('role')).toEqual('button');
 			expect($star.attr('aria-pressed')).toEqual('true');
-			expect($star.find('.hidden-visually').text()).toEqual('Favorite');
-			// the name must not depend on a title that .tooltip() takes away
-			expect($star.find('[title]').length).toEqual(0);
+			expect($star.attr('aria-label')).toEqual('Favorite');
 
 			testFileInfo.set('tags', []);
 			$star = view.$el.find('.action-favorite');
 			expect($star.attr('aria-pressed')).toEqual('false');
-			expect($star.find('.hidden-visually').text()).toEqual('Favorite');
+			expect($star.attr('aria-label')).toEqual('Favorite');
 		});
 		it('keeps the focus on the star when the model changes', function() {
 			$('#testArea').append(view.$el);
@@ -122,8 +126,10 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 				OC.imagePath('core', 'filetypes/text-calendar.svg')
 			);
 
-			// still loading
-			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(true);
+			// Ohne Bild kommt nur das Typsymbol - der Ladekreis geht sofort
+			// weg, statt bis zu einer Vorschau zu warten, die es nicht gibt.
+			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(false);
+			expect(view.$el.find('.thumbnailContainer').hasClass('oco-ohne-vorschau')).toEqual(true);
 
 			// preview loading failed, no preview
 			previewArgs[0].error();
@@ -139,6 +145,20 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 
 			expect(view.$el.find('.thumbnail').css('background-image'))
 				.toContain('filetypes/folder.svg');
+
+			lazyLoadPreviewStub.restore();
+		});
+		it('shows the type icon instead of loading a preview without the media viewer', function() {
+			var lazyLoadPreviewStub = sinon.stub(fileList, 'lazyLoadPreview');
+			delete OC.appswebroots.files_mediaviewer;
+			testFileInfo.set('mimetype', 'text/plain');
+			view.setFileInfo(testFileInfo);
+
+			expect(lazyLoadPreviewStub.notCalled).toEqual(true);
+			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(false);
+			expect(view.$el.find('.thumbnailContainer').hasClass('oco-ohne-vorschau')).toEqual(true);
+			expect(view.$el.find('.thumbnail').css('background-image'))
+				.toContain('filetypes/text.svg');
 
 			lazyLoadPreviewStub.restore();
 		});
@@ -175,8 +195,9 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 				OC.imagePath('core', 'filetypes/text-plain.svg')
 			);
 
-			// still loading
-			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(true);
+			// erst das Typsymbol, ohne Ladekreis
+			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(false);
+			expect(view.$el.find('.thumbnailContainer').hasClass('oco-ohne-vorschau')).toEqual(true);
 
 			// return an actual (simulated) image
 			previewArgs[0].callback(
@@ -189,6 +210,7 @@ describe('OCA.Files.MainFileInfoDetailView tests', function() {
 			// loading stopped, image got displayed
 			expect(view.$el.find('.thumbnail').css('background-image'))
 				.toContain('testimage');
+			expect(view.$el.find('.thumbnailContainer').hasClass('oco-ohne-vorschau')).toEqual(false);
 
 			expect(view.$el.find('.thumbnail').hasClass('icon-loading')).toEqual(false);
 

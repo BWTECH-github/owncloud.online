@@ -108,6 +108,11 @@ OC.L10N.register(
     "Delete" : "削除",
     "Allow users to mount external storage" : "ユーザーに外部ストレージの接続を許可する",
     "Allow users to mount the following external storage" : "ユーザーに以下の外部ストレージのマウントを許可する",
-    "Allow sharing on user-mounted external storages" : "ユーザーがマウントした外部ストレージでの共有を許可する"
+    "Allow sharing on user-mounted external storages" : "ユーザーがマウントした外部ストレージでの共有を許可する",
+    "Storage with id \"%d\" not found" : "ID \"%d\" のストレージが見つかりません",
+    "Do you want to review the mount point configuration in the admin settings?" : "管理者設定でマウントポイントの設定を確認しますか？",
+    "Do you want to review the mount point configuration in your personal settings?" : "個人設定でマウントポイントの設定を確認しますか？",
+    "Connected" : "接続済み",
+    "Checking connection …" : "接続を確認しています …"
 },
 "nplurals=1; plural=0;");

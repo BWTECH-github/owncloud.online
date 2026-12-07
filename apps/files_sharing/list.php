@@ -21,10 +21,8 @@
 // Check if we are a user
 OCP\User::checkLoggedIn();
 
+// Stile und Skripte dieser Ansicht stehen an ihren Navigationseintraegen
+// (appinfo/app.php). Hier steht nur noch das Markup - dieser Einstieg laeuft
+// erst, wenn eine der drei Freigabe-Ansichten auch gezeigt wird.
 $tmpl = new OCP\Template('files_sharing', 'list', '');
-
-OCP\Util::addScript('files_sharing', 'app');
-OCP\Util::addScript('files_sharing', 'sharedfilelist');
-OCP\Util::addStyle('files_sharing', 'sharedfilelist');
-
 $tmpl->printPage();

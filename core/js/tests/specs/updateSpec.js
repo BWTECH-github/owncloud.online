@@ -123,7 +123,6 @@ describe('OC.Update start', function() {
 		};
 		sinon.stub(OC, 'EventSource').returns(source);
 		sinon.stub(OC, 'redirect');
-		// Nach Erfolg leitet update.js nach drei Sekunden weiter.
 		clock = sinon.useFakeTimers();
 	});
 
@@ -157,16 +156,43 @@ describe('OC.Update start', function() {
 		expect(message().text()).toEqual('Updated database');
 	});
 
+	// Meldungen des Servers können Daten aus der Datenbank enthalten: als Text,
+	// nicht als HTML; nur Adressen werden zu Verweisen.
+	it('shows server messages as text and only turns addresses into links', function() {
+		$('.updateButton').click();
+		source.listeners.notice('<img src=x onerror=alert(1)> see https://example.com/doc now');
+		source.listeners.failure('<b>kaputt</b>');
+
+		expect($('#update-progress-message img').length).toEqual(0);
+		expect($('#update-progress-message-warnings img').length).toEqual(0);
+		expect($('#update-progress-detailed img').length).toEqual(0);
+		expect($('#update-progress-message-error b').length).toEqual(0);
+		expect($('#update-progress-message-error').text()).toContain('<b>kaputt</b>');
+		var $link = $('#update-progress-message-warnings a');
+		expect($link.length).toEqual(1);
+		expect($link.attr('href')).toEqual('https://example.com/doc');
+		expect($link.text()).toEqual('https://example.com/doc');
+		expect($('#update-progress-message-warnings').text())
+			.toContain('<img src=x onerror=alert(1)> see https://example.com/doc now');
+	});
+
 	it('announces success in the status message instead of hiding it', function() {
 		$('.updateButton').click();
 		source.listeners.success('Updated database');
 		source.listeners.done();
 
 		expect(message().css('display')).not.toEqual('none');
-		expect(message().text()).toEqual('The update was successful. Redirecting you to owncloud.online now.');
+		expect(message().text()).toEqual('The update was successful.');
 
+		// Kein Sprung nach drei Sekunden (WCAG 2.2.1), sondern ein Weiter-Link
+		// mit Fokus (ae7bc5b0e9).
 		clock.tick(3000);
-		expect(OC.redirect.calledOnce).toEqual(true);
+		expect(OC.redirect.called).toEqual(false);
+		var $weiter = $('.update-continue');
+		expect($weiter.length).toEqual(1);
+		expect($weiter.text()).toEqual('Continue to owncloud.online');
+		expect($weiter.attr('href')).toEqual(OC.webroot + '/');
+		expect(document.activeElement).toBe($weiter[0]);
 	});
 
 	it('announces success with warnings in the status message', function() {
@@ -182,10 +208,12 @@ describe('OC.Update start', function() {
 
 	/**
 	 * Bisher verwies der Abbruch auf ein Forum bzw. die Fehlerliste eines
-	 * fremden Projekts. Jetzt ein neutraler Hinweis ohne Link; den Grund nennt
-	 * weiter die Fehlermeldung.
+	 * fremden Projekts. Jetzt ein Hinweis ohne Link; den Grund nennt weiter die
+	 * Fehlermeldung. Im Redesign mit eigenem Wortlaut: ein Sprung über mehrere
+	 * Hauptversionen wird eigens benannt, sonst der Verweis auf den Support.
 	 */
-	var failureHint = 'The update was unsuccessful. Please check the server log or contact your administrator.';
+	var majorHint = 'The update was unsuccessful. Updates across several major versions and downgrades are not supported.';
+	var failureHint = 'The update was unsuccessful. Please contact the owncloud.online support.';
 
 	/**
 	 * Ob die Rückfrage beim Verlassen der Seite gebunden ist. Ein beforeunload
@@ -204,12 +232,12 @@ describe('OC.Update start', function() {
 		$('.updateButton').click();
 		source.listeners.failure(reason);
 
-		expect($('.update-progress span.bold').text()).toEqual(failureHint);
+		expect($('.update-progress span.bold').text()).toEqual(majorHint);
 		expect($('.update-progress a[href^="http"]').length).toEqual(0);
 		expect($('#update-progress-message-error').text()).toContain(reason);
 	});
 
-	it('shows the same neutral hint for any other failure and stops guarding the page', function() {
+	it('shows the support hint for any other failure and stops guarding the page', function() {
 		$('.updateButton').click();
 		expect(guardsLeaving()).toEqual(true);
 		source.listeners.failure('Exception: Database locked');

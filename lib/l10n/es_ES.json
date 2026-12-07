@@ -4,6 +4,9 @@
     "Password" : "Contraseña",
     "General" : "General",
     "Security" : "Seguridad",
-    "Settings" : "Preferencias"
+    "Settings" : "Preferencias",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificaciones",
+    "Language and region" : "Idioma y región"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

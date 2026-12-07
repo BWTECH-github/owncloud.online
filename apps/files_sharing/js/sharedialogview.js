@@ -41,8 +41,11 @@
 			var baseLinkShareViewRender = view.linkShareView.render;
 			view.render = function () {
 				baseRenderCall.call(view);
+				// Personen und Link stehen in einem Bereich untereinander; ist
+				// die Freigabe per Link gesperrt und gibt es keine, faellt die
+				// ganze untere Haelfte weg statt eines Unterreiters.
 				if (view.configModel.isPublicSharingBlockedByAllowlist() && !shareCollectionModel.length) {
-					view.$el.find('.subtab-publicshare').remove();
+					view.$el.find('.linkShareView').remove();
 				}
 			};
 
@@ -55,23 +58,9 @@
 				}
 			};
 
-			var baseShareeListViewRender = view.shareeListView.render;
-
-			var linkShareViewInitialized = false;
-			view.shareeListView.render = function () {
-				baseShareeListViewRender.call(view.shareeListView);
-
-				view.$el.find(".subTabHeader.subtab-publicshare").on("click", function () {
-					if (linkShareViewInitialized) {
-						return;
-					}
-
-					view.linkShareView.render();
-					view.$('.linkListView').html(view.linkShareView.$el);
-					linkShareViewInitialized = true;
-				});
-
-			};
+			// Die Liste der Links baut der Dialog beim Rendern selbst auf
+			// (ShareDialogView._renderLinkShares). Frueher hing das an einem
+			// Klick auf den Unterreiter, den es nicht mehr gibt.
 		},
 	};
 })();

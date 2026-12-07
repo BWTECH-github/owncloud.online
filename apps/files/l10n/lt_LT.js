@@ -103,6 +103,8 @@ OC.L10N.register(
     "No favorites" : "Nėra mėgstamiausių",
     "Files and folders you mark as favorite will show up here" : "Failai ir aplankai, kuriuos pažymite mėgstamais, atsiras čia",
     "Text file" : "Teksto failas",
-    "New text file.txt" : "Naujas tekstas file.txt"
+    "New text file.txt" : "Naujas tekstas file.txt",
+    "_including %n hidden_::_including %n hidden_" : ["įskaitant %n paslėptą", "įskaitant %n paslėptus", "įskaitant %n paslėptų", "įskaitant %n paslėptų"],
+    "This folder is still empty" : "Šis aplankas kol kas tuščias"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

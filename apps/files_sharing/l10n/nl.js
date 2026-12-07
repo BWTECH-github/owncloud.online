@@ -122,9 +122,13 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Voor meer informatie, neem contact op met de persoon die u deze link heeft gestuurd.",
     "%s is publicly shared" : "%s is openbaar gedeeld",
     "Download" : "Downloaden",
-    "Download %s" : "Download %s",
     "Direct link" : "Directe link",
     "Nothing to configure." : "Niets in te stellen.",
-    "Exclude groups from receiving shares" : "Groepen uitsluiten van het ontvangen van delingen"
+    "Exclude groups from receiving shares" : "Groepen uitsluiten van het ontvangen van delingen",
+    "Rights" : "Rechten",
+    "Can edit" : "Kan bewerken",
+    "Can view" : "Kan bekijken",
+    "Active public links" : "Actieve openbare links",
+    "Revoke" : "Intrekken"
 },
 "nplurals=2; plural=(n != 1);");

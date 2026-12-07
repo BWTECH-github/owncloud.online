@@ -196,6 +196,11 @@
     "Storage connection error. %s" : "存储连接错误。%s",
     "Storage is temporarily not available" : "存储暂时不可用",
     "Storage connection timeout. %s" : "存储连接超时。%s",
-    "\"%s\" is locked" : "“%s“ 被锁住"
+    "\"%s\" is locked" : "“%s“ 被锁住",
+    "Profile" : "个人资料",
+    "Notifications" : "通知",
+    "Language and region" : "语言和地区",
+    "App package must contain the app in a single folder named after its app id" : "应用包必须把应用放在一个以应用 ID 命名的文件夹中",
+    "App cannot be installed because its app id is not valid" : "无法安装应用，因为其应用 ID 无效"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

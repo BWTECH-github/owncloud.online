@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "הערות שלך",
     "%1$s commented" : "התקבלו תגובות %1$s",
     "You commented on %2$s" : "הערות שלך ב- %2$s",
-    "%1$s commented on %2$s" : "התקבלו תגובות %1$s ב- %2$s "
+    "%1$s commented on %2$s" : "התקבלו תגובות %1$s ב- %2$s ",
+    "_%n unread comment_::_%n unread comments_" : ["%n תגובה שלא נקראה","%n תגובות שלא נקראו","%n תגובות שלא נקראו"]
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

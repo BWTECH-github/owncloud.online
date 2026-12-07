@@ -47,7 +47,7 @@ class Helper {
 		$storageInfo = \OC_Helper::getStorageInfo($dir);
 		$l = \OC::$server->getL10NFactory()->get('files');
 		$maxUploadFileSize = \OCP\Util::maxUploadFilesize($dir, $storageInfo['free']);
-		$maxHumanFileSize = \OCP\Util::humanFileSize($maxUploadFileSize);
+		$maxHumanFileSize = \OC_Helper::humanFileSizeForDisplay($maxUploadFileSize);
 		$maxHumanFileSize = $l->t('Upload (max. %s)', [$maxHumanFileSize]);
 
 		return [

@@ -142,11 +142,15 @@
     "For more info, please ask the person who sent this link." : "Για περισσότερες πληροφορίες, παρακαλούμε ρωτήστε το άτομο που σας έστειλε αυτόν τον σύνδεσμο.",
     "%s is publicly shared" : "Το %s είναι κοινόχρηστο δημοσίως",
     "Download" : "Λήψη",
-    "Download %s" : "Λήψη %s",
     "Direct link" : "Άμεσος σύνδεσμος",
     "Nothing to configure." : "Τίποτα να ρυθμιστεί.",
     "Group Sharing Blacklist" : "Μαύρη λίστα διαμοιρασμού ομάδας",
     "Exclude groups from receiving shares" : "Εξαίρεση ομάδων από τη λήψη κοινόχρηστων",
-    "Only certain groups are allowed to create public links" : "Μόνο ορισμένες ομάδες επιτρέπεται να δημιουργούν δημόσιους συνδέσμους"
+    "Only certain groups are allowed to create public links" : "Μόνο ορισμένες ομάδες επιτρέπεται να δημιουργούν δημόσιους συνδέσμους",
+    "Rights" : "Δικαιώματα",
+    "Can edit" : "Μπορεί να επεξεργαστεί",
+    "Can view" : "Μπορεί να δει",
+    "Active public links" : "Ενεργοί δημόσιοι σύνδεσμοι",
+    "Revoke" : "Ανάκληση"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

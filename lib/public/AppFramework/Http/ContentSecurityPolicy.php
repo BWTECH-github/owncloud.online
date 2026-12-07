@@ -77,6 +77,18 @@ class ContentSecurityPolicy extends EmptyContentSecurityPolicy {
 	protected $allowedObjectDomains = [];
 	/** @var array Domains from which iframes can be loaded */
 	protected $allowedFrameDomains = [];
+	/**
+	 * @var array Ziele, an die ein Formular senden darf.
+	 *
+	 * 'self' und sonst nichts: Jedes Formular dieser Anwendung sendet an die
+	 * eigene Herkunft - Anmeldung, Installateur, Passwortseite eines
+	 * oeffentlichen Links, jede Maske der Verwaltung. Ein Formular, das
+	 * woanders hin sendet, ist deshalb keine Funktion, die hier verloren
+	 * gehen koennte, sondern das Kennzeichen eines eingeschleusten.
+	 */
+	protected $allowedFormActionDomains = [
+		'\'self\'',
+	];
 	/** @var array Domains from which fonts can be loaded */
 	protected $allowedFontDomains = [
 		'\'self\'',

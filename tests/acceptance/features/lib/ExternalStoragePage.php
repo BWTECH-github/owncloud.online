@@ -35,8 +35,8 @@ class ExternalStoragePage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/?view=extstoragemounts';
 	protected $fileNamesXpath = "//span[@class='nametext']";
 	protected $fileNameMatchXpath = "//span[@class='nametext' and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-extstoragemounts']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-extstoragemounts']//div[@id='emptycontent']";
+	protected $fileListXpath = ".//div[@data-view='extstoragemounts']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='extstoragemounts']//div[@id='emptycontent']";
 
 	/**
 	 *

@@ -341,7 +341,11 @@ class AdminGeneralSettingsPage extends OwncloudPage {
 	public function setLogLevel(int $logLevel): void {
 		$loglevels = [0, 1, 2, 3, 4];
 		if (\in_array($logLevel, $loglevels)) {
-			$this->selectFieldOption($this->logLevelId, $logLevel);
+			// Optionsgruppe statt Auswahlliste: das Feld mit dem Wert anklicken
+			$this->find(
+				'xpath',
+				'//fieldset[@id="' . $this->logLevelId . '"]//input[@name="loglevel"][@value="' . $logLevel . '"]'
+			)->click();
 		} else {
 			throw new Exception(
 				__METHOD__ . " invalid log level: $logLevel"

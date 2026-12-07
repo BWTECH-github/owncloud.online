@@ -95,6 +95,8 @@ OC.L10N.register(
     "No favorites" : "Žiadne obľúbené",
     "Files and folders you mark as favorite will show up here" : "Súbory a priečinky označené ako obľúbené budú zobrazené tu",
     "Text file" : "Textový súbor",
-    "New text file.txt" : "Nový text file.txt"
+    "New text file.txt" : "Nový text file.txt",
+    "_including %n hidden_::_including %n hidden_" : ["vrátane %n skrytého", "vrátane %n skrytých", "vrátane %n skrytého", "vrátane %n skrytých"],
+    "This folder is still empty" : "Tento priečinok je zatiaľ prázdny"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

@@ -43,6 +43,8 @@ use OC\Security\SignedUrl\Verifier;
 use OC\User\LoginException;
 use OC\User\Session;
 use OCA\DAV\Connector\Sabre\Exception\PasswordLoginForbidden;
+use OCA\DAV\Exception\TooManyRequests;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\Authentication\Exceptions\AccountCheckException;
 use OCP\IConfig;
 use OCP\IRequest;
@@ -154,6 +156,18 @@ class Auth extends AbstractBasic {
 			} catch (PasswordLoginForbiddenException $ex) {
 				$this->session->close();
 				throw new PasswordLoginForbidden();
+			} catch (TooManyAttemptsException $ex) {
+				// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu
+				// legen (siehe OCO\Security\Bruteforce\Throttler::
+				// rejectIfThrottled). Ohne dieses catch faellt ihre Ausnahme
+				// unten in check() in den allgemeinen catch(\Exception) und
+				// wird dort zu "503 Service Unavailable" - eine Falschaussage
+				// (der Dienst laeuft ja) und dazu ein Stapelabzug im Protokoll
+				// bei JEDEM gedrosselten Versuch, also ein zweiter Weg zur
+				// Selbstlaehmung, diesmal ueber das volllaufende Protokoll.
+				// Richtig ist 429 mit Retry-After.
+				$this->session->close();
+				throw new TooManyRequests($ex->getRetryAfter());
 			}
 		}
 	}
@@ -171,6 +185,11 @@ class Auth extends AbstractBasic {
 		} catch (LoginException $e) {
 			throw new NotAuthenticated($e->getMessage(), $e->getCode(), $e);
 		} catch (NotAuthenticated $e) {
+			throw $e;
+		} catch (TooManyRequests $e) {
+			// Durchreichen statt in ServiceUnavailable umzuschreiben: 429 ist
+			// hier die richtige Aussage, und der Rest-Fang unten wuerde daraus
+			// ein 503 machen. Siehe validateUserPass().
 			throw $e;
 		} catch (\Exception $e) {
 			$class = \get_class($e);

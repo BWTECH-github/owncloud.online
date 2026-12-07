@@ -271,6 +271,23 @@
     "change full name" : "змінити ім'я",
     "set new password" : "встановити новий пароль",
     "change email address" : "Змінити адресу електронної пошти",
-    "Default" : "За замовчуванням"
+    "Default" : "За замовчуванням",
+    "Rating: {score}/5" : "Оцінка: {score}/5",
+    "Full" : "Заповнено",
+    "No entries" : "Немає записів",
+    "More" : "Більше",
+    "Profile" : "Профіль",
+    "Notifications" : "Сповіщення",
+    "Language and region" : "Мова та регіон",
+    "Change picture" : "Змінити зображення",
+    "Upgrade storage" : "Збільшити сховище",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s додатково в кошику, не враховується у вашій квоті",
+    "Active" : "Активний",
+    "Inactive" : "Неактивний",
+    "This session" : "Цей сеанс",
+    "Disconnect" : "Від’єднати",
+    "Password successfully changed" : "Пароль успішно змінено",
+    "Access from other websites" : "Доступ з інших сайтів",
+    "Quota of {uid} set to {quota}" : "Квоту користувача {uid} встановлено: {quota}"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);"
 }

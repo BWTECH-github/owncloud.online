@@ -341,6 +341,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->join('s', 'calendars', 'a', $query->expr()->eq('s.resourceid', 'a.id'))
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
+			// Nur Veröffentlichungen des Besitzers zählen; die eines Empfängers
+			// (vor der Besitzerprüfung in PublishPlugin möglich) bleiben wirkungslos.
+			->andWhere($query->expr()->eq('s.principaluri', 'a.principaluri'))
 			->execute();
 
 		while ($row = $result->fetchAssociative()) {
@@ -397,6 +400,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->join('s', 'calendars', 'a', $query->expr()->eq('s.resourceid', 'a.id'))
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
+			// Nur Veröffentlichungen des Besitzers zählen; die eines Empfängers
+			// (vor der Besitzerprüfung in PublishPlugin möglich) bleiben wirkungslos.
+			->andWhere($query->expr()->eq('s.principaluri', 'a.principaluri'))
 			->andWhere($query->expr()->eq('s.publicuri', $query->createNamedParameter($uri)))
 			->execute();
 

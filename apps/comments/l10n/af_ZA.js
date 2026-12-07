@@ -18,6 +18,7 @@ OC.L10N.register(
     "You commented" : "U het kommentaar gelewer",
     "%1$s commented" : "%1$s het kommentaar gelewer",
     "You commented on %2$s" : "U het kommentaar op %2$s gelewer",
-    "%1$s commented on %2$s" : "%1$s het kommentaar op %2$s gelewer"
+    "%1$s commented on %2$s" : "%1$s het kommentaar op %2$s gelewer",
+    "_%n unread comment_::_%n unread comments_" : ["%n ongeleesde kommentaar","%n ongeleesde kommentare"]
 },
 "nplurals=2; plural=(n != 1);");

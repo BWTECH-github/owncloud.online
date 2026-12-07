@@ -37,13 +37,14 @@ class PublicFilesPluginTest extends TestCase {
 		$plugin = new PublicFilesPlugin();
 
 		$server = $this->createMock(Server::class);
-		$server->expects($this->exactly(4))
+		$server->expects($this->exactly(5))
 			->method('on')
 			->withConsecutive(
 				['propFind', [$plugin, 'propFind']],
 				['beforeMethod:PUT', [$plugin, 'beforePut']],
 				['beforeWriteContent', [$plugin, 'handleBeforeWriteContent']],
-				['beforeCreateFile', [$plugin, 'handleBeforeCreateFile']]
+				['beforeCreateFile', [$plugin, 'handleBeforeCreateFile']],
+				['afterMethod:GET', [$plugin, 'afterGet']]
 			);
 
 		$plugin->initialize($server);
@@ -75,6 +76,56 @@ class PublicFilesPluginTest extends TestCase {
 			['getNodeType', 'file', PublicFilesPlugin::PUBLIC_LINK_ITEM_TYPE],
 			['getShareTime', new GetLastModified(123456), PublicFilesPlugin::PUBLIC_LINK_SHARE_DATETIME, 123456],
 		];
+	}
+
+	/**
+	 * Hochgeladenes HTML/SVG über einen öffentlichen Link: als Anhang, in
+	 * einer Sandbox und mit entschärftem Typ, nie als Seite der Kundendomain.
+	 *
+	 * @dataProvider providesUnsafeTypes
+	 */
+	public function testGetOfUnsafeTypeIsServedAsAttachment(string $mime, string $name) {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('getMimeType')->willReturn($mime);
+		$file->method('getName')->willReturn($name);
+		$node = new \OCA\DAV\Files\PublicFiles\SharedFile($file, $this->createMock(IShare::class));
+		$response = $this->runAfterGet($node);
+
+		self::assertStringStartsWith('attachment;', (string)$response->getHeader('Content-Disposition'));
+		self::assertStringContainsString('sandbox', (string)$response->getHeader('Content-Security-Policy'));
+		self::assertStringContainsString("form-action 'none'", (string)$response->getHeader('Content-Security-Policy'));
+		self::assertSame('text/plain', $node->getContentType());
+	}
+
+	public function providesUnsafeTypes() {
+		return [
+			['text/html', 'login.html'],
+			['image/svg+xml', 'bild.svg'],
+		];
+	}
+
+	public function testGetOfSafeTypeStaysInline() {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('getMimeType')->willReturn('image/png');
+		$file->method('getName')->willReturn('bild.png');
+		$node = new \OCA\DAV\Files\PublicFiles\SharedFile($file, $this->createMock(IShare::class));
+		$response = $this->runAfterGet($node);
+
+		self::assertNull($response->getHeader('Content-Disposition'));
+		self::assertNull($response->getHeader('Content-Security-Policy'));
+		self::assertSame('image/png', $node->getContentType());
+	}
+
+	private function runAfterGet($node): \Sabre\HTTP\Response {
+		$tree = $this->createMock(\Sabre\DAV\Tree::class);
+		$tree->method('getNodeForPath')->willReturn($node);
+		$server = new Server($tree);
+		$plugin = new PublicFilesPlugin();
+		$plugin->initialize($server);
+		$request = new \Sabre\HTTP\Request('GET', '/public-files/TOKEN/' . $node->getName());
+		$response = new \Sabre\HTTP\Response();
+		$plugin->afterGet($request, $response);
+		return $response;
 	}
 
 	public function testHandleBeforeCreateFile() {

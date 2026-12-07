@@ -501,6 +501,53 @@ class UserTest extends TestCase {
 	}
 
 	/**
+	 * Die Altlast settings/email schrieb SyncService::syncEmail() bei jeder
+	 * Anmeldung zurück ins Konto – eine geänderte Adresse hielt nur bis
+	 * zum nächsten Anmelden. Wer die Adresse setzt, löst sie ab.
+	 */
+	public function testSetEMailAddressDropsLegacyPreference() {
+		$this->account->setEmail('alt@example.org');
+		$this->config->method('getUserValue')
+			->with('foo', 'settings', 'email', null)
+			->willReturn('alt@example.org');
+		$this->config->expects($this->once())
+			->method('deleteUserValue')
+			->with('foo', 'settings', 'email');
+		$this->accountMapper->expects($this->once())->method('update');
+
+		$this->user->setEMailAddress('neu@example.org');
+
+		$this->assertSame('neu@example.org', $this->user->getEMailAddress());
+	}
+
+	/**
+	 * Auch eine unveränderte Adresse löst einen abweichenden Altwert ab –
+	 * sonst stünde nach der nächsten Anmeldung der Altwert im Konto.
+	 */
+	public function testSetEMailAddressUnchangedStillDropsLegacyPreference() {
+		$this->account->setEmail('neu@example.org');
+		$this->config->method('getUserValue')
+			->with('foo', 'settings', 'email', null)
+			->willReturn('alt@example.org');
+		$this->config->expects($this->once())
+			->method('deleteUserValue')
+			->with('foo', 'settings', 'email');
+		$this->accountMapper->expects($this->never())->method('update');
+
+		$this->user->setEMailAddress('neu@example.org');
+	}
+
+	public function testSetEMailAddressWithoutLegacyPreferenceDeletesNothing() {
+		$this->config->method('getUserValue')
+			->with('foo', 'settings', 'email', null)
+			->willReturn(null);
+		$this->config->expects($this->never())->method('deleteUserValue');
+		$this->accountMapper->expects($this->once())->method('update');
+
+		$this->user->setEMailAddress('neu@example.org');
+	}
+
+	/**
 	 * Führt $callback aus und sammelt alle Deprecation-Meldungen. Die
 	 * Testkonfiguration nimmt E_DEPRECATED aus error_reporting heraus; ein
 	 * eigener Fehlerhandler wird von PHP trotzdem aufgerufen.

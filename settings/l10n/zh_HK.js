@@ -418,6 +418,18 @@ OC.L10N.register(
     "change full name" : "變更全名",
     "set new password" : "設定新密碼",
     "change email address" : "更改電子郵件地址",
-    "Default" : "預設"
+    "Default" : "預設",
+    "Rating: {score}/5" : "評分: {score}/5",
+    "Full" : "已滿",
+    "No entries" : "沒有項目",
+    "More" : "更多",
+    "Profile" : "個人檔案",
+    "Notifications" : "通知",
+    "Language and region" : "語言和地區",
+    "Change picture" : "更改圖片",
+    "%s additionally in the trash bin, not counted towards your quota" : "回收筒中另有 %s，不計入配額",
+    "Active" : "活躍",
+    "Inactive" : "不活躍",
+    "This session" : "目前工作階段"
 },
 "nplurals=1; plural=0;");

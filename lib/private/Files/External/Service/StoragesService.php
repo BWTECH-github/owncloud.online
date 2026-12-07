@@ -26,6 +26,7 @@
 
 namespace OC\Files\External\Service;
 
+use OC\Files\External\PersonalStorageId;
 use OC\Files\Filesystem;
 use OC\Files\External\StorageConfig;
 use OCP\Files\External\DefinitionParameter;
@@ -547,6 +548,8 @@ abstract class StoragesService implements IStoragesService {
 
 		$class = $storageConfig->getBackend()->getStorageClass();
 		$storageImpl = new $class($storageConfig->getBackendOptions());
+		// Eigene Einhängung: Gelöscht wird ihr Dateicache, nicht der gemeinsame anderer Einhängungen
+		PersonalStorageId::apply($storageImpl, PersonalStorageId::ownerOf($storageConfig));
 
 		return $storageImpl->getId();
 	}
@@ -562,6 +565,7 @@ abstract class StoragesService implements IStoragesService {
 			$class = $storageConfig->getBackend()->getStorageClass();
 			/** @var \OC\Files\Storage\Storage $storage */
 			$storage = new $class($storageConfig->getBackendOptions());
+			PersonalStorageId::apply($storage, PersonalStorageId::ownerOf($storageConfig));
 
 			// auth mechanism should fire first
 			$storage = $storageConfig->getBackend()->wrapStorage($storage);

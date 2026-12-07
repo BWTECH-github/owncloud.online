@@ -1,0 +1,44 @@
+{
+  "File name cannot contain \"{char}\".": {
+    "de": "Der Dateiname darf kein „{char}“ enthalten.",
+    "de_AT": "Der Dateiname darf kein „{char}“ enthalten.",
+    "de_CH": "Der Dateiname darf kein „{char}“ enthalten.",
+    "de_DE": "Der Dateiname darf kein „{char}“ enthalten."
+  },
+  "Your session has expired. Please log in again.": {
+    "de": "Deine Sitzung ist abgelaufen. Bitte melde dich neu an.",
+    "de_AT": "Deine Sitzung ist abgelaufen. Bitte melde dich neu an.",
+    "de_CH": "Deine Sitzung ist abgelaufen. Bitte melde dich neu an.",
+    "de_DE": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich neu an."
+  },
+  "This link is not valid.": {
+    "de": "Dieser Verweis ist ungültig.",
+    "de_AT": "Dieser Verweis ist ungültig.",
+    "de_CH": "Dieser Verweis ist ungültig.",
+    "de_DE": "Dieser Verweis ist ungültig."
+  },
+  "The file reference in the address is malformed.": {
+    "de": "Die Dateikennung in der Adresse ist fehlerhaft.",
+    "de_AT": "Die Dateikennung in der Adresse ist fehlerhaft.",
+    "de_CH": "Die Dateikennung in der Adresse ist fehlerhaft.",
+    "de_DE": "Die Dateikennung in der Adresse ist fehlerhaft."
+  },
+  "This file is not available (any more).": {
+    "de": "Diese Datei ist nicht (mehr) verfügbar.",
+    "de_AT": "Diese Datei ist nicht (mehr) verfügbar.",
+    "de_CH": "Diese Datei ist nicht (mehr) verfügbar.",
+    "de_DE": "Diese Datei ist nicht (mehr) verfügbar."
+  },
+  "It may have been deleted or renamed, or it is not shared with you.": {
+    "de": "Sie wurde vielleicht gelöscht oder umbenannt, oder sie ist nicht mit dir geteilt.",
+    "de_AT": "Sie wurde vielleicht gelöscht oder umbenannt, oder sie ist nicht mit dir geteilt.",
+    "de_CH": "Sie wurde vielleicht gelöscht oder umbenannt, oder sie ist nicht mit dir geteilt.",
+    "de_DE": "Sie wurde vielleicht gelöscht oder umbenannt, oder sie ist nicht mit Ihnen geteilt."
+  },
+  "Back to your files": {
+    "de": "Zurück zu deinen Dateien",
+    "de_AT": "Zurück zu deinen Dateien",
+    "de_CH": "Zurück zu deinen Dateien",
+    "de_DE": "Zurück zu Ihren Dateien"
+  }
+}

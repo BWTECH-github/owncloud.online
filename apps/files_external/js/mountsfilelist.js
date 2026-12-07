@@ -34,6 +34,12 @@
 		 * @private
 		 */
 		initialize: function($el, options) {
+			// Der Name ist die Wurzel der Pfadleiste, und die Kopfzeile des
+			// Redesigns spiegelt sie. Die Basisklasse liest ihn schon beim
+			// Aufbau - app.js setzte den übersetzten Namen erst danach, im Kopf
+			// stand "External storage". Übersetzt wird hier und nicht im
+			// Prototyp: beim Laden des Skripts ist der Katalog nicht sicher da.
+			this.appName = t('files_external', 'External storage');
 			OCA.Files.FileList.prototype.initialize.apply(this, arguments);
 			if (this.initialized) {
 				return;
@@ -57,6 +63,10 @@
 			$backendColumn.text(fileData.backend);
 			$tr.find('td.filename').after($scopeColumn).after($backendColumn);
 			$tr.find('td.filename input:checkbox').remove();
+			// Ohne Kästchen bleibt von der Beschriftung nur das Symbol: Sie
+			// verwies sonst auf ein fehlendes Element und las „Auswählen“ vor.
+			$tr.find('td.filename label[for^="select-"]').removeAttr('for')
+				.find('.hidden-visually').remove();
 			return $tr;
 		},
 
@@ -83,9 +93,10 @@
 
 		reload: function() {
 			this.showMask();
-			if (this._reloadCall) {
-				this._reloadCall.abort();
-			}
+			// Abbrechen über die Oberklasse: sie bricht auch beim Abbau der
+			// Liste ab, und ihr Rückruf läuft ins Leere, wenn er dennoch
+			// zurückkommt.
+			this.abortReload();
 
 			// there is only root
 			this._setCurrentDir('/', false);
@@ -100,7 +111,7 @@
 					xhr.setRequestHeader('OCS-APIREQUEST', 'true');
 				}
 			});
-			var callBack = this.reloadCallback.bind(this);
+			var callBack = this._makeReloadCallback();
 			return this._reloadCall.then(callBack, callBack);
 		},
 

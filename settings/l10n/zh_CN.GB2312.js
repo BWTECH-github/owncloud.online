@@ -1,6 +1,8 @@
 OC.L10N.register(
     "settings",
     {
+    "Unable to change display name" : "无法更改显示名称",
+    "Rating: {score}/5" : "评分: {score}/5",
     "Log entries" : "日志条目",
     "Level" : "级别",
     "App" : "应用",
@@ -30,7 +32,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["请求过多。请在 %n 秒后重试。"],
     "Only administrators can read the log." : "只有管理员可以读取日志。",
     "The log file is not available." : "日志文件不可用。",
-    "Trace (cause {number})" : "追踪（原因 {number}）",
-    "Unable to change display name" : "无法更改显示名称"
+    "Trace (cause {number})" : "追踪（原因 {number}）"
 },
 "nplurals=1; plural=0;");

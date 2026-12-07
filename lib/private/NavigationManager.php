@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-24.
+ * Modified by BW-Tech GmbH on 2026-10-07.
  * Changes:
+ *   - translate the web entry with the lib catalog
  *   - hide app icon when app not enabled for the user (#41718)
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
@@ -216,7 +217,7 @@ class NavigationManager implements INavigationManager {
 		}
 		if ($webBaseUrl && !$this->suppressWebNavItem()) {
 			$iconPath = $this->config->getSystemValue($webIconKey, $this->urlGenerator->imagePath('core', 'apps/web.svg'));
-			$l = $this->l10nFac->get("core");
+			$l = $this->l10nFac->get("lib");
 			$label = $this->config->getSystemValue($webIconLabel, $l->t('New Design'));
 			$this->add([
 				'id' => 'web',

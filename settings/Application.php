@@ -71,9 +71,7 @@ class Application extends App {
 				$c->query('AppName'),
 				$c->query('Request'),
 				$c->query('SettingsManager'),
-				$c->query('ServerContainer')->getURLGenerator(),
-				$c->query('GroupManager'),
-				$c->query('UserSession')
+				$c->query('ServerContainer')->getURLGenerator()
 			);
 		});
 		$container->registerService('MailSettingsController', function (IContainer $c) {
@@ -147,7 +145,8 @@ class Application extends App {
 				$c->query('URLGenerator'),
 				$c->query('OCP\\App\\IAppManager'),
 				$c->query('OCP\\IAvatarManager'),
-				$c->query('ServerContainer')->getEventDispatcher()
+				$c->query('ServerContainer')->getEventDispatcher(),
+				$c->query('ServerContainer')->getDatabaseConnection()
 			);
 		});
 		$container->registerService('LogSettingsController', function (IContainer $c) {

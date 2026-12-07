@@ -344,6 +344,18 @@ OC.L10N.register(
     "change full name" : "промена на целото име",
     "set new password" : "постави нова лозинка",
     "change email address" : "промени Email адреса",
-    "Default" : "Предефиниран"
+    "Default" : "Предефиниран",
+    "Rating: {score}/5" : "Оценка: {score}/5",
+    "Full" : "Полно",
+    "No entries" : "Нема ставки",
+    "More" : "Повеќе",
+    "Profile" : "Профил",
+    "Notifications" : "Известувања",
+    "Language and region" : "Јазик и регион",
+    "Change picture" : "Промени слика",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s дополнително во корпата, не се смета во вашата квота",
+    "Active" : "Активна",
+    "Inactive" : "Неактивна",
+    "This session" : "Оваа сесија"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

@@ -1,0 +1,105 @@
+{
+  "language": "en",
+  "machineTranslated": false,
+  "author": {
+    "originalAuthors": "the original authors",
+    "modifiedBy": "%1$s, modified by %2$s",
+    "basedOn": "%1$s based on work of %2$s"
+  },
+  "licenses": {
+    "agpl": "AGPL",
+    "agplv3": "AGPL 3.0",
+    "agpl-3.0": "AGPL 3.0",
+    "agpl-3.0-only": "AGPL 3.0",
+    "gpl": "GPL",
+    "gplv2": "GPL 2.0",
+    "gpl-2.0": "GPL 2.0",
+    "gpl-2.0-only": "GPL 2.0",
+    "gplv3": "GPL 3.0",
+    "gpl-3.0": "GPL 3.0",
+    "gpl-3.0-only": "GPL 3.0",
+    "mit": "MIT",
+    "apl2": "Apache 2.0",
+    "apache": "Apache 2.0",
+    "apache2": "Apache 2.0",
+    "apache-2.0": "Apache 2.0"
+  },
+  "apps": {
+    "audit_log": {
+      "summary": "Record user and administrator actions for audits"
+    },
+    "configreport": {
+      "description": "Produces a snapshot of this system at the press of a button: version, active apps with their versions, database type and table sizes, PHP version and extensions, mounted external storages, share and storage totals, and the contents of config.php. Meant for support cases: instead of a dozen questions back and forth, one file answers them.\n\nPasswords and secrets are removed: `passwordsalt`, `secret`, `dbpassword` and the credentials of external storages are replaced with a placeholder before the report is written. Read it through anyway before passing it on: paths, host names and account names remain in it.\n\nTwo ways to get it: in the admin settings under General, or on the command line with `occ configreport:generate`. The command line is the more reliable one, because it still works when the web interface does not. Unlike the original app, this version never sends any data to a server on its own; the report leaves the system only when you pass it on."
+    },
+    "encryption": {
+      "summary": "Store files encrypted on the server",
+      "description": "Server-side encryption stores files as ciphertext on the storage. Anyone who can read the storage – a hosting provider, a stolen disk, a backup tape, an S3 bucket – sees AES-256 ciphertext instead of your documents. It does not protect against an attacker who controls the running server, because the key is kept there.\n\nFiles are encrypted on writing and decrypted on reading. Sharing, versions, deleted files and the desktop and mobile apps keep working; users notice nothing. Two modes are available: one master key for the whole system (recommended, no user interaction) or keys per account, derived from the login password.\n\nSwitching it on is practically final. `occ encryption:decrypt-all` reports success but leaves file versions and deleted files encrypted, and `occ encryption:disable` refuses as long as any encrypted file remains. Going back therefore means deleting all file versions and emptying all trash bins first. Decide before you enable it, not after.\n\nExisting files are not encrypted automatically – use `occ encryption:encrypt-all` for that. Back up the key storage (`data/files_encryption`): without it, encrypted files are lost for good."
+    },
+    "files_external_s3": {
+      "description": "Mounts S3-compatible object storage (S3 HTTP API) as external storage. Administrators – and users, if allowed – set it up under Storage in the settings. The bucket then appears as a folder, can be synced with the desktop app and shared like any other folder; the files stay in the object storage."
+    },
+    "firstrunwizard": {
+      "summary": "Welcome new users at their first login"
+    },
+    "oauth2": {
+      "description": "Connects the desktop and mobile apps and third-party applications via the OAuth2 standard instead of the password. Users log in once in the browser; the app receives its own access token and never sees the password. Every device and every application gets its own token, which users can see and delete in their personal settings – for example when a device is lost."
+    },
+    "oco_selfservice": {
+      "summary": "Link to the self-service portal"
+    },
+    "theme-owncloudonline": {
+      "summary": "The look of owncloud.online"
+    },
+    "comments": {
+      "summary": "Comment on files"
+    },
+    "dashboard": {
+      "summary": "Start page after login"
+    },
+    "dav": {
+      "summary": "Access via WebDAV, CalDAV and CardDAV",
+      "description": "Provides the WebDAV interface of owncloud.online, which the desktop and mobile apps and other WebDAV programs use, as well as CalDAV and CardDAV for calendars and contacts."
+    },
+    "federatedfilesharing": {
+      "summary": "Share files with users on other servers",
+      "description": "Users share files and folders with users on other servers via their Federated Cloud ID (user@server)."
+    },
+    "federation": {
+      "summary": "Connect trusted servers",
+      "description": "Connects owncloud.online with other trusted servers to exchange their user directories. When sharing across servers, users can then find people on these servers by their name."
+    },
+    "files": {
+      "summary": "File management"
+    },
+    "files_external": {
+      "summary": "Connect external storage such as SMB, SFTP or WebDAV",
+      "description": "Administrators connect external storage – for example Windows shares (SMB/CIFS), SFTP, WebDAV or other owncloud.online servers – for individual users, groups or everyone; if allowed, users can also add their own. Each storage appears as a folder in the file list and can be shared like any other folder. It is set up under Storage in the settings or on the command line."
+    },
+    "files_sharing": {
+      "summary": "Share files and folders with users, groups and public links",
+      "description": "Users share files and folders with other users and groups and – if administrators allow it – with anyone via a public link. Administrators decide which groups may share and can require a password and an expiry date for links. If the app is switched off, all existing shares disappear for all recipients."
+    },
+    "files_trashbin": {
+      "summary": "Restore deleted files",
+      "description": "Deleted files go to the trash bin first. There they can be restored together with their versions or deleted permanently. Files deleted from a share can also be restored, but are then no longer shared. By default, files stay in the trash bin for 30 days; it never takes up more than half of a user's free storage, otherwise the oldest files are removed first."
+    },
+    "files_versions": {
+      "summary": "Keep older versions of changed files",
+      "description": "Keeps older versions of files when they are changed. Users can restore an earlier version at any time; the replaced file becomes a version itself. Old versions are thinned out automatically and never take up more than half of a user's free storage – otherwise the oldest are removed first."
+    },
+    "market": {
+      "description": "Find, install and update apps directly in owncloud.online. Connects to the owncloud.online marketplace by default; a local catalog also works without internet access. Administrator rights are required.\n\nBased on open-source code by its original authors, adapted by BW-Tech GmbH."
+    },
+    "provisioning_api": {
+      "summary": "Manage users, groups and apps through an API",
+      "description": "External systems manage owncloud.online through an HTTP interface: create, change, delete and query users, manage groups and quotas, query the storage used, and switch apps on or off. Group admins can do the same for the groups they manage."
+    },
+    "systemtags": {
+      "summary": "Tag files together with others"
+    },
+    "updatenotification": {
+      "summary": "Inform administrators about updates",
+      "description": "Shows administrators when a new version of owncloud.online is available and handles the login for the updater."
+    }
+  }
+}

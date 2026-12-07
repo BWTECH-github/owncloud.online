@@ -17,6 +17,13 @@
     "%2$s deleted %1$s" : "%2$s %1$s-ийг устгалаа",
     "You restored %1$s" : "Та %1$s-ийг сэргээлээ",
     "%2$s restored %1$s" : "%2$s %1$s-ийг сэргээлээ",
-    "Settings" : "Тохиргоо"
+    "Settings" : "Тохиргоо",
+    "_%n byte_::_%n bytes_" : ["%n байт", "%n байт"],
+    "_%n file_::_%n files_" : ["%n файл", "%n файл"],
+    "_%n folder_::_%n folders_" : ["%n хавтас", "%n хавтас"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n файл байршуулж байна", "%n файл байршуулж байна"],
+    "_including %n hidden_::_including %n hidden_" : ["%n нуугдсаныг оруулаад", "%n нуугдсаныг оруулаад"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}'-тай тохирч байна", "'{filter}'-тай тохирч байна"],
+    "This folder is still empty" : "Энэ хавтас хоосон байна"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

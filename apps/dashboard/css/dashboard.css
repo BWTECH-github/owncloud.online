@@ -1,0 +1,1184 @@
+/* Start-Ansicht — Screen 1 des Entwurfs.
+ * ==========================================================================
+ * Drei Spalten: Seitenleiste (Geruest) · Inhalt · Aktivitaet 312.
+ * Alle Werte kommen aus core/css/owncloud-tokens.css.
+ * ======================================================================== */
+
+/* Der Inhalt der Start-Ansicht bringt seine Abstaende selbst mit.
+   clip statt hidden: ein Behaelter mit overflow hidden laesst sich weiter
+   programmatisch rollen, und genau das tat der Browser beim Tabulator auf
+   die Kaestchen von „Meine Dateien" (390 px: um 609 px verschoben, die
+   Karte stand hinter der Kopfleiste). Gerollt wird nur .oco-dash.
+   core/css/mobile.css setzt bis 768 px overflow-x: hidden !important an
+   #app-content - neben hidden in einer Achse wird clip wieder zu hidden,
+   deshalb hier dieselbe Wichtigkeit. */
+body.oco-shell #content.app-dashboard #app-content.oco-dash-shell {
+	display: flex;
+	padding: 0;
+	overflow: clip;
+	overflow-x: clip !important;
+}
+
+.oco-dash {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 22px;
+	min-width: 0;
+	min-height: 0;
+	padding: var(--oco-space-6);
+	overflow-y: auto;
+	/* Fokus nie unter der Reiterleiste: sie liegt auf dem Telefon fest ueber
+	   dem unteren Rand des Rollbereichs. */
+	scroll-padding: 8px 8px calc(var(--oco-tabbar-space, 0px) + 8px);
+}
+
+.oco-dash-block {
+	display: flex;
+	flex-direction: column;
+	gap: 11px;
+}
+
+.oco-dash-block--grow {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+/* Telefon und flache Fenster: die Karte „Meine Dateien“ behält ihre
+   Inhaltshöhe, gerollt wird die ganze Ansicht (.oco-dash). Mit dem
+   Schrumpfen von oben bekam sie nur den Rest der Höhe. Sobald „Zuletzt
+   verwendet“ und „Angeheftet“ mehr brauchten, als das Fenster hatte, war
+   das null: Überschrift, acht Zeilen und „Alle Dateien“ lagen in einem 0
+   Pixel hohen Kasten. Gemessen bei 390x664, 320x568, 412x839, 750x342 und
+   844x390. Ab 768x1024 bleibt der Rest groß genug, dort rollt die Tabelle
+   weiter in sich.
+   Flache Desktop-Fenster gehören mit Absicht dazu, anders als bei den
+   Stufen für Listenköpfe und Suchfilter (owncloud-online-screens.css, dort
+   nur pointer: coarse): Der Fehler hängt an der Höhe, nicht am Gerät. Bei
+   1440x500 blieben der Karte vorher 111 Pixel, darunter schrumpfte sie
+   gegen null. Mit der Maus rollt die Ansicht als Ganzes genauso gut. */
+@media (max-width: 767px), (max-height: 500px) {
+	.oco-dash-block--grow {
+		flex-shrink: 0;
+	}
+}
+
+.oco-dash-title {
+	margin: 0;
+	font: 600 13px/1.25 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+}
+
+.oco-dash-title--icon {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.oco-dash-empty {
+	margin: 0;
+	font: 400 13px/1.5 var(--oco-font-text);
+	color: var(--oco-text-muted);
+}
+
+.oco-dash-empty--inset {
+	padding: 18px;
+}
+
+/* --- Zuletzt verwendet -------------------------------------------------- */
+
+/* Der Abschnitt ist der Maßstab für die Kacheln: Ihre Zahl folgt seiner
+   Breite, nicht der des Fensters - Seitenleiste und Aktivitätsspalte nehmen
+   je nach Fenster verschieden viel weg. */
+.oco-dash-recent {
+	container: oco-dash-zuletzt / inline-size;
+}
+
+/* Kacheln in gleichbleibender Größe, ihre Zahl wächst mit dem Platz.
+
+   Vorher teilten sich immer vier Kacheln die ganze Breite: Bei 3440 Pixeln
+   Fensterbreite war jede 700 x 457 Pixel groß, bei 175 % Zoom noch 332 x 266 -
+   zu groß und zu hoch (Nutzerbefund 03.12.2026). Jetzt bleibt eine Kachel
+   rund 180 bis 300 Pixel breit, gleich wie breit das Fenster ist und wie
+   weit hineingezoomt wird; dafür stehen drei bis zwölf in der Reihe (Stufen
+   unter „Kacheln nach Platz“). Die Vorlage liefert zwölf; was nicht in die
+   Reihe passt, bleibt verborgen.
+
+   minmax(0, …): Die Spalten dürfen schmaler werden als ihr Inhalt. Mit
+   bloßem 1fr und einer Mindesthöhe der Vorschau ragte die vierte Kachel bis
+   zu 212 Pixel aus dem Abschnitt (gemessen 03.12.2026).
+   Die Obergrenze hält die Kacheln auch dort bei 300 Pixeln, wo der Abschnitt
+   breiter ist als zwölf davon (12 x 300 + 11 x 12). */
+.oco-dash-cards {
+	--oco-dash-spalten: 4;
+	display: grid;
+	grid-template-columns: repeat(var(--oco-dash-spalten), minmax(0, 1fr));
+	gap: var(--oco-space-3);
+	max-width: 3732px;
+}
+
+/* Die nicht gewählte Liste (Auswahl im Titel): display: grid oben schlägt
+   sonst das hidden-Attribut. */
+.oco-dash-cards[hidden] {
+	display: none;
+}
+
+/* Der Titel ist eine Auswahl - er sieht aus wie ein Titel, mit einem Pfeil
+   dahinter, und zeigt beim Zeigen und mit der Tastatur, dass er sich
+   bedienen lässt. */
+body.oco-shell #app-content .oco-dash-title-select {
+	-webkit-appearance: none;
+	appearance: none;
+	margin: 0 0 0 -6px;
+	padding: 4px 26px 4px 6px;
+	height: auto;
+	min-height: 28px;
+	font: inherit;
+	color: inherit;
+	border: 0;
+	border-radius: var(--oco-radius-sm);
+	background: transparent url('../../../core/img/actions/triangle-s.svg') no-repeat right 6px center;
+	background-size: 12px 12px;
+	cursor: pointer;
+}
+
+body.oco-shell #app-content .oco-dash-title-select:hover {
+	background-color: var(--oco-surface-muted);
+}
+
+body.oco-shell #app-content .oco-dash-title-select:focus-visible {
+	outline: 2px solid var(--oco-focus-ring, currentColor);
+	outline-offset: 2px;
+}
+
+.oco-dash-card {
+	display: flex;
+	flex-direction: column;
+	padding: var(--oco-space-3);
+	background: var(--oco-surface);
+	/* Rahmen mit 3:1 statt der weichen Haarlinie.
+	   Vorher var(--oco-border) = #e3e8ef; auf der Arbeitsfläche #F5F7FA ergibt
+	   das 1,15:1 — der Rahmen war praktisch unsichtbar. Die Karte ist ein <a>,
+	   also ein Bedienelement, und der Rahmen ist ihre einzige Begrenzung:
+	   WCAG 2.1 SC 1.4.11 verlangt dafür 3:1.
+	   var(--oco-border-control) = #7E90A8 trägt 3,04:1 gegen die Arbeitsfläche
+	   und 3,26:1 gegen die Kartenfüllung (Rechnung im Kommentar zum Token in
+	   core/css/owncloud-tokens.css).
+	   Der Token --oco-border selbst bleibt unangetastet — er hängt an über 20
+	   weiteren Regeln, darunter Menüs und Trennlinien; die sind dekorativ und
+	   bleiben weich. */
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-card);
+	text-decoration: none;
+}
+
+.oco-dash-card:hover {
+	box-shadow: var(--oco-shadow-hover);
+}
+
+/* Gedrückt: die Karte verliert ihren Hover-Schatten und dunkelt ab - sofort,
+   nicht erst, wenn die nächste Seite steht (gemessen vorher: rund 340 ms
+   ohne jede Änderung). Der Schleier liegt unter der Vorschau und über der
+   Kartenfläche. Kein Übergang (siehe --oco-motion-* in owncloud-tokens.css). */
+.oco-dash-card:active,
+.oco-dash-card.oco-gedrueckt {
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+/* Die Flaeche ohne Vorschau: ruhige Flaeche mit einem Typzeichen in der
+   Kategoriefarbe. Vorher lag ein 22-Pixel-Symbol bei 55 % Deckkraft auf einem
+   Streifenmuster - wirkte wie ein Ladeplatzhalter, der nie fertig wird
+   (Nutzerbefund 08.09.). Bilder und - wo der Server sie liefert - die erste
+   Seite eines Dokuments tauschen die Flaeche gegen ihre Vorschau
+   (dashboard.js, kachelvorschauenLaden). */
+.oco-dash-card-preview {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	/* Ein festes Seitenverhältnis statt fester 62 Pixel: Als flacher Streifen
+	   ließ die Vorschau ein Bildschirmfoto nicht erkennen (Nutzerbefund
+	   02.12.2026). 16:9 ist das Format der meisten Bildschirmfotos - sie
+	   füllen die Fläche ganz. Keine Mindesthöhe: Die Höhe folgt allein der
+	   Breite der Kachel. */
+	aspect-ratio: 16 / 9;
+	border-radius: var(--oco-radius-sm);
+	/* Das Bild steht ganz in der Fläche, nichts wird abgeschnitten: Ein breites
+	   Bildschirmfoto verlor sonst links und rechts genau das, woran man es
+	   erkennt (Nutzerbefund 03.12.2026). Was die Fläche nicht füllt, zeigt den
+	   ruhigen Grund; die Linie hält beides zusammen. */
+	background: var(--oco-surface-muted) center / contain no-repeat;
+	box-shadow: inset 0 0 0 1px var(--oco-border);
+	overflow: hidden;
+}
+
+.oco-dash-card-preview.oco-has-preview .oco-dash-card-glyph {
+	display: none;
+}
+
+/* Die erste Seite eines Dokuments im Hochformat (PDF, Text, Tabelle): Sie
+   füllt die Breite und zeigt ihren Kopf - Titel, Briefkopf, erste Zeilen.
+   Ganz eingepasst bliebe von einer Seite in der flachen Fläche ein Streifen
+   von einem Drittel der Breite, auf dem nichts mehr zu erkennen ist. Bilder
+   und Seiten im Querformat (Folien) stehen weiter ganz in der Fläche. */
+.oco-dash-card-preview--seite {
+	background-position: top center;
+	background-size: cover;
+}
+
+/* Über der Dokumentvorschau bleibt das Typzeichen als kleine Plakette
+   stehen: Eine Seite Text sieht als Word-Datei aus wie als PDF. */
+.oco-dash-card-preview.oco-dash-card-preview--dokument .oco-dash-card-glyph {
+	position: absolute;
+	bottom: var(--oco-space-2);
+	left: var(--oco-space-2);
+	display: flex;
+	width: 28px;
+	min-width: 0;
+	border-radius: var(--oco-radius-sm);
+}
+
+/* Das Typzeichen: weisse Plakette, darauf das Dateitypsymbol als Maske in
+   der Kategoriefarbe (--oco-glyph traegt den Pfad, gesetzt in der Vorlage). */
+.oco-dash-card-glyph {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	/* Das Typzeichen wächst mit der Fläche: ein knappes Drittel ihrer Breite,
+	   das ist gut die Hälfte ihrer Höhe - auf dem Telefon 44, in der größten
+	   Kachel 80 Pixel. Feste 52 Pixel mit einem 24-Pixel-Symbol wirkten in
+	   der Fläche verloren, das Symbol war kaum zu erkennen (Nutzerbefund
+	   03.12.2026). */
+	width: 30%;
+	min-width: 44px;
+	max-width: 80px;
+	aspect-ratio: 1;
+	border-radius: var(--oco-radius-card);
+	background: var(--oco-surface);
+	box-shadow: 0 1px 2px rgba(16, 42, 76, .10), 0 0 0 1px var(--oco-border);
+}
+
+.oco-dash-card-glyph::before {
+	content: '';
+	width: 60%;
+	aspect-ratio: 1;
+	background-color: var(--oco-cat-other);
+	-webkit-mask: var(--oco-glyph) center / contain no-repeat;
+	mask: var(--oco-glyph) center / contain no-repeat;
+}
+
+/* Die Farben: Dokument nimmt seine Balkenfarbe (5,1:1 auf Weiss). Bild und
+   Video tragen die dunklen Verwandten ihrer Balkenfarben - --oco-cat-image
+   (2,1:1) und --oco-cat-video (2,9:1) sind fuer Balken neben einer Legende
+   gedacht, ein Zeichen auf Weiss braucht 3:1 (WCAG 1.4.11): teal-ink 4,9:1,
+   warn-ink 5,5:1. "Sonstiges" traegt die Zeichenfarbe der Zeilen (5,8:1);
+   --oco-cat-other ist als Balkenfarbe zu blass fuer ein Zeichen. */
+.oco-dash-card-glyph--document::before { background-color: var(--oco-cat-document); }
+.oco-dash-card-glyph--image::before    { background-color: var(--oco-teal-ink); }
+.oco-dash-card-glyph--video::before    { background-color: var(--oco-warn-ink); }
+.oco-dash-card-glyph--other::before    { background-color: var(--oco-text-secondary); }
+
+/* Office-Symbole kommen als <img> (mehrfarbig, keine Maske): kein ::before. */
+.oco-dash-card-glyph--img::before {
+	content: none;
+}
+
+.oco-dash-card-glyph img {
+	width: 60%;
+	height: auto;
+	aspect-ratio: 1;
+}
+
+/* Kontrastmodus (Windows): der Browser setzt Hintergruende auf Canvas und
+   nimmt box-shadow weg - die Maske waere weiss auf weiss, die Plakette ohne
+   Rand. forced-color-adjust: none haelt die eigene Farbe, CanvasText ist die
+   Systemfarbe fuer Zeichen. */
+@media (forced-colors: active) {
+	.oco-dash-card-preview,
+	.oco-dash-card-glyph {
+		border: 1px solid CanvasText;
+	}
+
+	.oco-dash-card-glyph::before {
+		forced-color-adjust: none;
+		background-color: CanvasText;
+	}
+}
+
+/* Der Name einer Kachel bricht um und endet nach zwei Zeilen (auf dem Telefon
+   nach drei, siehe unten): Seit die Kacheln schmaler sind, machte ein langer
+   Name sonst die ganze Reihe höher. Der volle Name steht im title
+   (templates/index.php) und in der Liste „Meine Dateien“. */
+.oco-dash-card-name {
+	display: -webkit-box;
+	margin-top: var(--oco-space-2);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font: 600 13px/1.3 var(--oco-font-ui);
+	color: var(--oco-text-primary);
+	overflow-wrap: anywhere;
+}
+
+/* Größe und Zeit gehören zum Namen: dichter an ihm als der Name an der
+   Vorschau. */
+.oco-dash-card-meta {
+	margin-top: var(--oco-space-1);
+	font: 400 11px/1.25 var(--oco-font-text);
+	color: var(--oco-text-muted);
+}
+
+/* Kacheln nach Platz - gemessen an der Breite des Abschnitts.
+
+   Eine Reihe; je 232 Pixel mehr (220 Kachel + 12 Abstand) kommt eine Kachel
+   dazu. Unter 916 Pixeln stehen drei in der Reihe, unter 560 - auf dem
+   Telefon - vier in zwei Spalten: Untereinander füllte „Zuletzt verwendet“
+   sonst allein den ersten Bildschirm. Jede Stufe setzt die Spaltenzahl und
+   zeigt genau so viele Kacheln - beides in einer Regel, damit nie eine Kachel
+   allein in eine zweite Reihe rutscht.
+
+   Breite    < 560  560  916  1148  1380  1612  1844  2076  2308  2540  2772
+   Kacheln   2 x 2    3    4     5     6     7     8     9    10    11    12
+
+   Browser ohne Containerabfragen (vor 2023) bleiben bei vier Kacheln, bis 900
+   Pixel Fensterbreite in zwei Spalten. */
+.oco-dash-card:nth-child(n + 5) {
+	display: none;
+}
+
+@supports not (container-type: inline-size) {
+	@media (max-width: 900px) {
+		.oco-dash-cards {
+			--oco-dash-spalten: 2;
+		}
+	}
+}
+
+@container oco-dash-zuletzt (max-width: 915.98px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 3;
+	}
+
+	.oco-dash-card:nth-child(4) {
+		display: none;
+	}
+}
+
+@container oco-dash-zuletzt (max-width: 559.98px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 2;
+	}
+
+	.oco-dash-card:nth-child(4) {
+		display: flex;
+	}
+
+	.oco-dash-card-name {
+		-webkit-line-clamp: 3;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 1148px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 5;
+	}
+
+	.oco-dash-card:nth-child(5) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 1380px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 6;
+	}
+
+	.oco-dash-card:nth-child(6) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 1612px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 7;
+	}
+
+	.oco-dash-card:nth-child(7) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 1844px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 8;
+	}
+
+	.oco-dash-card:nth-child(8) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 2076px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 9;
+	}
+
+	.oco-dash-card:nth-child(9) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 2308px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 10;
+	}
+
+	.oco-dash-card:nth-child(10) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 2540px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 11;
+	}
+
+	.oco-dash-card:nth-child(11) {
+		display: flex;
+	}
+}
+
+@container oco-dash-zuletzt (min-width: 2772px) {
+	.oco-dash-cards {
+		--oco-dash-spalten: 12;
+	}
+
+	.oco-dash-card:nth-child(12) {
+		display: flex;
+	}
+}
+
+/* --- Angeheftet ---------------------------------------------------------- */
+
+.oco-dash-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 9px;
+}
+
+.oco-dash-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	box-sizing: border-box;
+	height: var(--oco-btn-pill);
+	padding: 0 15px 0 12px;
+	background: var(--oco-surface);
+	/* 3:1 wie die Karten daneben, siehe .oco-dash-card weiter oben. Der Chip
+	   ist ebenfalls ein <a>, also ein Bedienelement (WCAG 2.1 SC 1.4.11).
+	   Vorher #e3e8ef = 1,15:1, jetzt #7E90A8 = 3,04:1. */
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-pill);
+	color: var(--oco-text-primary);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.oco-dash-chip:hover {
+	background-color: var(--oco-surface-muted);
+	color: var(--oco-text-primary);
+}
+
+.oco-dash-chip:active,
+.oco-dash-chip.oco-gedrueckt {
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+/* --- Meine Dateien -------------------------------------------------------- */
+
+/* Der Verweis in die Ansicht "Alle Dateien". Die Karte zeigt acht Zeilen von
+   oft viel mehr - ohne diesen Ausgang endet der Blick beim Ausschnitt. */
+.oco-card-link {
+	/* Die Schrift ist 12 hoch - als Trefferfläche wären das 15 Pixel und
+	   damit unter den 24, die WCAG 2.5.8 verlangt. Deshalb trägt der Verweis
+	   eine eigene Höhe statt nur seiner Zeile. */
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	/* Steht rechts im Kartenkopf; „Neu“ steht oben in der Seitenleiste. */
+	margin-left: auto;
+	color: var(--oco-teal-ink);
+	font: 600 12px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.oco-card-link:hover {
+	color: var(--oco-teal-ink);
+	text-decoration: underline;
+}
+
+.oco-card-link:active,
+.oco-card-link.oco-gedrueckt {
+	border-radius: var(--oco-radius-sm);
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+.oco-card-link:focus-visible {
+	border-radius: var(--oco-radius-sm);
+}
+
+.oco-dash-table-card {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.oco-table {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.oco-table-head,
+.oco-table-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	box-sizing: border-box;
+	padding: 0 18px;
+}
+
+.oco-table-head {
+	padding-top: 9px;
+	padding-bottom: 9px;
+	border-bottom: 1px solid var(--oco-border-inner);
+	font: 500 11px/1.25 var(--oco-font-text);
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--oco-text-muted);
+}
+
+.oco-table-row {
+	/* min-height statt height, und nicht schrumpfen: die Karte ist ein
+	   Flex-Container. Auf schmalen Schirmen schrumpften die Zeilen sonst auf
+	   23 Pixel zusammen - unter jeder Trefferflaeche, die WCAG 2.5.8
+	   verlangt. */
+	min-height: var(--oco-row-height);
+	flex: 0 0 auto;
+	border-bottom: 1px solid var(--oco-border-row);
+	text-decoration: none;
+}
+
+.oco-table-row:last-child {
+	border-bottom: none;
+}
+
+.oco-table-row:hover {
+	background: var(--oco-surface-hover);
+}
+
+/* Die ausgewählte Zeile hebt sich ab - dieselbe Fläche, die die Dateiliste
+   für ihre Auswahl nimmt. */
+.oco-table-row.oco-is-picked {
+	background: var(--oco-teal-selected);
+}
+
+/* Der eben über „Neu“ angelegte Ordner (FeedService::getRootListing, ?neu=):
+   vorn und hervorgehoben wie die angesprungene Zeile der Dateiliste - Fläche
+   --oco-teal-highlight, Balken in --oco-teal-deep (rund 7:1 auf der Fläche,
+   WCAG 1.4.11). Bis zum nächsten Nachladen. */
+.oco-table-row.oco-is-neu {
+	background: var(--oco-teal-highlight);
+	box-shadow: inset 4px 0 0 var(--oco-teal-deep);
+}
+
+@media (forced-colors: active) {
+	.oco-table-row.oco-is-neu {
+		border-left: 4px solid CanvasText;
+	}
+}
+
+/* Gedrückt: die ganze Zeile, aber nur, wenn ihr Verweis gedrückt wird -
+   Kästchen und Menü daneben haben eigene Rückmeldungen. Ein Browser ohne
+   :has() zeigt keine; die Regel steht allein, damit sie keine andere
+   mitreißt. */
+.oco-table-row:has(> .oco-row-link:active),
+.oco-table-row:has(> .oco-row-link.oco-gedrueckt) {
+	background: var(--oco-surface-muted);
+}
+
+/* Die Zeile ist kein Verweis mehr, sondern trägt drei Dinge nebeneinander:
+   Kästchen, Verweis, Aktionsmenü. Den Fokusring zeigt jetzt der Verweis.
+
+   Er sitzt bündig in der Karte, und die Karte klippt (overflow: hidden für
+   den Radius). Ein Ring außerhalb der Kante wäre zur Hälfte abgeschnitten
+   -- deshalb liegt er innen. So sieht es DESIGN.md vor: outline mit negativem
+   Versatz statt box-shadow. */
+.oco-row-link {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	align-self: stretch;
+	gap: 14px;
+	min-width: 0;
+	text-decoration: none;
+}
+
+/* body.oco-shell, das Elementkürzel `a` und !important stehen hier, weil die
+   zentrale Fokusregel (core/css/owncloud-online-shell.css, Abschnitt 1b)
+   outline und outline-offset mit !important setzt. Eine Zeile ohne diesen
+   Vorrang verliert lautlos: gemessen am 31.08.2026 ein Ring mit +2px, den das
+   overflow: hidden der Karte um 3 Pixel abschnitt.
+
+   `a` ist nicht schmückend: `body.oco-shell .oco-row-link:focus-visible` hat
+   mit (0,3,1) genau dieselbe Spezifität wie die zentrale Regel - :is() zählt
+   nur sein stärkstes Argument, hier eine Klasse. Bei Gleichstand entscheidet
+   die Ladereihenfolge, und die Schale kommt nach dieser Datei: gemessen blieb
+   der Ring trotz !important bei +2px. Das Elementkürzel bringt (0,3,2) und
+   damit den Ausschlag.
+
+   Zuvor kam der Innenwert über die vererbte Variable --_oco-fokus-abstand am
+   #content-wrapper herein - seit die Vererbung aufgelöst ist, muss jeder
+   Innenring-Kontext ihn selbst tragen. */
+body.oco-shell a.oco-row-link:focus-visible {
+	outline: var(--oco-focus-width) solid var(--oco-focus-color) !important;
+	outline-offset: var(--oco-focus-offset-feld) !important;
+	box-shadow: none;
+}
+
+.oco-col--icon   { flex: 0 0 22px; width: 22px; display: flex; align-items: center; }
+/* Name und Freigabe brechen um, statt gekürzt zu werden (siehe
+   owncloud-online-screens.css, .oco-col--name). */
+.oco-col--name   { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.oco-col--shared { flex: 0 0 120px; width: 120px; overflow-wrap: anywhere; }
+.oco-col--size   { flex: 0 0 80px;  width: 80px;  text-align: right; }
+.oco-col--mtime  { flex: 0 0 120px; width: 120px; text-align: right; }
+
+.oco-table-row .oco-col--name {
+	font: 500 14px/1.25 var(--oco-font-ui);
+	color: var(--oco-text-primary);
+}
+
+.oco-table-row .oco-col--shared,
+.oco-table-row .oco-col--size,
+.oco-table-row .oco-col--mtime {
+	font: 400 12px/1.25 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+/* Bilder tragen in der Zeile ihre echte Miniatur (dashboard.js holt sie ueber
+   denselben DAV-Weg wie die Dateiliste). Das Typsymbol steht im Markup und
+   bleibt stehen, wenn die Vorschau nicht laedt - deshalb wird hier nur das
+   Aussehen des getauschten Bildes geregelt. */
+.oco-file-icon.oco-has-preview {
+	object-fit: cover;
+	border-radius: var(--oco-radius-xs);
+	box-shadow: 0 0 0 1px var(--oco-border);
+}
+
+.oco-file-icon {
+	width: 22px;
+	height: 22px;
+	flex: 0 0 22px;
+}
+
+/* --- Kästchen, Auswahlleiste, Zeilenmenü -------------------------------- */
+
+/* Die beiden neuen Spalten sind in Kopf und Zeile gleich breit; die Abstände
+   kommen aus dem gemeinsamen gap. Nur so fluchten die Spalten weiter. */
+.oco-col--pick {
+	/* Bezugskasten des versteckten Kaestchens: ohne ihn hing es absolut an
+	   #app-content statt an seiner Zeile und rollte nicht mit. Der Browser
+	   rollte die Tabelle beim Fokus deshalb zu wenig, Zeile und Fokusrahmen
+	   blieben unter dem Kartenende (WCAG 2.4.7/2.4.11). */
+	position: relative;
+	display: flex;
+	flex: 0 0 24px;
+	width: 24px;
+	align-items: center;
+	justify-content: center;
+}
+
+.oco-col--actions {
+	display: flex;
+	flex: 0 0 32px;
+	width: 32px;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+}
+
+/* Das Kästchen selbst zeichnet der Kern über label::before (20 x 20). Die
+   Trefferfläche darf nicht so klein bleiben: WCAG 2.5.8 verlangt 24 x 24.
+   Deshalb ist das Label eine Fläche, in der die Box mittig sitzt. */
+.oco-col--pick label {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	margin: 0;
+	cursor: pointer;
+}
+
+/* Der Knopf des Zeilenmenüs.
+
+   !important ist hier kein Schmuck: core/css/owncloud-online-screens.css gibt
+   JEDEM Knopf im Inhalt die Pillenform (36 hoch, Rahmen, 15 Innenabstand).
+   Diese Regel trägt sieben :not()-Ausnahmen und damit eine Spezifität, die
+   ein App-Blatt nicht mehr überbieten kann, ohne dieselben sieben Ausnahmen
+   abzuschreiben. Die Ausnahmeliste dort zu erweitern hieße, ein Kernblatt
+   für eine App zu ändern. */
+.oco-row-menu {
+	display: flex !important;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	min-height: 32px !important;
+	/* core/css/inputs.css gibt jedem Knopf "margin: 3px 3px 3px 0". In einer
+	   32 breiten Spalte waren das drei Pixel zuviel - der Knopf schrumpfte auf
+	   29 und saß nicht mehr mittig. Gemessen, nicht vermutet. */
+	margin: 0;
+	padding: 0 !important;
+	border: none !important;
+	border-radius: 50% !important;
+	background: none !important;
+	cursor: pointer;
+}
+
+.oco-row-menu:hover {
+	background: var(--oco-surface-muted) !important;
+}
+
+.oco-row-menu[aria-expanded='true'] {
+	background: var(--oco-surface-muted) !important;
+}
+
+/* Das Menü hängt in der Zeile, liegt aber fest im Fenster: die Zeile steht
+   in gleich sieben Behältern mit overflow, vom rollenden .oco-table bis zum
+   body. position: fixed entkommt ihnen allen - geprüft, es gibt auf dem Weg
+   keinen Vorfahren mit transform, der das wieder brechen würde. Die Lage
+   setzt js/dashboard.js beim Oeffnen. */
+.oco-row-actions {
+	position: fixed;
+	z-index: 2100;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	box-sizing: border-box;
+	min-width: 190px;
+	padding: 6px;
+	background: var(--oco-surface);
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+	box-shadow: var(--oco-shadow-float);
+}
+
+.oco-row-actions[hidden] {
+	display: none;
+}
+
+.oco-row-action {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	min-height: 36px;
+	padding: 0 10px;
+	border-radius: var(--oco-radius-sm);
+	color: var(--oco-text-primary);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.oco-row-action:hover {
+	background: var(--oco-surface-muted);
+	color: var(--oco-text-primary);
+}
+
+/* Die Auswahlleiste ist die des Entwurfs (core/css/owncloud-online-screens.css
+   1.7). In der Karte braucht sie nur ihren Platz: nicht schrumpfen - die Karte
+   ist ein Flex-Container und hatte sie sonst von 44 auf 39 gedrückt - und den
+   Innenabstand der Karte einhalten. */
+body.oco-shell .oco-dash-table-card .oco-dash-selectbar {
+	flex: 0 0 auto;
+	margin: 12px 18px;
+}
+
+/* --- Aktivitaetsspalte ---------------------------------------------------- */
+
+.oco-activity {
+	display: flex;
+	flex: 0 0 var(--oco-activity-width);
+	flex-direction: column;
+	gap: var(--oco-space-4);
+	box-sizing: border-box;
+	width: var(--oco-activity-width);
+	padding: var(--oco-space-5);
+	background: var(--oco-surface);
+	border-left: 1px solid var(--oco-border);
+	overflow-y: auto;
+}
+
+.oco-activity-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+/* „Erneut versuchen“ nach gescheitertem Abruf: Nebenknopf in eigener Breite,
+   nicht über die ganze Spalte gezogen. */
+.oco-activity-retry {
+	align-self: flex-start;
+}
+
+.oco-activity-item {
+	display: flex;
+	gap: 11px;
+	padding: 11px 0;
+	border-bottom: 1px solid var(--oco-border-row);
+}
+
+.oco-activity-item:last-child {
+	border-bottom: none;
+}
+
+.oco-activity-avatar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 28px;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	font: 700 11px/1.25 var(--oco-font-ui);
+}
+
+.oco-activity-body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.oco-activity-text {
+	font: 400 12px/1.5 var(--oco-font-text);
+	color: var(--oco-text-primary);
+	text-wrap: pretty;
+}
+
+.oco-activity-when {
+	margin-top: 4px;
+	font: 400 11px/1.25 var(--oco-font-text);
+	color: var(--oco-text-faint);
+}
+
+/* Satz mit Ziel (IA 1.8): Verweis in Textfarbe, Unterstrich beim Zeigen. */
+a.oco-activity-text {
+	display: block;
+	text-decoration: none;
+}
+
+a.oco-activity-text:hover {
+	color: var(--oco-text-primary);
+	text-decoration: underline;
+}
+
+/* --- Kopf mit Ausgang ------------------------------------------------------
+   Titel links, Verweis rechts (.oco-card-link schiebt sich mit margin-left
+   auto an den Rand): Aktivität, Neu mit dir geteilt, Ankündigung. */
+.oco-dash-head {
+	display: flex;
+	align-items: center;
+	gap: var(--oco-space-3);
+	min-width: 0;
+}
+
+/* --- Speicher fast voll (IA 1.6) ------------------------------------------ */
+.oco-dash-speicher {
+	margin: 0;
+	font: 400 13px/1.5 var(--oco-font-text);
+}
+
+body.oco-shell .oco-dash-speicher a {
+	/* Trefferfläche 24 hoch (WCAG 2.5.8) statt der 16 der Zeile. */
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
+/* --- Ankündigung als Tipp-Karte (IA 1.7, MASSSTAB 3.7) ------------------- */
+.oco-dash-tipp {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 14px 18px;
+	background: var(--oco-teal-surface);
+	border: 1px solid var(--oco-teal-border);
+	border-radius: var(--oco-radius-card);
+}
+
+.oco-dash-tipp[hidden] {
+	display: none;
+}
+
+.oco-dash-tipp .oco-dash-title {
+	min-width: 0;
+	color: var(--oco-teal-deep);
+	overflow-wrap: anywhere;
+}
+
+.oco-dash-tipp-text {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font: 400 13px/1.5 var(--oco-font-text);
+	color: var(--oco-text-primary);
+}
+
+.oco-dash-tipp-meta {
+	margin: 0;
+	font: 400 11px/1.25 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+/* --- Neu mit dir geteilt (IA 1.5) ----------------------------------------- */
+.oco-dash-shares {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 9px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.oco-dash-share {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	min-width: 0;
+	padding: 10px 12px;
+	background: var(--oco-surface);
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+}
+
+.oco-dash-share-icon {
+	flex: 0 0 auto;
+}
+
+.oco-dash-share-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.oco-dash-share-name {
+	font: 600 13px/1.35 var(--oco-font-ui);
+	color: var(--oco-text-primary);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+a.oco-dash-share-name:hover {
+	color: var(--oco-text-primary);
+	text-decoration: underline;
+}
+
+.oco-dash-share-meta {
+	font: 400 11px/1.35 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+.oco-dash-share-accept {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+/* --- Leerzustand „Meine Dateien“ (IA 1.10) -------------------------------- */
+body.oco-shell .oco-dash-table-card .emptyfilelist.oco-dash-leer {
+	flex: 1 1 auto;
+	width: auto;
+	min-height: 240px;
+	margin: var(--oco-space-4);
+}
+
+/* Ohne Anlegerecht kein Ablegen - die gestrichelte Fläche entfällt. */
+body.oco-shell .oco-dash-table-card .emptyfilelist.oco-dash-leer--fest {
+	background: none;
+	border: none;
+}
+
+.oco-dash-leer-knoepfe {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--oco-space-3);
+}
+
+.oco-dash-leer-knoepfe button {
+	margin: 0;
+}
+
+/* --- Responsiv ------------------------------------------------------------ */
+
+/* 1024-1279: die Aktivitaetsspalte weicht. */
+@media (max-width: 1279px) {
+	.oco-activity {
+		display: none;
+	}
+}
+
+/* "Geteilt mit" weicht in zwei Bereichen.
+
+   Die Grenze lag bei 900, als die Zeile drei Spalten trug. Mit Kästchen und
+   Aktionsmenü sind es sieben, und die kosten 84 Pixel: bei 1024 blieben dem
+   Namen noch 212 statt 296.
+
+   Der zweite Bereich sieht sprunghaft aus und ist es nicht: ab 1280 kommt die
+   Aktivitätsspalte zurück und nimmt der Karte 312 Pixel. Bei 1280 ist die
+   Zeile deshalb enger als bei 1100 - gemessen 156 Pixel für den Namen. Wer
+   das Fenster über 1279 aufzieht, gewinnt die Aktivität und verliert dafür
+   "Geteilt mit", bis ab 1401 wieder beides passt. Wer etwas sieht, steht
+   ohnehin ausführlicher im Freigabepanel; der Name ist das, wonach man
+   sucht. */
+@media (max-width: 1100px), (min-width: 1280px) and (max-width: 1400px) {
+	.oco-col--shared {
+		display: none;
+	}
+}
+
+@media (max-width: 600px) {
+	.oco-col--size {
+		display: none;
+	}
+
+	/* Und die Zeitspalte dazu.
+
+	   Nicht aus Geschmack, sondern gemessen: Kästchen und Menü kosten die
+	   Zeile 80 Pixel plus zwei Abstände. Mit der 120 breiten Zeitspalte blieben
+	   auf 390 Pixern noch 20 für den Namen - jeder Eintrag stand als "o…" da.
+	   Ohne sie sind es 168, also mehr als die 142 vor dem Umbau. Der Name ist
+	   das, wonach man auf dem Telefon sucht; die Uhrzeit steht in der
+	   Dateiansicht. */
+	.oco-col--mtime {
+		display: none;
+	}
+}
+
+/* Auf dem Telefon zeigt der Entwurf 60er Zeilen (Screen 10) -- und eine
+   Trefferfläche, die man mit dem Daumen trifft. Kästchen und Menü wachsen
+   mit: mit dem Daumen trifft niemand 24 Pixel sicher. */
+@media (max-width: 767px) {
+	.oco-table-row {
+		min-height: var(--oco-row-height-mobile);
+	}
+
+	.oco-col--pick,
+	.oco-col--pick label {
+		width: 40px;
+		flex-basis: 40px;
+		height: 40px;
+	}
+
+	.oco-col--actions {
+		flex-basis: 40px;
+		width: 40px;
+	}
+
+	.oco-row-menu {
+		width: 40px;
+		height: 40px;
+		min-height: 40px !important;
+	}
+}
+
+/* Touch (Befund L1): Zeilenmenü 44 x 44. Die Verweise im Kartenkopf („Alle
+   Dateien“, „Mit Dir geteilt“ …) 44 hoch; Rand -10 oben und unten hält den
+   Kopf so hoch wie vorher. */
+@media (max-width: 600px), (pointer: coarse) {
+	.oco-col--actions {
+		flex-basis: 44px;
+		width: 44px;
+	}
+
+	.oco-row-menu {
+		width: 44px;
+		height: 44px;
+		min-height: 44px !important;
+	}
+
+	.oco-card-link {
+		min-height: 44px;
+		margin-block: -10px;
+	}
+}
+
+
+/* Hier stand der waagerechte Kartenstreifen des Entwurfs 10 (grid-auto-flow:
+   column, 216 Pixel je Kachel, Rollen mit Einrasten). Auf 320 Pixel Breite
+   lagen damit drei von vier Kacheln ausserhalb des Fensters und waren nur
+   durch seitliches Rollen zu erreichen - WCAG 1.4.10 verlangt fuer solchen
+   Inhalt eine Ansicht ohne zweidimensionales Rollen. Ohne den Block gelten
+   die Stufen unter „Kacheln nach Platz“ (schmal: zwei Spalten). */
+
+/* --- Hochladen und Ablageflaeche ---------------------------------------
+ * „Neu“ steht oben in der Seitenleiste (#oco-upload-button) wie in den
+ * Dateien und öffnet dasselbe Menü (apps/files/js/neu.js). Die Ablageflaeche liegt
+ * ueber der Seite und erscheint nur, waehrend wirklich Dateien ueber dem
+ * Fenster haengen.
+ * ---------------------------------------------------------------------- */
+.oco-dash-drop {
+	position: fixed;
+	inset: 0;
+	z-index: 2200;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--oco-space-6);
+	background: var(--oco-scrim);
+}
+
+.oco-dash-drop[hidden] {
+	display: none;
+}
+
+.oco-dash-drop-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--oco-space-3);
+	box-sizing: border-box;
+	width: min(560px, 100%);
+	padding: var(--oco-space-6);
+	background: var(--oco-surface);
+	border: 2px dashed var(--oco-teal-dash);
+	border-radius: var(--oco-radius-dropzone);
+	box-shadow: var(--oco-shadow-float);
+}
+
+.oco-dash-drop-icon {
+	width: 32px;
+	height: 32px;
+}
+
+.oco-dash-drop-text {
+	margin: 0;
+	font: 600 15px/1.35 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+}

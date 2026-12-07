@@ -132,6 +132,12 @@ OC.L10N.register(
     "No favorites" : "Brak ulubionych",
     "Files and folders you mark as favorite will show up here" : "Pliki i katalogi, które oznaczysz jako ulubione wyświetlą się tutaj",
     "Text file" : "Plik tekstowy",
-    "New text file.txt" : "Nowy plik tekstowy.txt"
+    "New text file.txt" : "Nowy plik tekstowy.txt",
+    "_including %n hidden_::_including %n hidden_" : ["w tym %n ukryty", "w tym %n ukryte", "w tym %n ukrytych", "w tym %n ukrytych"],
+    "This folder is still empty" : "Ten katalog jest jeszcze pusty",
+    "Open" : "Otwórz",
+    "Folder \"{name}\" created" : "Utworzono folder „{name}”",
+    "\"{name}\" created in \"All files\"" : "Utworzono „{name}” w „Wszystkie pliki”",
+    "Uploaded to \"All files\"" : "Wysłano do „Wszystkie pliki”"
 },
 "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

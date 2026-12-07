@@ -249,6 +249,20 @@ OC.L10N.register(
     "change full name" : "zmeniť meno a priezvisko",
     "set new password" : "nastaviť nové heslo",
     "change email address" : "zmeniť emailovú adresu",
-    "Default" : "Predvolené"
+    "Default" : "Predvolené",
+    "Rating: {score}/5" : "Hodnotenie: {score}/5",
+    "Full" : "Plné",
+    "No entries" : "Žiadne položky",
+    "More" : "Viac",
+    "Profile" : "Profil",
+    "Notifications" : "Oznámenia",
+    "Language and region" : "Jazyk a oblasť",
+    "Change picture" : "Zmeniť obrázok",
+    "Upgrade storage" : "Rozšíriť úložisko",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s navyše v koši, nezapočítava sa do vašej kvóty",
+    "Active" : "Aktívna",
+    "Inactive" : "Neaktívna",
+    "This session" : "Táto relácia",
+    "Disconnect" : "Odpojiť"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

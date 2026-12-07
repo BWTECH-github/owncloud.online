@@ -107,7 +107,20 @@ class SettingsController extends Controller {
 			throw new HintException($message, $hint);
 		}
 
-		if ($this->trustedServers->isOwnCloudServer($url) === false) {
+		// Eine ungültige oder nicht erreichbare Adresse („kein-url“, falscher
+		// Name) endete hier in einer Ausnahme des HTTP-Clients; die Seite
+		// zeigte dann deren englischen Text („cURL error 6: Could not resolve
+		// host …“). Sie ist derselbe Fall wie eine Adresse ohne Server: die
+		// Meldung ist die übersetzte, der technische Grund steht im Protokoll
+		// (AddServerMiddleware schreibt getMessage()).
+		try {
+			$gefunden = $this->trustedServers->isOwnCloudServer($url);
+		} catch (HintException $e) {
+			throw $e;
+		} catch (\Exception $e) {
+			throw new HintException('No server found: ' . $e->getMessage(), $this->l->t('No server found'), 0, $e);
+		}
+		if ($gefunden === false) {
 			$message = 'No server found';
 			$hint = $this->l->t('No server found');
 			throw new HintException($message, $hint);

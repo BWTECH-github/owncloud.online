@@ -14,6 +14,10 @@
     "No entries found in this folder" : "Bu klasörde hiçbir girdi bulunamadı",
     "Select all" : "Tümünü seç",
     "Name" : "İsim",
-    "Deleted" : "Silinme"
+    "Deleted" : "Silinme",
+    "Original location" : "Özgün konum",
+    "Deleted in" : "Silinecek",
+    "Empty trash" : "Çöp kutusunu boşalt",
+    "Delete all files in the trash permanently?" : "Çöp kutusundaki tüm dosyalar kalıcı olarak silinsin mi?"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

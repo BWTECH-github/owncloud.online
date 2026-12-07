@@ -48,6 +48,9 @@ OC.L10N.register(
     "the link expired" : "lenkja har gått ut på dato",
     "sharing is disabled" : "deling er slått av",
     "For more info, please ask the person who sent this link." : "Spør den som sende deg lenkje om du vil ha meir informasjon.",
-    "Download" : "Last ned"
+    "Download" : "Last ned",
+    "Rights" : "Rettar",
+    "Can edit" : "Kan redigera",
+    "Can view" : "Kan sjå"
 },
 "nplurals=2; plural=(n != 1);");

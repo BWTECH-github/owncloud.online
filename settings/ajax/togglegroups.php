@@ -31,7 +31,7 @@ $username = (string)$_POST['username'];
 $group = (string)$_POST['group'];
 
 if ($username === OC_User::getUser() && $group === "admin" &&  OC_User::isAdminUser($username)) {
-	$l = \OC::$server->getL10N('core');
+	$l = \OC::$server->getL10N('settings');
 	OC_JSON::error(['data' => ['message' => $l->t('Admins can\'t remove themself from the admin group')]]);
 	exit();
 }
@@ -49,13 +49,13 @@ if ($targetUserObject !== null && $currentUserObject !== null && $targetGroupObj
 if (!OC_User::isAdminUser(OC_User::getUser())
 	&& (!$isUserAccessible
 		|| !$isGroupAccessible)) {
-	$l = \OC::$server->getL10N('core');
+	$l = \OC::$server->getL10N('settings');
 	OC_JSON::error(['data' => ['message' => $l->t('Authentication error')]]);
 	exit();
 }
 
 if ($targetUserObject === null) {
-	$l = \OC::$server->getL10N('core');
+	$l = \OC::$server->getL10N('settings');
 	OC_JSON::error(['data' => ['message' => $l->t('Unknown user')]]);
 	exit();
 }

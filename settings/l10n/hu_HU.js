@@ -336,6 +336,19 @@ OC.L10N.register(
     "change full name" : "a teljes név megváltoztatása",
     "set new password" : "új jelszó beállítása",
     "change email address" : "e-mail cím megváltoztatása",
-    "Default" : "Alapértelmezett"
+    "Default" : "Alapértelmezett",
+    "Rating: {score}/5" : "Értékelés: {score}/5",
+    "Full" : "Tele",
+    "No entries" : "Nincsenek bejegyzések",
+    "More" : "Több",
+    "Profile" : "Profil",
+    "Notifications" : "Értesítések",
+    "Language and region" : "Nyelv és régió",
+    "Change picture" : "Kép módosítása",
+    "Upgrade storage" : "Tárhely bővítése",
+    "%s additionally in the trash bin, not counted towards your quota" : "további %s a kukában, nem számít bele a kvótába",
+    "Active" : "Aktív",
+    "Inactive" : "Inaktív",
+    "This session" : "Ez a munkamenet"
 },
 "nplurals=2; plural=(n != 1);");

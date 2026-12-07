@@ -93,6 +93,8 @@ OC.L10N.register(
     "No favorites" : "Neniu pliŝato",
     "Files and folders you mark as favorite will show up here" : "Dosieroj kaj dosierujoj, kiujn vi markas, kiel pliŝatoj, aperos ĉi tie",
     "Text file" : "Tekstodosiero",
-    "New text file.txt" : "Nova tekstodosiero.txt"
+    "New text file.txt" : "Nova tekstodosiero.txt",
+    "_including %n hidden_::_including %n hidden_" : ["inkluzive de %n kaŝita", "inkluzive de %n kaŝitaj"],
+    "This folder is still empty" : "Ĉi tiu dosierujo ankoraŭ malplenas"
 },
 "nplurals=2; plural=(n != 1);");

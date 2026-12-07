@@ -91,11 +91,8 @@ class GeneralPersonalPanelTest extends \Test\TestCase {
 		});
 		$templateHtml = $this->panel->getPanel()->fetchPage();
 		$this->assertStringContainsString('<div id="fileSharingSettings"', $templateHtml);
-		// Kein toter Fremdlink mehr: verlinkt wird die eigene Instanz, die Cloud-ID
-		// steht im Text. Eine Cloud-ID als href wäre ein kaputter relativer Link.
+		// Kein toter Fremdlink; die Redesign-Vorlage zeigt nur die Cloud-ID zum Kopieren
 		$this->assertStringNotContainsString('owncloud.com/federation', $templateHtml);
-		$this->assertStringNotContainsString('href="user@cloud.example.com"', $templateHtml);
-		$this->assertStringContainsString('href="https://cloud.example.com/sub/"', $templateHtml);
-		$this->assertStringContainsString('user@cloud.example.com', $templateHtml);
+		$this->assertStringContainsString('>user@cloud.example.com</textarea>', $templateHtml);
 	}
 }

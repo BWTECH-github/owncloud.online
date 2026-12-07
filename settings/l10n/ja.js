@@ -386,6 +386,21 @@ OC.L10N.register(
     "change full name" : "名前を変更",
     "set new password" : "新しいパスワードを設定",
     "change email address" : "メールアドレスを変更",
-    "Default" : "デフォルト"
+    "Default" : "デフォルト",
+    "Rating: {score}/5" : "評価: {score}/5",
+    "Full" : "満杯",
+    "No entries" : "項目なし",
+    "More" : "その他",
+    "Profile" : "プロフィール",
+    "Notifications" : "通知",
+    "Language and region" : "言語と地域",
+    "Change picture" : "画像を変更",
+    "Upgrade storage" : "容量を拡張",
+    "%s additionally in the trash bin, not counted towards your quota" : "ゴミ箱にさらに %s、容量には含まれません",
+    "Active" : "アクティブ",
+    "Inactive" : "非アクティブ",
+    "This session" : "このセッション",
+    "Access from other websites" : "他のウェブサイトからのアクセス",
+    "Quota of {uid} set to {quota}" : "{uid} のクォータを {quota} に設定しました"
 },
 "nplurals=1; plural=0;");

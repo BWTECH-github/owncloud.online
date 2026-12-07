@@ -115,8 +115,10 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Til að vita meira skaltu hafa samband við þann sem sendi þér þennan tengil.",
     "%s is publicly shared" : "%s er deilt opinberlega",
     "Download" : "Niðurhal",
-    "Download %s" : "Sækja %s",
     "Direct link" : "Beinn tengill",
-    "Nothing to configure." : "Ekkert til að stilla."
+    "Nothing to configure." : "Ekkert til að stilla.",
+    "Rights" : "Réttindi",
+    "Can edit" : "Getur breytt",
+    "Can view" : "Getur skoðað"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

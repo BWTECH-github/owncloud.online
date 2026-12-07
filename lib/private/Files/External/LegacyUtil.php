@@ -184,10 +184,12 @@ class LegacyUtil {
 	 * @param string $class backend class name
 	 * @param array $options backend configuration options
 	 * @param boolean $isPersonal
+	 * @param boolean $testOnly
+	 * @param string $personalOwner Besitzer einer eigenen Einhängung, siehe PersonalStorageId
 	 * @return int see self::STATUS_*
 	 * @throws Exception
 	 */
-	public static function getBackendStatus($class, $options, $isPersonal, $testOnly = true) {
+	public static function getBackendStatus($class, $options, $isPersonal, $testOnly = true, $personalOwner = '') {
 		if (self::$skipTest) {
 			return StorageNotAvailableException::STATUS_SUCCESS;
 		}
@@ -201,6 +203,8 @@ class LegacyUtil {
 			try {
 				/** @var \OC\Files\Storage\Common $storage */
 				$storage = new $class($options);
+				// Eigene Einhängung: Die Erreichbarkeit gilt ihrem Speicher, nicht dem gemeinsamen
+				PersonalStorageId::apply($storage, (string)$personalOwner);
 
 				try {
 					$result = $storage->test($isPersonal, $testOnly);

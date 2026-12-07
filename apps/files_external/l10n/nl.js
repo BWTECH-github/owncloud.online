@@ -104,6 +104,11 @@ OC.L10N.register(
     "Advanced settings" : "Geavanceerde instellingen",
     "Delete" : "Verwijder",
     "Allow users to mount external storage" : "Sta gebruikers toe om een externe opslag aan te koppelen",
-    "Allow users to mount the following external storage" : "Sta gebruikers toe de volgende externe opslag aan te koppelen"
+    "Allow users to mount the following external storage" : "Sta gebruikers toe de volgende externe opslag aan te koppelen",
+    "Storage with id \"%d\" not found" : "Opslag met id \"%d\" niet gevonden",
+    "Do you want to review the mount point configuration in the admin settings?" : "Wil je de configuratie van het koppelpunt in de beheerinstellingen controleren?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Wil je de configuratie van het koppelpunt in je persoonlijke instellingen controleren?",
+    "Connected" : "Verbonden",
+    "Checking connection …" : "Verbinding wordt gecontroleerd …"
 },
 "nplurals=2; plural=(n != 1);");

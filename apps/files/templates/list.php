@@ -17,9 +17,24 @@
 			</div>
 		</div>
 		<div id="file_action_panel"></div>
+		<?php /* Auf einem oeffentlichen Nur-Lese-Link las hier jeder Empfaenger
+				 "Du hast keine Berechtigung, hier Dateien hochzuladen oder
+				 anzulegen" - eine Absage auf etwas, das er nie versucht hat.
+				 apps/files_sharing/css/public.css hat den Satz deshalb mit
+				 "#preview .notCreatable { display: none }" verdeckt; geloescht
+				 ist besser als versteckt, und die Verdeckungsregel faellt mit.
+				 Angemeldet bleibt der Hinweis unveraendert: dort sagt er einem
+				 Nutzer, warum sein gewohnter Neu-Knopf fehlt.
+				 setDirectoryPermissions/showActions greifen per find() ins
+				 Leere, ohne Fehler. Die Klasse .notPublic war die tote
+				 Absichtserklaerung des Upstreams und wird von der
+				 Abnahmepruefung tests/acceptance (FilesPage) noch gelesen -
+				 deshalb bleibt sie im angemeldeten Fall stehen. */ ?>
+		<?php if (empty($_['isPublic'])): ?>
 		<div class="notCreatable notPublic hidden">
 			<?php p($l->t('You don’t have permission to upload or create files here'))?>
 		</div>
+		<?php endif; ?>
 	<?php /* Note: the template attributes are here only for the public page. These are normally loaded
 			 through ajax instead (updateStorageStatistics).
 	*/ ?>
@@ -35,7 +50,9 @@
 
 <div id="emptycontent" class="hidden">
 	<div class="icon-folder"></div>
-	<h2><?php p($l->t('No files in here')); ?></h2>
+	<?php /* Wortlaut aus dem Entwurf, Screen 6. "Keine Dateien vorhanden"
+			 benannte einen Mangel; hier steht schlicht, was der Fall ist. */ ?>
+	<h2><?php p($l->t('This folder is still empty')); ?></h2>
 	<p class="uploadmessage hidden"><?php p($l->t('Upload some content or sync with your devices!')); ?></p>
 	<p class="nouploadmessage hidden"><?php p($l->t('You don’t have permission to upload or create files here')); ?></p>
 </div>
@@ -46,10 +63,10 @@
 	<p></p>
 </div>
 
-<table id="filestable" data-allow-public-upload="<?php p($_['publicUploadEnabled'])?>" data-preview-x="32" data-preview-y="32">
+<table id="filestable" data-preview-x="32" data-preview-y="32">
 	<thead>
 		<tr>
-			<th id='headerName' class="hidden column-name">
+			<th id="headerName" scope="col" class="hidden column-name">
 				<div id="headerName-container">
 					<input type="checkbox" id="select_all_files" class="select-all checkbox"/>
 					<label for="select_all_files">
@@ -72,10 +89,10 @@
 					</span>
 				</div>
 			</th>
-			<th id="headerSize" class="hidden column-size">
+			<th id="headerSize" scope="col" class="hidden column-size">
 				<button type="button" class="size sort columntitle" data-sort="size"><span><?php p($l->t('Size')); ?></span><span class="sort-indicator"></span></button>
 			</th>
-			<th id="headerDate" class="hidden column-mtime">
+			<th id="headerDate" scope="col" class="hidden column-mtime">
 				<button type="button" class="columntitle" data-sort="mtime"><span><?php p($l->t('Modified')); ?></span><span class="sort-indicator"></span></button>
 					<span class="selectedActions"><button type="button" class="delete-selected">
 						<span class="icon icon-delete"></span>
@@ -102,7 +119,18 @@
 	<input type="file" id="file_upload_start" class="hiddenuploadfield" name="files[]"
 		   tabindex="-1" aria-label="<?php p($l->t('Upload')); ?>" />
 </div>
-<div id="editor"></div><!-- FIXME Do not use this div in your app! It is deprecated and will be removed in the future! -->
+<?php /* Hier stand ein leeres <div id="editor">, das ownCloud selbst als
+		 "deprecated" gekennzeichnet hat. Gebraucht hat es nie jemand:
+		 files_texteditor baut sein eigenes #editor in #editor_container und
+		 hängt es an #content - das Relikt hat die App beim Seitenstart sogar
+		 selbst weggeräumt ($('#editor').remove(), js/editor.js).
+
+		 Genau einmal je Seitenaufbau. Seit die Dateien-App nur noch die
+		 gezeigte Ansicht rendert und jede weitere über /apps/files/views/
+		 {view} nachgeholt wird, kam das Relikt nach jedem Ansichtswechsel
+		 zurück - und #editor { height: 100% } aus dem Blatt derselben App
+		 machte daraus einen 798 Pixel hohen leeren Block am Fuß der Karte.
+		 Nicht ausblenden, sondern löschen: der Knoten hat keine Aufgabe. */ ?>
 <div id="uploadsize-message" title="<?php p($l->t('Upload too large'))?>">
 	<p>
 	<?php p($l->t('The files you are trying to upload exceed the maximum size for file uploads on this server.'));?>

@@ -1,20 +1,16 @@
 name: Market bundle
 
 on:
+  # Laeuft nur noch auf Ansage oder fuer ein Release.
+  #
+  # Vorher stiess jeder Push auf main einen vollstaendigen Lauf an. Bei der
+  # Taktung dieses Repos - viele kleine Commits am Tag - ist das teuer, ohne
+  # dass jemand die Ergebnisse einzeln liest. Wer den Lauf braucht, startet ihn
+  # ueber "Run workflow"; ein Tag v* loest ihn ohnehin aus.
+  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
-    paths:
-      - "apps-external/market/**"
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-    paths:
-      - "apps-external/market/**"
-
+    tags:
+      - "v*"
 permissions:
   contents: read
 
@@ -45,9 +41,19 @@ jobs:
           # webpack's terser worker pool can linger after all assets are
           # emitted; the timeout only bounds that wait - output is written
           # during the compile. A real compile failure is caught below.
-          timeout 300 npm run build > build.log 2>&1 || true
+          # Der Exit-Code zaehlt. Nur die Zeitschranke (124) wird geduldet:
+          # webpacks Terser-Pool haengt nach dem Schreiben der Dateien
+          # gelegentlich nach. Jeder andere Fehlschlag bricht ab.
+          rc=0
+          timeout 300 npm run build > build.log 2>&1 || rc=$?
           tail -5 build.log
-          grep -q " compiled" build.log
+          if [ "$rc" != "0" ] && [ "$rc" != "124" ]; then
+            echo "npm run build endete mit Code $rc"
+            exit "$rc"
+          fi
+          # "compiled with 3 errors" bestand den alten grep auf " compiled".
+          # Warnungen bleiben erlaubt, Fehler nicht.
+          grep -q "compiled successfully\|compiled with .* warning" build.log
 
       - name: Fail on drift between src/ and checked-in bundle
         run: |

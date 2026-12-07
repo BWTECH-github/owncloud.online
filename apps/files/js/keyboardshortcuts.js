@@ -57,9 +57,7 @@
 	}
 
 	function esc() {
-		// #controls only exists in some views - #app-content is always
-		// present and the click bubbles up to document all the same
-		$("#app-content").trigger('click');
+		$("#controls").trigger('click');
 	}
 
 	function down() {

@@ -39,6 +39,37 @@ class LegacyHelperTest extends \Test\TestCase {
 	}
 
 	/**
+	 * @dataProvider humanFileSizeForDisplayProvider
+	 */
+	public function testHumanFileSizeForDisplay($expected, $input, $language) {
+		if (!\class_exists(\NumberFormatter::class)) {
+			$this->markTestSkipped('intl fehlt - die Anzeige bleibt dann beim Punkt');
+		}
+		$this->assertEquals($expected, OC_Helper::humanFileSizeForDisplay($input, $language));
+	}
+
+	public function humanFileSizeForDisplayProvider() {
+		return [
+			['9,5 MB', 10000000, 'de'],
+			['9,5 MB', 10000000, 'de_DE'],
+			['9,5 MB', 10000000, 'de_AT'],
+			['9.5 MB', 10000000, 'en'],
+			// Schweiz: Punkt als Dezimaltrenner
+			['9.5 MB', 10000000, 'de_CH'],
+			// nur Komma oder Punkt, kein arabisches „٫“ neben lateinischen Ziffern
+			['9.5 MB', 10000000, 'ar'],
+			['1 KB', 1024, 'de'],
+			['?', -1, 'de'],
+		];
+	}
+
+	public function testHumanFileSizeStaysParsable() {
+		// Kontingente werden mit humanFileSize() gespeichert und mit
+		// computerFileSize() zurückgelesen - der Punkt muss bleiben.
+		$this->assertEquals(9961472, OC_Helper::computerFileSize(OC_Helper::humanFileSize(10000000)));
+	}
+
+	/**
 	 * @dataProvider phpFileSizeProvider
 	 */
 	public function testPhpFileSize($expected, $input) {

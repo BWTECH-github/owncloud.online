@@ -29,6 +29,13 @@ OC.L10N.register(
     "Settings" : "Gosodiadau",
     "Upload too large" : "Maint llwytho i fyny'n rhy fawr",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Mae'r ffeiliau rydych yn ceisio llwytho i fyny'n fwy na maint mwyaf llwytho ffeiliau i fyny ar y gweinydd hwn.",
-    "Text file" : "Ffeil destun"
+    "Text file" : "Ffeil destun",
+    "_%n byte_::_%n bytes_" : ["%n beit", "%n beit", "%n beit", "%n beit"],
+    "_%n file_::_%n files_" : ["%n ffeil", "%n ffeil", "%n ffeil", "%n ffeil"],
+    "_%n folder_::_%n folders_" : ["%n ffolder", "%n ffolder", "%n ffolder", "%n ffolder"],
+    "_Uploading %n file_::_Uploading %n files_" : ["Wrthi'n llwytho %n ffeil i fyny", "Wrthi'n llwytho %n ffeil i fyny", "Wrthi'n llwytho %n ffeil i fyny", "Wrthi'n llwytho %n ffeil i fyny"],
+    "_including %n hidden_::_including %n hidden_" : ["gan gynnwys %n cudd", "gan gynnwys %n cudd", "gan gynnwys %n cudd", "gan gynnwys %n cudd"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["yn cyfateb i '{filter}'", "yn cyfateb i '{filter}'", "yn cyfateb i '{filter}'", "yn cyfateb i '{filter}'"],
+    "This folder is still empty" : "Mae'r ffolder hwn yn wag o hyd"
 },
 "nplurals=4; plural=(n==1) ? 0 : (n==2) ? 1 : (n != 8 && n != 11) ? 2 : 3;");

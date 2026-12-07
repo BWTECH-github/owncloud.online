@@ -75,6 +75,7 @@ OC.L10N.register(
     "Group" : "Gruppo",
     "Default Quota" : "Quota predeterminate",
     "Other" : "Altere",
-    "Quota" : "Quota"
+    "Quota" : "Quota",
+    "Rating: {score}/5" : "Valutation: {score}/5"
 },
 "nplurals=2; plural=(n != 1);");

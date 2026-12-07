@@ -18,7 +18,7 @@
 	var TEMPLATE =
 		'<div id="linkPass-{{cid}}" class="public-link-modal--item">' +
 			'<label class="public-link-modal--label" for="expirationDate-{{cid}}" value="{{expirationDate}}">{{expirationLabel}} {{#if isExpirationEnforced}}<span class="required-indicator">*</span>{{/if}}</label>' +
-			'<input class="public-link-modal--input datepicker expirationDate" id="linkPassText-{{cid}}" type="text" placeholder="{{expirationDatePlaceholder}}" value="{{expirationValue}}" />' +
+			'<input class="public-link-modal--input datepicker expirationDate" id="expirationDate-{{cid}}" type="text" placeholder="{{expirationDatePlaceholder}}" value="{{expirationValue}}" />' +
 			'<span class="error-message hidden"></span>' +
 			'{{#if isExpirationEnforced}}' +
 			// originally the expire message was shown when a default date was set, however it never had text
@@ -155,6 +155,31 @@
 				this.$field.addClass('error');
 				this.$field.next('.error-message').removeClass('hidden').text(t('core', 'Expiration date is required'));
 				return false;
+			}
+
+			// Ein Datum in der Vergangenheit wird HIER abgefangen.
+			//
+			// Der Kalender sperrt zurueckliegende Tage (minDate, siehe
+			// render), das Feld ist aber ein gewoehnliches Textfeld: wer
+			// "01-01-2020" hineintippt, umgeht die Sperre. Bisher ging der
+			// Wert an den Server, der mit HTTP 404 und dem Satz "Ablaufdatum
+			// ist in der Vergangenheit" antwortete. Der Dialog zeigte den Satz
+			// oben im roten Kasten - das FELD blieb unmarkiert, der Fokus
+			// stand woanders, und wer den Kasten nicht sah, suchte den Fehler
+			// im ganzen Formular. Jetzt traegt das Feld selbst die Meldung,
+			// und der Server wird gar nicht erst gefragt.
+			//
+			// Verglichen wird auf Tagesebene: ein Ablauf HEUTE ist gueltig -
+			// der Kalender bietet den heutigen Tag ausdruecklich an.
+			var wert = this.getValue();
+			if (wert) {
+				var datum = moment(wert, 'DD-MM-YYYY', true);
+				if (datum.isValid() && datum.isBefore(moment().startOf('day'))) {
+					this.$field.addClass('error');
+					this.$field.next('.error-message').removeClass('hidden')
+						.text(t('core', 'Expiration date is in the past'));
+					return false;
+				}
 			}
 			return true;
 		},

@@ -18,6 +18,11 @@
     "Folder name" : "Tên thư mục",
     "Configuration" : "Cấu hình",
     "Add storage" : "Thêm bộ nhớ",
-    "Delete" : "Xóa"
+    "Delete" : "Xóa",
+    "Storage with id \"%d\" not found" : "Không tìm thấy bộ lưu trữ có id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Bạn có muốn xem lại cấu hình điểm gắn kết trong cài đặt quản trị không?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Bạn có muốn xem lại cấu hình điểm gắn kết trong cài đặt cá nhân của bạn không?",
+    "Connected" : "Đã kết nối",
+    "Checking connection …" : "Đang kiểm tra kết nối …"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

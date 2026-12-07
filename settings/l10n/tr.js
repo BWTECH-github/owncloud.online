@@ -433,6 +433,21 @@ OC.L10N.register(
     "change full name" : "tam adı değiştir",
     "set new password" : "yeni parola belirle",
     "change email address" : "e-posta adresini değiştir",
-    "Default" : "Öntanımlı"
+    "Default" : "Öntanımlı",
+    "Rating: {score}/5" : "Değerlendirme: {score}/5",
+    "Full" : "Dolu",
+    "No entries" : "Kayıt yok",
+    "More" : "Daha fazla",
+    "Profile" : "Profil",
+    "Notifications" : "Bildirimler",
+    "Language and region" : "Dil ve bölge",
+    "Change picture" : "Resmi değiştir",
+    "Upgrade storage" : "Depolamayı yükselt",
+    "%s additionally in the trash bin, not counted towards your quota" : "çöp kutusunda ek olarak %s, kotanıza dahil edilmez",
+    "Active" : "Etkin",
+    "Inactive" : "Etkin değil",
+    "This session" : "Bu oturum",
+    "Access from other websites" : "Diğer web sitelerinden erişim",
+    "Quota of {uid} set to {quota}" : "{uid} kullanıcısının kotası {quota} olarak ayarlandı"
 },
 "nplurals=2; plural=(n > 1);");

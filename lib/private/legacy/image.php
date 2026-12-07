@@ -706,10 +706,46 @@ class OC_Image implements \OCP\IImage {
 					return false;
 				}
 
-				// this is mostly file created from encrypted file
-				$this->resource = \imagecreatefromstring(\OC\Files\Filesystem::file_get_contents(\OC\Files\Filesystem::getLocalPath($imagePath)));
-				$iType = IMAGETYPE_PNG;
+				// Der Notweg fuer entschluesselte Dateien: was GD nicht direkt
+				// oeffnen kann, wird ueber die Dateiverwaltung des angemeldeten
+				// Nutzers gelesen.
+				//
+				// Genau das ging bisher hart daneben, sobald es KEINEN
+				// angemeldeten Nutzer gibt. \OC\Files\Filesystem ist dann nicht
+				// aufgebaut, self::$defaultInstance ist null, und der Aufruf
+				// endete in "Call to a member function file_get_contents() on
+				// null" - einem \Error, den kein catch(\Exception) faengt. Auf
+				// der oeffentlichen Ordnerseite traf das jede Datei ohne
+				// Vorschau: \OC\Preview faellt auf das Sinnbild des Medientyps
+				// zurueck, das ist eine SVG-Datei, exif_imagetype kennt sie
+				// nicht, und schon stand hier ein 500 statt eines 404.
+				//
+				// Dieser Weg ist ausserdem nur fuer Pfade INNERHALB der
+				// Nutzerablage gedacht - getLocalPath schneidet genau deren
+				// Wurzel ab. Ein Serverpfad wie core/img/filetypes/text.svg
+				// haette dort selbst mit aufgebauter Dateiverwaltung nichts zu
+				// suchen. Beides wird jetzt geprueft; trifft es nicht zu,
+				// bleibt die Bildquelle leer und valid() meldet sauber false.
 				$this->logger->debug('OC_Image->loadFromFile, Default', ['app' => 'core']);
+				$iType = IMAGETYPE_PNG;
+				if (!\OC\Files\Filesystem::getView() instanceof \OC\Files\View) {
+					$this->logger->debug(
+						'OC_Image->loadFromFile: no user filesystem, cannot read ' . $imagePath,
+						['app' => 'core']
+					);
+					break;
+				}
+				$inhalt = \OC\Files\Filesystem::file_get_contents(
+					\OC\Files\Filesystem::getLocalPath($imagePath)
+				);
+				if (!\is_string($inhalt) || $inhalt === '') {
+					$this->logger->debug(
+						'OC_Image->loadFromFile: nothing to read at ' . $imagePath,
+						['app' => 'core']
+					);
+					break;
+				}
+				$this->resource = \imagecreatefromstring($inhalt);
 				break;
 		}
 		if ($this->valid()) {

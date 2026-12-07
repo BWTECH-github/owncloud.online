@@ -69,6 +69,8 @@ OC.L10N.register(
     "Select all" : "Chọn tất cả",
     "Upload too large" : "Tập tin tải lên quá lớn",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Các tập tin bạn đang tải lên vượt quá kích thước tối đa cho phép trên máy chủ .",
-    "Text file" : "Tập tin văn bản"
+    "Text file" : "Tập tin văn bản",
+    "_including %n hidden_::_including %n hidden_" : ["bao gồm %n mục ẩn"],
+    "This folder is still empty" : "Thư mục này vẫn còn trống"
 },
 "nplurals=1; plural=0;");

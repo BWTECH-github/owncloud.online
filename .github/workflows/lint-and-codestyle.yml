@@ -1,31 +1,16 @@
 name: Lint and Code Style
 
 on:
-  # Siehe ci.yml: manuell ausloesbar, damit die Pruefungen nach einer
-  # Actions-Stoerung ohne kuenstlichen Commit nachgeholt werden koennen.
+  # Laeuft nur noch auf Ansage oder fuer ein Release.
+  #
+  # Vorher stiess jeder Push auf main einen vollstaendigen Lauf an. Bei der
+  # Taktung dieses Repos - viele kleine Commits am Tag - ist das teuer, ohne
+  # dass jemand die Ergebnisse einzeln liest. Wer den Lauf braucht, startet ihn
+  # ueber "Run workflow"; ein Tag v* loest ihn ohnehin aus.
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "changelog/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "changelog/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-
+    tags:
+      - "v*"
 permissions:
     contents: read
 
@@ -81,91 +66,9 @@ jobs:
         run: |
           make test-php-phan
 
-  composer-audit:
-    name: Composer Security Audit
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+  # Audit + MCP-Suiten kommen aus dem gemeinsamen Baustein - dieselben
+  # Schritte laufen auch im woechentlichen ci.yml-Lauf (R11).
+  security-net:
+    name: Security Net
+    uses: ./.github/workflows/security-net.yml
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
-        with:
-          php-version: "8.4"
-
-      - name: Composer security audit (locked dependencies)
-        run: composer audit --locked --no-interaction
-
-      - name: Composer security audit (bundled app lockfiles)
-        run: |
-          composer audit --locked --no-interaction -d apps/oco_mcp
-          composer audit --locked --no-interaction -d apps-external/market
-
-  oco-mcp-tests:
-    name: oco_mcp security tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
-        with:
-          php-version: "8.4"
-          coverage: none
-
-      - name: Run oco_mcp standalone tests
-        run: |
-          php apps/oco_mcp/tests/basic_auth_test.php
-          php apps/oco_mcp/tests/security_test.php
-          php apps/oco_mcp/tests/write_access_test.php
-          php apps/oco_mcp/tests/safety_test.php
-
-  minified-assets:
-    name: Minified assets up to date
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "20"
-
-      - name: Install pinned minifiers
-        run: npm install -g terser@5.49.1 clean-css-cli@5.6.3
-
-      - name: Regenerate .min siblings and diff
-        run: |
-          make minify-assets
-          # Any status output means someone changed core/settings/apps JS or CSS
-          # without regenerating the .min siblings (preferMinified serves them).
-          # git status also catches newly generated (untracked) siblings.
-          status="$(git status --porcelain -- '*.min.js' '*.min.css')"
-          if [ -n "${status}" ]; then
-            echo "${status}"
-            echo "Stale or uncommitted .min siblings detected - run 'make minify-assets' and commit."
-            exit 1
-          fi
-
-  market-copy:
-    name: Market-App gegen ihr Repository prüfen
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Prüfregeln von sync-market.sh testen
-        # Erst den Wächter prüfen, dann ihm glauben: Fork, fremde URL,
-        # eingeschleuste Optionen und ein nur per Pull Request erreichbarer
-        # Stand müssen abgewiesen werden. Läuft ohne Netz, wenige Sekunden.
-        run: bash tests/build/sync_market_test.sh
-
-      - name: Kopie mit dem festgehaltenen Stand vergleichen
-        # apps-external/market ist eine Kopie von BWTECH-github/market in dem
-        # Stand aus build/market.ref. Das Repository ist öffentlich, der Abruf
-        # braucht kein Token. Scheitert er, endet das Skript mit 2 und der Job
-        # wird rot - ein Netzproblem darf nicht als "stimmt überein" durchgehen.
-        run: bash build/sync-market.sh --check

@@ -196,6 +196,9 @@
     "Storage connection error. %s" : "存储连接错误。%s",
     "Storage is temporarily not available" : "儲存空間暫時不可用的",
     "Storage connection timeout. %s" : "存储连接超时。%s",
-    "\"%s\" is locked" : "“%s“ 被锁住"
+    "\"%s\" is locked" : "“%s“ 被锁住",
+    "Profile" : "個人檔案",
+    "Notifications" : "通知",
+    "Language and region" : "語言和地區"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

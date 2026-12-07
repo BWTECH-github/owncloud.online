@@ -17,40 +17,52 @@
 		OC.Share = {};
 	}
 
+	// Personen und oeffentlicher Link stehen untereinander in einem Bereich.
+	// Frueher lagen sie in zwei Unterreitern; wer eine Datei teilte, musste
+	// erst raten, in welchem der beiden das gesuchte steht. Die Ueberschrift
+	// ueber der Linkkarte trennt die beiden Haelften jetzt sichtbar.
 	var TEMPLATE_BASE =
 		'<div class="resharerInfoView subView"></div>' +
 		'{{#if isSharingAllowed}}' +
-		'{{#if isLinkSharingAllowed}}' +
-		'<ul class="subTabHeaders">' +
-		'    <li class="subTabHeader selected subtab-localshare">{{localSharesLabel}}</li>' +
-		'    <li class="subTabHeader subtab-publicshare">{{publicSharesLabel}}</li>' +
-		'</ul>' +
-		'{{/if}}' +
 		'<div class="tabsContainer">' +
 		// TODO: this really should be a separate view class
-		'    <div class="localShareView tab" style="padding-left:0;padding-right:0;">' +
-		'        <label for="shareWith-{{cid}}" class="hidden-visually">{{shareLabel}}</label>' +
+		'    <div class="localShareView tab">' +
+		// Der Hinweis, mit wem geteilt werden kann, steht als sichtbare
+		// Beschriftung über dem Feld, nicht als Platzhalter darin: ein
+		// Platzhalter kann nicht umbrechen, und „Freigabe für Benutzer,
+		// Gruppen oder Verbundbenutzer…“ war in der Detailleiste auf fast jeder
+		// Fensterbreite abgeschnitten. Zugleich ist er damit der Name des Felds.
+		'        <label for="shareWith-{{cid}}" class="shareWithLabel">{{shareLabel}}</label>' +
 		'        <div class="oneline">' +
-		'            <input id="shareWith-{{cid}}" class="shareWithField" type="text" placeholder="{{sharePlaceholder}}" />' +
+		'            <input id="shareWith-{{cid}}" class="shareWithField" type="text" />' +
 		'            <span class="shareWithLoading icon-loading-small hidden"></span>'+
 		'            {{{remoteShareInfo}}}' +
 		'        </div>' +
 		'        <div class="shareeListView subView"></div>' +
 		'        <div class="shareeTreeUserGroupListView subView"></div>' +
 		'    </div>' +
-		'    <div class="linkShareView tab hidden" style="padding-left:0;padding-right:0;">' +
+		'{{#if isLinkSharingAllowed}}' +
+		'    <div class="linkShareView tab">' +
+		'        <h4 class="oco-share-heading">{{publicSharesLabel}}</h4>' +
 		'        <div class="linkListView"></div>' +
 		'        <div class="shareeTreeLinkListView subView"></div>' +
 		'    </div>' +
+		'{{/if}}' +
 		'</div>' +
 		'{{else}}' +
 		'<div class="noSharingPlaceholder">{{noSharingPlaceholder}}</div>' +
 		'{{/if}}' +
 		'<div class="loading hidden" style="height: 50px"></div>';
 
+	// Der Verweis hat keinen Text, sein Name kam allein aus title - und das
+	// Tooltip-Plugin schiebt title zur Laufzeit nach data-original-title.
+	// Gemessen stand danach title="", der Verweis war namenlos (WCAG 2.1
+	// SC 4.1.2/2.4.4). aria-label ueberlebt das; title bleibt fuer den
+	// sichtbaren Maus-Tooltip stehen. Dasselbe Muster wie in
+	// sharedialoglinklistview.js (OC-WCAG-276).
 	var TEMPLATE_REMOTE_SHARE_INFO =
 		'<a target="_blank" class="icon icon-info shareWithRemoteInfo hasTooltip" href="{{docLink}}" ' +
-		'title="{{tooltip}}"></a>';
+		'aria-label="{{tooltip}}" title="{{tooltip}}"></a>';
 
 	var TEMPLATE_AUTOCOMPLETE_ITEM =
 		'<li class="{{shareTypeClass}}">' +
@@ -107,7 +119,9 @@
 
 		events: {
 			'input .shareWithField': 'onShareWithFieldChanged',
-			'click .subTabHeader': '_onClickTabHeader'
+			// Verlaesst der Fokus das Feld, ist die Blase erledigt - siehe
+			// _displayError.
+			'blur .shareWithField': 'onShareWithFieldBlur'
 		},
 
 		initialize: function(options) {
@@ -161,35 +175,69 @@
 			OC.Plugins.attach('OC.Share.ShareDialogView', this);
 		},
 
-		_onClickTabHeader: function(ev) {
-			var $target = $(ev.target);
-			this.$('.subTabHeaders .subTabHeader.selected').removeClass('selected');
-
-			$target.addClass('selected');
-
-			this.$('.localShareView').toggleClass('hidden', !$target.hasClass('subtab-localshare'));
-
-			var $linkShareView = this.$('.linkShareView');
+		/**
+		 * Baut die Liste der oeffentlichen Links auf.
+		 *
+		 * Frueher geschah das erst beim Klick auf den Unterreiter. Da beide
+		 * Haelften jetzt zusammen stehen, muss sie beim Rendern entstehen -
+		 * sonst bliebe der untere Teil des Panels leer.
+		 */
+		_renderLinkShares: function() {
 			var $linkListView = this.$('.linkListView');
-			if ($linkShareView.length) {
-				$linkShareView.toggleClass('hidden', !$target.hasClass('subtab-publicshare'));
-
-				if (!this.linkShareView) {
-					this.linkShareView = new OC.Share.ShareDialogLinkListView({
-						collection: this.model.getLinkSharesCollection(),
-						// pass in the legacy stuff...
-						itemModel: this.model
-					});
-					this.linkShareView.render();
-					$linkListView.html(this.linkShareView.$el);
-				}
+			if (!$linkListView.length) {
+				return;
 			}
+			if (!this.linkShareView) {
+				this.linkShareView = new OC.Share.ShareDialogLinkListView({
+					collection: this.model.getLinkSharesCollection(),
+					// pass in the legacy stuff...
+					itemModel: this.model
+				});
+			}
+			this.linkShareView.render();
+			$linkListView.html(this.linkShareView.$el);
 		},
 
 		onShareWithFieldChanged: function() {
 			var $el = this.$el.find('.shareWithField');
 			if ($el.val().length < 2) {
-				$el.removeClass('error').tooltip('hide');
+				this._hideError();
+			}
+		},
+
+		/**
+		 * Blase weg, sobald der Fokus das Feld verlaesst.
+		 *
+		 * Ohne das blieb sie stehen, bis der Feldinhalt wieder unter zwei
+		 * Zeichen fiel - also praktisch fuer immer: wer nach dem
+		 * fehlgeschlagenen Suchen den Link-Dialog oeffnete, hatte die schwarze
+		 * Blase weiter ueber der Ansicht liegen, mitten im neuen Dialog.
+		 */
+		onShareWithFieldBlur: function() {
+			this._hideError();
+		},
+
+		/**
+		 * Nimmt die Fehlerblase samt Zeitgeber und Feldmarkierung zurueck.
+		 * @private
+		 */
+		_hideError: function() {
+			if (this._fehlerZeitgeber) {
+				window.clearTimeout(this._fehlerZeitgeber);
+				this._fehlerZeitgeber = null;
+			}
+			// Dieselbe Auswahl wie in _displayError: dort wird global
+			// gesucht, weil das Feld beim Aufruf noch nicht zwingend im
+			// $el der Ansicht haengt. Beides muss denselben Knoten treffen,
+			// sonst zeigt der eine Weg an, was der andere nie zurueckholt.
+			var $el = this.$el.find('.shareWithField');
+			if (!$el.length) {
+				$el = $('.shareWithField');
+			}
+			if ($el.length) {
+				$el.removeClass('error');
+				// tooltip('hide') wirft, wenn nie eines gebunden war.
+				try { $el.tooltip('hide'); } catch (e) { /* ohne Tooltip */ }
 			}
 		},
 
@@ -197,16 +245,28 @@
 			var view = this;
 			var $loading = this.$el.find('.shareWithLoading');
 			var trimmedSearch = search.term.trim();
-			$loading.removeClass('hidden');
-			$loading.addClass('inlineblock');
-			$.get(
-				OC.linkToOCS('apps/files_sharing/api/v1') + 'sharees',
-				{
+			// Vorschlaege schon beim Fokus: ein leerer Begriff liefert die
+			// Personen und Gruppen, die der Server aufzaehlen darf. Kuerzer
+			// als die Mindestlaenge der Suche fragt der Server nur genaue
+			// Treffer ab - dann wird diese Liste im Browser gefiltert. Sie
+			// wird je Dialog nur einmal geholt (bei LDAP ist sie teuer).
+			var mindestens = OC.getCapabilities().files_sharing.search_min_length || 0;
+			var kurz = trimmedSearch.length < mindestens;
+			var anfrage = kurz ? view._alleEmpfaenger : null;
+			if (!anfrage) {
+				anfrage = $.get(OC.linkToOCS('apps/files_sharing/api/v1') + 'sharees', {
 					format: 'json',
-					search: trimmedSearch,
+					search: kurz ? '' : trimmedSearch,
 					perPage: 200,
 					itemType: view.model.get('itemType')
-				},
+				});
+				if (kurz) {
+					view._alleEmpfaenger = anfrage;
+				}
+			}
+			$loading.removeClass('hidden');
+			$loading.addClass('inlineblock');
+			anfrage.done(
 				function (result) {
 					$loading.addClass('hidden');
 					$loading.removeClass('inlineblock');
@@ -275,6 +335,16 @@
 							}
 						}
 
+						if (kurz) {
+							var passt = function (eintrag) {
+								return (eintrag.label + ' ' + eintrag.value.shareWith).toLowerCase()
+									.indexOf(trimmedSearch.toLowerCase()) !== -1;
+							};
+							users = users.filter(passt);
+							groups = groups.filter(passt);
+							remotes = [];
+						}
+
 						var isBatch = trimmedSearch.indexOf(view.batchActionSeparator) !== -1;
 						var suggestions = users.concat(groups);
 						if (!isBatch) {
@@ -336,6 +406,9 @@
 								.tooltip('hide')
 								.autocomplete("option", "autoFocus", true);
 							response(suggestions, result);
+						} else if (!trimmedSearch) {
+							// Beim blossen Fokus ist eine leere Liste kein Fehler.
+							response(undefined, result);
 						} else {
 							var title = t('core', 'No users or groups found for {search}', {search: $('.shareWithField').val()});
 							if (!view.configModel.get('allowGroupSharing')) {
@@ -359,10 +432,14 @@
 					}
 				}
 			).fail(function() {
+				if (kurz) {
+					view._alleEmpfaenger = null;
+				}
 				$loading.addClass('hidden');
 				$loading.removeClass('inlineblock');
-				OC.Notification.show(t('core', 'An error occurred. Please try again'));
-				window.setTimeout(OC.Notification.hide, 5000);
+				// Liste schliessen, sonst blieb die alte offen stehen
+				response(undefined);
+				OC.Notification.show(t('core', 'An error occurred. Please try again'), {type: 'error'});
 			});
 		},
 
@@ -424,7 +501,8 @@
 
 		_onSelectRecipient: function(e, s) {
 			e.preventDefault();
-			$(e.target).attr('disabled', true)
+			// Nicht sperren (disabled): ein gesperrtes Feld verliert den Fokus
+			$(e.target).attr({'readonly': 'readonly', 'aria-busy': 'true'})
 				.val(s.item.label);
 			var $loading = this.$el.find('.shareWithLoading');
 			$loading.removeClass('hidden')
@@ -438,11 +516,12 @@
 			for (var i = 0; i < shares.length; i++) {
 				this.model.addShare(shares[i], {
 					success: function () {
-						$(e.target).val('').attr('disabled', false);
+						$(e.target).val('').removeAttr('readonly aria-busy').focus();
 						$loading.addClass('hidden').removeClass('inlineblock');
 					}, error: function (obj, msg) {
 						OC.Notification.showTemporary(msg);
-						$(e.target).attr('disabled', false).autocomplete('search', $(e.target).val());
+						$(e.target).removeAttr('readonly aria-busy').focus();
+						$(e.target).autocomplete('close');
 						$loading.addClass('hidden').removeClass('inlineblock');
 					}
 				});
@@ -451,7 +530,8 @@
 
 		_toggleLoading: function(state) {
 			this._loading = state;
-			this.$el.find('.localShareView, .noSharingPlaceholder').toggleClass('hidden', state);
+			this.$el.find('.localShareView, .linkShareView, .noSharingPlaceholder')
+				.toggleClass('hidden', state);
 			this.$el.find('.loading').toggleClass('hidden', !state);
 		},
 
@@ -467,7 +547,13 @@
 			this._toggleLoading(false);
 			if (!this._loadingOnce) {
 				this._loadingOnce = true;
-				// the first time, focus on the share field after the spinner disappeared
+			}
+			// Den Fokus nur, wenn jemand teilen will (Klick auf „Teilen“,
+			// apps/files_sharing/js/share.js). Beim bloßen Öffnen der
+			// Detailleiste nahm das Feld ihn der Dateiliste weg: Tasten landeten
+			// im Freigabefeld, der Tabulator in der Leiste.
+			if (OC.Share && OC.Share.fokusAufFreigabefeld) {
+				OC.Share.fokusAufFreigabefeld = false;
 				if (!bowser.msie) {
 					_.defer(function () {
 						self.$('.shareWithField').focus();
@@ -478,11 +564,12 @@
 
 		render: function() {
 			var baseTemplate = this._getTemplate('base', TEMPLATE_BASE);
+			// Das ganze Markup wird ersetzt: Fokus danach wieder setzen
+			var restoreFocus = OC.Util.holdFocus(this.$el, '.shareWithField');
 
 			this.$el.html(baseTemplate({
 				cid: this.cid,
-				shareLabel: t('core', 'Share'),
-				sharePlaceholder: this._renderSharePlaceholderPart(),
+				shareLabel: this._renderShareLabelPart(),
 				remoteShareInfo: this._renderRemoteShareInfoPart(),
 				isSharingAllowed: this.model.sharePermissionPossible(),
 				isLinkSharingAllowed: this.configModel.isShareWithLinkAllowed(),
@@ -494,15 +581,100 @@
 			var $shareField = this.$el.find('.shareWithField');
 			if ($shareField.length) {
 				$shareField.autocomplete({
-					minLength: 1,
-					delay: 750,
+					minLength: 0,
+					delay: 300,
 					focus: function(event) {
 						event.preventDefault();
+					},
+					// jQuery UI sagt die Trefferzahl in einer Live-Region an -
+					// bis hierher auf Englisch, mitten in einer deutschen Seite.
+					messages: {
+						noResults: t('core', 'No search results.'),
+						results: function(anzahl) {
+							return n('core',
+								'%n result is available, use up and down arrow keys to navigate.',
+								'%n results are available, use up and down arrow keys to navigate.',
+								anzahl);
+						}
+					},
+					// Welcher Vorschlag gerade angesteuert ist, muss am Feld
+					// stehen: der Fokus bleibt im Feld, die Liste ist nur
+					// verbunden (aria-activedescendant-Muster).
+					open: function() {
+						$shareField.attr('aria-expanded', 'true');
+					},
+					close: function() {
+						$shareField.attr('aria-expanded', 'false').removeAttr('aria-activedescendant');
 					},
 					source: this.autocompleteHandler,
 					select: this._onSelectRecipient,
 					appendTo: '#shareTabView'
 				}).data('ui-autocomplete')._renderItem = _.bind(this.autocompleteRenderItem, this);
+
+				// Das Feld ist ein Eingabefeld mit Vorschlagsliste; ohne diese
+				// Angaben ist beides fuer eine Sprachausgabe unverbunden.
+				var $menue = $shareField.autocomplete('widget');
+				if (!$menue.attr('id')) {
+					$menue.attr('id', 'oco-share-listbox');
+				}
+				// Die Autovervollstaendigung legt ihr Menue mit 'role: null' an;
+				// dann vergibt jQuery UI 1.10 in menu.refresh() keine
+				// Eintragsrollen (die li bekommen role=presentation, die Anker
+				// nichts), und die listbox stand ohne option-Kinder da. Kennt das
+				// Menue die Rolle listbox, tragen die Anker role=option.
+				$menue.menu('option', 'role', 'listbox').attr('role', 'listbox');
+				$shareField.attr({
+					role: 'combobox',
+					'aria-autocomplete': 'list',
+					'aria-expanded': 'false',
+					'aria-controls': $menue.attr('id')
+				});
+				// Verwiesen wird auf den Anker mit role=option (jQuery UI gibt
+				// ihm eine eindeutige id und markiert ihn mit .ui-state-focus),
+				// nicht auf die Listenzeile darum. Neben den Tasten zaehlen die
+				// Fokuswechsel des Menues (autoFocus waehlt ohne Tastendruck vor)
+				// und jedes Oeffnen: die verzoegerte Antwort baut die Liste neu
+				// auf, ein alter Verweis zeigte sonst auf einen entfernten Anker.
+				var aktivMelden = function() {
+					var $akt = $menue.find('.ui-state-focus');
+					if (!$akt.length || !$akt.attr('id')) {
+						$shareField.removeAttr('aria-activedescendant');
+						return;
+					}
+					$shareField.attr('aria-activedescendant', $akt.attr('id'));
+				};
+				$shareField.on('keyup keydown autocompleteopen', aktivMelden);
+				$menue.on('menufocus menublur', aktivMelden);
+
+				// Vorschlaege ohne zu tippen: beim Klick ins Feld und beim
+				// Hineintabben (das keyup der Tab-Taste landet schon im Feld),
+				// mit der Pfeiltaste nach unten ohnehin. Nicht beim Fokus, den
+				// das Skript selbst setzt (Oeffnen des Reiters, nach dem
+				// Hinzufuegen) - sonst laege die Liste dort jedes Mal ueber den
+				// Freigaben.
+				var vorschlagen = function() {
+					if (!$shareField.val() && !$menue.is(':visible') && !$shareField.prop('readonly')) {
+						$shareField.autocomplete('search', '');
+					}
+				};
+				$shareField.on('click', vorschlagen);
+				$shareField.on('keyup', function(ereignis) {
+					if (ereignis.key === 'Tab') {
+						vorschlagen();
+					}
+				});
+				// An den Listenenden bleibt die Markierung stehen: jQuery UI
+				// hob sie dort auf, und Enter tat danach nichts mehr.
+				var autocomplete = $shareField.data('ui-autocomplete');
+				var bewegen = autocomplete._move;
+				autocomplete._move = function(richtung, ereignis) {
+					if (this.menu.element.is(':visible') && this.menu.active
+						&& ((/^next/.test(richtung) && this.menu.isLastItem())
+							|| (/^previous/.test(richtung) && this.menu.isFirstItem()))) {
+						return;
+					}
+					return bewegen.apply(this, arguments);
+				};
 			}
 
 			this.resharerInfoView.$el = this.$el.find('.resharerInfoView');
@@ -510,13 +682,16 @@
 
 			var resharingAllowed = this.model.sharePermissionPossible();
 			if (!resharingAllowed || !this.configModel.isShareWithLinkAllowed()) {
-				this.$('.tabHeaders, .linkShareView').remove();
+				this.$('.linkShareView').remove();
+			} else {
+				this._renderLinkShares();
 			}
 
 			this.shareeListView.$el = this.$el.find('.shareeListView');
 			this.shareeListView.render();
 
 			this.$el.find('.hasTooltip').tooltip();
+			restoreFocus();
 
 			return this;
 		},
@@ -534,20 +709,23 @@
 			return remoteShareInfo;
 		},
 
-		_renderSharePlaceholderPart: function () {
-			var sharePlaceholder = t('core', 'Share with users…');
+		_renderShareLabelPart: function () {
+			var shareLabel = t('core', 'Share with users…');
 
 			if (this.configModel.get('allowGroupSharing')) {
 				if (this.configModel.get('isRemoteShareAllowed')) {
-					sharePlaceholder = t('core', 'Share with users, groups or federated users…');
+					shareLabel = t('core', 'Share with users, groups or federated users…');
 				} else {
-					sharePlaceholder = t('core', 'Share with users or groups…')
+					shareLabel = t('core', 'Share with users or groups…');
 				}
 			} else if (this.configModel.get('isRemoteShareAllowed')) {
-					sharePlaceholder = t('core', 'Share with users or federated users…');
+				shareLabel = t('core', 'Share with users or federated users…');
 			}
 
-			return sharePlaceholder;
+			// Die Texte stammen aus der Zeit als Platzhalter und enden auf
+			// Auslassungspunkte („…“ oder „...“ je nach Übersetzung). Als
+			// Beschriftung läsen sie sich wie gekürzt.
+			return shareLabel.replace(/\s*(…|\.\.\.)\s*$/, '');
 		},
 
 		/**
@@ -624,6 +802,26 @@
 				})
 				.tooltip('fixTitle')
 				.tooltip('show');
+
+			// Die Blase wird von Hand geoeffnet (trigger: 'manual') - also
+			// schliesst sie auch niemand von selbst. Bisher gab es genau einen
+			// Weg zurueck: den Feldinhalt unter zwei Zeichen bringen. Wer das
+			// nicht tat, behielt sie fuer den Rest der Sitzung; sie liegt in
+			// einem eigenen, an <body> gehaengten Kasten und stand deshalb
+			// spaeter sogar ueber dem geoeffneten Link-Dialog.
+			//
+			// Acht Sekunden: lang genug zum Lesen eines Satzes mit
+			// Suchbegriff, kurz genug, dass sie beim Weiterarbeiten nicht mehr
+			// im Weg ist. Der vorherige Zeitgeber wird ersetzt, sonst
+			// schliesst der aeltere die gerade erst gezeigte Meldung.
+			var view = this;
+			if (this._fehlerZeitgeber) {
+				window.clearTimeout(this._fehlerZeitgeber);
+			}
+			this._fehlerZeitgeber = window.setTimeout(function () {
+				view._fehlerZeitgeber = null;
+				view._hideError();
+			}, 8000);
 		},
 
 		/**

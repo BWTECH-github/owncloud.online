@@ -11,7 +11,9 @@
 (function() {
 
 	var TEMPLATE_FILE_ACTION_TRIGGER =
-		'<button type="button" class="action action-{{nameLowerCase}}" data-action="{{name}}">' +
+		// Anker ohne Ziel ist ein Knopf: role sagt es an, die Leertaste liefert
+		// der zentrale Handler der Schale.
+		'<a class="action action-{{nameLowerCase}}" href="#" role="button" data-action="{{name}}">' +
 		'{{#if icon}}' +
 			'<img class="svg" alt="{{altText}}" src="{{icon}}" />' +
 		'{{else}}' +
@@ -22,7 +24,7 @@
 			'{{#unless hasDisplayName}}<span class="hidden-visually">{{altText}}</span>{{/unless}}' +
 		'{{/if}}' +
 		'{{#if displayName}}<span> {{displayName}}</span>{{/if}}' +
-		'</button>';
+		'</a>';
 
 	/**
 	 * Construct a new FileActions instance
@@ -67,9 +69,13 @@
 		 */
 		initialize: function() {
 			this.clear();
-			// abusing jquery for events until we get a real event lib
+			// abusing jquery for events until we get a real event lib.
+			// Der Knoten bleibt bewusst AUSSERHALB des Dokuments: er zeigt
+			// nichts an, er traegt nur die Ereignisse. Jede Ansicht legt sich
+			// beim Aufbau eigene Dateiaktionen an - haengte der Knoten am
+			// body, bliebe bei jedem Ansichtswechsel ein weiterer dort
+			// stehen, den niemand mehr entfernt (gemessen: +1 je Wechsel).
 			this.$el = $('<div class="dummy-fileactions hidden"></div>');
-			$('body').append(this.$el);
 
 			this._showMenuClosure = _.bind(this._showMenu, this);
 		},
@@ -429,7 +435,7 @@
 				action: this._showMenuClosure
 			}, false, context);
 
-			$el.addClass('permanent');
+			$el.addClass('permanent').attr({ 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
 		},
 
 		/**
@@ -505,6 +511,26 @@
 		 *
 		 * @since 8.2
 		 */
+		/**
+		 * Meldet der Startseite, dass eine Datei geöffnet wurde (für
+		 * „Zuletzt verwendet“). Betrachter laden Bilder über die Vorschau,
+		 * die der Server bewusst nicht als Benutzung zählt - ohne diese
+		 * Meldung fehlte ein geöffnetes PNG in der Liste. Ohne Startseite
+		 * (App aus) passiert nichts; Fehler bleiben folgenlos.
+		 *
+		 * @param {number} fileId
+		 */
+		meldeGeoeffnet: function(fileId) {
+			if (!fileId || !OC.appswebroots || !OC.appswebroots.dashboard) {
+				return;
+			}
+			$.ajax({
+				type: 'POST',
+				url: OC.generateUrl('/apps/dashboard/api/used'),
+				data: { fileId: fileId }
+			});
+		},
+
 		triggerAction: function(actionName, fileInfoModel, fileList) {
 			var actionFunc;
 			var actions = this.get(
@@ -529,6 +555,17 @@
 
 			if (!actionFunc) {
 				return false;
+			}
+
+			// Geöffnet heißt: die Standardaktion einer Datei (ohne Namen oder
+			// mit ihrem Namen wie bei openfile=); Favorit und Co. zählen nicht.
+			if (!fileInfoModel.isDirectory()) {
+				var standard = this.getDefaultFileAction(
+					fileInfoModel.get('mimetype'), 'file', fileInfoModel.get('permissions')
+				);
+				if (!actionName || (standard && standard.name === actionName)) {
+					this.meldeGeoeffnet(fileInfoModel.get('id'));
+				}
 			}
 
 			var context = {
@@ -661,14 +698,73 @@
 							return;
 						}
 
-						if (url) {
+						if (!url) {
+							return;
+						}
+
+						var starten = function () {
 							var disableLoadingState = function () {
 								context.fileList.showFileBusyState(filename, false);
 							};
 
 							context.fileList.showFileBusyState(filename, true);
 							OCA.Files.Files.handleDownload(url, disableLoadingState);
+						};
+
+						// Der Download ist ein Sprung an eine Adresse
+						// (OC.redirect) - was danach kommt, sieht die
+						// Oberflaeche nicht mehr. War die Datei inzwischen in
+						// einem anderen Reiter geloescht, antwortete der Server
+						// mit 404: der Browser verliess die Anwendung zugunsten
+						// einer rohen XML-Fehlerseite, eine Meldung bekam der
+						// Nutzer nie, und der Ladezustand der Zeile blieb
+						// stehen - den loest erst das Download-Cookie, das bei
+						// 404 nicht kommt.
+						//
+						// Deshalb vorher EINMAL nachfragen, ob es die Datei noch
+						// gibt - dieselbe Auskunft, die das Umbenennen schon
+						// gibt ("... existiert nicht mehr").
+						//
+						// NUR in der Dateiliste 'files': dort ist der Pfad
+						// "Ordner + Name" genau der DAV-Pfad, und der Client
+						// liefert zu einer vorhandenen Datei Angaben, zu einer
+						// fehlenden nichts (er loest auch den 404 als 207 mit
+						// leerem Ergebnis ein - deshalb wird auf die Angaben
+						// geprueft, nicht auf den Statuscode). In den anderen
+						// Listen (Freigaben, oeffentlicher Link) kann derselbe
+						// Aufruf auch fuer vorhandene Dateien leer bleiben; dort
+						// wuerde die Pruefung gute Downloads blockieren.
+						var client = context.fileList.filesClient;
+						if (isDir || context.fileList.id !== 'files'
+							|| !client || typeof client.getFileInfo !== 'function') {
+							starten();
+							return;
 						}
+
+						var nichtMehrDa = function () {
+							OC.Notification.show(
+								t('files', 'Could not download "{fileName}", it does not exist any more',
+									{fileName: filename}),
+								{timeout: 7, type: 'error'}
+							);
+							context.fileList.remove(filename, {updateSummary: true});
+						};
+
+						client.getFileInfo(OC.joinPaths(dir, filename)).then(function (status, angaben) {
+							if (!angaben) {
+								nichtMehrDa();
+								return;
+							}
+							starten();
+						}, function (status) {
+							if (status === 404) {
+								nichtMehrDa();
+								return;
+							}
+							// Jede andere Stoerung darf den Download nicht
+							// aufhalten - im Zweifel laeuft er wie bisher.
+							starten();
+						});
 					}
 				},
 				{
@@ -680,6 +776,28 @@
 					iconClass: 'icon-rename',
 					actionHandler: function (filename, context) {
 						context.fileList.rename(filename);
+					}
+				},
+				{
+					// Leserecht genügt: eine nur lesbare Freigabe lässt sich
+					// kopieren; ob auch "Verschieben" angeboten wird,
+					// entscheidet der Dialog an der Löschberechtigung
+					// (FileList.openMoveCopyDialog).
+					name: 'MoveCopy',
+					displayName: t('files', 'Move or copy'),
+					mime: 'all',
+					order: -25,
+					permissions: OC.PERMISSION_READ,
+					iconClass: 'icon-external',
+					actionHandler: function (filename, context) {
+						// context.dir ist data-path der Zeile oder der aktuelle
+						// Ordner - damit stimmt die Quelle auch in Favoriten
+						// und "Mit dir geteilt".
+						context.fileList.openMoveCopyDialog([{
+							name: filename,
+							path: context.dir,
+							permissions: context.$file.data('permissions')
+						}]);
 					}
 				},
 				{

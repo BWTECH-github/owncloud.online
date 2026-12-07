@@ -6,9 +6,9 @@ script('settings', 'certificates');
 	<table id="sslCertificate" class="grid" data-type="<?php p($_['type']); ?>">
 		<thead>
 			<tr>
-				<th><?php p($l->t('Common Name')); ?></th>
-				<th><?php p($l->t('Valid until')); ?></th>
-				<th><?php p($l->t('Issued By')); ?></th>
+				<th scope="col"><?php p($l->t('Common Name')); ?></th>
+				<th scope="col"><?php p($l->t('Valid until')); ?></th>
+				<th scope="col"><?php p($l->t('Issued By')); ?></th>
 			</tr>
 		</thead>
 		<tbody>

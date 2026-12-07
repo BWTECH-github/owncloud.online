@@ -53,8 +53,58 @@ class NotifierTest extends \Test\TestCase {
 	/** @var IConfig */
 	private $config;
 
+	/** @var array|false what the file cache knows about the shared file */
+	private $fileRow;
+
+	/** @var int[] file ids the notifier asked the file cache for */
+	private $askedFileIds = [];
+
+	/**
+	 * The notifier looks the shared file up in the file cache
+	 */
+	private function createConnection() {
+		$rows = function () {
+			return $this->fileRow;
+		};
+		$result = new class($rows) {
+			private $rows;
+
+			public function __construct(\Closure $rows) {
+				$this->rows = $rows;
+			}
+
+			public function fetchAssociative() {
+				return ($this->rows)();
+			}
+
+			public function free(): void {
+			}
+		};
+
+		$expr = $this->createMock(\OCP\DB\QueryBuilder\IExpressionBuilder::class);
+		$expr->method('eq')->willReturn('condition');
+		$query = $this->createMock(\OCP\DB\QueryBuilder\IQueryBuilder::class);
+		$query->method('select')->willReturnSelf();
+		$query->method('from')->with('filecache', 'f')->willReturnSelf();
+		$query->method('innerJoin')->with('f', 'storages', 's', 'condition')->willReturnSelf();
+		$query->method('where')->willReturnSelf();
+		$query->method('expr')->willReturn($expr);
+		$query->method('createNamedParameter')->willReturnCallback(function ($value) {
+			$this->askedFileIds[] = $value;
+			return ':id';
+		});
+		$query->method('execute')->willReturn($result);
+
+		$connection = $this->createMock(\OCP\IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturn($query);
+		return $connection;
+	}
+
 	public function setUp(): void {
 		parent::setUp();
+
+		$this->fileRow = ['path' => 'files/folder', 'id' => 'home::owner'];
+		$this->askedFileIds = [];
 
 		$this->notificationManager = $this->getMockBuilder(INotificationManager::class)
 			->disableOriginalConstructor()
@@ -81,7 +131,8 @@ class NotifierTest extends \Test\TestCase {
 			$this->shareManager,
 			$this->groupManager,
 			$this->userManager,
-			$this->config
+			$this->config,
+			$this->createConnection()
 		);
 	}
 
@@ -180,6 +231,116 @@ class NotifierTest extends \Test\TestCase {
 			->withConsecutive([$action1], [$action2]);
 
 		$notification = $this->notifier->prepare($notification, 'en_US');
+	}
+
+	/**
+	 * A share that is valid right away is announced by its subject alone:
+	 * no message below it and nothing to accept or decline
+	 */
+	public function testPrepareHintWithoutMessage() {
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_USER);
+		$this->shareManager->method('getShareById')->willReturn($share);
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')->willReturn('files_sharing');
+		$notification->method('getObjectType')->willReturn('local_share');
+		$notification->method('getSubject')->willReturn('local_share_accepted');
+		$notification->method('getSubjectParameters')->willReturn(['owner', 'owner', 'folder']);
+		$notification->method('getMessage')->willReturn('');
+		$notification->method('getMessageParameters')->willReturn([]);
+		$notification->method('getActions')->willReturn([]);
+
+		$notification->expects($this->once())
+			->method('setParsedSubject')
+			->with('"owner" shared "folder" with you');
+		$notification->expects($this->never())
+			->method('setParsedMessage');
+		$notification->expects($this->never())
+			->method('addParsedAction');
+
+		$this->notifier->prepare($notification, 'en_US');
+	}
+
+	public function providesOutdatedShares() {
+		return [
+			// the owner deleted the file: its cache entry is gone
+			'file gone' => ['local_share_accepted', \OCP\Share::STATE_ACCEPTED, false],
+			// the owner deleted the file: it lies in the trash bin of a home storage
+			'file in trash bin' => ['local_share_accepted', \OCP\Share::STATE_ACCEPTED, ['path' => 'files_trashbin/files/folder.d1700000000', 'id' => 'home::owner']],
+			// same on an object store used as primary storage
+			'file in trash bin, object store' => ['local_share_accepted', \OCP\Share::STATE_ACCEPTED, ['path' => 'files_trashbin/files/folder.d1700000000', 'id' => 'object::user:owner']],
+			// a request to accept leads nowhere either
+			'request, file in trash bin' => ['local_share', \OCP\Share::STATE_PENDING, ['path' => 'files_trashbin/files/folder.d1700000000', 'id' => 'home::owner']],
+			// the recipient removed the share on their side
+			'removed by the recipient' => ['local_share_accepted', \OCP\Share::STATE_REJECTED, ['path' => 'files/folder', 'id' => 'home::owner']],
+		];
+	}
+
+	/**
+	 * @dataProvider providesOutdatedShares
+	 */
+	public function testPrepareOutdatedShare($subject, $state, $fileRow) {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->fileRow = $fileRow;
+
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_USER);
+		$share->method('getState')->willReturn($state);
+		$share->method('getNodeId')->willReturn(4000);
+		$this->shareManager->method('getShareById')->willReturn($share);
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')->willReturn('files_sharing');
+		$notification->method('getObjectType')->willReturn('local_share');
+		$notification->method('getSubject')->willReturn($subject);
+		$notification->expects($this->never())
+			->method('setParsedSubject');
+
+		$this->notificationManager->expects($this->once())
+			->method('markProcessed')
+			->with($notification);
+
+		$this->notifier->prepare($notification, 'en_US');
+	}
+
+	public function providesReachableFiles() {
+		return [
+			'home storage' => [['path' => 'files/folder/report.txt', 'id' => 'home::owner']],
+			'object store' => [['path' => 'files/report.txt', 'id' => 'object::user:owner']],
+			// an external storage keeps its files at any path
+			'external storage' => [['path' => 'report.txt', 'id' => 'smb::server//share/']],
+		];
+	}
+
+	/**
+	 * @dataProvider providesReachableFiles
+	 */
+	public function testPrepareAsksForTheSharedFile($fileRow) {
+		$this->fileRow = $fileRow;
+
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_USER);
+		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+		$share->method('getNodeId')->willReturn(4000);
+		$this->shareManager->method('getShareById')->willReturn($share);
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')->willReturn('files_sharing');
+		$notification->method('getObjectType')->willReturn('local_share');
+		$notification->method('getSubject')->willReturn('local_share_accepted');
+		$notification->method('getSubjectParameters')->willReturn(['owner', 'owner', 'report.txt']);
+		$notification->method('getMessage')->willReturn('');
+		$notification->method('getActions')->willReturn([]);
+		$notification->expects($this->once())
+			->method('setParsedSubject')
+			->with('"owner" shared "report.txt" with you');
+		$this->notificationManager->expects($this->never())
+			->method('markProcessed');
+
+		$this->notifier->prepare($notification, 'en_US');
+
+		$this->assertSame([4000], $this->askedFileIds);
 	}
 
 	public function testPrepareWithGroup() {

@@ -9,6 +9,9 @@ OC.L10N.register(
     "Delete permanently" : "სრულად წაშლა",
     "Error" : "შეცდომა",
     "Name" : "სახელი",
-    "Deleted" : "წაშლილი"
+    "Deleted" : "წაშლილი",
+    "Original location" : "საწყისი მდებარეობა",
+    "Deleted in" : "წაიშლება",
+    "Empty trash" : "სანაგვე ყუთის დაცლა"
 },
 "nplurals=2; plural=(n!=1);");

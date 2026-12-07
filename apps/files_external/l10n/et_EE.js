@@ -78,6 +78,11 @@ OC.L10N.register(
     "Add storage" : "Lisa andmehoidla",
     "Advanced settings" : "Lisavalikud",
     "Delete" : "Kustuta",
-    "Allow users to mount the following external storage" : "Võimalda kasutajatel ühendada järgmist välist andmehoidlat"
+    "Allow users to mount the following external storage" : "Võimalda kasutajatel ühendada järgmist välist andmehoidlat",
+    "Storage with id \"%d\" not found" : "Andmeruumi tunnusega \"%d\" ei leitud",
+    "Do you want to review the mount point configuration in the admin settings?" : "Kas soovid ühenduspunkti seadistust administraatori seadetes üle vaadata?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Kas soovid ühenduspunkti seadistust oma isiklikes seadetes üle vaadata?",
+    "Connected" : "Ühendatud",
+    "Checking connection …" : "Ühenduse kontrollimine …"
 },
 "nplurals=2; plural=(n != 1);");

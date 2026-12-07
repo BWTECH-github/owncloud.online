@@ -66,6 +66,14 @@ class EmptyContentSecurityPolicy {
 	protected $allowedFontDomains = null;
 	/** @var array Domains from which web-workers and nested browsing content can load elements */
 	protected $allowedChildSrcDomains = null;
+	/**
+	 * @var array Ziele, an die ein Formular dieser Seite senden darf.
+	 *
+	 * Eigene Liste, weil form-action als einzige der hier gebauten Direktiven
+	 * NICHT auf default-src zurueckfaellt: Fehlt sie im Kopf, ist sie nicht
+	 * "so streng wie default-src 'none'", sondern schlicht unbeschraenkt.
+	 */
+	protected $allowedFormActionDomains = null;
 
 	/**
 	 * Whether inline JavaScript snippets are allowed or forbidden
@@ -312,6 +320,36 @@ class EmptyContentSecurityPolicy {
 	}
 
 	/**
+	 * Erlaubt Formularen dieser Seite, an die angegebene Herkunft zu senden.
+	 *
+	 * Braucht eine Erweiterung das - der uebliche Fall ist eine Anmeldung bei
+	 * einem fremden Anbieter, die per Formular statt per Weiterleitung
+	 * geschieht -, traegt sie ihr Ziel hier ein, statt die Direktive fuer alle
+	 * zu oeffnen.
+	 *
+	 * @param string $domain Herkunft, z. B. 'https://idp.example'. Der Wert
+	 *        wandert unveraendert in den Kopf und muss sauber sein.
+	 * @return $this
+	 * @since 11.0.17
+	 */
+	public function addAllowedFormActionDomain($domain) {
+		$this->allowedFormActionDomains[] = $domain;
+		return $this;
+	}
+
+	/**
+	 * Nimmt ein zuvor erlaubtes Ziel wieder heraus.
+	 *
+	 * @param string $domain
+	 * @return $this
+	 * @since 11.0.17
+	 */
+	public function disallowFormActionDomain($domain) {
+		$this->allowedFormActionDomains = \array_diff($this->allowedFormActionDomains, [$domain]);
+		return $this;
+	}
+
+	/**
 	 * Get the generated Content-Security-Policy as a string
 	 * @return string
 	 * @since 8.1.0
@@ -378,6 +416,45 @@ class EmptyContentSecurityPolicy {
 			$policy .= 'child-src ' . \implode(' ', $this->allowedChildSrcDomains);
 			$policy .= ';';
 		}
+
+		// DER ANGRIFF: Wer Markup in eine Seite bekommt - der belegte Weg war
+		// die App-Beschreibung in der Verwaltung -, baut ein Anmeldeformular
+		// mit fremdem action-Ziel ein und legt es ueber die echte Oberflaeche;
+		// der erlaubte Inline-Stil reicht dafuer. Der Administrator tippt seine
+		// Zugangsdaten in ein Formular, das sie an einen fremden Server
+		// schickt. Ein Skript braucht das nicht, script-src haelt es also nicht
+		// auf - und form-action stand bis hierher ueberhaupt nicht im Kopf.
+		//
+		// DIE GEGENMASSNAHME: die Direktive setzen. Sie MUSS ausdruecklich
+		// gesetzt werden, weil sie als einzige nicht auf default-src
+		// zurueckfaellt - das 'none' oben hat hier also nie etwas bewirkt.
+		if (!empty($this->allowedFormActionDomains)) {
+			$policy .= 'form-action ' . \implode(' ', $this->allowedFormActionDomains);
+			$policy .= ';';
+		}
+
+		// Die drei Direktiven, die bisher in beiden Fassungen der Richtlinie
+		// gefehlt haben. Sie stehen am Ende, weil ihre Werte fest sind - fuer
+		// den Browser ist die Reihenfolge der Direktiven ohne Bedeutung.
+		//
+		// object-src 'none': <object>/<embed> braucht diese Anwendung nirgends.
+		// Ausdruecklich verbieten, weil default-src hier zwar 'none' ist, die
+		// Direktive im Kopf des Altbestands aber auf 'self' zurueckfiele.
+		if (empty($this->allowedObjectDomains)) {
+			$policy .= 'object-src \'none\';';
+		}
+
+		// base-uri 'self': ein eingeschleustes <base href="https://fremd/">
+		// biegt saemtliche relativen Verweise einer Seite auf einen fremden
+		// Server um - Skripte, Formularziele, Bilder. base-uri faellt NICHT
+		// auf default-src zurueck, muss also ausdruecklich gesetzt werden.
+		$policy .= 'base-uri \'self\';';
+
+		// frame-ancestors 'self': der Nachfolger von X-Frame-Options. Anders
+		// als jenes kennt er mehr als SAMEORIGIN/DENY und wird von aktuellen
+		// Browsern bevorzugt ausgewertet - Schutz gegen Clickjacking, also
+		// gegen eine fremde Seite, die diese hier unsichtbar einrahmt.
+		$policy .= 'frame-ancestors \'self\';';
 
 		return \rtrim($policy, ';');
 	}

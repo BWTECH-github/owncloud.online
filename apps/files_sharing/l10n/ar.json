@@ -122,10 +122,12 @@
     "For more info, please ask the person who sent this link." : "لمزيد من المعلومات، يُرجى الاستفسار من الشخص الذي أرسل إليك هذا الرابط.",
     "%s is publicly shared" : "تمت مشاركة %s بشكل عام",
     "Download" : "تنزيل",
-    "Download %s" : "تنزيل %s",
     "Direct link" : "رابط مباشر",
     "Nothing to configure." : "لم يتم تكوين أي شيء.",
     "Group Sharing Blacklist" : "القائمة السوداء لمشاركة المجموعة",
-    "Exclude groups from receiving shares" : "استبعاد المجموعات من استلام المشاركات"
+    "Exclude groups from receiving shares" : "استبعاد المجموعات من استلام المشاركات",
+    "Rights" : "الصلاحيات",
+    "Can edit" : "يمكنه التعديل",
+    "Can view" : "يمكنه العرض"
 },"pluralForm" :"nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;"
 }

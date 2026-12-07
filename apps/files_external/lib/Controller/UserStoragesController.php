@@ -76,6 +76,16 @@ class UserStoragesController extends StoragesController {
 	}
 
 	/**
+	 * Hier legt und prüft nur der Benutzer selbst an: auch eine noch nicht
+	 * gespeicherte Einhängung ist seine eigene.
+	 */
+	protected function personalOwner(IStorageConfig $storage) {
+		$user = $this->userSession->getUser();
+
+		return $user === null ? '' : \OC\Files\External\PersonalStorageId::ownerFor($storage, $user->getUID());
+	}
+
+	/**
 	 * Get all storage entries
 	 *
 	 * @NoAdminRequired

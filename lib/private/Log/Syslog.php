@@ -69,7 +69,9 @@ class Syslog {
 			'%user%' => $user,
 			'%app%' => $app,
 			'%method%' => \is_string($request->getMethod()) ? $request->getMethod() : '--',
-			'%url%' => ($request->getRequestUri() !== '') ? Owncloud::sanitizeUrl($request->getRequestUri()) : '--',
+			// Dieselbe Maskierung wie im Dateiprotokoll - ein zweiter Weg
+			// nach draussen darf nicht der ungefilterte sein.
+			'%url%' => Redaction::redactUri($request->getRequestUri()),
 			'%message%' => $message
 		];
 

@@ -99,9 +99,61 @@ class NotificationControllerTest extends TestCase {
 			$expectedStatusCode,
 			$this->notificationController->notifyPublicLinkRecipientsByEmail(
 				'localhost/token',
-				['failed@user'],
+				['failed@user.example'],
 				''
 			)->getStatusCode()
+		);
+	}
+
+	/**
+	 * Mengengrenze je Konto und Stunde: Darüber geht keine Mail mehr raus.
+	 */
+	public function testLinkMailIsRefusedOverTheHourlyQuota(): void {
+		$throttler = $this->createMock(\OCO\Security\Bruteforce\Throttler::class);
+		$controller = $this->controllerWith($throttler);
+		$sender = $this->createMock(IUser::class);
+		$sender->method('getUID')->willReturn('anna');
+		$this->userSession->method('getUser')->willReturn($sender);
+		$this->trustedDomainHelper->method('isUrlTrusted')->willReturn(true);
+		$throttler->method('countRecentForIdentifier')
+			->with(NotificationController::THROTTLE_ACTION, 'anna', 3600)
+			->willReturn(NotificationController::MAX_RECIPIENTS_PER_HOUR - 1);
+		$throttler->expects($this->never())->method('registerAttempt');
+		$this->mailNotifications->expects($this->never())->method('sendLinkShareMail');
+
+		$result = $controller->notifyPublicLinkRecipientsByEmail('localhost/token', ['a@example.com', 'b@example.com'], '');
+		$this->assertSame(429, $result->getStatusCode());
+	}
+
+	public function testLinkMailCountsEveryRecipient(): void {
+		$throttler = $this->createMock(\OCO\Security\Bruteforce\Throttler::class);
+		$controller = $this->controllerWith($throttler);
+		$sender = $this->createMock(IUser::class);
+		$sender->method('getUID')->willReturn('anna');
+		$this->userSession->method('getUser')->willReturn($sender);
+		$this->trustedDomainHelper->method('isUrlTrusted')->willReturn(true);
+		$this->request->method('getRemoteAddress')->willReturn('192.0.2.5');
+		$throttler->method('countRecentForIdentifier')->willReturn(0);
+		$throttler->expects($this->exactly(2))->method('registerAttempt')
+			->with(NotificationController::THROTTLE_ACTION, '192.0.2.5', 'anna');
+		$this->mailNotifications->expects($this->once())->method('sendLinkShareMail')->willReturn([]);
+
+		$result = $controller->notifyPublicLinkRecipientsByEmail('localhost/token', ['a@example.com', 'b@example.com'], '');
+		$this->assertSame(100, $result->getStatusCode());
+	}
+
+	private function controllerWith($throttler): NotificationController {
+		return new NotificationController(
+			'files_sharing',
+			$this->request,
+			$this->mailNotifications,
+			$this->userSession,
+			$this->userManager,
+			$this->groupManager,
+			$this->rootFolder,
+			$this->l,
+			$this->trustedDomainHelper,
+			$throttler
 		);
 	}
 }

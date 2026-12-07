@@ -1,0 +1,23 @@
+{ "translations": {
+    "Start" : "Inicio",
+    "Good morning" : "Buenos días",
+    "Hello" : "Hola",
+    "Good evening" : "Buenas tardes",
+    "Recently used" : "Usado recientemente",
+    "Pinned" : "Fijado",
+    "Activity" : "Actividad",
+    "My files" : "Mis archivos",
+    "All files" : "Todos los archivos",
+    "Shared with" : "Compartido con",
+    "Drag files here to upload" : "Arrastre archivos aquí para subirlos",
+    "_%n entry_::_%n entries_" : ["%n entrada","%n entradas","%n entradas"],
+    "Nothing here yet — files you work on show up here." : "Aquí no hay nada todavía: los archivos en los que trabaje aparecerán aquí.",
+    "Mark a folder as a favourite and it appears here." : "Marque una carpeta como favorita y aparecerá aquí.",
+    "You changed %1$s" : "Cambió %1$s",
+    "You shared %1$s with %2$s" : "Ha compartido %1$s con %2$s",
+    "You shared %1$s via link" : "Ha compartido %1$s vía enlace",
+    "Download" : "Descargar",
+    "Share" : "Compartir",
+    "{selection} selected" : "{selection} seleccionados"
+},"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
+}

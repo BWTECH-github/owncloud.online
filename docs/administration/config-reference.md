@@ -1,20 +1,19 @@
 # Konfiguration (config.php)
 
 Die zentrale Konfiguration liegt in `/var/www/owncloud.online/config/config.php`.
-Die Datei ist ein PHP-Array, gehört `www-data` und hat die Rechte `0640`, denn
-sie enthält die Zugangsdaten der Datenbank und den Instanz-Schlüssel.
+Die Datei ist ein PHP-Array und gehört `www-data` (Rechte `0640`) — sie enthält
+Datenbank-Zugangsdaten und den Instanz-Schlüssel.
 
-Alle verfügbaren Schlüssel sind in `config/config.sample.php` beschrieben. Die
-Tabellen unten nennen die Schlüssel, die im Betrieb gebraucht werden.
+Alle verfügbaren Schlüssel sind in `config/config.sample.php` dokumentiert.
+Diese Seite beschreibt die, die im Betrieb tatsächlich gebraucht werden.
 
 ## Werte lesen und setzen
 
-Ändern Sie die Konfiguration im laufenden Betrieb mit `occ` statt im Editor.
-`occ` prüft den Typ des Werts und schreibt die Datei unter einer exklusiven
-Dateisperre:
+Konfiguration nie im laufenden Betrieb von Hand editieren, wenn `occ` es kann —
+`occ` validiert Typen und schreibt die Datei atomar:
 
 ```bash
-# alle Werte anzeigen (Passwörter und Schlüssel ausgeblendet, --private zeigt sie)
+# alle Werte anzeigen (Passwörter werden ausgeblendet)
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:list system
 
 # einzelnen Wert setzen
@@ -24,20 +23,19 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:set loglevel 
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:delete maintenance
 ```
 
-Vergessen Sie `--type` nicht (`integer`, `double`, `boolean`, `json`). Ohne die
-Angabe landet der Wert als Zeichenkette in der Datei und wird falsch
-ausgewertet.
+`--type` nicht vergessen (`integer`, `boolean`, `json`) — sonst landet der Wert
+als Zeichenkette und wird falsch ausgewertet.
 
 ## Grundeinstellungen
 
 | Schlüssel | Bedeutung |
 | --- | --- |
-| `instanceid` | Instanz-Kennung, **nie ändern** |
-| `passwordsalt`, `secret` | Kryptografische Werte, **nie ändern**, immer mitsichern |
+| `instanceid` | Instanz-Kennung — **nie ändern** |
+| `passwordsalt`, `secret` | Kryptografische Werte — **nie ändern**, immer mitsichern |
 | `datadirectory` | Ablageort der Benutzerdaten |
 | `dbtype`, `dbhost`, `dbname`, `dbuser`, `dbpassword` | Datenbankzugang, siehe [Datenbank](database.md) |
 | `trusted_domains` | Erlaubte Hostnamen. Fehlt der Name, wird der Zugriff verweigert |
-| `overwrite.cli.url` | Basis-URL für Cron und Aufrufe über die Kommandozeile |
+| `overwrite.cli.url` | Basis-URL für Cron und CLI-Aufrufe |
 | `maintenance` | Wartungsmodus (besser über `occ maintenance:mode`) |
 
 ## Betrieb hinter einem Reverse-Proxy
@@ -48,10 +46,10 @@ ausgewertet.
 ```
 
 `trusted_proxies` ist **sicherheitsrelevant**: Nur für diese Adressen wertet der
-Server `X-Forwarded-For` aus. Ist der Wert falsch oder der PHP-FPM-Server direkt
-aus dem Netz erreichbar, kann ein Angreifer seine Client-IP frei wählen und
-damit IP-basierte Schutzmechanismen aushebeln, etwa die Bremse gegen
-Passwort-Raten. Siehe
+Server `X-Forwarded-For` aus. Ist der Wert falsch — oder der PHP-FPM-Server
+direkt aus dem Netz erreichbar — kann ein Angreifer seine Client-IP frei
+wählen und damit IP-basierte Schutzmechanismen aushebeln, etwa die
+Anmelde-Bremse gegen Passwort-Raten. Siehe
 [Sicherheit und Setup-Warnungen](security-hardening.md).
 
 ## Protokollierung
@@ -60,7 +58,7 @@ Passwort-Raten. Siehe
 | --- | --- |
 | `loglevel` | `2` (Warnungen) im Betrieb, `0` nur kurzzeitig zur Fehlersuche |
 | `logfile` | Abweichender Pfad, sonst `<datadirectory>/owncloud.log` |
-| `log_rotate_size` | Rotationsgröße in Bytes, Standard `104857600` (100 MB); `0` oder `false` schaltet die Rotation ab |
+| `log_rotate_size` | Rotationsgröße in Bytes, Standard `104857600` (100 MB); `0` schaltet die Rotation ab |
 
 Details unter [Serverprotokoll und Fehlermeldungen](logging.md).
 
@@ -81,7 +79,7 @@ Siehe [Performance](performance.md).
 | --- | --- |
 | `updatechecker` | Update-Prüfung; auf `false`, wenn Updates zentral gesteuert werden |
 | `upgrade.disable-web` | Upgrades nur über `occ` erlauben (empfohlen) |
-| `skeletondirectory` | Vorlagenordner für neue Konten; eine leere Zeichenkette (`''`) lässt neue Konten ohne Vorlage starten |
+| `skeletondirectory` | Vorlagenordner für neue Konten; leer lassen für keine Vorlage |
 | `user.home_base_dirs` | Zusätzlich erlaubte Basisverzeichnisse für Benutzer-Homes aus dem Backend (z. B. LDAP) |
 
 ## Nach jeder Änderung
@@ -91,6 +89,5 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ status
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:list system
 ```
 
-Ein Syntaxfehler in `config.php` legt die ganze Instanz lahm. Legen Sie vor dem
-Bearbeiten eine Kopie an und prüfen Sie die Datei danach mit
-`php8.4 -l config/config.php`.
+Ein Syntaxfehler in `config.php` legt die Instanz komplett lahm — vor dem
+Editieren eine Kopie anlegen und danach `php8.4 -l config/config.php` prüfen.

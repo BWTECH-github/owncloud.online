@@ -31,7 +31,7 @@ $manager->registerNotifier(function () {
 		\OC::$server->getL10NFactory()
 	);
 }, function () {
-	$l = \OC::$server->getL10N('files_sharing');
+	$l = \OC::$server->getL10N('federatedfilesharing');
 	return [
 		'id' => 'files_sharing',
 		'name' => $l->t('Federated sharing'),

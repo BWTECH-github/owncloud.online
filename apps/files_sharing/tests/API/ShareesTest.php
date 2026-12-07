@@ -159,10 +159,14 @@ class ShareesTest extends TestCase {
 	 * @param array $terms Search terms for the user
 	 * @return \OCP\IUser|\PHPUnit\Framework\MockObject\MockObject
 	 */
-	protected function getUserMock($uid, $displayName, $email = null, $terms = []) {
+	protected function getUserMock($uid, $displayName, $email = null, $terms = [], $enabled = true) {
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+
+		$user->expects($this->any())
+			->method('isEnabled')
+			->willReturn($enabled);
 
 		$user->expects($this->any())
 			->method('getUID')
@@ -541,9 +545,31 @@ class ShareesTest extends TestCase {
 				true,
 				'email'
 			],
-			// Test empty searchTerm should not return users.
-			['', false, true, [], [], [], [], false, false, false, false, 'id', 1],
-			['', true, true, [], [], [], [], false, false, false, false, 'id', 1],
+			// Test empty searchTerm should not return users without enumeration.
+			['', false, false, [], [], [], [], false, false, false, false, 'id', 1],
+			['', true, false, [], [], [], [], false, false, false, false, 'id', 1],
+			// With enumeration an empty searchTerm lists users (suggestions in the share field).
+			[
+				'',
+				false,
+				true,
+				[],
+				[
+					$this->getUserMock('test1', 'Test One'),
+					$this->getUserMock('test2', 'Test Two'),
+				],
+				[],
+				[
+					['label' => 'Test One', 'value' => ['shareType' => Share::SHARE_TYPE_USER, 'shareWith' => 'test1', 'userType' => User::USER_TYPE_USER]],
+					['label' => 'Test Two', 'value' => ['shareType' => Share::SHARE_TYPE_USER, 'shareWith' => 'test2', 'userType' => User::USER_TYPE_USER]],
+				],
+				false,
+				false,
+				false,
+				null,
+				'yes',
+				2
+			],
 			[
 				'',
 				false,
@@ -589,6 +615,70 @@ class ShareesTest extends TestCase {
 				0
 			],
 		];
+	}
+
+	/**
+	 * Vorschläge ohne Suchbegriff: höchstens EMPTY_SEARCH_LIMIT, ohne
+	 * gesperrte Konten.
+	 */
+	public function testEmptySearchIsLimitedAndLeavesOutDisabledAccounts() {
+		$this->userSearch->method('getSearchMinLength')->willReturn(2);
+		$this->session->method('getUser')->willReturn($this->getUserMock('admin', 'Admin'));
+		self::invokePrivate($this->sharees, 'limit', [200]);
+		self::invokePrivate($this->sharees, 'shareeEnumeration', [true]);
+		$this->config->method('getUserValue')->willReturnArgument(3);
+
+		$this->userManager->expects($this->once())
+			->method('find')
+			->with('', ShareesController::EMPTY_SEARCH_LIMIT, 0)
+			->willReturn([
+				$this->getUserMock('anna', 'Anna'),
+				$this->getUserMock('gesperrt', 'Gesperrt', null, [], false),
+			]);
+
+		self::invokePrivate($this->sharees, 'getUsers', ['']);
+		$result = self::invokePrivate($this->sharees, 'result');
+		$this->assertSame(['anna'], \array_map(static fn ($e) => $e['value']['shareWith'], $result['users']));
+	}
+
+	/**
+	 * Ein Gast bekommt ohne Suchbegriff weder Konten noch Gruppen.
+	 */
+	public function testEmptySearchGivesAGuestNothing() {
+		$this->userSearch->method('getSearchMinLength')->willReturn(2);
+		$guest = $this->getUserMock('gast-sharees-test', 'Gast');
+		$this->session->method('getUser')->willReturn($guest);
+		self::invokePrivate($this->sharees, 'shareeEnumeration', [true]);
+		$config = \OC::$server->getConfig();
+		$config->setUserValue('gast-sharees-test', 'owncloud', 'isGuest', '1');
+		try {
+			$this->userManager->expects($this->never())->method('find');
+			$this->groupManager->expects($this->never())->method('search');
+
+			self::invokePrivate($this->sharees, 'getUsers', ['']);
+			self::invokePrivate($this->sharees, 'getGroups', ['']);
+		} finally {
+			$config->deleteUserValue('gast-sharees-test', 'owncloud', 'isGuest');
+		}
+		$result = self::invokePrivate($this->sharees, 'result');
+		$this->assertSame([], $result['users']);
+		$this->assertSame([], $result['groups']);
+	}
+
+	/**
+	 * Ohne Suchbegriff gibt es nur die erste Seite: Blättern zählt sonst
+	 * das ganze Verzeichnis auf.
+	 */
+	public function testEmptySearchHasNoFurtherPages() {
+		$this->userSearch->method('getSearchMinLength')->willReturn(2);
+		$this->session->method('getUser')->willReturn($this->getUserMock('admin', 'Admin'));
+		self::invokePrivate($this->sharees, 'shareeEnumeration', [true]);
+		self::invokePrivate($this->sharees, 'offset', [20]);
+		$this->userManager->expects($this->never())->method('find');
+		$this->groupManager->expects($this->never())->method('search');
+
+		self::invokePrivate($this->sharees, 'getUsers', ['']);
+		self::invokePrivate($this->sharees, 'getGroups', ['']);
 	}
 
 	/**
@@ -663,7 +753,7 @@ class ShareesTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		if ($searchTerm !== '' || $searchMinLength === 0) {
+		if ($searchTerm !== '' || $searchMinLength === 0 || $shareeEnumeration) {
 			if (!$shareWithGroupOnly && !$shareeEnumerationGroupMembers) {
 				$this->userManager->expects($this->once())
 					->method('find')
@@ -1063,8 +1153,22 @@ class ShareesTest extends TestCase {
 				false,
 				['test', 'test1']
 			],
-			// Test empty $searchTerm should not return any groups.
-			['', false, true, [], [], [], [], false, false, [], 2],
+			// Test empty $searchTerm should not return any groups without enumeration.
+			['', false, false, [], [], [], [], false, false, [], 2],
+			// With enumeration an empty $searchTerm lists groups.
+			['', false, true,
+				[$this->getGroupMock('test'), $this->getGroupMock('test0')],
+				[],
+				[],
+				[
+					['label' => 'test', 'value' => ['shareType' => Share::SHARE_TYPE_GROUP, 'shareWith' => 'test']],
+					['label' => 'test0', 'value' => ['shareType' => Share::SHARE_TYPE_GROUP, 'shareWith' => 'test0']],
+				],
+				false,
+				false,
+				[],
+				2
+			],
 			['', false, true,
 				[
 					$this->getGroupMock('test'),
@@ -1122,7 +1226,7 @@ class ShareesTest extends TestCase {
 		self::invokePrivate($this->sharees, 'shareeEnumeration', [$shareeEnumeration]);
 		self::invokePrivate($this->sharees, 'shareeEnumerationGroupMembers', [$shareeEnumerationGroupMembers]);
 
-		if ($searchTerm !== '' || $searchMinLength === 0) {
+		if ($searchTerm !== '' || $searchMinLength === 0 || $shareeEnumeration) {
 			$this->groupManager->expects($this->once())
 				->method('search')
 				->with($searchTerm, self::invokePrivate($this->sharees, 'limit'), self::invokePrivate($this->sharees, 'offset'))
@@ -1772,6 +1876,42 @@ class ShareesTest extends TestCase {
 
 		$ocs = $sharees->search($search, $itemType, $page, $perPage);
 		$this->assertOCSError($ocs, $message);
+	}
+
+	/**
+	 * perPage hat eine Obergrenze: Ein Aufruf mit perPage=100000 holte sonst
+	 * das ganze Verzeichnis auf einmal.
+	 */
+	public function testSearchCapsPerPage() {
+		/** @var ShareesController | \PHPUnit\Framework\MockObject\MockObject $sharees */
+		$sharees = $this->getMockBuilder(ShareesController::class)
+			->setConstructorArgs([
+				'files_sharing',
+				$this->getMockBuilder('OCP\IRequest')->disableOriginalConstructor()->getMock(),
+				$this->groupManager,
+				$this->userManager,
+				$this->contactsManager,
+				$this->config,
+				$this->session,
+				$this->getMockBuilder('OCP\IURLGenerator')->disableOriginalConstructor()->getMock(),
+				$this->getMockBuilder('OCP\ILogger')->disableOriginalConstructor()->getMock(),
+				$this->shareManager,
+				$this->sharingBlacklist,
+				$this->userSearch
+			])
+			->setMethods(['searchSharees', 'isRemoteSharingAllowed'])
+			->getMock();
+		$this->session->method('getUser')->willReturn($this->getUserMock('admin', 'Admin'));
+		$this->shareManager->method('sharingDisabledForUser')->willReturn(false);
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$sharees->expects($this->any())->method('isRemoteSharingAllowed')->willReturn(false);
+		$sharees->expects($this->once())
+			->method('searchSharees')
+			->with('', 'file', $this->anything(), 1, ShareesController::MAX_PER_PAGE)
+			->willReturn([]);
+
+		$sharees->search('', 'file', 1, 100000);
+		$this->assertSame(ShareesController::MAX_PER_PAGE, self::invokePrivate($sharees, 'limit'));
 	}
 
 	public function dataIsRemoteSharingAllowed() {

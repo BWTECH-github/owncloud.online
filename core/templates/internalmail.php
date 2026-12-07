@@ -1,35 +1,38 @@
-<table cellspacing="0" cellpadding="0" border="0" width="100%">
-<tr><td>
-<table cellspacing="0" cellpadding="0" border="0" width="600px">
-<tr>
-<td bgcolor="<?php p($theme->getMailHeaderColor());?>" width="20px">&nbsp;</td>
-<td bgcolor="<?php p($theme->getMailHeaderColor());?>">
-<img src="<?php p(\OC::$server->getURLGenerator()->getAbsoluteURL(image_path('', 'logo-mail.gif'))); ?>" alt="<?php p($theme->getName()); ?>"/>
-</td>
-</tr>
-<tr><td colspan="2">&nbsp;</td></tr>
-<tr>
-<td width="20px">&nbsp;</td>
-<td style="font-weight:normal; font-size:0.8em; line-height:1.2em; font-family:verdana,'arial',sans;">
 <?php
-print_unescaped($l->t('Hey there,<br><br>just letting you know that %s shared <strong>%s</strong> with you.<br><a href="%s">View it!</a><br><br>', [$_['user_displayname'], $_['filename'], $_['link']]));
-if (isset($_['expiration'])) {
-	p($l->t("The share will expire on %s.", [$_['expiration']]));
-	print_unescaped('<br><br>');
-}
+/**
+ * Benachrichtigung ueber eine Freigabe an einen Benutzer dieser Instanz.
+ *
+ * Gleicher Aufbau wie mail.php; hier gibt es kein Passwort, weil der
+ * Empfaenger ein Konto auf der Instanz hat.
+ *
+ * ACHTUNG: user_displayname und filename kommen bereits fuer HTML maskiert
+ * herein (MailNotifications::createMailBody, Begruendung dort) und duerfen
+ * nicht noch einmal durch p() laufen.
+ */
+print_unescaped($this->inc('html.mail.header'));
 ?>
+<p style="margin:0 0 16px;"><?php p($l->t('Hello,')); ?></p>
+
+<p style="margin:0 0 20px;">
+	<?php print_unescaped($l->t('%s has shared <strong>%s</strong> with you.', [$_['user_displayname'], $_['filename']])); ?>
+</p>
+<?php
+print_unescaped($this->inc('html.mail.button', [
+	'url' => $_['link'],
+	'label' => $l->t('Open the share'),
+	'hint' => $l->t('If the button does not work, open this address:'),
+]));
+
+if (isset($_['expiration'])) {
+	?>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border-collapse:collapse;background-color:#F5F7FA;border-radius:8px;">
+<tr>
+<td style="padding:14px 18px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#1f2733;">
+	<strong><?php p($l->t('Expires on')); ?></strong><br><?php p($_['expiration']); ?>
 </td>
 </tr>
-<tr><td colspan="2">&nbsp;</td></tr>
-<tr>
-<td width="20px">&nbsp;</td>
-<td style="font-weight:normal; font-size:0.8em; line-height:1.2em; font-family:verdana,'arial',sans;">
-	<?php print_unescaped($this->inc('html.mail.footer')); ?>
-</td>
-</tr>
-<tr>
-<td colspan="2">&nbsp;</td>
-</tr>
 </table>
-</td></tr>
-</table>
+	<?php
+}
+
+print_unescaped($this->inc('html.mail.end'));

@@ -58,6 +58,37 @@ class PublicFilesPlugin extends ServerPlugin {
 		$this->server->on('beforeMethod:PUT', [$this, 'beforePut'], 1);
 		$this->server->on('beforeWriteContent', [$this, 'handleBeforeWriteContent'], 10);
 		$this->server->on('beforeCreateFile', [$this, 'handleBeforeCreateFile'], 10);
+		$this->server->on('afterMethod:GET', [$this, 'afterGet']);
+	}
+
+	/**
+	 * Dateien, deren Typ nur entschärft ausgeliefert wird (HTML, SVG und
+	 * Unbekanntes), kommen über einen öffentlichen Link als Anhang und in
+	 * einer Sandbox: Eine hochgeladene Seite darf unter der Adresse des Kunden
+	 * weder als Anmeldeformular noch als Weiterleitung wirken. Die übrigen
+	 * Wege (/s/TOKEN/download, public.php/webdav) liefern ebenfalls als Anhang.
+	 */
+	public function afterGet(RequestInterface $request, ResponseInterface $response) {
+		try {
+			$node = $this->server->tree->getNodeForPath($request->getPath());
+		} catch (\Sabre\DAV\Exception $e) {
+			return;
+		}
+		if (!$node instanceof SharedFile) {
+			return;
+		}
+		$real = $node->getRealContentType();
+		$secure = \OC::$server->getMimeTypeDetector()->getSecureMimeType($real);
+		if ($secure === $real) {
+			return;
+		}
+		$name = $node->getName();
+		$response->setHeader(
+			'Content-Disposition',
+			'attachment; filename="' . \rawurlencode($name) . '"; filename*=UTF-8\'\'' . \rawurlencode($name)
+		);
+		$response->setHeader('Content-Security-Policy', "default-src 'none'; sandbox; form-action 'none'");
+		$response->setHeader('X-Content-Type-Options', 'nosniff');
 	}
 
 	public function beforePut(RequestInterface $request, ResponseInterface $response) {

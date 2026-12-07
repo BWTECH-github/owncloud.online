@@ -83,7 +83,7 @@ class SubadminMiddlewareTest extends \Test\TestCase {
 	}
 
 	public function testAfterNotAdminException() {
-		$expectedResponse = new TemplateResponse('core', '403', [], 'guest');
+		$expectedResponse = new TemplateResponse('core', '403', ['schale' => true], 'user');
 		$expectedResponse->setStatus(403);
 		$this->assertEquals($expectedResponse, $this->subadminMiddleware->afterException($this->controller, 'foo', new NotSubadminException()));
 	}
@@ -93,7 +93,7 @@ class SubadminMiddlewareTest extends \Test\TestCase {
 	public function testAfterRegularException() {
 		$this->expectException(\Exception::class);
 
-		$expectedResponse = new TemplateResponse('core', '403', [], 'guest');
+		$expectedResponse = new TemplateResponse('core', '403', ['schale' => true], 'user');
 		$expectedResponse->setStatus(403);
 		$this->subadminMiddleware->afterException($this->controller, 'foo', new \Exception());
 	}

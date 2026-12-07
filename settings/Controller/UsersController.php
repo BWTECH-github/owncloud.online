@@ -49,7 +49,9 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IGroup;
 use OCP\IL10N;
@@ -65,6 +67,7 @@ use OCP\Security\ISecureRandom;
 use OCP\UserTokenException;
 use OCP\UserTokenExpiredException;
 use OCP\UserTokenMismatchException;
+use OCO\Security\Bruteforce\Throttler;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\GenericEvent;
 
@@ -72,8 +75,17 @@ use Symfony\Component\EventDispatcher\GenericEvent;
  * @package OC\Settings\Controller
  */
 class UsersController extends Controller {
+	/**
+	 * Eigene Aktion fuer die Bremse in resendToken(). Bewusst nicht 'login':
+	 * Die Zaehler duerfen sich nicht vermischen, sonst sperrte ein Mailversand
+	 * die Anmeldung desselben Kontos aus - und umgekehrt.
+	 */
+	private const THROTTLE_RESEND_TOKEN = 'resend_token';
+
 	/** @var IL10N */
 	private $l10n;
+	/** @var Throttler|null spaet aufgeloest, siehe getThrottler() */
+	private $throttler = null;
 	/** @var Session */
 	private $userSession;
 	/** @var bool */
@@ -106,6 +118,8 @@ class UsersController extends Controller {
 	private $eventDispatcher;
 	/** @var UserTypeHelper */
 	private $userTypeHelper;
+	/** @var IDBConnection|null */
+	private $dbConnection;
 
 	/**
 	 * @param string $appName
@@ -126,6 +140,8 @@ class UsersController extends Controller {
 	 * @param IAppManager $appManager
 	 * @param IAvatarManager $avatarManager
 	 * @param EventDispatcherInterface $eventDispatcher
+	 * @param IDBConnection|null $dbConnection Nur fuer die Belegungsanzeige;
+	 *        fehlt sie, bleibt die Liste ohne Balken statt zu scheitern.
 	 */
 	public function __construct(
 		$appName,
@@ -145,9 +161,11 @@ class UsersController extends Controller {
 		IURLGenerator $urlGenerator,
 		IAppManager $appManager,
 		IAvatarManager $avatarManager,
-		EventDispatcherInterface $eventDispatcher
+		EventDispatcherInterface $eventDispatcher,
+		?IDBConnection $dbConnection = null
 	) {
 		parent::__construct($appName, $request);
+		$this->dbConnection = $dbConnection;
 		$this->userManager = $userManager;
 		$this->groupManager = $groupManager;
 		$this->userSession = $userSession;
@@ -250,6 +268,62 @@ class UsersController extends Controller {
 			'isAvatarAvailable' => $avatarAvailable,
 			'isGuest' => $this->userTypeHelper->isGuestUser($user->getUID()),
 		];
+	}
+
+	/**
+	 * Belegter Speicher je Benutzer -- eine Abfrage fuer die ganze Seite.
+	 *
+	 * Der Wert steht im Dateicache am Ordner "files" des Heimspeichers; genau
+	 * diesen Wert zeigt auch die persoenliche Speicheranzeige. Pro Benutzer
+	 * einzeln abzufragen waere N+1 und bei tausend Benutzern spuerbar, darum
+	 * eine Abfrage mit Namensliste.
+	 *
+	 * @param string[] $uids
+	 * @return array<string,int> Benutzername => belegte Bytes
+	 */
+	private function getUsedSpace(array $uids) {
+		if ($this->dbConnection === null || $uids === []) {
+			return [];
+		}
+
+		// Beide Bauweisen: gewoehnlicher Heimspeicher und Objektspeicher.
+		$kennungen = [];
+		$zuBenutzer = [];
+		foreach ($uids as $uid) {
+			foreach (['home::' . $uid, 'object::user:' . $uid] as $kennung) {
+				$kennungen[] = $kennung;
+				$zuBenutzer[$kennung] = $uid;
+			}
+		}
+
+		$belegt = [];
+		try {
+			$abfrage = $this->dbConnection->getQueryBuilder();
+			$abfrage->select('s.id', 'f.size')
+				->from('filecache', 'f')
+				->innerJoin('f', 'storages', 's', $abfrage->expr()->eq('s.numeric_id', 'f.storage'))
+				->where($abfrage->expr()->eq('f.path', $abfrage->createNamedParameter('files')))
+				->andWhere($abfrage->expr()->in(
+					's.id',
+					$abfrage->createNamedParameter($kennungen, IQueryBuilder::PARAM_STR_ARRAY)
+				));
+			$ergebnis = $abfrage->execute();
+			while ($zeile = $ergebnis->fetch()) {
+				$uid = $zuBenutzer[$zeile['id']] ?? null;
+				// Unbekannte Groesse ist -1; die zeigen wir nicht als 0 an.
+				if ($uid !== null && (int)$zeile['size'] >= 0) {
+					$belegt[$uid] = (int)$zeile['size'];
+				}
+			}
+			// DBAL 3 kennt kein closeCursor() mehr; free() gibt das Ergebnis frei.
+			$ergebnis->free();
+		} catch (\Exception $e) {
+			// Die Liste muss auch ohne Balken benutzbar bleiben.
+			$this->log->logException($e, ['app' => 'settings']);
+			return [];
+		}
+
+		return $belegt;
 	}
 
 	/**
@@ -385,6 +459,13 @@ class UsersController extends Controller {
 			}
 		}
 
+		// Belegung nachreichen, damit die Liste den Speicher als Balken zeigt.
+		$belegt = $this->getUsedSpace(\array_column($users, 'name'));
+		foreach ($users as &$eintrag) {
+			$eintrag['used'] = $belegt[$eintrag['name']] ?? null;
+		}
+		unset($eintrag);
+
 		return new DataResponse($users);
 	}
 
@@ -439,13 +520,15 @@ class UsersController extends Controller {
 	 * @return DataResponse
 	 */
 	public function create($username, $password, array $groups= [], $email='') {
+		// Jeder Fehler nennt das Feld, das er meint ('field': username, password,
+		// email) - die Seite hängt die Meldung daran (WCAG 3.3.1).
 		$resp = $this->validateString($username, 255);
 		if ($resp) {
-			return $resp;
+			return $this->withField($resp, 'username');
 		}
 		$resp = $this->validateEMail($email, true);
 		if ($resp) {
-			return $resp;
+			return $this->withField($resp, 'email');
 		}
 
 		$currentUser = $this->userSession->getUser();
@@ -482,12 +565,21 @@ class UsersController extends Controller {
 		if ($this->userManager->userExists($username)) {
 			return new DataResponse(
 				[
-					'message' => (string)$this->l10n->t('A user with that name already exists.')
+					'message' => (string)$this->l10n->t('A user with that name already exists.'),
+					'field' => 'username',
 				],
 				Http::STATUS_CONFLICT
 			);
 		}
 
+		// Welches Feld ein Fehler aus createUser() meint, sagt die Ausnahme nicht.
+		// createUser() prüft erst alle Regeln für den Namen und ruft danach
+		// OCP\User::validatePassword (Passwortrichtlinie): scheitert es, bevor
+		// dieses Ereignis kam, ging es um den Namen, sonst um das Passwort.
+		$passwordChecked = false;
+		$markPasswordChecked = function () use (&$passwordChecked) {
+			$passwordChecked = true;
+		};
 		try {
 			if (($password === '') && ($email !== '')) {
 				$event = new GenericEvent();
@@ -498,6 +590,7 @@ class UsersController extends Controller {
 					$password = $this->secureRandom->generate(20);
 				}
 			}
+			$this->eventDispatcher->addListener('OCP\User::validatePassword', $markPasswordChecked, PHP_INT_MAX);
 			$user = $this->userManager->createUser($username, $password);
 		} catch (\Exception $exception) {
 			$message = $exception->getMessage();
@@ -507,9 +600,12 @@ class UsersController extends Controller {
 			return new DataResponse(
 				[
 					'message' => (string) $message,
+					'field' => $passwordChecked ? 'password' : 'username',
 				],
 				Http::STATUS_FORBIDDEN
 			);
+		} finally {
+			$this->eventDispatcher->removeListener('OCP\User::validatePassword', $markPasswordChecked);
 		}
 
 		if ($user instanceof User) {
@@ -523,6 +619,16 @@ class UsersController extends Controller {
 					$group->addUser($user);
 				}
 			}
+			// Ob die Einladung wirklich hinausging, gehoert in die Antwort.
+			//
+			// Bisher wurde ein gescheiterter Versand nur protokolliert, die
+			// Antwort blieb ein unveraendertes 201. Legt man ein Konto OHNE
+			// Passwort an, bekommt es ein zwanzig Zeichen langes
+			// Zufallspasswort, das niemand kennt - ohne Einladung ist das Konto
+			// unbenutzbar. Der Administrator sah davon nichts und hielt es fuer
+			// fertig eingerichtet.
+			$einladungVersandt = null;
+			$einladungMeldung = null;
 			/**
 			 * Send new user mail only if a mail is set
 			 */
@@ -532,15 +638,28 @@ class UsersController extends Controller {
 				try {
 					'@phan-var \OC\Settings\Controller\UsersController $this';
 					$this->generateTokenAndSendMail($username, $email);
+					$einladungVersandt = true;
 				} catch (\Exception $e) {
 					$this->log->error("Can't send new user mail to $email: " . $e->getMessage(), ['app' => 'settings']);
+					$einladungVersandt = false;
+					$einladungMeldung = (string)$this->l10n->t(
+						'The account was created, but the invitation email could not be sent.'
+					);
 				}
 			}
 			// fetch users groups
 			$userGroups = $this->groupManager->getUserGroups($user);
 
+			$userData = $this->formatUserForIndex($user, $userGroups);
+			if ($einladungVersandt !== null) {
+				$userData['invitationEmailSent'] = $einladungVersandt;
+			}
+			if ($einladungMeldung !== null) {
+				$userData['invitationEmailMessage'] = $einladungMeldung;
+			}
+
 			return new DataResponse(
-				$this->formatUserForIndex($user, $userGroups),
+				$userData,
 				Http::STATUS_CREATED
 			);
 		}
@@ -633,6 +752,60 @@ class UsersController extends Controller {
 	}
 
 	/**
+	 * Die Bremse dieses Endpunkts, spaet aufgeloest.
+	 *
+	 * Nicht im Konstruktor, damit alle vorhandenen Aufrufstellen und Tests
+	 * unveraendert bleiben - dasselbe Muster wie in core/Controller/LoginController.
+	 *
+	 * @return \OCO\Security\Bruteforce\Throttler|null null, wenn sie sich nicht
+	 *         aufloesen laesst; der Endpunkt arbeitet dann ungedrosselt weiter,
+	 *         statt mit einem Fehler stehenzubleiben.
+	 */
+	private function getThrottler() {
+		if ($this->throttler === null) {
+			try {
+				$this->throttler = \OC::$server->query(Throttler::class);
+			} catch (\Throwable $e) {
+				return null;
+			}
+		}
+		return $this->throttler;
+	}
+
+	/**
+	 * Neuen Aktivierungslink anfordern, wenn der alte abgelaufen ist.
+	 *
+	 * Der Weg muss oeffentlich bleiben: Aufgerufen wird er aus
+	 * settings/templates/resendtokenbymail.php heraus, das genau dann erscheint,
+	 * wenn jemand einen abgelaufenen Einladungslink oeffnet - also gerade ohne
+	 * Anmeldung und ohne Sitzung.
+	 *
+	 * DER ANGRIFF: Weil der Weg oeffentlich ist, aber weder gedrosselt wurde noch
+	 * eine einheitliche Antwort gab, konnte jeder ohne Konto und ohne CSRF-Token
+	 * (a) fuer jeden bekannten Anmeldenamen beliebig oft eine Mail vom Server
+	 * ausloesen - Mailflut beim Opfer, Rufschaden fuer die Absenderdomaene -,
+	 * (b) dabei jedes Mal owncloud/lostpassword neu schreiben und so das gerade
+	 * angeforderte Token des echten Nutzers entwerten, die Kontoeroeffnung also
+	 * dauerhaft blockieren, und (c) an der Antwort ablesen, ob ein Konto
+	 * existiert und eine Adresse hat - die Erfolgsvorlage unterschied sich
+	 * sichtbar von der Fehlerseite (am laufenden System gemessen: 8838 gegen
+	 * 8844 Bytes). Das ist dasselbe Enumerations-Orakel, das fuer die
+	 * Anmeldemaske unter SEC-33 bereits ausgeraeumt wurde.
+	 *
+	 * DER FIX, drei Teile:
+	 * 1. In JEDEM Fall dieselbe Antwort - unbekanntes Konto, Konto ohne Adresse,
+	 *    Erfolg. Die Vorlage tokensendnotify sagt ohnehin schon "an eine Adresse
+	 *    gesendet, sofern eine hinterlegt ist". Der wahre Grund steht weiterhin
+	 *    im Protokoll des Servers, wo er hingehoert.
+	 * 2. Die vorhandene DB-Bremse (OCO\Security\Bruteforce\Throttler) auf einer
+	 *    eigenen Aktion. Sie zaehlt je (IP, Anmeldename) und je IP; nach den
+	 *    Freiversuchen wird jede weitere Anfrage abgewiesen, statt bedient zu
+	 *    werden. Das stoppt Mailflut und Token-Entwertung gleichermassen, denn
+	 *    beide entstehen erst durch die Wiederholung.
+	 * 3. Abgewiesen wird mit 429 und Retry-After, nicht durch Schlafenlegen: Der
+	 *    Aufrufer ist ein Browser, und ein schlafender Arbeiter je Anfrage waere
+	 *    die naechste Angriffsflaeche (Selbst-DoS).
+	 *
 	 * @PublicPage
 	 * @NoCSRFRequired
 	 * @NoAdminRequired
@@ -642,47 +815,76 @@ class UsersController extends Controller {
 	 * @return TemplateResponse
 	 */
 	public function resendToken($userId) {
+		$throttler = $this->getThrottler();
+
+		if ($throttler !== null) {
+			$ip = $this->request->getRemoteAddress();
+			$retryAfter = $throttler->getRetryAfter(self::THROTTLE_RESEND_TOKEN, $ip, $userId);
+			if ($retryAfter > 0) {
+				$response = new TemplateResponse(
+					'core',
+					'error',
+					[
+						"errors" => [["error" => $this->l10n->t(
+							'Too many requests. Please try again in %s seconds.',
+							[$retryAfter]
+						)]]
+					],
+					'guest'
+				);
+				$response->setStatus(Http::STATUS_TOO_MANY_REQUESTS);
+				$response->addHeader('Retry-After', (string)$retryAfter);
+				return $response;
+			}
+			// Vor der Arbeit zaehlen, nicht danach: sonst zaehlte ein Abbruch
+			// mitten im Mailversand nicht mit, und die Bremse liesse sich
+			// aushebeln, indem der Angreifer die Verbindung frueh schliesst.
+			$throttler->registerAttempt(self::THROTTLE_RESEND_TOKEN, $ip, $userId);
+		}
+
 		$user = $this->userManager->get($userId);
 
 		if ($user === null) {
 			$this->log->error('User: ' . $userId . ' does not exist', ['app' => 'settings']);
-			return new TemplateResponse(
-				'core',
-				'error',
-				[
-					"errors" => [["error" => $this->l10n->t('Failed to create activation link. Please contact your administrator.')]]
-				],
-				'guest'
-			);
+			return $this->tokenSendNotifyResponse();
 		}
 
-		if ($user->getEMailAddress() === null) {
+		// Nicht nur auf null pruefen: eine leere oder nur aus Leerzeichen
+		// bestehende Adresse kam bisher durch und lief erst im Mailer auf einen
+		// Fehler - genau der Fall, der die einheitliche Antwort aufbrach.
+		$mailAddress = $user->getEMailAddress();
+		if ($mailAddress === null || \trim($mailAddress) === '') {
 			$this->log->error('Email address not set for: ' . $userId, ['app' => 'settings']);
-			return new TemplateResponse(
-				'core',
-				'error',
-				[
-					"errors" => [["error" => $this->l10n->t('Failed to create activation link. Please contact your administrator.', [$userId])]]
-				],
-				'guest'
-			);
+			return $this->tokenSendNotifyResponse();
 		}
 
 		try {
-			$this->generateTokenAndSendMail($user->getUID(), $user->getEMailAddress());
-		} catch (\Exception $e) {
-			$this->log->error("Can't send new user mail to " . $user->getEMailAddress() . ": " . $e->getMessage(), ['app' => 'settings']);
-			return new TemplateResponse(
-				'core',
-				'error',
-				[
-					"errors" => [[
-						"error" => $this->l10n->t('Can\'t send email to the user. Contact your administrator.')]]
-				],
-				'guest'
-			);
+			$this->generateTokenAndSendMail($user->getUID(), $mailAddress);
+		} catch (\Throwable $e) {
+			// \Throwable, nicht \Exception: OC\Mail\Message::setTo wirft fuer
+			// eine unbrauchbare Adresse einen ValueError, und der ist ein
+			// \Error. Der entkam dem alten catch, erzeugte HTTP 500 statt der
+			// einheitlichen Antwort - und machte den oeffentlichen Endpunkt
+			// damit wieder zu einem Orakel: 500 hiess "Konto gibt es", 200
+			// hiess "Konto gibt es nicht". Ausserdem landete bei jedem
+			// unangemeldeten Aufruf ein Stapelabzug im Protokoll.
+			$this->log->error("Can't send new user mail to " . $mailAddress . ": " . $e->getMessage(), ['app' => 'settings']);
+			return $this->tokenSendNotifyResponse();
 		}
 
+		return $this->tokenSendNotifyResponse();
+	}
+
+	/**
+	 * Die eine Antwort, die resendToken in allen Faellen gibt.
+	 *
+	 * Sie darf sich zwischen "Konto gibt es nicht", "Konto hat keine Adresse"
+	 * und "Mail ist raus" nicht unterscheiden - sonst ist der oeffentliche
+	 * Endpunkt wieder ein Enumerations-Orakel.
+	 *
+	 * @return TemplateResponse
+	 */
+	private function tokenSendNotifyResponse() {
 		return new TemplateResponse(
 			'settings',
 			'tokensendnotify',
@@ -1092,6 +1294,18 @@ class UsersController extends Controller {
 			return $resp;
 		}
 
+		// Ein Name aus lauter Leerzeichen kam bis hierher durch: die
+		// Laengenpruefung sah einen nicht leeren Wert, weiter unten trimmt
+		// OC\User\User::setDisplayName ihn zu "" und lehnt still ab -
+		// die Antwort meldete trotzdem Erfolg, obwohl nichts gespeichert
+		// wurde. Der leere Rest wird jetzt an der Eingangstuer abgewiesen,
+		// mit Grund.
+		if (\trim($displayName) === '') {
+			return $this->buildUnprocessableEntityResponse(
+				(string)$this->l10n->t('The full name must not be empty.')
+			);
+		}
+
 		$currentUser = $this->userSession->getUser();
 
 		if ($username === null) {
@@ -1113,6 +1327,27 @@ class UsersController extends Controller {
 				'status' => 'error',
 				'data' => [
 					'message' => $this->l10n->t('Unable to change display name'),
+				],
+			]);
+		}
+
+		// Ein unveraenderter Name ist kein Fehler.
+		//
+		// OC\User\User::setDisplayName liefert false, wenn der neue Name
+		// dem gespeicherten entspricht - dieselbe Antwort wie bei einem echten
+		// Fehlschlag. Daraus wurde status "error" und die rote Meldung "Der
+		// vollstaendige Name konnte nicht geaendert werden" fuer einen Namen,
+		// der laengst so gespeichert war. Sichtbar wurde das ueberall dort, wo
+		// zweimal gesendet wurde (Enter im Profilfeld) oder wo jemand den Namen
+		// unveraendert bestaetigt hat. Der Fall wird jetzt vorher erkannt und
+		// als das gemeldet, was er ist: nichts zu tun.
+		if (\trim($displayName) === $user->getDisplayName()) {
+			return new DataResponse([
+				'status' => 'success',
+				'data' => [
+					'message' => $this->l10n->t('Your full name is already up to date.'),
+					'username' => $username,
+					'displayName' => $user->getDisplayName(),
 				],
 			]);
 		}
@@ -1166,11 +1401,15 @@ class UsersController extends Controller {
 		$tmpl = new \OC_Template('settings', 'changemail/email');
 		$tmpl->assign('link', $link);
 		$msg = $tmpl->fetchPage();
+		$html = new \OC_Template('settings', 'changemail/email.html');
+		$html->assign('link', $link);
+		$htmlMsg = $html->fetchPage();
 
 		try {
 			$message = $this->mailer->createMessage();
 			$message->setTo([$mailAddress => $userId]);
 			$message->setSubject($this->l10n->t('%s email address confirm', [$this->defaults->getName()]));
+			$message->setHtmlBody($htmlMsg);
 			$message->setPlainBody($msg);
 			$message->setFrom([$this->fromMailAddress => $this->defaults->getName()]);
 			$this->mailer->send($message);
@@ -1255,11 +1494,15 @@ class UsersController extends Controller {
 			$tmpl = new \OC_Template('settings', 'changemail/notify');
 			$tmpl->assign('mailAddress', $mailAddress);
 			$msg = $tmpl->fetchPage();
+			$html = new \OC_Template('settings', 'changemail/notify.html');
+			$html->assign('mailAddress', $mailAddress);
+			$htmlMsg = $html->fetchPage();
 
 			try {
 				$message = $this->mailer->createMessage();
 				$message->setTo([$oldEmailAddress => $userId]);
 				$message->setSubject($this->l10n->t('%s email address changed successfully', [$this->defaults->getName()]));
+				$message->setHtmlBody($htmlMsg);
 				$message->setPlainBody($msg);
 				$message->setFrom([$this->fromMailAddress => $this->defaults->getName()]);
 				$this->mailer->send($message);
@@ -1359,5 +1602,13 @@ class UsersController extends Controller {
 			],
 			Http::STATUS_UNPROCESSABLE_ENTITY
 		);
+	}
+
+	/**
+	 * Nennt in einer Fehlerantwort das Feld, um das es geht (siehe create()).
+	 */
+	private function withField(DataResponse $response, string $field): DataResponse {
+		$response->setData($response->getData() + ['field' => $field]);
+		return $response;
 	}
 }

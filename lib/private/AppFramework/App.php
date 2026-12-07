@@ -114,7 +114,9 @@ class App {
 		}
 
 		foreach ($responseCookies as $name => $value) {
-			$expireDate = null;
+			// 0 = Sitzungscookie, '' = aktuelle Domäne: PHP 8.4 meldet null an
+			// setcookie() als Fehler im Protokoll (etwa bei jeder Fehlerseite der Galerie).
+			$expireDate = 0;
 			if ($value['expireDate'] instanceof \DateTime) {
 				$expireDate = $value['expireDate']->getTimestamp();
 			}
@@ -123,7 +125,7 @@ class App {
 				$value['value'],
 				$expireDate,
 				$container->getServer()->getWebRoot(),
-				null,
+				'',
 				$container->getServer()->getRequest()->getServerProtocol() === 'https',
 				true
 			);

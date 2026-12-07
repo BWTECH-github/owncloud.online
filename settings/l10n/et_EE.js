@@ -275,6 +275,18 @@ OC.L10N.register(
     "change full name" : "Muuda täispikka nime",
     "set new password" : "määra uus parool",
     "change email address" : "muuda e-posti aadressi",
-    "Default" : "Vaikeväärtus"
+    "Default" : "Vaikeväärtus",
+    "Rating: {score}/5" : "Hinnang: {score}/5",
+    "Full" : "Täis",
+    "No entries" : "Kirjeid pole",
+    "More" : "Rohkem",
+    "Profile" : "Profiil",
+    "Notifications" : "Teavitused",
+    "Language and region" : "Keel ja piirkond",
+    "Change picture" : "Muuda pilti",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s lisaks prügikastis, ei arvestata sinu mahupiirangusse",
+    "Active" : "Aktiivne",
+    "Inactive" : "Passiivne",
+    "This session" : "See sessioon"
 },
 "nplurals=2; plural=(n != 1);");

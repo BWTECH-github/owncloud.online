@@ -411,7 +411,11 @@ the specific language governing permissions and limitations under the Apache Lic
     function guardFormatter(formatter, builtin) {
         var guarded;
 
-        if (typeof formatter !== "function" || formatter === builtin || formatter.select2Guarded) {
+        // Ein Formatierer, den core/js/select2-guard.js schon umhuellt hat,
+        // bleibt unberuehrt: der Waechter entschaerft selbst und laesst dabei
+        // OC.SafeMarkup durch. Ein zweites Escapen hier saehe man als &amp;lt;.
+        if (typeof formatter !== "function" || formatter === builtin || formatter.select2Guarded
+            || formatter.__ocSelect2Guard !== undefined) {
             return formatter;
         }
 
@@ -428,6 +432,8 @@ the specific language governing permissions and limitations under the Apache Lic
             return defaultEscapeMarkup(String(formatted));
         };
         guarded.select2Guarded = true;
+        // Fuer den Waechter: er packt die Huelle aus und entschaerft nur einmal.
+        guarded.select2Original = formatter;
 
         return guarded;
     }

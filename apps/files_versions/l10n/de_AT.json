@@ -1,4 +1,5 @@
 { "translations": {
-    "Versions" : "Versionen"
+    "Versions" : "Versionen",
+    "_%n byte_::_%n bytes_" : ["%n Byte", "%n Bytes"]
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

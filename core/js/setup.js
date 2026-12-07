@@ -45,9 +45,9 @@ $(document).ready(function() {
 
 	$('#showAdvanced').click(function(e) {
 		e.preventDefault();
-		$('#datadirContent').slideToggle(250);
-		$('#databaseBackend').slideToggle(250);
-		$('#databaseField').slideToggle(250);
+		var offen = $(this).attr('aria-expanded') !== 'true';
+		$(this).attr('aria-expanded', offen ? 'true' : 'false');
+		$('#datadirContent, #databaseBackend, #databaseField').toggle(offen);
 	});
 	$("form").submit(function(){
 		$('button#submit')
@@ -67,7 +67,8 @@ $(document).ready(function() {
 		if($('#selectDbType').find('.ui-button').length > 0) {
 			$('#selectDbType').buttonset('disable');
 		}
-		$('.strengthify-wrapper, .tipsy')
+		// tipsy wird nirgends geladen - nur der Staerkebalken wird blass.
+		$('.strengthify-wrapper')
 			.css('-ms-filter', '"progid:DXImageTransform.Microsoft.Alpha(Opacity=30)"')
 			.css('filter', 'alpha(opacity=30)')
 			.css('opacity', .3);
@@ -96,15 +97,14 @@ $(document).ready(function() {
 		$('input[type="radio"]').first().click();
 	}
 
-	if (
-		currentDbType === 'sqlite' ||
-		(dbtypes.sqlite && currentDbType === undefined)
-	){
-		$('#datadirContent').hide(250);
-		$('#databaseBackend').hide(250);
-		$('#databaseField').hide(250);
-		$('.float-spinner').hide(250);
+	// Mit SQLite bleiben Speicher und Datenbank zugeklappt, sonst offen; aria-expanded folgt.
+	var zugeklappt = currentDbType === 'sqlite' ||
+		(dbtypes.sqlite && currentDbType === undefined);
+	if (zugeklappt) {
+		$('#datadirContent, #databaseBackend, #databaseField').hide();
+		$('.float-spinner').hide();
 	}
+	$('#showAdvanced').attr('aria-expanded', zugeklappt ? 'false' : 'true');
 
 	$('#adminpass').strengthify({
 		zxcvbn: OC.linkTo('core','vendor/zxcvbn/dist/zxcvbn.js'),
@@ -115,6 +115,15 @@ $(document).ready(function() {
 			t('core', 'Good password'),
 			t('core', 'Strong password')
 		],
-		drawTitles: true
+		drawTitles: true,
+		// Text unter dem Balken statt schwebender Blase: die Blase lag ueber
+		// dem Link "Storage & database" und verdeckte ihn.
+		tilesOptions: { tooltip: false, element: true },
+		// Der Balken gehoert HINTER die Feldhuelle, nicht zwischen Feld und
+		// Auge - sonst zerreisst er den Umschalter.
+		$addAfter: $('#adminpass').closest('.password-field')
 	});
+	// Die Staerke aendert sich waehrend des Tippens: als Statusmeldung
+	// angesagt, nicht als stummer Text.
+	$('div[data-strengthifyFor="adminpass"] .strengthify-tiles').attr('role', 'status');
 });

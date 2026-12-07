@@ -157,7 +157,8 @@ describe('OCA.Trashbin.FileList tests', function() {
 			expect($tr.attr('data-permissions')).toEqual('9'); // read and delete
 			expect($tr.attr('data-mime')).toEqual('text/plain');
 			expect($tr.attr('data-mtime')).toEqual('11111000');
-			expect($tr.find('a.name').attr('href')).toEqual('#');
+			// Der Name führt nirgends hin und trägt kein href (297fa7e1e4)
+			expect($tr.find('a.name').attr('href')).not.toBeDefined();
 
 			expect($tr.find('.nametext').text().trim()).toEqual('One.txt');
 
@@ -179,7 +180,8 @@ describe('OCA.Trashbin.FileList tests', function() {
 			expect($tr.attr('data-permissions')).toEqual('9'); // read and delete
 			expect($tr.attr('data-mime')).toEqual('text/plain');
 			expect($tr.attr('data-mtime')).toEqual('11111000');
-			expect($tr.find('a.name').attr('href')).toEqual('#');
+			// Der Name führt nirgends hin und trägt kein href (297fa7e1e4)
+			expect($tr.find('a.name').attr('href')).not.toBeDefined();
 
 			expect($tr.find('.nametext').text().trim()).toEqual('One.txt');
 
@@ -201,7 +203,8 @@ describe('OCA.Trashbin.FileList tests', function() {
 			expect($tr.attr('data-permissions')).toEqual('9'); // read and delete
 			expect($tr.attr('data-mime')).toEqual('text/plain');
 			expect($tr.attr('data-mtime')).toEqual('11111000');
-			expect($tr.find('a.name').attr('href')).toEqual('#');
+			// Der Name führt nirgends hin und trägt kein href (297fa7e1e4)
+			expect($tr.find('a.name').attr('href')).not.toBeDefined();
 
 			expect($tr.find('.nametext').text().trim()).toEqual('One.txt');
 

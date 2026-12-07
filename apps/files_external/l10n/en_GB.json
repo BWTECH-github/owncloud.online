@@ -116,6 +116,10 @@
     "Delete" : "Delete",
     "Allow users to mount external storage" : "Allow users to mount external storage",
     "Allow users to mount the following external storage" : "Allow users to mount the following external storage",
-    "Allow sharing on user-mounted external storages" : "Allow sharing on user-mounted external storages"
+    "Allow sharing on user-mounted external storages" : "Allow sharing on user-mounted external storages",
+    "Do you want to review the mount point configuration in the admin settings?" : "Do you want to review the mount point configuration in the admin settings?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Do you want to review the mount point configuration in your personal settings?",
+    "Connected" : "Connected",
+    "Checking connection …" : "Checking connection …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

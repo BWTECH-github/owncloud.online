@@ -154,6 +154,8 @@ describe('OC.Share.ShareDialogLinkShareView', function() {
 			expect(view.$('.expirationDate').val()).toEqual('12-10-2017');
 		});
 		describe('email field', function() {
+			// Neben dem Adressfeld trägt das Formular die Kästchen "an mich"
+			// und "mit Kennwort" (a0fb9cedc1) - gezählt wird das Adressfeld.
 			var isMailEnabledStub;
 			beforeEach(function() {
 				isMailEnabledStub = sinon.stub(configModel, 'isMailPublicNotificationEnabled');
@@ -165,18 +167,18 @@ describe('OC.Share.ShareDialogLinkShareView', function() {
 				isMailEnabledStub.returns(true);
 				model.unset('id');
 				view.render();
-				expect(view.$('.mailView input').length).toEqual(1);
+				expect(view.$('.mailView .emailPrivateLinkForm--emailField').length).toEqual(1);
 			});
 			it('renders email field for existing shares', function() {
 				isMailEnabledStub.returns(true);
 				view.render();
-				expect(view.$('.mailView input').length).toEqual(1);
+				expect(view.$('.mailView .emailPrivateLinkForm--emailField').length).toEqual(1);
 			});
 			it('does not render email field when disallowed globally', function() {
 				isMailEnabledStub.returns(false);
 				model.unset('id');
 				view.render();
-				expect(view.$('.mailView input').length).toEqual(0);
+				expect(view.$('.mailView .emailPrivateLinkForm--emailField').length).toEqual(0);
 			});
 		});
 		describe('public upload', function() {

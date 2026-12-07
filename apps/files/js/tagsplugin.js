@@ -17,19 +17,20 @@
 		PROPERTY_FAVORITE:	'{' + OC.Files.Client.NS_OWNCLOUD + '}favorite'
 	});
 
-	// Der Stern schaltet einen Zustand um und navigiert nicht: <button> mit
-	// aria-pressed. Die Beschriftung bleibt in beiden Zustaenden "Favorite" -
+	// Der Stern schaltet einen Zustand um und navigiert nicht: role="button"
+	// mit aria-pressed. Im Redesign bleibt er ein Anker mit Ziel (Gestaltung
+	// haengt an a.action, die Leertaste liefert OCO.wireButtonAnchors). Die Beschriftung bleibt in beiden Zustaenden "Favorite" -
 	// den Zustand meldet aria-pressed, ein wechselnder Name dazu wuerde ihn
 	// doppelt und widerspruechlich ansagen ("Favorited, pressed"). Der
 	// Icon-Span ist explizit geschlossen: "<span ... />" ist kein Void-Element,
 	// das Label landete sonst als Kind im Icon-Span. [OC-WCAG-287]
 	var TEMPLATE_FAVORITE_ACTION =
-		'<button type="button" ' +
+		'<a href="#" role="button" ' +
 		'class="action action-favorite {{#isFavorite}}permanent{{/isFavorite}}" ' +
 		'aria-pressed="{{pressed}}">' +
 		'<span class="icon {{iconClass}}"></span>' +
 		'<span class="hidden-visually">{{altText}}</span>' +
-		'</button>';
+		'</a>';
 
 	/**
 	 * Returns the icon class for the matching state
@@ -129,6 +130,12 @@
 						tags.push(OC.TAG_FAVORITE);
 					}
 
+					// Vor dem Umschalten festhalten: Waehrend der Anfrage blendet
+					// `.busy .action` (files.css) den Stern aus, und der Browser nimmt
+					// ihm dabei den Fokus - bei Eintreffen der Antwort steht er
+					// schon auf <body>.
+					var starHadFocus = document.activeElement === $actionEl[0];
+
 					// pre-toggle the star
 					toggleStar($actionEl, !isFavorite);
 
@@ -144,8 +151,11 @@
 						// updateRow). Der Stern, auf dem der Fokus lag, verlaesst dabei
 						// das Dokument, und der Fokus faellt auf <body> zurueck - wer per
 						// Tastatur umschaltet, stuende danach am Seitenanfang. Nur
-						// zurueckholen, wenn er beim Eintreffen der Antwort noch dort ist.
-						var hadFocus = document.activeElement === $actionEl[0];
+						// zurueckholen, wenn er beim Eintreffen der Antwort noch dort ist
+						// oder nur durch das Ausblenden verloren ging (dann <body>) - nicht,
+						// wenn der Nutzer inzwischen woanders steht.
+						var hadFocus = starHadFocus && (document.activeElement === $actionEl[0]
+							|| !document.activeElement || document.activeElement === document.body);
 						context.fileInfoModel.trigger('busy', context.fileInfoModel, false);
 						// response from server should contain updated tags
 						var newTags = result.tags;
@@ -156,7 +166,18 @@
 							'tags': newTags,
 							'favorite': !isFavorite
 						});
-						if (hadFocus) {
+
+						// In der Favoritenliste gehoert ein Eintrag ohne Stern
+						// nicht mehr hin. Ohne diese Zeile blieb die Zeile bis
+						// zum naechsten Seitenaufbau stehen: der Stern war
+						// grau, die Karte meldete weiter "1 Eintrag" und die
+						// Fusszeile "1 Datei" - waehrend der Zaehler in der
+						// Seitenleiste schon auf 0 stand. Liste, Karte und
+						// Fusszeile widersprachen sich.
+						if (isFavorite && context.fileList
+							&& context.fileList.id === 'favorites') {
+							context.fileList.remove(fileName, {updateSummary: true});
+						} else if (hadFocus) {
 							context.fileList.findFileEl(fileName).find('.action-favorite').focus();
 						}
 					});
@@ -165,8 +186,21 @@
 		},
 
 		_extendFileList: function(fileList) {
+			// Die Klasse gehört an die TABELLE, nicht an fileList.$el.
+			//
+			// Früher war das dasselbe: jede Ansicht hatte ihren eigenen Behälter
+			// (#app-content-files, #app-content-favorites ...), und der ging mit
+			// ihr. Seit dem Umbau auf EINEN Behälter ist $el das geteilte
+			// #app-content-view - es überlebt jeden Ansichtswechsel. Eine dort
+			// gesetzte Klasse müsste jemand von Hand wieder abnehmen und wanderte
+			// bis dahin in jede Ansicht mit, auch in den Papierkorb, der gar keine
+			// Sterne kennt.
+			//
+			// Die Tabelle dagegen kommt mit dem Markup der Ansicht und geht mit
+			// ihm. Die Klasse hat damit von selbst genau die Lebensdauer der
+			// Liste, für die sie gesetzt wurde - nichts ist zurückzusetzen.
+			fileList.$table.addClass('has-favorites');
 			// extend row prototype
-			fileList.$el.addClass('has-favorites');
 			var oldCreateRow = fileList._createRow;
 			fileList._createRow = function(fileData) {
 				var $tr = oldCreateRow.apply(this, arguments);
@@ -253,12 +287,14 @@
 				dataType: 'json',
 				type: 'POST'
 			}).fail(function(response) {
-				var message = '';
 				// show message if it is available
-				if(response.responseJSON && response.responseJSON.message) {
-					message = ': ' + response.responseJSON.message;
-				}
-				OC.Notification.show(t('files', 'An error occurred while trying to update the tags' + message), {type: 'error'});
+				// Die Servermeldung als Platzhalter: an den Schlüssel gehängt,
+				// fand t() keinen Eintrag mehr und der Satz blieb englisch.
+				// show() maskiert selbst - darum hier escape: false.
+				var message = response.responseJSON && response.responseJSON.message;
+				OC.Notification.show(message
+					? t('files', 'An error occurred while trying to update the tags: {message}', {message: message}, undefined, {escape: false})
+					: t('files', 'An error occurred while trying to update the tags'), {type: 'error'});
 				toggleStar($actionEl, isFavorite);
 			});
 		}

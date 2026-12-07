@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "V tomto adresáři nebylo nic nalezeno",
     "Select all" : "Vybrat vše",
     "Name" : "Název",
-    "Deleted" : "Smazáno"
+    "Deleted" : "Smazáno",
+    "Original location" : "Původní umístění",
+    "Deleted in" : "Smazáno za",
+    "Empty trash" : "Vyprázdnit koš",
+    "Delete all files in the trash permanently?" : "Trvale smazat všechny soubory v koši?"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

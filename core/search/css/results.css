@@ -30,15 +30,11 @@
 	padding: 28px 0 28px 56px;
 	font-size: 18px;
 }
-.has-favorites:not(.hidden) ~ #searchresults .status {
-	padding-left: 102px;
-}
-#searchresults .status.fixed {
-	position: fixed;
-	bottom: 0;
-	width: 100%;
-	z-index: 10;
-}
+/* Hier stand .status.fixed: die Statuszeile klebte mit position: fixed am
+   unteren Fensterrand, solange die Trefferliste eine Überlagerung über der
+   Seite war. Sie ist jetzt eine Karte im Raster der Dateiansicht; ein
+   Vollbreiten-Balken am Fensterrand hätte nichts mehr mit ihr zu tun. Die
+   Klasse setzt seitdem niemand mehr (core/search/js/search.js). */
 
 #searchresults .status .spinner {
 	height: 16px;
@@ -66,9 +62,6 @@
 	padding: 5px 0;
 	background-position: right center;
 	background-repeat: no-repeat;
-}
-.has-favorites:not(.hidden) ~ #searchresults td.icon {
-	width: 86px;
 }
 
 #searchresults tr.template {

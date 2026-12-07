@@ -166,6 +166,11 @@
     "Storage incomplete configuration. %s" : "設定が未完了のストレージです。 %s",
     "Storage connection error. %s" : "ストレージへの接続エラー｡ %s",
     "Storage is temporarily not available" : "ストレージが一時的に利用できません",
-    "Storage connection timeout. %s" : "ストレージへの接続がタイムアウト。 %s"
+    "Storage connection timeout. %s" : "ストレージへの接続がタイムアウト。 %s",
+    "Profile" : "プロフィール",
+    "Notifications" : "通知",
+    "Language and region" : "言語と地域",
+    "App package must contain the app in a single folder named after its app id" : "アプリパッケージには、アプリ ID と同じ名前の 1 つのフォルダーにアプリが含まれている必要があります",
+    "App cannot be installed because its app id is not valid" : "アプリ ID が無効なため、アプリをインストールできません"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

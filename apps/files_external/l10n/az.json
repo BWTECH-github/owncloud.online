@@ -45,6 +45,11 @@
     "Add storage" : "Deponu əlavə et",
     "Advanced settings" : "İrəliləmiş quraşdırmalar",
     "Delete" : "Sil",
-    "Allow users to mount the following external storage" : "Göstərilən kənar deponun bərkidilməsi üçün istifadəçilərə izin ver"
+    "Allow users to mount the following external storage" : "Göstərilən kənar deponun bərkidilməsi üçün istifadəçilərə izin ver",
+    "Storage with id \"%d\" not found" : "\"%d\" id-li yaddaş tapılmadı",
+    "Do you want to review the mount point configuration in the admin settings?" : "Qoşulma nöqtəsinin konfiqurasiyasını admin parametrlərində yoxlamaq istəyirsiniz?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Qoşulma nöqtəsinin konfiqurasiyasını şəxsi parametrlərinizdə yoxlamaq istəyirsiniz?",
+    "Connected" : "Qoşulub",
+    "Checking connection …" : "Bağlantı yoxlanılır …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

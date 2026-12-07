@@ -1,0 +1,24 @@
+{ "translations": {
+    "Start" : "ಪ್ರಾರಂಭ",
+    "Good morning" : "ಶುಭೋದಯ",
+    "Hello" : "ನಮಸ್ಕಾರ",
+    "Good evening" : "ಶುಭ ಸಂಜೆ",
+    "Recently used" : "ಇತ್ತೀಚೆಗೆ ಬಳಸಿದ",
+    "Pinned" : "ಪಿನ್ ಮಾಡಿದ",
+    "Activity" : "ಚಟುವಟಿಕೆ",
+    "All files" : "﻿ಎಲ್ಲಾ ಕಡತಗಳು",
+    "Name" : "﻿ಹೆಸರು",
+    "Shared with" : "ಇವರೊಂದಿಗೆ ಹಂಚಲಾಗಿದೆ",
+    "Size" : "﻿ ಪ್ರಮಾಣ",
+    "Modified" : "﻿ಬದಲಾಯಿಸಿದ",
+    "Link" : "ಸಂಪರ್ಕ ಕೊಂಡಿ",
+    "Drag files here to upload" : "ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಕಡತಗಳನ್ನು ಇಲ್ಲಿ ಎಳೆಯಿರಿ",
+    "_%n entry_::_%n entries_" : ["%n ನಮೂದು","%n ನಮೂದುಗಳು"],
+    "Nothing here yet — files you work on show up here." : "ಇಲ್ಲಿ ಇನ್ನೂ ಏನೂ ಇಲ್ಲ — ನೀವು ಕೆಲಸ ಮಾಡುವ ಕಡತಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+    "Mark a folder as a favourite and it appears here." : "ಕಡತಕೋಶವನ್ನು ಮೆಚ್ಚಿನದೆಂದು ಗುರುತಿಸಿ, ಅದು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.",
+    "Download" : "ಪ್ರತಿಯನ್ನು ಸ್ಥಳೀಯವಾಗಿ ಉಳಿಸಿಕೊಳ್ಳಿ",
+    "Share" : "﻿ಹಂಚಿಕೊಳ್ಳಿ",
+    "Select all" : "﻿ಎಲ್ಲಾ ಆಯ್ಕೆ ಮಾಡಿ",
+    "{selection} selected" : "{selection} ಆಯ್ಕೆಯಾಗಿದೆ"
+},"pluralForm" :"nplurals=2; plural=(n > 1);"
+}

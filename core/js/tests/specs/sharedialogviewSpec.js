@@ -99,7 +99,19 @@ describe('OC.Share.ShareDialogView', function() {
 				// (and potentially break stuff)
 				return null;
 			}
-			var $el = $('<div></div>').data('ui-autocomplete', {});
+			if (arguments[0] === 'widget') {
+				// Der Dialog gibt dem Menü der Vorschläge die Rolle listbox
+				// (bfc2199741) - dafür muss es ein echtes Menü sein.
+				return $('<ul></ul>').menu();
+			}
+			// Wie beim echten Widget hängt die Instanz am Feld selbst: der
+			// Dialog übersteuert dort _move (154141521d).
+			var instanz = $(this).data('ui-autocomplete');
+			if (!instanz) {
+				instanz = {_move: function() {}};
+				$(this).data('ui-autocomplete', instanz);
+			}
+			var $el = $('<div></div>').data('ui-autocomplete', instanz);
 			return $el;
 		});
 
@@ -472,7 +484,9 @@ describe('OC.Share.ShareDialogView', function() {
 		it('lists local users and groups in natural order before all federated matches', function () {
 			dialog.render();
 			var response = sinon.stub();
-			dialog.autocompleteHandler({term: 'a'}, response);
+			// Unter der Mindestlänge (2) filtert der Dialog nur lokal und
+			// lässt föderierte Treffer weg (154141521d) - hier die volle Suche.
+			dialog.autocompleteHandler({term: 'ar'}, response);
 			var jsonData = JSON.stringify({
 				'ocs' : {
 					'meta' : {
@@ -999,16 +1013,19 @@ describe('OC.Share.ShareDialogView', function() {
 				shareWith: 'user2'
 			});
 
-			//Input is locked
+			// Input is locked: readonly statt disabled, damit der Fokus im
+			// Feld bleibt (059863f8ef)
 			expect($shareWith.val()).toEqual('User Two');
-			expect($shareWith.attr('disabled')).toEqual('disabled');
+			expect($shareWith.attr('readonly')).toEqual('readonly');
+			expect($shareWith.attr('aria-busy')).toEqual('true');
 
 			//Callback is called
 			addShareStub.firstCall.args[1].success();
 
 			//Input is unlocked
 			expect($shareWith.val()).toEqual('');
-			expect($shareWith.attr('disabled')).toEqual(undefined);
+			expect($shareWith.attr('readonly')).toEqual(undefined);
+			expect($shareWith.attr('aria-busy')).toEqual(undefined);
 
 			addShareStub.restore();
 		});
@@ -1036,16 +1053,19 @@ describe('OC.Share.ShareDialogView', function() {
 				shareWith: 'user2'
 			});
 
-			//Input is locked
+			// Input is locked: readonly statt disabled, damit der Fokus im
+			// Feld bleibt (059863f8ef)
 			expect($shareWith.val()).toEqual('User Two');
-			expect($shareWith.attr('disabled')).toEqual('disabled');
+			expect($shareWith.attr('readonly')).toEqual('readonly');
+			expect($shareWith.attr('aria-busy')).toEqual('true');
 
 			//Callback is called
 			addShareStub.firstCall.args[1].error();
 
 			//Input is unlocked
 			expect($shareWith.val()).toEqual('User Two');
-			expect($shareWith.attr('disabled')).toEqual(undefined);
+			expect($shareWith.attr('readonly')).toEqual(undefined);
+			expect($shareWith.attr('aria-busy')).toEqual(undefined);
 
 			addShareStub.restore();
 		});
@@ -1183,50 +1203,32 @@ describe('OC.Share.ShareDialogView', function() {
 			expect(dialog.$el.find('.resharerInfoView .reshare').length).toEqual(0);
 		});
 	});
-	describe('tabs', function() {
+	// Personen und Link stehen ohne Unterreiter untereinander (26ddfeebd5).
+	describe('sections', function() {
 		beforeEach(function() {
 			dialog.render();
 		});
-		it('renders tabs', function() {
-			expect(dialog.$('.subTabHeaders>.subTabHeader').length).toEqual(2);
+		it('renders people and link section one below the other without tab headers', function() {
+			expect(dialog.$('.subTabHeaders').length).toEqual(0);
 			expect(dialog.$('.tabsContainer>.tab').length).toEqual(2);
+			expect(dialog.$('.tabsContainer>.localShareView').hasClass('hidden')).toEqual(false);
+			expect(dialog.$('.tabsContainer>.linkShareView').hasClass('hidden')).toEqual(false);
 		});
-		it('does not render tab headers is sharing is not allowed', function() {
+		it('does not render the sections if sharing is not allowed', function() {
 			// remove share permission
 			shareModel.set('permissions', OC.PERMISSION_READ);
 
-			expect(dialog.$('.subTabHeaders').length).toEqual(0);
 			expect(dialog.$('.tabsContainer').length).toEqual(0);
 		});
-		it('does not render tab headers is link sharing is not allowed', function() {
+		it('does not render the link section if link sharing is not allowed', function() {
 			$('#allowShareWithLink').val('no');
 
 			dialog.render();
 
-			// only hide headers
-			expect(dialog.$('.subTabHeaders').length).toEqual(0);
 			expect(dialog.$('.tabsContainer').length).toEqual(1);
+			expect(dialog.$('.linkShareView').length).toEqual(0);
 		});
-		it('initially selects first tab', function() {
-			expect(dialog.$('.subTabHeaders>.subTabHeader:eq(0)').hasClass('selected')).toEqual(true);
-			expect(dialog.$('.subTabHeaders>.subTabHeader:eq(1)').hasClass('selected')).toEqual(false);
-			expect(dialog.$('.tabsContainer>.tab:eq(0)').hasClass('hidden')).toEqual(false);
-			expect(dialog.$('.tabsContainer>.tab:eq(1)').hasClass('hidden')).toEqual(true);
-		});
-		it('switches tab when clicking on it', function() {
-
-			dialog.$('.subTabHeaders>.subTabHeader:eq(1)').click();
-
-			expect(dialog.$('.subTabHeaders>.subTabHeader:eq(0)').hasClass('selected')).toEqual(false);
-			expect(dialog.$('.subTabHeaders>.subTabHeader:eq(1)').hasClass('selected')).toEqual(true);
-			expect(dialog.$('.tabsContainer>.tab:eq(0)').hasClass('hidden')).toEqual(true);
-			expect(dialog.$('.tabsContainer>.tab:eq(1)').hasClass('hidden')).toEqual(false);
-		});
-		it('creates link share view only after selecting tab', function() {
-			expect(dialog.$('.linkListView').is(':empty')).toEqual(true);
-
-			dialog.$('.subTabHeaders>.subTabHeader:eq(1)').click();
-
+		it('renders the link share view right away', function() {
 			expect(dialog.$('.linkListView').is(':empty')).toEqual(false);
 		});
 	});

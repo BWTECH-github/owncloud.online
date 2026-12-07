@@ -30,16 +30,16 @@
 <table id="filestable">
 	<thead>
 		<tr>
-			<th id='headerName' class="hidden column-name">
+			<th id='headerName' scope="col" class="hidden column-name">
 				<div id="headerName-container">
-					<a class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></a>
+					<button type="button" class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></button>
 				</div>
 			</th>
-			<th id="headerBackend" class="hidden column-backend">
-				<a class="backend sort columntitle" data-sort="backend"><span><?php p($l->t('Storage type')); ?></span><span class="sort-indicator"></span></a>
+			<th id="headerBackend" scope="col" class="hidden column-backend">
+				<button type="button" class="backend sort columntitle" data-sort="backend"><span><?php p($l->t('Storage type')); ?></span><span class="sort-indicator"></span></button>
 			</th>
-			<th id="headerScope" class="hidden column-scope column-last">
-				<a class="scope sort columntitle" data-sort="scope"><span><?php p($l->t('Scope')); ?></span><span class="sort-indicator"></span></a>
+			<th id="headerScope" scope="col" class="hidden column-scope column-last">
+				<button type="button" class="scope sort columntitle" data-sort="scope"><span><?php p($l->t('Scope')); ?></span><span class="sort-indicator"></span></button>
 			</th>
 		</tr>
 	</thead>

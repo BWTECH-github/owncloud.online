@@ -33,6 +33,9 @@
 !/apps/provisioning_api
 !/apps/systemtags
 !/apps/updatenotification
+# BW-Tech: Start-Ansicht des Redesigns - Einstiegsseite nach der Anmeldung.
+!/apps/dashboard
+!/apps/dashboard/**
 # BW-Tech: bundle the MCP connector app (Model Context Protocol server for AI
 # assistants). Ships its own composer vendor/ (mcp/sdk + PSR glue), so include
 # everything below the app dir.
@@ -173,12 +176,12 @@ clover.xml
 /docs/mkdocs-serve*.log
 /composer.phar
 
-# Arbeitsdateien der Entwicklung, die nie ins Repository gehoeren.
-# Sie lagen monatelang untracked im Arbeitsbaum und waren bei einem
-# 'git add -A' schon einmal fast in einem Release-Commit gelandet.
+# Entwicklungswerkzeuge (siehe package.json, tests/visual)
+/node_modules/
+/tests/visual/bilder/
+
+# Ausgabe der Pruefskripte (Arbeitsdatei, kein Artefakt des Projekts)
+.a11y-lauf.txt
+
+# Arbeitsdateien der Browser-Werkzeuge (Playwright-MCP), nie ins Repository
 /.playwright-mcp/
-/*.png
-/_base.sh
-/_ss.sh
-/personal_luckybeaver.yml
-/openidconnect/

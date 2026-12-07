@@ -23,6 +23,7 @@
  * Changes:
  *   - Show hostname in public status panel
  *   - Prepare ownCloud.online 11.0.2 release
+ *   - Readable status values without the entries of the version card
  */
 
 namespace OC\Settings\Panels\Admin;
@@ -38,7 +39,12 @@ class Status implements ISettings {
 	public function getPanel() {
 		$tmpl = new Template('settings', 'panels/admin/status');
 		$values = \OCP\Util::getStatusInfo();
-		$tmpl->assign('showStatus', $values);
+		// Nur, was die Karte "Version" desselben Bereichs nicht schon zeigt:
+		// Version, Ausgabe und Produktname stehen dort; "installed" ist auf
+		// dieser Seite immer wahr.
+		$tmpl->assign('maintenance', (bool)$values['maintenance']);
+		$tmpl->assign('needsDbUpgrade', (bool)$values['needsDbUpgrade']);
+		$tmpl->assign('hostname', (string)($values['hostname'] ?? ''));
 		return $tmpl;
 	}
 

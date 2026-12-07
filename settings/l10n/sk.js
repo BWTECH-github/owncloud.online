@@ -1,6 +1,12 @@
 OC.L10N.register(
     "settings",
     {
+    "Wrong current password" : "Zlé súčasné heslo",
+    "The new password cannot be the same as the previous one" : "Nové heslo nemôže byť rovnaké ako predchádzajúce heslo",
+    "No user supplied" : "Nie je zadaný žiadny používateľ",
+    "Authentication error" : "Autentifikačná chyba",
+    "Please provide an admin recovery password; otherwise, all user data will be lost." : "Zadajte heslo správcu pre obnovu; inak dôjde k strate všetkých údajov používateľa. ",
+    "Rating: {score}/5" : "Hodnotenie: {score}/5",
     "Log entries" : "Záznamy protokolu",
     "Level" : "Úroveň",
     "App" : "Aplikácia",
@@ -30,11 +36,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Príliš veľa požiadaviek. Skúste to prosím znova o %n sekundu.","Príliš veľa požiadaviek. Skúste to prosím znova o %n sekundy.","Príliš veľa požiadaviek. Skúste to prosím znova o %n sekundy.","Príliš veľa požiadaviek. Skúste to prosím znova o %n sekúnd."],
     "Only administrators can read the log." : "Protokol môžu čítať iba administrátori.",
     "The log file is not available." : "Súbor protokolu nie je k dispozícii.",
-    "Trace (cause {number})" : "Trasa (príčina {number})",
-    "Wrong current password" : "Zlé súčasné heslo",
-    "The new password cannot be the same as the previous one" : "Nové heslo nemôže byť rovnaké ako predchádzajúce heslo",
-    "No user supplied" : "Nie je zadaný žiadny používateľ",
-    "Authentication error" : "Autentifikačná chyba",
-    "Please provide an admin recovery password; otherwise, all user data will be lost." : "Zadajte heslo správcu pre obnovu; inak dôjde k strate všetkých údajov používateľa. "
+    "Trace (cause {number})" : "Trasa (príčina {number})"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

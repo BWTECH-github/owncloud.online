@@ -134,7 +134,11 @@ translation('settings');
 	</div>
 </div>
 
-<div id="app-content">
+<?php /* Die Kennung am Inhalt macht die Benutzerverwaltung im Blatt
+		 ansprechbar: sie ist die einzige Einstellungsseite ohne
+		 .section-Karten, ihr Inhalt sass deshalb ohne eigenen Grund auf der
+		 grauen Arbeitsflaeche. Die weisse Karte haengt an dieser Klasse. */ ?>
+<div id="app-content" class="oco-benutzerverwaltung">
 	<?php print_unescaped($this->inc('users/part.createuser')); ?>
 	<?php print_unescaped($this->inc('users/part.userlist', $userlistParams)); ?>
 </div>

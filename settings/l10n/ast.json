@@ -302,6 +302,18 @@
     "change full name" : "camudar el nome completu",
     "set new password" : "afitar nueva contraseña",
     "change email address" : "camudar direición d'email",
-    "Default" : "Predetermináu"
+    "Default" : "Predetermináu",
+    "Rating: {score}/5" : "Valoración: {score}/5",
+    "Full" : "Ensin",
+    "No entries" : "Nun hai entraes",
+    "More" : "Más",
+    "Profile" : "Perfil",
+    "Notifications" : "Avisos",
+    "Language and region" : "Llingua y rexón",
+    "Change picture" : "Camudar la imaxe",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s adicionales na papelera, nun cunten pa la to cuota",
+    "Active" : "Activa",
+    "Inactive" : "Inactiva",
+    "This session" : "Esta sesión"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

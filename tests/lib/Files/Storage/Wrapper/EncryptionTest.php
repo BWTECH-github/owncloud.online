@@ -954,6 +954,70 @@ class EncryptionTest extends Storage {
 		$this->assertFalse(false);
 	}
 
+	public function dataCopyBetweenStorageRenameSourceWithoutVersion() {
+		return [
+			'Teildaten ohne encryptedVersion' => [['encrypted' => true, 'size' => 12]],
+			'kein Eintrag' => [false],
+		];
+	}
+
+	/**
+	 * Überschreibt ein Empfänger eine einzeln geteilte Datei, ist die Quelle die .part-Datei in seinem
+	 * Home: Der Cache kennt dafür nur Teildaten ohne encryptedVersion oder nichts. Ergebnis wie bisher
+	 * (Version 1 für die Quelle), aber ohne PHP-Warnung im Protokoll.
+	 *
+	 * @dataProvider dataCopyBetweenStorageRenameSourceWithoutVersion
+	 *
+	 * @param array|false $sourceInfo
+	 */
+	public function testCopyBetweenStorageRenameSourceWithoutVersion($sourceInfo) {
+		$storage2 = $this->getMockBuilder('OCP\Files\Storage')
+			->disableOriginalConstructor()
+			->getMock();
+
+		$sourceInternalPath = 'file.txt.ocTransferId123.part';
+		$targetInternalPath = 'file.txt';
+
+		$storage2->expects($this->any())
+			->method('fopen')
+			->willReturnCallback(function ($path, $mode) {
+				$temp = \OC::$server->getTempManager();
+				return \fopen($temp->getTemporaryFile(), $mode);
+			});
+		$sourceCache = $this->createMock('\OCP\Files\Cache\ICache');
+		$sourceCache->expects($this->atLeastOnce())
+			->method('get')
+			->with($sourceInternalPath)
+			->willReturn($sourceInfo);
+		$sourceCache->expects($this->once())
+			->method('put')
+			->with($sourceInternalPath, ['encrypted' => true, 'encryptedVersion' => 1]);
+		$storage2->expects($this->any())
+			->method('getCache')
+			->willReturn($sourceCache);
+		$this->encryptionManager->expects($this->any())
+			->method('isEnabled')
+			->willReturn(true);
+		global $mockedMountPointEncryptionEnabled;
+		$mockedMountPointEncryptionEnabled = true;
+
+		$this->cache->expects($this->never())->method('put');
+
+		$warnings = [];
+		\set_error_handler(function ($errno, $errstr) use (&$warnings) {
+			$warnings[] = $errstr;
+			return true;
+		}, E_WARNING | E_NOTICE);
+		try {
+			$result = self::invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, true]);
+		} finally {
+			\restore_error_handler();
+		}
+
+		$this->assertTrue($result);
+		$this->assertSame([], $warnings);
+	}
+
 	/**
 	 * @dataProvider dataTestCopyBetweenStorageVersions
 	 *
@@ -973,6 +1037,12 @@ class EncryptionTest extends Storage {
 
 		$cache = $this->getMockBuilder(Cache::class)
 			->disableOriginalConstructor()->getMock();
+
+		// Größe und Verschlüsselung der Quelle stehen im Cache des Quellspeichers
+		$sourceCache = $this->getMockBuilder(Cache::class)
+			->disableOriginalConstructor()->getMock();
+		$sourceStorage->expects($this->any())->method('getCache')
+			->willReturn($sourceCache);
 
 		$mountPoint = '/mountPoint';
 
@@ -1004,14 +1074,16 @@ class EncryptionTest extends Storage {
 			->with($sourceStorage, $sourceInternalPath, $targetInternalPath)
 			->willReturn($copyResult);
 
+		// wie Home::getCache(): der Cache des Ziels, gleich welcher Speicher übergeben wird
 		$instance->expects($this->any())->method('getCache')
 			->willReturn($cache);
+		$cache->expects($this->never())->method('get');
 
 		$this->arrayCache->expects($this->once())->method('set')
 			->with('encryption_copy_version_' . $sourceInternalPath, true);
 
 		if ($copyResult) {
-			$cache->expects($this->once())->method('get')
+			$sourceCache->expects($this->once())->method('get')
 				->with($sourceInternalPath)
 				->willReturn(['encrypted' => $encrypted, 'size' => 42]);
 			if ($encrypted) {

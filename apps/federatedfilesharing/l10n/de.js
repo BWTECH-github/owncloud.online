@@ -5,6 +5,7 @@ OC.L10N.register(
     "Add to" : "Hinzufügen",
     "Loading..." : "Laden…",
     "Change server..." : "Server wechseln...",
+    "Choose a different server" : "Anderen Server wählen",
     "Invalid Federated Cloud ID" : "Ungültige Federated-Cloud-ID",
     "Sharing %s failed, because this item is already shared with %s" : "Freigabe von %s fehlgeschlagen, da dieses Objekt schon mit %s geteilt wird",
     "Not allowed to create a federated share with the same user" : "Das Erstellen einer Freigabe zu einer Federated-Cloud mit dem gleichen Benutzer ist nicht erlaubt",
@@ -31,6 +32,10 @@ OC.L10N.register(
     "Add to your website" : "Zu deiner Webseite hinzufügen",
     "Share with me via owncloud.online" : "Teile mit mir über owncloud.online",
     "HTML Code:" : "HTML-Code:",
-    "Nothing to configure." : "Nichts zu konfigurieren. "
+    "Nothing to configure." : "Nichts zu konfigurieren. ",
+    "Copy" : "Kopieren",
+    "Copied" : "Kopiert",
+    "Could not copy - please select and copy manually" : "Kopieren fehlgeschlagen – bitte manuell auswählen und kopieren",
+    "Add to your cloud" : "Zu meiner Cloud hinzufügen"
 },
 "nplurals=2; plural=(n != 1);");

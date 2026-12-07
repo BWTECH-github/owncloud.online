@@ -10,7 +10,20 @@
 	-moz-box-sizing   : border-box;
 	box-sizing        : border-box;
 	min-width         : 340px;
+	/* Nie breiter als das Fenster: ab 513 Pixeln steht der Dialog fest und
+	   mittig (siehe unten), was über den Rand ragt, ist nicht erreichbar.
+	   Die Ordnerwahl ragte zwischen 513 und 767 Pixeln beidseitig hinaus,
+	   Titel und Knöpfe halb verdeckt. */
+	max-width         : calc(100vw - 20px);
+	/* Lange Namen und Adressen ohne Leerzeichen brechen um, statt über den
+	   Dialogrand zu laufen. */
+	overflow-wrap     : break-word;
 	max-height        : calc(100vh - 60px);
+	/* Auf Telefonen ist 100vh die Höhe bei eingeklappter Adressleiste. Die
+	   Knopfzeile eines hohen Dialogs rutschte damit unter die Fensterkante
+	   (Emulator-Chrome: 55 + 718 = 773 bei 722 sichtbar). 100vh davor
+	   bleibt der Rückfall für Browser ohne dvh. */
+	max-height        : calc(100dvh - 60px);
 	overflow-y        : auto;
 }
 
@@ -20,6 +33,10 @@
 		top     : 55px;
 		right   : 10px;
 		left    : 10px;
+		/* Die Breite ergeben left und right. Die 340 von oben weiteten auf
+		   320 Pixel breiten Telefonen die Seite auf 350 auf: waagerechter
+		   Bildlauf, rechts angeschnittene Knöpfe im Konfliktdialog. */
+		min-width: 0;
 	}
 }
 
@@ -82,18 +99,26 @@
 	float: right;
 }
 
+/* Seit der Haertung ein <button> statt eines <a> ohne href (das war per
+   Tastatur nicht erreichbar). Als Knopf braucht er die Grundzuege abgeraeumt
+   und eine Trefferflaeche von 24; das Symbol darin bleibt 20. */
 .oc-dialog-close {
 	position  : absolute;
-	top       : 7px;
-	right     : 7px;
-	height    : 20px;
-	width     : 20px;
+	top       : 5px;
+	right     : 5px;
+	height    : 24px;
+	width     : 24px;
+	padding   : 0;
+	border    : none;
+	cursor    : pointer;
 	background: url("../img/actions/close.svg") no-repeat center;
+	background-size: 20px 20px;
+	background-color: transparent;
 }
 
 .oc-dialog-dim {
-	background-color: #000;
-	opacity         : 0.20;
+	/* Ein Schleier für Dialog, Schublade und Ablage (MASSSTAB 1.3). */
+	background-color: var(--oco-scrim, rgba(4, 30, 66, .35));
 	z-index         : 999;
 	position        : fixed;
 	top             : 0;
@@ -129,4 +154,25 @@
 	background-color: rgb(222, 242, 226);
 	border-color    : rgb(177, 218, 186);
 	color           : rgb(66, 169, 76);
+}
+
+/* Die Knopfzeile stellte ihre Knoepfe mit float nebeneinander und ueberliess
+   den Abstand dem allgemeinen Feldrand aus core/css/inputs.css
+   (margin: 3px 3px 3px 0). Zwischen zwei rechts schwimmenden Knoepfen blieben
+   dadurch drei Pixel - gemessen im Bearbeiten-Dialog eines Links zwischen
+   "Passwort entfernen" und "Speichern", also zwischen zwei Knoepfen mit
+   voellig verschiedener Wirkung. Drei Pixel sind keine Trennung, sondern eine
+   Vergreifgefahr (WCAG 2.5.8 verlangt getrennte Ziele). Der Abstand steht
+   jetzt an der Knopfzeile selbst und gilt fuer alle Dialoge gleich; der
+   linke Knopf behaelt den Bundsteg, damit die Zeile links buendig bleibt. */
+.oc-dialog-buttonrow button,
+.oc-dialog-buttonrow .button,
+.oc-dialog-buttonrow input[type="button"],
+.oc-dialog-buttonrow input[type="submit"] {
+	margin: 3px 0 3px 10px;
+}
+
+.oc-dialog-buttonrow.twobuttons button:nth-child(1),
+.oc-dialog-buttonrow.threebuttons button:nth-child(1) {
+	margin-left: 0;
 }

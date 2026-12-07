@@ -1,0 +1,44 @@
+{
+  "PHP mail": {
+    "de": "PHP-Mail", "de_AT": "PHP-Mail", "de_CH": "PHP-Mail", "de_DE": "PHP-Mail"
+  },
+  "Please enter a recipient address for the test email.": {
+    "de": "Bitte gib eine Empfängeradresse für die Test-E-Mail an.",
+    "de_AT": "Bitte gib eine Empfängeradresse für die Test-E-Mail an.",
+    "de_CH": "Bitte gib eine Empfängeradresse für die Test-E-Mail an.",
+    "de_DE": "Bitte geben Sie eine Empfängeradresse für die Test-E-Mail an."
+  },
+  "The full name must not be empty.": {
+    "de": "Der vollständige Name darf nicht leer sein.",
+    "de_AT": "Der vollständige Name darf nicht leer sein.",
+    "de_CH": "Der vollständige Name darf nicht leer sein.",
+    "de_DE": "Der vollständige Name darf nicht leer sein."
+  },
+  "Please fill in both password fields.": {
+    "de": "Bitte fülle beide Passwortfelder aus.",
+    "de_AT": "Bitte fülle beide Passwortfelder aus.",
+    "de_CH": "Bitte fülle beide Passwortfelder aus.",
+    "de_DE": "Bitte füllen Sie beide Passwortfelder aus."
+  },
+  "Please enter a whole number of 0 or greater.": {
+    "de": "Bitte gib eine ganze Zahl ab 0 ein.",
+    "de_AT": "Bitte gib eine ganze Zahl ab 0 ein.",
+    "de_CH": "Bitte gib eine ganze Zahl ab 0 ein.",
+    "de_DE": "Bitte geben Sie eine ganze Zahl ab 0 ein."
+  },
+  "The default timeout must not be greater than the maximum of {max} seconds.": {
+    "de": "Der Standardwert darf das Maximum von {max} Sekunden nicht überschreiten.",
+    "de_AT": "Der Standardwert darf das Maximum von {max} Sekunden nicht überschreiten.",
+    "de_CH": "Der Standardwert darf das Maximum von {max} Sekunden nicht überschreiten.",
+    "de_DE": "Der Standardwert darf das Maximum von {max} Sekunden nicht überschreiten."
+  },
+  "The maximum must not be lower than the default timeout of {default} seconds.": {
+    "de": "Das Maximum darf nicht kleiner sein als der Standardwert von {default} Sekunden.",
+    "de_AT": "Das Maximum darf nicht kleiner sein als der Standardwert von {default} Sekunden.",
+    "de_CH": "Das Maximum darf nicht kleiner sein als der Standardwert von {default} Sekunden.",
+    "de_DE": "Das Maximum darf nicht kleiner sein als der Standardwert von {default} Sekunden."
+  },
+  "Requirements": {
+    "de": "Voraussetzungen", "de_AT": "Voraussetzungen", "de_CH": "Voraussetzungen", "de_DE": "Voraussetzungen"
+  }
+}

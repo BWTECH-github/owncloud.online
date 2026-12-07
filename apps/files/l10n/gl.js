@@ -133,6 +133,7 @@ OC.L10N.register(
     "No favorites" : "Non hai favoritos",
     "Files and folders you mark as favorite will show up here" : "Os ficheiros e cartafoles que marque como favoritos amosaranse aquí",
     "Text file" : "Ficheiro de texto",
-    "New text file.txt" : "Novo ficheiro de texto.txt"
+    "New text file.txt" : "Novo ficheiro de texto.txt",
+    "This folder is still empty" : "Este cartafol aínda está baleiro"
 },
 "nplurals=2; plural=(n != 1);");

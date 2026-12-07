@@ -146,11 +146,15 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "자세한 정보는 링크를 보낸 사람에게 문의하십시오.",
     "%s is publicly shared" : "%s이(가) 공개 공유됨",
     "Download" : "다운로드",
-    "Download %s" : "%s 다운로드",
     "Direct link" : "직접 링크",
     "Nothing to configure." : "설정할 수 있는 항목이 없습니다.",
     "Group Sharing Blacklist" : "그룹 공유 차단 목록",
     "Exclude groups from receiving shares" : "그룹이 공유를 받지 못하도록 제외",
-    "Only certain groups are allowed to create public links" : "일부 그룹만 공개 링크를 만들 수 있습니다"
+    "Only certain groups are allowed to create public links" : "일부 그룹만 공개 링크를 만들 수 있습니다",
+    "Rights" : "권한",
+    "Can edit" : "편집 가능",
+    "Can view" : "보기 가능",
+    "Active public links" : "활성 공개 링크",
+    "Revoke" : "취소"
 },
 "nplurals=1; plural=0;");

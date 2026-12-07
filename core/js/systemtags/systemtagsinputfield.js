@@ -23,9 +23,15 @@
 		'    <span class="label">{{name}}</span>' +
 		'{{/if}}' +
 		'{{#allowActions}}' +
-		'    <div class="systemtags-actions">' +
-		'        <a href="#" class="rename icon icon-rename" title="{{renameTooltip}}"></a>' +
-		'        <a href="#" class="delete icon icon-delete" title="{{deleteTooltip}}"></a>' +
+		// Umbenennen und Löschen hängen an mouseup (siehe render). Als Knöpfe
+		// standen sie IN der Option - verschachtelte Bedienelemente, die die
+		// Sprachausgabe als Teil des Schlagworts las (WCAG 4.1.2, axe
+		// nested-interactive), per Tastatur aber nie erreichbar waren: select2
+		// hält den Fokus im Suchfeld, Tab schließt die Liste. Sie bleiben
+		// deshalb, was sie tatsächlich sind: Zeigerziele ohne eigene Rolle.
+		'    <div class="systemtags-actions" aria-hidden="true">' +
+		'        <span class="rename icon icon-rename" title="{{renameTooltip}}"></span>' +
+		'        <span class="delete icon icon-delete" title="{{deleteTooltip}}"></span>' +
 		'    </div>' +
 		'{{/allowActions}}' +
 		'</div>';
@@ -339,36 +345,36 @@
 				this._allowActions = false;
 			}
 
-			// Als jQuery-Objekt, nicht als Zeichenkette: select2 setzt den
-			// Rueckgabewert eines eigenen Formatierers roh in die Liste ein
-			// (CVE-2016-10744), und ein Objekt ist die Form, die Select2 4.x
-			// als einzige noch mit Markup annimmt. Der Schlagwortname selbst
-			// steht in der Vorlage als {{name}} bzw. kommt ueber tagMarkup aus
-			// einem per DOM gebauten Element - beides entschaerft.
-			return $(this._resultTemplate(_.extend({
+			// Die Vorlage ist gewolltes Markup und wird als geprüft markiert -
+			// sonst zeigt die Auswahlliste ihren Quelltext als Text
+			// (core/js/select2-guard.js). Die Zusage trägt: der Schlagwortname
+			// steht in der Vorlage als {{name}} und wird von Handlebars
+			// entschärft, tagMarkup kommt aus getDescriptiveTag(), das den
+			// Namen mit escapeHTML() einsetzt (core/js/systemtags/systemtags.js).
+			return OC.safeMarkup(this._resultTemplate(_.extend({
 				renameTooltip: t('core', 'Rename'),
 				deleteTooltip: t('core', 'Delete'),
 				allowActions: this._allowActions,
 				tagMarkup: this._isAdmin ? OC.SystemTags.getDescriptiveTag(data)[0].innerHTML : null,
 				isAdmin: this._isAdmin
-			}, data)).trim());
+			}, data)));
 		},
 
 		/**
 		 * Formats a single selection item
 		 *
 		 * @param {Object} data data to format
-		 * @return {jQuery} rendered element
+		 * @return {string} HTML markup
 		 */
 		_formatSelection: function(data) {
 			if (!this._selectionTemplate) {
 				this._selectionTemplate = Handlebars.compile(SELECTION_TEMPLATE);
 			}
-			// Siehe _formatDropDownResult: jQuery-Objekt statt Zeichenkette.
-			return $(this._selectionTemplate(_.extend({
+			// Markiert wie in _formatDropDownResult, aus demselben Grund.
+			return OC.safeMarkup(this._selectionTemplate(_.extend({
 				tagMarkup: this._isAdmin ? OC.SystemTags.getDescriptiveTag(data)[0].innerHTML : null,
 				isAdmin: this._isAdmin
-			}, data)).trim());
+			}, data)));
 		},
 
 		/**

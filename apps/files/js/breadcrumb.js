@@ -130,16 +130,33 @@
 
 			// setup drag and drop
 			if (this.onDrop) {
-				this.$el.find('.crumb:not(.last)').droppable({
-					drop: this.onDrop,
-					over: this.onOver,
-					out: this.onOut,
-					tolerance: 'pointer',
-					hoverClass: 'canDrop'
-				});
+				this.makeDroppable(this.$el.find('.crumb:not(.last)'));
 			}
 
 			this._updateTotalWidth();
+		},
+
+		/**
+		 * Macht die gegebenen Krumen zu Ablagezielen für gezogene Dateien.
+		 *
+		 * Auch für Krumen außerhalb dieser Leiste: die Kopfzeile der Schale
+		 * (core/js/owncloud-online-shell.js) zeichnet ihre eigene Fassung und
+		 * bindet sie hierüber an - der Ablage-Handler (_onDropOnBreadCrumb)
+		 * liest das Ziel aus data-dir des getroffenen Elements.
+		 *
+		 * @param {jQuery} $ziele Elemente mit data-dir
+		 */
+		makeDroppable: function($ziele) {
+			if (!this.onDrop || !$ziele || !$ziele.length || !$ziele.droppable) {
+				return;
+			}
+			$ziele.droppable({
+				drop: this.onDrop,
+				over: this.onOver,
+				out: this.onOut,
+				tolerance: 'pointer',
+				hoverClass: 'canDrop'
+			});
 		},
 
 		/**
@@ -203,8 +220,24 @@
 		_resize: function() {
 			var i, $crumb, $ellipsisCrumb;
 
-			if (!this.availableWidth) {
-				this.availableWidth = this.$el.width();
+			// Ersatzmass, solange niemand setMaxWidth() gerufen hat.
+			//
+			// Frueher stand hier die EIGENE Breite der Brotkrume - und die
+			// taugt als Mass nicht: im Flex-Layout schrumpft der Kasten auf
+			// seine Inhaltsbreite (auf der Wurzel gemessene 130 px), damit galt
+			// jede weitere Krume als Ueberlauf. Schlimmer noch, der Wert wurde
+			// in this.availableWidth festgeschrieben und blieb auch dann
+			// stehen, wenn spaeter richtig gemessen wurde. Auf der
+			// oeffentlichen Ordnerseite, wo _onResize der Dateiliste initial
+			// nie feuert, war das der Dauerzustand: der aktuelle Ordner wurde
+			// ausgeblendet und durch einen "..."-Kruemel ersetzt.
+			//
+			// Der Elternbehaelter (#controls) hat dagegen die Breite, die
+			// wirklich zur Verfuegung steht. Und geschrieben wird nichts: ein
+			// spaeteres setMaxWidth() gilt weiterhin.
+			var availableWidth = this.availableWidth;
+			if (!availableWidth) {
+				availableWidth = this.$el.parent().width() || this.$el.width();
 			}
 
 			if (this.breadcrumbs.length <= 1) {
@@ -217,7 +250,7 @@
 			// unhide all
 			this.$el.find('.crumb.hidden').removeClass('hidden');
 
-			if (this.totalWidth <= this.availableWidth) {
+			if (this.totalWidth <= availableWidth) {
 				// no need to compute breadcrumbs, there is enough space
 				return;
 			}
@@ -231,7 +264,14 @@
 			$(this.breadcrumbs[0]).after($ellipsisCrumb);
 			currentTotalWidth += $ellipsisCrumb.width();
 
-			i = this.breadcrumbs.length - 1;
+			// Der aktuelle Ordner - die letzte Krume - bleibt IMMER sichtbar.
+			// Vorher lief die Schleife bei ihm los und konnte auch ihn
+			// ausblenden; uebrig blieb dann "Wurzel > ...", und der Nutzer sah
+			// nicht mehr, wo er ist. Ihre Breite ist gesetzt, sie zaehlt also
+			// mit, und die Suche nach dem Ueberlauf beginnt eine Krume davor.
+			var letzterIndex = this.breadcrumbs.length - 1;
+			currentTotalWidth += $(this.breadcrumbs[letzterIndex]).data('real-width');
+			i = letzterIndex - 1;
 
 			// find the first section that would cause the overflow
 			// then hide everything in front of that
@@ -242,15 +282,22 @@
 			while (i > 0) {
 				$crumb = $(this.breadcrumbs[i]);
 				// if the current breadcrumb would cause overflow
-				if (!firstHidden || currentTotalWidth + $crumb.data('real-width') > this.availableWidth) {
+				if (!firstHidden || currentTotalWidth + $crumb.data('real-width') > availableWidth) {
 					// hide it
 					$crumb.addClass('hidden');
 					if (firstHidden) {
 						// set the path of this one as title for the ellipsis
 						this.$el.find('.crumb.ellipsized')
 							.tooltip({title: $crumb.attr('data-dir'), placement: 'bottom'});
+						// Das Ziel ist der Verweis DIESER Krume, nicht eine
+						// fest verdrahtete Route der angemeldeten Dateien-App:
+						// auf der oeffentlichen Linkseite fuehrte
+						// "apps/files/?dir=..." den anonymen Besucher auf die
+						// Anmeldeseite. getCrumbUrl() hat die Adresse beim
+						// Rendern schon richtig gesetzt - fuer jede Ansicht.
+						var ziel = $crumb.children('a').attr('href') || '#';
 						this.$el.find('.ellipsis')
-							.wrap('<a class="ellipsislink" href="' + encodeURI(OC.generateUrl('apps/files/?dir=' + $crumb.attr('data-dir'))) + '"></a>');
+							.wrap($('<a class="ellipsislink"></a>').attr('href', ziel));
 					}
 					// and all the previous ones (going backwards)
 					firstHidden = false;
@@ -259,6 +306,15 @@
 					currentTotalWidth += $crumb.data('real-width');
 				}
 				i--;
+			}
+
+			if (firstHidden) {
+				// Nichts musste weichen - dann steht die Auslassung fuer nichts
+				// und wird wieder entfernt. Vorher blieb sie stehen, sobald die
+				// Messung Ueberlauf meldete, aber nur die (jetzt geschuetzte)
+				// letzte Krume betroffen gewesen waere: bei zwei Ebenen zeigte
+				// die Leiste dann "Wurzel > ... > Ordner" ohne jeden Grund.
+				$ellipsisCrumb.remove();
 			}
 
 			if (!OC.Util.hasSVGSupport()) {

@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Kommentoit",
     "%1$s commented" : "%1$s kommentoi",
     "You commented on %2$s" : "Kommentoit %2$s",
-    "%1$s commented on %2$s" : "%1$s kommentoi kohdetta %2$s"
+    "%1$s commented on %2$s" : "%1$s kommentoi kohdetta %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n lukematon kommentti","%n lukematonta kommenttia"]
 },
 "nplurals=2; plural=(n != 1);");

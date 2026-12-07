@@ -433,6 +433,7 @@ OC.L10N.register(
     "change full name" : "ປ່ຽນຊື່ເຕັມ",
     "set new password" : "ຕັ້ງລະຫັດຜ່ານໃໝ່",
     "change email address" : "ປ່ຽນທີ່ຢູ່ອີເມລ",
-    "Default" : "ຄ່າເລີ່ມຕົ້ນ"
+    "Default" : "ຄ່າເລີ່ມຕົ້ນ",
+    "Rating: {score}/5" : "ການຈັດອັນດັບ: {score}/5"
 },
 "nplurals=1; plural=0;");

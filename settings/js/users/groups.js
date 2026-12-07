@@ -100,6 +100,14 @@ var GroupDeleteHandler;
 
 		sortGroups: function () {
 			var lis = this.$userGroupList.find('.isgroup').get();
+			// Im Vergleicher zeigte "this" auf das Array, das sort() gerade
+			// durchgeht, nicht auf GroupList - this.$sortGroupBy war dort
+			// immer undefined und der Zweig "nach Nutzerzahl" damit toter
+			// Code. Die Liste wurde deshalb stets alphabetisch umsortiert,
+			// obwohl der Server sie nach Mitgliederzahl geliefert hatte, und
+			// sprang bei jeder Aenderung um. Der Wert wird nun vor dem
+			// Sortieren festgehalten und im Vergleicher benutzt.
+			var sortiereNachAnzahl = this.$sortGroupBy === 1;
 
 			lis.sort(function (a, b) {
 				// "Everyone" always at the top
@@ -116,7 +124,7 @@ var GroupDeleteHandler;
 					return 1;
 				}
 
-				if (this.$sortGroupBy === 1) {
+				if (sortiereNachAnzahl) {
 					// Sort by user count first
 					var $usersGroupA = $(a).data('usercount'),
 						$usersGroupB = $(b).data('usercount');
@@ -164,8 +172,15 @@ var GroupDeleteHandler;
 					}
 					GroupList.toggleAddGroup();
 				}).fail(function(result) {
+					// UserList.fehlerText liest beide Antwortformen (flach und
+					// in der Huelle) und faellt notfalls auf einen eigenen Text
+					// zurueck. Der feste Zugriff auf responseJSON.message warf
+					// hier einen TypeError, sobald die Antwort keinen
+					// JSON-Koerper hatte - dann verschwand die Meldung ganz und
+					// das Formular blieb offen stehen.
 					OC.Notification.showTemporary(t('settings', 'Error creating group: {message}', {
-						message: result.responseJSON.message
+						message: UserList.fehlerText(result,
+							t('settings', 'An error occurred. Please try again later.'))
 					}));
 				});
 		},
@@ -252,9 +267,17 @@ var GroupDeleteHandler;
 				GroupList.handleAddGroupInput('');
 			}
 			else {
+				// Lag der Fokus im Formular (Escape, Gruppe angelegt), ginge er
+				// mit dem Formular verloren und stünde auf <body>. Er geht an
+				// „Gruppe hinzufügen“ zurück; wer das Formular per Tab oder
+				// Klick verlassen hat, behält sein neues Ziel.
+				var fokusImFormular = $('#newgroup-form').find(document.activeElement).length > 0;
 				$('#newgroup-form').hide();
 				$('#newgroup-init').show();
 				$('#newgroupname').val('');
+				if (fokusImFormular) {
+					$('#newgroup-init a').focus();
+				}
 			}
 		},
 
@@ -386,16 +409,11 @@ $(document).ready( function () {
 	});
 
 	// OC-WCAG-189..193: Wer role="button" vergibt, schuldet auch das Verhalten
-	// eines Buttons. Ein Anker loest von sich aus nur auf die Eingabetaste aus,
-	// nicht auf die Leertaste. preventDefault verhindert, dass die Seite
-	// stattdessen scrollt. Der ausgeloeste Klick laeuft in dieselben
-	// delegierten Handler wie ein Mausklick.
-	$userGroupList.on('keydown', 'a[role="button"]', function (event) {
-		if (event.key === ' ' || event.key === 'Spacebar') {
-			event.preventDefault();
-			$(this).trigger('click');
-		}
-	});
+	// eines Buttons - die Leertaste. Das erledigt jetzt ein einziger Handler
+	// fuer alle Anker mit role="button" (OCO.wireButtonAnchors in
+	// core/js/owncloud-online-shell.js). Ein zweiter Handler hier wuerde
+	// denselben Klick ein zweites Mal ausloesen (Umbenennen auf, sofort
+	// wieder zu).
 
 	$('#newgroupname').on('input', function(){
 		GroupList.handleAddGroupInput(this.value);

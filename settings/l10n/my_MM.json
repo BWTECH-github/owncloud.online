@@ -1,4 +1,13 @@
 { "translations": {
+    "Authentication error" : "ခွင့်ပြုချက်မအောင်မြင်",
+    "Invalid request" : "တောင်းဆိုချက်မမှန်ကန်ပါ",
+    "Add" : "ပေါင်းထည့်",
+    "Cancel" : "ပယ်ဖျက်မည်",
+    "Username" : "သုံးစွဲသူအမည်",
+    "Password" : "စကားဝှက်",
+    "New password" : "စကားဝှက်အသစ်",
+    "Admin" : "အက်ဒမင်",
+    "Rating: {score}/5" : "အဆင့်သတ်မှတ်ချက်: {score}/5",
     "Log entries" : "မှတ်တမ်း ထည့်သွင်းချက်များ",
     "Level" : "အဆင့်",
     "App" : "အက်ပ်",
@@ -28,14 +37,6 @@
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["တောင်းဆိုမှု များလွန်းနေပါသည်။ %n စက္ကန့်အကြာတွင် ထပ်စမ်းကြည့်ပါ။"],
     "Only administrators can read the log." : "စီမံခန့်ခွဲသူများသာ မှတ်တမ်းကို ဖတ်နိုင်ပါသည်။",
     "The log file is not available." : "မှတ်တမ်းဖိုင်ကို မရရှိနိုင်ပါ။",
-    "Trace (cause {number})" : "ခြေရာ (အကြောင်းရင်း {number})",
-    "Authentication error" : "ခွင့်ပြုချက်မအောင်မြင်",
-    "Invalid request" : "တောင်းဆိုချက်မမှန်ကန်ပါ",
-    "Add" : "ပေါင်းထည့်",
-    "Cancel" : "ပယ်ဖျက်မည်",
-    "Username" : "သုံးစွဲသူအမည်",
-    "Password" : "စကားဝှက်",
-    "New password" : "စကားဝှက်အသစ်",
-    "Admin" : "အက်ဒမင်"
+    "Trace (cause {number})" : "ခြေရာ (အကြောင်းရင်း {number})"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

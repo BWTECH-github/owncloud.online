@@ -1,6 +1,14 @@
 OC.L10N.register(
     "settings",
     {
+    "Invalid email address" : "Alamat surel tidak benar",
+    "Create" : "Buat",
+    "Delete" : "Hapus",
+    "Cancel" : "Batal",
+    "Email" : "Email",
+    "Username" : "Nama pengguna",
+    "Password" : "Kata Sandi",
+    "Rating: {score}/5" : "Peringkat: {score}/5",
     "Log entries" : "Entri log",
     "Level" : "Tingkat",
     "App" : "Aplikasi",
@@ -30,13 +38,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Terlalu banyak permintaan. Silakan coba lagi dalam %n detik."],
     "Only administrators can read the log." : "Hanya administrator yang dapat membaca log.",
     "The log file is not available." : "Berkas log tidak tersedia.",
-    "Trace (cause {number})" : "Jejak (penyebab {number})",
-    "Invalid email address" : "Alamat surel tidak benar",
-    "Create" : "Buat",
-    "Delete" : "Hapus",
-    "Cancel" : "Batal",
-    "Email" : "Email",
-    "Username" : "Nama pengguna",
-    "Password" : "Kata Sandi"
+    "Trace (cause {number})" : "Jejak (penyebab {number})"
 },
 "nplurals=1; plural=0;");

@@ -50,6 +50,10 @@ class LocaleHelper {
 	];
 
 	/**
+	 * Selbstbezeichnungen der Sprachen, wenn der Katalog keine führt. Einige
+	 * standen hier auf Englisch („Georgian for Georgia“, „Norwegian Bokmål“) –
+	 * in der Sprachwahl für Mails mitten zwischen „Deutsch“ und „Français“.
+	 *
 	 * @var string[]
 	 */
 	private $languageCodes = [
@@ -61,7 +65,7 @@ class LocaleHelper {
 		'id' => 'Bahasa Indonesia',
 		'lb' => 'Lëtzebuergesch',
 		'ms_MY' => 'Bahasa Melayu',
-		'nb_NO' => 'Norwegian Bokmål',
+		'nb_NO' => 'Norsk bokmål',
 		'pt_BR' => 'Português brasileiro',
 		'pt_PT' => 'Português',
 		'ro' => 'română',
@@ -76,17 +80,17 @@ class LocaleHelper {
 		'vi' => 'Tiếng Việt',
 		'zh_TW' => '正體中文（臺灣）',
 		'af_ZA' => 'Afrikaans',
-		'bn_BD' => 'Bengali',
+		'bn_BD' => 'বাংলা',
 		'ta_LK' => 'தமிழ்',
 		'zh_HK' => '繁體中文（香港）',
-		'is' => 'Icelandic',
-		'ka_GE' => 'Georgian for Georgia',
-		'ku_IQ' => 'Kurdish Iraq',
-		'si_LK' => 'Sinhala',
-		'be' => 'Belarusian',
-		'ka' => 'Kartuli (Georgian)',
-		'my_MM' => 'Burmese - MYANMAR',
-		'ur_PK' => 'Urdu (Pakistan)'
+		'is' => 'Íslenska',
+		'ka_GE' => 'ქართული',
+		'ku_IQ' => 'کوردی',
+		'si_LK' => 'සිංහල',
+		'be' => 'Беларуская',
+		'ka' => 'ქართული',
+		'my_MM' => 'မြန်မာ',
+		'ur_PK' => 'اردو'
 	];
 
 	/**

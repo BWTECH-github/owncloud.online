@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "هیچ ورودی‌ای در این پوشه وجود ندارد",
     "Select all" : "انتخاب همه",
     "Name" : "نام",
-    "Deleted" : "حذف شده"
+    "Deleted" : "حذف شده",
+    "Original location" : "مکان اصلی",
+    "Deleted in" : "حذف در",
+    "Empty trash" : "خالی کردن سطل زباله"
 },
 "nplurals=2; plural=(n > 1);");

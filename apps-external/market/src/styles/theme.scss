@@ -233,7 +233,7 @@
 	transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .3s;
 }
 
-.fade-enter {
+.fade-enter-from {
 	transform: translateY(-6px);
 	opacity: 0;
 }
@@ -548,10 +548,9 @@
 		color: var(--bwt-muted);
 		font-size: 12.5px;
 		line-height: 1.5;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		overflow: hidden;
+		// Keine Zeilenbegrenzung mehr: die Kachel wird höher, statt den Text
+		// nach zwei Zeilen abzuschneiden (Tile.vue kürzt nur auf ganze Sätze).
+		overflow-wrap: break-word;
 	}
 
 	.bwt-tile__footer {
@@ -646,4 +645,52 @@
 .article ul {
 	@extend .uk-list;
 	@extend .uk-list-bullet;
+}
+
+// ---------------------------------------------------------------------
+// Redesign (owncloud.online 11.1): Stapelhöhen der Schale
+//
+// UIkit rechnet mit einer Seite ohne eigene Ebenen (Dialog 1010, Meldungen
+// 1040). Die Schale des Redesigns legt die untere Reiterleiste (2800), die
+// ausgeklappte Seitenleiste samt Abdunklung (2900/3000) und ihre eigenen
+// Meldungen (3300) darüber. Auf Fenstern bis 767 px lag damit jede
+// Markt-Meldung – auch „Installation fehlgeschlagen“ – unsichtbar unter der
+// Reiterleiste, und die Leiste stand über der Abdunklung des Dialogs.
+// ---------------------------------------------------------------------
+.uk-modal {
+	z-index: 3100;
+}
+
+// Aufklapper (Fassungswahl im Aktualisieren-Menü) und Hinweisblasen
+// (Bewertung, Installationsanzeige) hängt UIkit ebenfalls an <body>; mit
+// 1020/1030 lagen sie auf Telefonen unter der Reiterleiste. Über dem Dialog,
+// damit ein Aufklapper in einem Dialog nicht dahinter verschwindet.
+.uk-dropdown,
+.uk-tooltip {
+	z-index: 3150;
+}
+
+.uk-notification {
+	z-index: 3350;
+}
+
+@media (max-width: 767px) {
+	// Meldungen unten stehen über der Reiterleiste, nicht dahinter.
+	.uk-notification-bottom-left,
+	.uk-notification-bottom-center,
+	.uk-notification-bottom-right {
+		bottom: calc(var(--oco-tabbar-height, 84px) + 10px);
+	}
+}
+
+// Bewegung reduzieren: Kacheln und Dialog erscheinen ohne Gleiten
+@media (prefers-reduced-motion: reduce) {
+	#market-app [class*="uk-animation-"] {
+		animation: none !important;
+	}
+
+	.uk-modal,
+	.uk-modal-dialog {
+		transition: none !important;
+	}
 }

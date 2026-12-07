@@ -104,6 +104,7 @@ OC.L10N.register(
     "No favorites" : "Tidak ada favorit",
     "Files and folders you mark as favorite will show up here" : "Berkas dan folder yang Anda tandai sebagai favorit akan ditampilkan disini.",
     "Text file" : "Berkas teks",
-    "New text file.txt" : "Teks baru file.txt"
+    "New text file.txt" : "Teks baru file.txt",
+    "This folder is still empty" : "Folder ini masih kosong"
 },
 "nplurals=1; plural=0;");

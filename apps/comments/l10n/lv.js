@@ -18,6 +18,7 @@ OC.L10N.register(
     "You commented" : "Jūsu komentāri",
     "%1$s commented" : "%1$s nokomentēja",
     "You commented on %2$s" : "Jūs nokomentējāt %2$s",
-    "%1$s commented on %2$s" : "%1$s nokomentēja %2$s"
+    "%1$s commented on %2$s" : "%1$s nokomentēja %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n nelasīts komentārs","%n nelasīti komentāri","%n nelasītu komentāru"]
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

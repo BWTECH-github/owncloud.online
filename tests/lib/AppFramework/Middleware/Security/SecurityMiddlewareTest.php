@@ -482,7 +482,7 @@ class SecurityMiddlewareTest extends TestCase {
 			$exception
 		);
 
-		$expected = new TemplateResponse('core', '403', ['file' => $exception->getMessage()], 'guest');
+		$expected = new TemplateResponse('core', '403', ['schale' => false], 'guest');
 		$expected->setStatus($exception->getCode());
 		$this->assertEquals($expected, $response);
 	}

@@ -11,6 +11,10 @@ OC.L10N.register(
     "Trusted Servers" : "Vertrauenswürdige owncloud.online-Server",
     "+ Add server" : "+ owncloud.online-Server hinzufügen",
     "Server" : "owncloud.online-Server",
-    "Add" : "Hinzufügen"
+    "Add" : "Hinzufügen",
+    "Connected" : "Verbunden",
+    "Connection pending" : "Verbindung ausstehend",
+    "Access revoked" : "Zugriff entzogen",
+    "Connection failed" : "Verbindung fehlgeschlagen"
 },
 "nplurals=2; plural=(n != 1);");

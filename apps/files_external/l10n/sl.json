@@ -99,6 +99,11 @@
     "Advanced settings" : "Napredne nastavitve",
     "Delete" : "Izbriši",
     "Allow users to mount external storage" : "Dovoli uporabnikom priklapljanje zunanje shrambe",
-    "Allow users to mount the following external storage" : "Dovoli uporabnikom priklapljanje navedenih zunanjih shramb."
+    "Allow users to mount the following external storage" : "Dovoli uporabnikom priklapljanje navedenih zunanjih shramb.",
+    "Storage with id \"%d\" not found" : "Shrambe z ID \"%d\" ni mogoče najti",
+    "Do you want to review the mount point configuration in the admin settings?" : "Ali želite pregledati nastavitve priklopne točke v skrbniških nastavitvah?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Ali želite pregledati nastavitve priklopne točke v svojih osebnih nastavitvah?",
+    "Connected" : "Povezano",
+    "Checking connection …" : "Preverjanje povezave …"
 },"pluralForm" :"nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);"
 }

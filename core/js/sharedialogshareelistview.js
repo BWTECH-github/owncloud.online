@@ -17,10 +17,12 @@
 		'<ul id="shareWithList" class="shareWithList">' +
 		'	{{#each sharees}}' +
 		'	<li data-share-id="{{shareId}}" data-share-type="{{shareType}}" data-share-with="{{shareWith}}">' +
-		'		<a href="#" class="unshare"><span class="icon-loading-small hidden"></span><span class="icon icon-delete"></span><span class="hidden-visually">{{unshareLabel}}</span></a>' +
-		'		<a href="#" class="toggleShareDetails"><span class="icon icon-settings-dark"></span><span class="hidden-visually">{{unshareLabel}}</span></a>' +
+		// Anker ohne Ziel sind Knoepfe; die Leertaste liefert der zentrale
+		// Handler der Schale.
+		'		<a href="#" class="unshare" role="button"><span class="icon-loading-small hidden"></span><span class="icon icon-delete"></span><span class="hidden-visually">{{unshareLabel}}</span></a>' +
+		'		<a href="#" class="toggleShareDetails" role="button"><span class="icon icon-settings-dark"></span><span class="hidden-visually">{{shareDetailsLabel}}</span></a>' +
 		'		{{#if expirationDate}}' +
-		'		<a class="time"><span class="icon icon-time"></span><span class="hidden-visually">{{unshareLabel}}</span></a>' +
+		'		<a class="time"><span class="icon icon-time"></span><span class="hidden-visually">{{expirationLabel}}</span></a>' +
 		'		{{/if}}' +
 				// avatar disabled case will be handled via js when it's rendered
 		'		<div class="avatar {{#if modSeed}}imageplaceholderseed{{/if}}" data-username="{{shareWith}}" {{#if modSeed}}data-seed="{{shareWith}} {{shareType}}"{{/if}}></div>' +
@@ -41,7 +43,7 @@
 		'			<label for="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}">{{expirationLabel}}: ' +
 		'				<input type="text" id="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}" value="{{expirationDate}}" class="expiration expiration-user" placeholder="{{expirationDatePlaceholder}}" />' +
 		'				{{#unless isDefaultExpireDateUserEnforced}}' +
-		'				<button class="removeExpiration">Remove</button>' +
+		'				<button type="button" class="removeExpiration"><span class="hidden-visually">{{removeExpirationLabel}}</span></button>' +
 		'				{{/unless}}' +
 		'			</label>' +
 		'			{{/if}}' +
@@ -49,7 +51,7 @@
 		'			<label for="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}">{{expirationLabel}}: ' +
 		'				<input type="text" id="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}" value="{{expirationDate}}" class="expiration expiration-group" placeholder="{{expirationDatePlaceholder}}" />' +
 		'				{{#unless isDefaultExpireDateGroupEnforced}}' +
-		'				<button class="removeExpiration">Remove</button>' +
+		'				<button type="button" class="removeExpiration"><span class="hidden-visually">{{removeExpirationLabel}}</span></button>' +
 		'				{{/unless}}' +
 		'			</label>' +
 		'			{{/if}}' +
@@ -57,7 +59,7 @@
 		'			<label for="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}">{{expirationLabel}}: ' +
 		'				<input type="text" id="expiration-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}" value="{{expirationDate}}" class="expiration expiration-remote" placeholder="{{expirationDatePlaceholder}}" />' +
 		'				{{#unless isDefaultExpireDateRemoteEnforced}}' +
-		'				<button class="removeExpiration">Remove</button>' +
+		'				<button type="button" class="removeExpiration"><span class="hidden-visually">{{removeExpirationLabel}}</span></button>' +
 		'				{{/unless}}' +
 		'			</label>' +
 		'			{{/if}}' +
@@ -94,10 +96,10 @@
 		'			</span>' +
 		'			{{/if}}' +
 		'		</div>' +
-		'		<div class="shareAttributes"">' +
+		'		<div class="shareAttributes">' +
 		'			{{#each shareAttributesV1}}' +
 		'			<span class="shareOption">' +
-		'				<input id="can-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}" type="checkbox" name="{{name}}" class="attributes checkbox" {{#if isReshare}}disabled{{/if}} {{#if enabled}}checked="checked"{{/if}} data-scope="{{scope}}" data-enabled="{{enabled}}""/>' +
+		'				<input id="can-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}" type="checkbox" name="{{name}}" class="attributes checkbox" {{#if isReshare}}disabled{{/if}} {{#if enabled}}checked="checked"{{/if}} data-scope="{{scope}}" data-enabled="{{enabled}}"/>' +
 		'				<label for="can-{{name}}-{{cid}}-{{shareWith}}-{{shareType}}">{{label}}</label>' +
 		'			</span>' +
 		'			{{/each}}' +
@@ -248,6 +250,8 @@
 				mailNotificationEnabled: this.configModel.isMailNotificationEnabled(),
 				notifyByMailLabel: t('core', 'notify by email'),
 				unshareLabel: t('core', 'Unshare'),
+				shareDetailsLabel: t('core', 'Share settings'),
+				removeExpirationLabel: t('core', 'Remove expiration date'),
 				canShareLabel: t('core', 'can share'),
 				canEditLabel: t('core', 'can edit'),
 				createPermissionLabel: t('core', 'create'),
@@ -287,6 +291,8 @@
 
 		render: function() {
 			var self = this;
+			// Fokus ueber das Neuzeichnen retten
+			var restoreFocus = OC.Util.holdFocus(this.$el, '.unshare, input');
 
 			// render shares list in a container
 			this.$el.html(this.template({
@@ -353,6 +359,7 @@
 			}
 
 			this.delegateEvents();
+			restoreFocus();
 
 			return this;
 		},
@@ -388,7 +395,16 @@
 
 			self.model.removeShare(shareId)
 				.done(function() {
+					// Fokus nicht verlieren: naechste Freigabe, sonst das Eingabefeld
+					var hadFocus = $li[0].contains(document.activeElement);
+					var $next = $li.siblings('li').first().find('.unshare');
+					if (!$next.length) {
+						$next = $li.closest('.localShareView').find('.shareWithField');
+					}
 					$li.remove();
+					if (hadFocus || document.activeElement === document.body) {
+						$next.first().focus();
+					}
 				})
 				.fail(function() {
 					$loading.addClass('hidden');

@@ -1,4 +1,5 @@
 { "translations": {
-    "Restore" : "بحال"
+    "Restore" : "بحال",
+    "_%n byte_::_%n bytes_" : ["%n بائٹ", "%n بائٹس"]
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

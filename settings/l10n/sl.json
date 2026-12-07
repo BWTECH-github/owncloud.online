@@ -324,6 +324,18 @@
     "change full name" : "Spremeni polno ime",
     "set new password" : "nastavi novo geslo",
     "change email address" : "spremeni naslov elektronske pošte",
-    "Default" : "Privzeto"
+    "Default" : "Privzeto",
+    "Rating: {score}/5" : "Ocena: {score}/5",
+    "Full" : "Polno",
+    "No entries" : "Ni vnosov",
+    "More" : "Več",
+    "Profile" : "Profil",
+    "Notifications" : "Obvestila",
+    "Language and region" : "Jezik in regija",
+    "Change picture" : "Spremeni sliko",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s dodatno v smeteh, ni všteto v vašo kvoto",
+    "Active" : "Dejavna",
+    "Inactive" : "Nedejavna",
+    "This session" : "Ta seja"
 },"pluralForm" :"nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);"
 }

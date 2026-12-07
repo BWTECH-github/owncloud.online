@@ -2,6 +2,33 @@
 	padding-top: 10px;
 }
 
+/* „+ Server hinzufügen“, danach das Feld mit seiner Beschriftung darüber
+   (Feldpaar) und „Hinzufügen“ in einer Reihe, an der Unterkante
+   ausgerichtet; bei wenig Platz rutscht der Knopf in die nächste Zeile. */
+#ocFederationAddServer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	padding-top: 10px;
+}
+
+#ocFederationAddServer > .oco-feldpaar {
+	flex: 1 1 12em;
+	min-width: 0;
+}
+
+/* Ohne den Rand aus core/css/inputs.css (3 px): Feld und Knöpfe schließen
+   bündig mit der Unterkante ab. */
+#ocFederationAddServer #serverUrl,
+#ocFederationAddServer > button {
+	margin: 0;
+}
+
+#ocFederationAddServer #serverUrl {
+	display: block;
+}
+
 #listOfTrustedServers li {
 	padding-top: 10px;
 	padding-left: 20px;
@@ -17,8 +44,31 @@
 	cursor: pointer;
 }
 
-#listOfTrustedServers .status {
-	margin-right: 10px;
+/* Zustand des Servers als Statusmarke mit Text (.oco-chip aus der Schale);
+   die Farbe unterstützt nur, sie trägt den Zustand nicht allein. */
+#listOfTrustedServers .oco-fedstatus {
+	margin-left: 10px;
+	vertical-align: middle;
+}
+
+#listOfTrustedServers .oco-fedstatus--ok {
+	background: var(--oco-success-bg);
+	color: var(--oco-success-ink);
+}
+
+#listOfTrustedServers .oco-fedstatus--pending {
+	background: var(--oco-neutral-bg);
+	color: var(--oco-neutral-ink);
+}
+
+#listOfTrustedServers .oco-fedstatus--revoked {
+	background: var(--oco-warn-bg);
+	color: var(--oco-warn-ink);
+}
+
+#listOfTrustedServers .oco-fedstatus--error {
+	background: var(--oco-danger-bg);
+	color: var(--oco-danger-ink);
 }
 
 #listOfTrustedServers .icon {

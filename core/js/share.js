@@ -420,7 +420,13 @@ $(document).ready(function() {
 			dayNamesMin: dayNamesMin,
 			dayNamesShort: dayNamesShort,
 			firstDay: firstDay,
-			minDate : minDate
+			minDate : minDate,
+			// jQuery UI bringt hier nur Englisch mit: „Prev“/„Next“ standen als
+			// Tooltip und Vorlesetext an den Monatspfeilen des Ablaufdatums.
+			prevText: t('core', 'Previous month'),
+			nextText: t('core', 'Next month'),
+			currentText: t('core', 'Today'),
+			closeText: t('core', 'Done')
 		});
 	}
 

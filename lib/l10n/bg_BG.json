@@ -199,6 +199,9 @@
     "Storage connection error. %s" : "Грешка при свързване с хранилището. %s",
     "Storage is temporarily not available" : "Хранилището временно е недостъпно",
     "Storage connection timeout. %s" : "Изтече времето за изчакване за свързване с хранилището. %s",
-    "\"%s\" is locked" : "\"%s\" е заключен"
+    "\"%s\" is locked" : "\"%s\" е заключен",
+    "Profile" : "Профил",
+    "Notifications" : "Известия",
+    "Language and region" : "Език и регион"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

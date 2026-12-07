@@ -1,0 +1,266 @@
+{
+  "language": "zh_CN",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "原作者",
+    "modifiedBy": "%1$s，由 %2$s 修改",
+    "basedOn": "%1$s（基于 %2$s 的成果）"
+  },
+  "apps": {
+    "activity": {
+      "name": "动态",
+      "summary": "通过动态流和电子邮件通知跟踪事件",
+      "description": "在一个动态流中显示文件和文件夹上发生的事情：新建、更改、删除和还原的文件，共享，评论，标签，以及通过公开链接进行的下载。每位用户在个人设置中决定哪些事件显示在动态流中，哪些还会通过电子邮件发送（每小时、每天或每周）。筛选器和仅显示收藏的视图可让动态流保持清晰。"
+    },
+    "announcementcenter": {
+      "name": "公告中心",
+      "summary": "向所有用户发送通知",
+      "description": "管理员向所有用户发送公告，例如关于计划内维护或功能变更的公告。用户可在网页界面的铃铛图标下以及桌面和移动应用中看到公告；活动邮件中也会包含公告。"
+    },
+    "audit_log": {
+      "name": "审计日志",
+      "summary": "为审计记录用户和管理员的操作",
+      "description": "记录用户和管理员的操作：登录和登出、文件操作、共享、用户和组管理、标签、评论、应用管理以及命令行调用。日志以 JSON 格式写入，可使用 Splunk、ELK 和其他 SIEM 工具进行分析。记录的命令中的密码和机密信息会被屏蔽。"
+    },
+    "brute_force_protection": {
+      "name": "暴力破解保护",
+      "summary": "防止攻击者猜测用户密码",
+      "description": "大幅增加猜测密码的难度。当同一 IP 地址对某个账户的登录失败次数达到可配置的上限后，来自该地址的后续登录尝试会在可配置的时间内被阻止。配合强密码（密码策略）和第二重验证（双重身份验证），账户的保护效果更好。"
+    },
+    "calendar": {
+      "name": "日历",
+      "summary": "适用于 owncloud.online 的日历应用，支持 CalDAV 同步",
+      "description": "owncloud.online 内置 CalDAV 服务器的网页界面。提供月、周、日视图，支持拖放、参与者和提醒。日历可与用户和组共享，并可通过公开链接或嵌入代码发布，还可以订阅外部日历（WebCal）。事件通过 CalDAV 与您自己的设备同步。\n\n基于 Georg Ehrke、Raghu Nayyar、Bernhard Fröhler、Julian Müller 等人开发的日历应用（AGPL-3.0）。"
+    },
+    "configreport": {
+      "name": "管理员配置报告",
+      "summary": "生成配置报告",
+      "description": "一键生成本系统的快照：版本、已启用的应用及其版本、数据库类型和表大小、PHP 版本和扩展、已挂载的外部存储、共享和存储总量，以及 config.php 的内容。适用于支持场景：无需来回提出十几个问题，一个文件即可回答。\n\n密码和机密信息会被移除：`passwordsalt`、`secret`、`dbpassword` 以及外部存储的凭据在写入报告之前会被替换为占位符。即便如此，在转交之前仍请通读一遍：路径、主机名和账户名仍保留在报告中。\n\n获取方式有两种：在管理设置的「常规」中，或在命令行中使用 `occ configreport:generate`。命令行更可靠，因为即使网页界面无法使用，它依然有效。与原版应用不同，此版本绝不会自行向服务器发送任何数据；只有在您转交报告时，报告才会离开系统。"
+    },
+    "customgroups": {
+      "name": "自定义组",
+      "summary": "通过用户自定义的共享组增强协作",
+      "description": "用户无需请求管理员即可创建自己的共享组，位置在设置中的「自定义组」。成员可向该组共享，查看组内成员，也可退出该组；组管理员还可以添加和移除成员、重命名或删除该组，并分配角色。自定义组仅对其成员可见；管理员可以查看和更改所有自定义组。向这些组共享在网页界面以及桌面和移动应用中均可使用。"
+    },
+    "e2eeshare": {
+      "name": "E2EE 共享",
+      "summary": "端到端加密的文件夹和共享",
+      "description": "在设备上对文件夹和共享进行加密：文件在用户设备上加密，在服务器上仅以密文形式存储。兼容 E2EE 文件格式 v1（Outlook 加载项、E2eeReader、密钥服务器）。"
+    },
+    "encryption": {
+      "name": "默认加密模块",
+      "summary": "在服务器上加密存储文件",
+      "description": "服务器端加密将文件以密文形式存储在存储设备上。任何能够读取存储的人——托管服务商、被盗的磁盘、备份磁带、S3 存储桶——看到的都是 AES-256 密文，而不是您的文档。它无法抵御控制着运行中服务器的攻击者，因为密钥就保存在服务器上。\n\n文件在写入时加密，在读取时解密。共享、版本、已删除文件以及桌面和移动应用都能继续使用；用户不会察觉。提供两种模式：整个系统使用一个主密钥（推荐，无需用户交互），或为每个账户使用由登录密码派生的密钥。\n\n启用后基本无法撤销。`occ encryption:decrypt-all` 会报告成功，但文件版本和已删除文件仍保持加密状态，而只要还有任何加密文件，`occ encryption:disable` 就会拒绝执行。因此，要恢复就必须先删除所有文件版本并清空所有回收站。请在启用之前慎重决定，而不是之后。\n\n现有文件不会被自动加密——请使用 `occ encryption:encrypt-all` 来加密。请备份密钥存储（`data/files_encryption`）：没有它，加密文件将永久丢失。"
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "基于规则的文件访问控制",
+      "description": "根据规则允许或拒绝文件操作。可用的条件包括：用户组、上传大小、客户端设备、IP 地址、时间段、文件类型（MIME 类型）、系统标签、公开链接、请求类型和请求地址，以及正则表达式。规则可在管理设置中、通过 occ 命令或通过 REST API 管理。由 BW-Tech GmbH 为 owncloud.online 开发。"
+    },
+    "files_antivirus": {
+      "name": "杀毒",
+      "summary": "保护用户免受病毒和其他恶意软件侵害",
+      "description": "在文件上传时、存储之前检查其中是否含有病毒和其他恶意软件。受感染的文件可以被记录并拒绝。支持 ClamAV 以及任何支持 ICAP 的扫描器，因此检查可以在单独的服务器上运行。在高级模式下，由规则决定如何处理扫描结果。每次上传都会增加额外的处理时间，当扫描器与服务器运行在同一台机器上时尤其明显，并且必须保持病毒库为最新。相关设置位于管理设置的「安全」中。"
+    },
+    "files_external_s3": {
+      "name": "外部存储：S3",
+      "summary": "将 S3 对象存储集成为外部存储",
+      "description": "将兼容 S3 的对象存储（S3 HTTP API）挂载为外部存储。管理员（如果允许，用户也可以）在设置的「存储」中进行配置。存储桶随后显示为文件夹，可通过桌面应用同步，也可像其他文件夹一样共享；文件仍保存在对象存储中。"
+    },
+    "files_mediaviewer": {
+      "name": "媒体查看器",
+      "summary": "浏览、展示和共享您的媒体集",
+      "description": "从文件列表和公开链接中以全屏视图打开图片和视频：缩放、幻灯片放映、旋转图片、按名称或日期排序，并可直接从该视图下载。支持多种图片和视频格式（取决于服务器配置）、SVG 以及移动设备。"
+    },
+    "files_pdfviewer": {
+      "name": "PDF 查看器",
+      "summary": "PDF 文件查看器",
+      "description": "无需先下载，直接在浏览器中显示 PDF 文件——在公开链接中同样可用。基于 Mozilla 的 PDF.js；需要较新的浏览器。"
+    },
+    "files_primary_s3": {
+      "name": "S3 主对象存储",
+      "summary": "利用 S3 对象存储作为主存储",
+      "description": "使用兼容 S3 的对象存储（例如 Ceph 或 Scality RING）取代本地文件系统，作为 owncloud.online 的主存储。对象存储随数据量扩展，并提供复制和高可用性。支持分段上传（大于 5 GB 的文件）和 S3 版本控制。\n\n基于一个开源应用（GPL-2.0）的分支，由 BW-Tech GmbH 为 owncloud.online 调整适配。"
+    },
+    "files_texteditor": {
+      "name": "文本编辑器",
+      "summary": "即时编辑文本文件",
+      "description": "直接在文件列表中打开和编辑文本文件：点击文本文件即可在编辑器中打开，并可从「新建文件」菜单创建新的文本文件。如果共享允许，也可以编辑共享的文件。"
+    },
+    "firstrunwizard": {
+      "name": "首次运行向导",
+      "summary": "在新用户首次登录时欢迎他们",
+      "description": "在首次登录时显示欢迎窗口，其中包含桌面和移动应用的链接以及 WebDAV 地址。用户可随时在个人设置中再次打开。"
+    },
+    "gallery": {
+      "name": "相册",
+      "summary": "浏览、展示和共享您的图片集",
+      "description": "将文件列表和公开链接中的图片以带图片网格的相册形式显示，并提供全屏视图和幻灯片放映。可按名称或日期排序，为每个相册添加描述和版权说明，直接下载图片，并在相册和文件列表之间切换。包含名为「.nomedia」文件的文件夹会被跳过。"
+    },
+    "guests": {
+      "name": "访客",
+      "summary": "通过电子邮件地址轻松与外部人员共享",
+      "description": "与组织外部的人员共享：只需在共享对话框中输入对方的电子邮件地址即可。对方会收到一封带有激活链接的电子邮件，设置密码后即可使用电子邮件地址登录——在桌面和移动应用中同样如此。访客只能使用管理员允许的应用（在管理设置的「共享」中设置），并在用户管理中列于专属的组里。除此之外，他们是普通账户，并获得服务器的默认配额。"
+    },
+    "impersonate": {
+      "name": "用户模拟",
+      "summary": "以其他用户的身份登录以提供协助",
+      "description": "管理员和组管理员以其他用户的身份登录，以便帮助解决问题，并准确查看该用户所看到的内容。可在用户管理中从该用户的菜单进行此操作；页面上的一个栏会显示当前使用的是谁的账户，并可随时返回自己的账户。允许对哪些组执行此操作，可在管理设置的「用户授权」中限制。"
+    },
+    "notifications": {
+      "name": "通知",
+      "summary": "内部事件的通知系统",
+      "description": "为 owncloud.online 提供通知功能：公告中心或自定义组等应用会发送通知，这些通知显示在网页界面页眉的铃铛图标下。桌面和移动应用通过 API 读取通知。每位用户在个人设置的「通知」中设置电子邮件通知。"
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "基于令牌的 OAuth2 授权接口",
+      "description": "通过 OAuth2 标准而不是密码来连接桌面和移动应用以及第三方应用程序。用户在浏览器中登录一次；应用会收到自己的访问令牌，永远不会看到密码。每台设备和每个应用程序都有自己的令牌，用户可以在个人设置中查看并删除这些令牌——例如在设备丢失时。"
+    },
+    "oco_expire": {
+      "name": "自动过期",
+      "summary": "在可配置的天数后自动将旧文件移入回收站",
+      "description": "每天一次，将上传和最后修改时间超过配置天数的文件移入回收站；用户仍可从回收站中还原这些文件。保留期限在管理设置的「工作流程和标签」中设置，管理员等组可以被排除。文件夹、外部存储和收到的共享不会被触及。试运行会先列出这些文件：`occ oco_expire:run --dry-run`。如果找不到被排除的组，则不会删除任何内容。"
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "使用 Collabora Online 在浏览器中编辑文档、电子表格和演示文稿——并为机密共享提供 SecureView",
+      "description": "使用 Collabora Online 在浏览器中打开和编辑文本文档、电子表格和演示文稿（ODF 和 Microsoft Office 格式）。文档保留在您自己的服务器上；保存时照常创建版本。\n\n面向用户和组共享的 SecureView：接收者只能查看文档，并带有水印；下载、同步和复制均被阻止。可针对每个共享分别允许打印、复制文本和编辑。\n\n设置：在管理设置的「额外的」中输入 Collabora Online 服务器的地址。需要 Redis 和一台 Collabora Online 服务器；使用 SecureView 时，请勿同时运行其他办公应用。"
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "自助服务门户的链接",
+      "description": "添加指向 owncloud.online 自助服务门户的链接。"
+    },
+    "oco_webtools": {
+      "name": "Web 工具",
+      "summary": "将 owncloud.online 与 Moodle 和 WebUntis 等 Web 工具关联",
+      "description": "在 owncloud.online 的菜单中添加指向外部 Web 工具的链接，每个链接有自己的图标。管理员在管理设置的「常规」中进行设置；之后每位已登录的用户都能在菜单中找到它们，并在新标签页中打开。"
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "ONLYOFFICE 连接器",
+      "description": "将 owncloud.online 与 ONLYOFFICE Docs 服务器连接：在浏览器中创建和编辑文本文档、电子表格和演示文稿——还可实时协同编辑，支持修订跟踪、版本历史和评论。可填写 PDF 表单、批注 PDF，并将旧格式转换为 DOCX、XLSX 和 PPTX；支持 50 多种文件格式。服务器地址在管理设置中输入。"
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "使用 OpenID Connect (OIDC) 进行身份验证和 SSO",
+      "description": "用户通过支持 OpenID Connect 的外部身份提供商登录，例如 Keycloak、Microsoft Entra ID 或 ADFS。这带来了单点登录和提供商的安全功能——例如多重身份验证——并在提供商处集中管理客户端。\n\n基于开源 openidconnect 应用的分支，由 BW-Tech GmbH 为 owncloud.online 调整适配。"
+    },
+    "password_policy": {
+      "name": "密码策略",
+      "summary": "为用户密码和公开链接密码定义密码策略",
+      "description": "为用户账户和公开链接的密码设置规则：最小长度、数字、大小写字母和特殊字符。还可以禁止重复使用以前的密码，要求首次登录时设置新密码，让密码在一段时间后过期（并提前提醒），并根据公开链接是否设有密码来设置其最晚过期日期。适用于本地账户和访客，不适用于来自 LDAP 或其他用户目录的账户。相关设置位于管理设置的「安全」中。"
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "直接在浏览器中编辑办公文档。",
+      "description": "通过 Collabora Online 服务器直接在浏览器中打开和编辑办公文档；文件由 owncloud.online 存储 (WOPI)。文档还可以使用适用于 Android 和 iOS 的 Collabora Office 应用离线编辑。"
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online 主题",
+      "summary": "owncloud.online 的外观",
+      "description": "提供 owncloud.online 的外观以及指向自助服务门户的链接。"
+    },
+    "twofactor_totp": {
+      "name": "双重身份验证",
+      "summary": "通过 2FA/TOTP 提高访问安全性",
+      "description": "为登录增加第二重验证：除密码外，还需输入身份验证器应用（TOTP）生成的六位数验证码，例如在手机上。这样，仅凭被盗的密码就不再足够。管理员可以关闭个别用户的第二重验证，例如在手机丢失时。"
+    },
+    "user_ldap": {
+      "name": "LDAP 集成",
+      "summary": "集成 LDAP 用户目录",
+      "description": "将 owncloud.online 连接到一个或多个 LDAP 目录或 Active Directory。用户使用其目录账户登录；密码保留在目录中，不会被存储。组以及电子邮件地址、配额和头像等属性可通过筛选器从目录中获取。"
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO 集成",
+      "summary": "通过 Shibboleth 服务提供商，使用 SAML 2.0 身份提供商进行单点登录",
+      "description": "通过贵组织的 SAML 2.0 身份提供商登录。Apache Web 服务器中的 Shibboleth 服务提供商负责验证用户身份；应用会将其分配到一个账户——要么是首次登录时创建的账户，要么是来自 LDAP 等其他用户目录的账户。请求的页面在登录过程中会保留，登出时也可以同时结束服务提供商处的会话，并且 occ 命令可协助处理模式、映射和检查。适用于 PHP-FPM 和 mod_php。"
+    },
+    "wnd": {
+      "name": "Windows 网络驱动器",
+      "summary": "SMB/CIFS Windows 网络驱动器集成",
+      "description": "将 Windows 网络驱动器（SMB/CIFS）挂载为外部存储。支持更改通知、结合 LDAP 的 Windows 权限（ACL）、通过 Kerberos 登录、使用共享文件 ID 的协作模式，以及防止因密码错误导致账户被锁定。更改会显示在动态流中。由 BW-Tech GmbH 为 owncloud.online 开发。"
+    },
+    "workflow": {
+      "name": "工作流",
+      "summary": "基于协作标签的自动化文件操作",
+      "description": "使用标签自动处理文件。自动标记：管理员定义条件——例如文件大小、文件类型或组成员身份——符合条件的上传文件会自动获得标签。保留：每个标签可以设置一个期限，期限过后，后台作业会删除带有该标签的文件和文件夹，或其父文件夹带有该标签的文件和文件夹。"
+    },
+    "comments": {
+      "name": "评论",
+      "summary": "对文件发表评论",
+      "description": "为文件和文件夹添加评论。评论显示在文件列表中文件的详细信息里，所有有权访问该文件的人都可以看到。"
+    },
+    "dashboard": {
+      "name": "开始",
+      "summary": "登录后的起始页",
+      "description": "登录后的起始页：最近使用的文件、置顶的文件夹、文件列表和动态流一览无余。"
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "通过 WebDAV、CalDAV 和 CardDAV 访问",
+      "description": "提供 owncloud.online 的 WebDAV 接口（桌面和移动应用以及其他 WebDAV 程序都使用它），以及用于日历和联系人的 CalDAV 和 CardDAV。"
+    },
+    "federatedfilesharing": {
+      "name": "联合文件共享",
+      "summary": "与其他服务器上的用户共享文件",
+      "description": "用户通过联合云 ID（user@server）与其他服务器上的用户共享文件和文件夹。"
+    },
+    "federation": {
+      "name": "联合",
+      "summary": "连接受信任的服务器",
+      "description": "将 owncloud.online 与其他受信任的服务器连接，以交换各自的用户目录。在跨服务器共享时，用户随后可以按姓名查找这些服务器上的人员。"
+    },
+    "files": {
+      "name": "文件",
+      "summary": "文件管理",
+      "description": "owncloud.online 的文件管理：在浏览器中上传、整理和共享文件和文件夹。"
+    },
+    "files_external": {
+      "name": "外部存储支持",
+      "summary": "连接 SMB、SFTP 或 WebDAV 等外部存储",
+      "description": "管理员为个别用户、组或所有人连接外部存储——例如 Windows 共享（SMB/CIFS）、SFTP、WebDAV 或其他 owncloud.online 服务器；如果允许，用户也可以添加自己的存储。每个存储在文件列表中显示为一个文件夹，并可像其他文件夹一样共享。可在设置的「存储」中或通过命令行进行设置。"
+    },
+    "files_sharing": {
+      "name": "共享文件",
+      "summary": "与用户、组和公开链接共享文件和文件夹",
+      "description": "用户与其他用户和组共享文件和文件夹，并且——如果管理员允许——通过公开链接与任何人共享。管理员决定哪些组可以共享，并可要求链接设置密码和过期日期。如果关闭此应用，所有现有共享将对所有接收者消失。"
+    },
+    "files_trashbin": {
+      "name": "已删除文件",
+      "summary": "还原已删除的文件",
+      "description": "已删除的文件会先进入回收站。在那里可以连同其版本一起还原，或永久删除。从共享中删除的文件也可以还原，但还原后不再共享。默认情况下，文件在回收站中保留 30 天；回收站占用的空间不会超过用户剩余存储空间的一半，否则会先删除最旧的文件。"
+    },
+    "files_versions": {
+      "name": "版本",
+      "summary": "保留已更改文件的旧版本",
+      "description": "在文件被更改时保留其旧版本。用户可以随时还原到较早的版本；被替换的文件本身也会成为一个版本。旧版本会被自动精简，占用的空间不会超过用户剩余存储空间的一半——否则会先删除最旧的版本。"
+    },
+    "market": {
+      "name": "市场",
+      "summary": "在 owncloud.online 内浏览、安装和更新来自应用市场或本地目录的应用",
+      "description": "直接在 owncloud.online 中查找、安装和更新应用。默认连接到 owncloud.online 应用市场；本地目录在没有互联网访问时也能使用。需要管理员权限。\n\n基于其原作者的开源代码，由 BW-Tech GmbH 调整适配。"
+    },
+    "oco_mcp": {
+      "name": "MCP 连接器",
+      "summary": "Model Context Protocol 服务器——向 AI 助手开放 owncloud.online",
+      "description": "将 owncloud.online 变为 Model Context Protocol (MCP) 服务器。AI 助手可以列出、读取、搜索、写入、共享和标记文件，对于管理员还可以管理用户和组，始终以已登录用户的身份并拥有相同的权限。默认只读；写入需要应用设置 `enable_write` 和 `write_groups`（至少一个组）。使用应用密码登录；浏览器会话会被拒绝。端点为 `/apps/oco_mcp/mcp`。"
+    },
+    "provisioning_api": {
+      "name": "配置 API",
+      "summary": "通过 API 管理用户、组和应用",
+      "description": "外部系统通过 HTTP 接口管理 owncloud.online：创建、更改、删除和查询用户，管理组和配额，查询已使用的存储空间，以及启用或关闭应用。组管理员可以对其管理的组执行相同的操作。"
+    },
+    "systemtags": {
+      "name": "协作标签",
+      "summary": "与他人一起为文件添加标签",
+      "description": "用户为文件和文件夹添加标签。这些标签对所有用户生效——对团队以及工作流应用中的规则很有用。在由多个组织共用的系统上，最好关闭此应用，因为标签名称对所有人可见。"
+    },
+    "updatenotification": {
+      "name": "更新通知",
+      "summary": "向管理员通报更新",
+      "description": "当 owncloud.online 有新版本可用时向管理员显示，并处理更新程序的登录。"
+    }
+  }
+}

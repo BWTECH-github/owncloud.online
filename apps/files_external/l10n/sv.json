@@ -81,6 +81,11 @@
     "Advanced settings" : "Avancerade inställningar",
     "Delete" : "Radera",
     "Allow users to mount external storage" : "Tillåt användare att montera extern lagring",
-    "Allow users to mount the following external storage" : "Tillåt användare att montera följande extern lagring"
+    "Allow users to mount the following external storage" : "Tillåt användare att montera följande extern lagring",
+    "Storage with id \"%d\" not found" : "Lagringen med id \"%d\" hittades inte",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vill du granska monteringspunktens konfiguration i administratörsinställningarna?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vill du granska monteringspunktens konfiguration i dina personliga inställningar?",
+    "Connected" : "Ansluten",
+    "Checking connection …" : "Kontrollerar anslutningen …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

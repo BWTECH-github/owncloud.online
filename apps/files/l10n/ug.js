@@ -141,6 +141,13 @@ OC.L10N.register(
     "No favorites" : "ياقتۇردىغانلار يوق",
     "Files and folders you mark as favorite will show up here" : "بۇ يەردە سىز ياقتۇردىغان بەلگىسى قويغان ھۆججەت ياكى قىسقۇچلار كۆرۈنىدۇ",
     "Text file" : "تېكىست ھۆججەت",
-    "New text file.txt" : "يېڭى تېكىست ھۆججەت.txt"
+    "New text file.txt" : "يېڭى تېكىست ھۆججەت.txt",
+    "_%n byte_::_%n bytes_" : ["%n بايت", "%n بايت"],
+    "_%n file_::_%n files_" : ["%n ھۆججەت", "%n ھۆججەت"],
+    "_%n folder_::_%n folders_" : ["%n قىسقۇچ", "%n قىسقۇچ"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n ھۆججەت يۈكلىنىۋاتىدۇ", "%n ھۆججەت يۈكلىنىۋاتىدۇ"],
+    "_including %n hidden_::_including %n hidden_" : ["%n يوشۇرۇن نەرسە ئىچىدە", "%n يوشۇرۇن نەرسە ئىچىدە"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}' غا ماس كېلىدۇ", "'{filter}' غا ماس كېلىدۇ"],
+    "This folder is still empty" : "بۇ قىسقۇچ تېخى قۇرۇق"
 },
 "nplurals=2; plural=(n != 1);");

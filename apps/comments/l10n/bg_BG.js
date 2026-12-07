@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Вие коментирахте",
     "%1$s commented" : "%1$s коментира",
     "You commented on %2$s" : "Вие коментирахте %2$s",
-    "%1$s commented on %2$s" : "%1$s  коментира %2$s"
+    "%1$s commented on %2$s" : "%1$s  коментира %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n непрочетен коментар","%n непрочетени коментари"]
 },
 "nplurals=2; plural=(n != 1);");

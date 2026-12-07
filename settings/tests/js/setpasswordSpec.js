@@ -12,8 +12,9 @@ describe('OCA.UserManagement.SetPassword tests', function () {
 	var resultSpy, SetPassword, redirectURL;
 	beforeEach(function () {
 		$('#testArea').append(
-			'<label id="error-message" class="warning" style="display:none"></label>' +
-			'<form id="set-password" method="post" autocapitalize="none">\n' +
+			// Wie templates/setpassword.php: das Ziel trägt das Konto, Meldungen
+			// stehen in #message (436a804288).
+			'<form action="/owncloud/index.php/lostpassword/set/tok3n/user%401" id="set-password" method="post" autocapitalize="none">\n' +
 			'<fieldset>' +
 			'<p>' +
 			'<label for="password" class="infield">New password</label>' +
@@ -24,7 +25,7 @@ describe('OCA.UserManagement.SetPassword tests', function () {
 			'<input type="password" name="retypepassword" id="retypepassword" value=""' +
 			'placeholder="<"Confirm Password">' +
 			' />' +
-			'<span id="message"></span>' +
+			'<span id="message" role="alert" hidden></span>' +
 			'</p>' +
 			'<input type="submit" id="submit" value="Set password"' +
 			'</fieldset>' +
@@ -40,6 +41,12 @@ describe('OCA.UserManagement.SetPassword tests', function () {
 		afterEach(function () {
 			resultSpy.restore();
 			redirectURL.restore();
+			// Merker für den Hinweis auf der Anmeldeseite (setpassword.js)
+			try {
+				sessionStorage.removeItem('oco.passwordSaved');
+			} catch (e) {
+				// ohne Speicher nichts aufzuräumen
+			}
 		});
 
 		it('set password failed', function () {
@@ -56,7 +63,8 @@ describe('OCA.UserManagement.SetPassword tests', function () {
 
 			expect(resultSpy.calledOnce).toEqual(true);
 			expect($('#submit').prop('disabled')).toEqual(false);
-			expect($('#error-message').text()).toEqual('Failed to set password. Please contact your administrator.');
+			expect($('#message').text()).toEqual('Failed to set password. Please contact your administrator.');
+			expect($('#message').attr('hidden')).not.toBeDefined();
 		});
 
 		it('set password success', function () {
@@ -73,7 +81,8 @@ describe('OCA.UserManagement.SetPassword tests', function () {
 
 			expect(resultSpy.calledOnce).toEqual(true);
 			expect(redirectURL.calledOnce).toEqual(true);
-			expect(redirectURL.getCall(0).args[0]).toContain('/owncloud');
+			// zur Anmeldung mit vorbelegtem Konto
+			expect(redirectURL.getCall(0).args[0]).toEqual(OC.generateUrl('/login') + '?user=user%401');
 		});
 	});
 });

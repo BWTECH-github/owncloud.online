@@ -146,6 +146,11 @@ OC.L10N.register(
     "No favorites" : "沒有最愛",
     "Files and folders you mark as favorite will show up here" : "您標記為最愛的檔案與資料夾將會顯示在這裡",
     "Text file" : "文字檔",
-    "New text file.txt" : "新文字檔.txt"
+    "New text file.txt" : "新文字檔.txt",
+    "This folder is still empty" : "此資料夾還是空的",
+    "Open" : "開啟",
+    "Folder \"{name}\" created" : "已建立資料夾「{name}」",
+    "\"{name}\" created in \"All files\"" : "已在「所有檔案」中建立「{name}」",
+    "Uploaded to \"All files\"" : "已上傳到「所有檔案」"
 },
 "nplurals=1; plural=0;");

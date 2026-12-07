@@ -254,6 +254,16 @@ class User implements IUser {
 
 		// null entfernt die Adresse; trim(null) ist seit PHP 8.1 veraltet
 		$mailAddress = \trim($mailAddress ?? '');
+
+		// Vor 10.0 stand die Adresse in der Einstellung settings/email. Wo es
+		// sie noch gibt, schreibt SyncService::syncEmail() sie bei jeder
+		// Anmeldung zurück ins Konto: Die eben geänderte Adresse war nach dem
+		// nächsten Anmelden wieder die alte. Wer die Adresse setzt, löst den
+		// Altwert ab, auch wenn sich am Konto nichts ändert.
+		if ($this->config->getUserValue($this->getUID(), 'settings', 'email', null) !== null) {
+			$this->config->deleteUserValue($this->getUID(), 'settings', 'email');
+		}
+
 		if ($mailAddress === $this->account->getEmail()) {
 			return;
 		}
@@ -560,6 +570,7 @@ class User implements IUser {
 	 * @return void
 	 * @throws NotPermittedActionException
 	 * @throws PreConditionNotMetException
+	 * @throws \InvalidArgumentException wenn der Wert kein lesbares Kontingent ist
 	 * @since 9.0.0
 	 */
 	public function setQuota($quota) {
@@ -568,8 +579,29 @@ class User implements IUser {
 		}
 
 		if ($quota !== 'none' and $quota !== 'default') {
-			$quota = OC_Helper::computerFileSize($quota);
-			$quota = OC_Helper::humanFileSize($quota);
+			/*
+			 * Unlesbare Werte wurden bisher gespeichert statt abgelehnt:
+			 * computerFileSize gibt false zurueck, humanFileSize(false) ergibt
+			 * " B" - also null Byte. Ein Konto mit " B" kann nichts mehr
+			 * hochladen, und weder occ noch die Bereitstellungs-API meldeten
+			 * etwas. Ebenso liefen negative Zahlen durch: humanFileSize(-5)
+			 * ergibt "?", und auch das wurde gespeichert.
+			 *
+			 * "0" bleibt ausdruecklich zulaessig - null Byte ist ein gewolltes
+			 * Kontingent (kein Hochladen mehr), es wird als "0 B" angezeigt
+			 * und ist als solches auch in den Tests der Bereitstellungs-API
+			 * festgehalten (providesQuota).
+			 *
+			 * Getrimmt wird hier, weil computerFileSize nicht trimmt: "1 GB "
+			 * mit Leerzeichen am Ende ergab sonst ebenfalls " B".
+			 */
+			$bytes = OC_Helper::computerFileSize(\trim((string)$quota));
+			if ($bytes === false || $bytes < 0) {
+				throw new \InvalidArgumentException(
+					'Invalid quota value: ' . (string)$quota
+				);
+			}
+			$quota = OC_Helper::humanFileSize($bytes);
 		}
 		$this->account->setQuota($quota);
 		// Set the quota on the preferences table as an override

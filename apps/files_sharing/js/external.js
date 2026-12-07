@@ -31,7 +31,14 @@
 					{name: name, owner: owner, remote: remoteClean}, null, {escape: false}
 				),
 				t('files_sharing','Federated share'),
-				function (result) {
+				function (result, ohneAntwort) {
+					// Escape oder Kreuz ist kein "Nein": für eine wartende
+					// Freigabe hieße "Nein" Ablehnen und Löschen
+					// (processSharesToConfirm). Ohne Antwort bleibt sie offen
+					// und wird beim nächsten Aufruf wieder vorgelegt.
+					if (ohneAntwort) {
+						return;
+					}
 					callback(result, share);
 				},
 				true
@@ -57,7 +64,10 @@
 
 	OCA.Sharing._adjustDialog = function() {
 		var $dialog = $('.oc-dialog:visible');
-		var $buttons = $dialog.find('button');
+		// Nur die Knopfleiste: das Schließen-Kreuz ist im Redesign ebenfalls
+		// ein <button> (jquery.ocdialog.js) und stand als erster Treffer
+		// vorn. Es hieß dann "Abbrechen", der Nein-Knopf "…hinzufügen".
+		var $buttons = $dialog.find('.oc-dialog-buttonrow button');
 		// hack the buttons
 		$dialog.find('.ui-icon').remove();
 		$buttons.eq(0).text(t('core', 'Cancel'));

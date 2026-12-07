@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-24.
+ * Modified by BW-Tech GmbH on 2026-10-07.
  * Changes:
+ *   - file sizes with the decimal separator of the language
  *   - drop 1 MB of duplicate/readme-only images from the webroot
  */
 
@@ -173,7 +174,19 @@ class ShareController extends Controller {
 			return new NotFoundResponse();
 		}
 
-		$authenticate = $this->linkShareAuth($share, $password);
+		try {
+			$authenticate = $this->linkShareAuth($share, $password);
+		} catch (\OC\User\LoginException $e) {
+			// Eine Richtlinie sperrt weitere Versuche (brute_force_protection,
+			// Listener auf share.beforepasswordcheck) und meldet das als
+			// LoginException. Ungefangen landete sie in index.php: eine nackte
+			// Fehlerseite ohne Formular, deren Freigabe-Skripte ohne
+			// Konfiguration Seitenfehler warfen. Die Passwortseite bleibt
+			// stehen und nennt die Sperre.
+			$response = new TemplateResponse($this->appName, 'authenticate', ['throttled' => $e->getMessage()], 'guest');
+			$response->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
+			return $response;
+		}
 
 		if ($authenticate === true) {
 			if (!$this->userSession->isLoggedIn()) {
@@ -340,13 +353,29 @@ class ShareController extends Controller {
 		$shareTmpl['filename'] = $share->getNode()->getName();
 		$shareTmpl['directory_path'] = $share->getTarget();
 		$shareTmpl['mimetype'] = $share->getNode()->getMimetype();
-		$shareTmpl['previewSupported'] = $this->previewManager->isMimeSupported($share->getNode()->getMimetype());
+		// Für TEXTdateien gibt es auf der Linkseite keine Vorschau mehr - weder
+		// im Rahmen noch im Kopf der Seite. Das ist die EINE Stelle, an der das
+		// entschieden wird; Vorlage und Skript lesen nur noch diesen Wert.
+		//
+		// Ohne die Ausnahme greift OC\Preview\TXT bzw. OC\Preview\MarkDown: für
+		// .txt und .md ist der Mimetyp unterstützt, und publicpreview lieferte
+		// ein PNG, auf dem der Dateiinhalt in Klarschrift steht. Im Seitenrahmen
+		// hat die Runde diesen Weg bereits geschlossen - <meta og:image> und
+		// <link rel="image_src"> zeigten aber weiter darauf. Wer den Link in
+		// einem Chat oder einer Mail teilt, bekam dort also genau die Vorschau,
+		// die weg sein sollte (Meldung P5, Rest).
+		//
+		// Betroffen ist ausschließlich text/*. Bilder, GIF und Video behalten
+		// ihre Vorschau - auch die im Kopf.
+		$mimetype = $share->getNode()->getMimetype();
+		$shareTmpl['previewSupported'] = $this->previewManager->isMimeSupported($mimetype)
+			&& \strpos($mimetype, 'text/') !== 0;
 		$shareTmpl['dirToken'] = $token;
 		$shareTmpl['sharingToken'] = $token;
 		$shareTmpl['protected'] = $share->getPassword() !== null ? 'true' : 'false';
 		$shareTmpl['dir'] = '';
 		$shareTmpl['nonHumanFileSize'] = $share->getNode()->getSize();
-		$shareTmpl['fileSize'] = \OCP\Util::humanFileSize($share->getNode()->getSize());
+		$shareTmpl['fileSize'] = \OC_Helper::humanFileSizeForDisplay($share->getNode()->getSize());
 
 		// Show file list
 		if ($share->getNode() instanceof \OCP\Files\Folder) {
@@ -370,9 +399,8 @@ class ShareController extends Controller {
 				$folder->assign('dirToken', $token);
 				$folder->assign('permissions', \OCP\Constants::PERMISSION_READ);
 				$folder->assign('isPublic', true);
-				$folder->assign('publicUploadEnabled', 'no');
 				$folder->assign('uploadMaxFilesize', $maxUploadFilesize);
-				$folder->assign('uploadMaxHumanFilesize', OCP\Util::humanFileSize($maxUploadFilesize));
+				$folder->assign('uploadMaxHumanFilesize', \OC_Helper::humanFileSizeForDisplay($maxUploadFilesize));
 				$folder->assign('freeSpace', $freeSpace);
 				$folder->assign('usedSpacePercent', 0);
 				$folder->assign('trash', false);

@@ -33,8 +33,8 @@ script('settings', 'panels/license');
 			(SC 3.3.1). Nebenbei wirkt jetzt auch die Eingabetaste im Feld. */ ?>
 		<form id="license_form">
 			<input id="license_input_text" type="text" required style="width: 350px; max-width: 100%" />
-			<input id="license_input_button" type="submit" value="<?php p($l->t('Save')); ?>"/>
+			<input id="license_input_button" class="oco-btn-primary" type="submit" value="<?php p($l->t('Save')); ?>"/>
 		</form>
-		<input id="license_remove_button" type="button" value="<?php p($l->t('Remove current support key')); ?>"/>
+		<input id="license_remove_button" class="oco-btn-outline" type="button" value="<?php p($l->t('Remove current support key')); ?>"/>
 	</div>
 </div>

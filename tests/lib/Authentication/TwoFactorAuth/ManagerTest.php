@@ -22,7 +22,12 @@
 
 namespace Test\Authentication\TwoFactorAuth;
 
+use OC\Authentication\Exceptions\InvalidTokenException;
+use OC\Authentication\Token\IProvider as TokenProvider;
+use OC\Authentication\Token\IToken;
 use OC\Authentication\TwoFactorAuth\Manager;
+use OCO\Security\Bruteforce\Throttler;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\IGroupManager;
 use Test\TestCase;
 
@@ -54,6 +59,12 @@ class ManagerTest extends TestCase {
 	/** @var \OCP\Authentication\TwoFactorAuth\IProvider|\PHPUnit\Framework\MockObject\MockObject */
 	private $fakeProvider;
 
+	/** @var TokenProvider|\PHPUnit\Framework\MockObject\MockObject */
+	private $tokenProvider;
+
+	/** @var Throttler|\PHPUnit\Framework\MockObject\MockObject */
+	private $throttler;
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -66,9 +77,13 @@ class ManagerTest extends TestCase {
 		$this->config = $this->createMock('\OCP\IConfig');
 		$this->request = $this->createMock('\OCP\IRequest');
 		$this->logger = $this->createMock('\OCP\ILogger');
+		$this->tokenProvider = $this->createMock(TokenProvider::class);
+		$this->tokenProvider->method('getToken')->willThrowException(new InvalidTokenException());
+		$this->tokenProvider->method('getTokenByUser')->willReturn([]);
+		$this->throttler = $this->createMock(Throttler::class);
 
 		$this->manager = $this->getMockBuilder('\OC\Authentication\TwoFactorAuth\Manager')
-			->setConstructorArgs([$this->appManager, $this->session, $this->groupManager, $this->config, $this->request, $this->logger])
+			->setConstructorArgs([$this->appManager, $this->session, $this->groupManager, $this->config, $this->request, $this->logger, $this->tokenProvider, $this->throttler])
 			->setMethods(['loadTwoFactorApp']) // Do not actually load the apps
 			->getMock();
 
@@ -320,5 +335,94 @@ class ManagerTest extends TestCase {
 			->with('two_factor_auth_uid', 'ferdinand');
 
 		$this->manager->prepareTwoFactorLogin($this->user);
+	}
+
+	/**
+	 * Mit Sitzungstoken: Das Token wird als „zweiter Faktor offen“ vermerkt,
+	 * der Vermerk eines Tokens, das es nicht mehr gibt, verschwindet.
+	 */
+	public function testPrepareTwoFactorLoginMarksSessionToken() {
+		$this->user->method('getUID')->willReturn('ferdinand');
+		$this->session->method('getId')->willReturn('sitzung');
+		$sessionToken = $this->createMock(IToken::class);
+		$sessionToken->method('getId')->willReturn(42);
+		$otherToken = $this->createMock(IToken::class);
+		$otherToken->method('getId')->willReturn(7);
+		$tokenProvider = $this->createMock(TokenProvider::class);
+		$tokenProvider->method('getToken')->with('sitzung')->willReturn($sessionToken);
+		$tokenProvider->method('getTokenByUser')->willReturn([$sessionToken, $otherToken]);
+		$manager = new Manager($this->appManager, $this->session, $this->groupManager, $this->config, $this->request, $this->logger, $tokenProvider, $this->throttler);
+
+		$this->session->expects($this->once())->method('set')->with('two_factor_auth_uid', 'ferdinand');
+		$this->config->expects($this->once())->method('setUserValue')
+			->with('ferdinand', Manager::PENDING_TOKEN_APP, '42', $this->isType('string'));
+		$this->config->method('getUserKeys')->with('ferdinand', Manager::PENDING_TOKEN_APP)->willReturn(['42', '7', '99']);
+		$this->config->expects($this->once())->method('deleteUserValue')
+			->with('ferdinand', Manager::PENDING_TOKEN_APP, '99');
+
+		$manager->prepareTwoFactorLogin($this->user);
+	}
+
+	public function testVerifyChallengeClearsPendingSessionToken() {
+		$this->user->method('getUID')->willReturn('ferdinand');
+		$this->session->method('getId')->willReturn('sitzung');
+		$sessionToken = $this->createMock(IToken::class);
+		$sessionToken->method('getId')->willReturn(42);
+		$tokenProvider = $this->createMock(TokenProvider::class);
+		$tokenProvider->method('getToken')->with('sitzung')->willReturn($sessionToken);
+		$manager = $this->getMockBuilder(Manager::class)
+			->setConstructorArgs([$this->appManager, $this->session, $this->groupManager, $this->config, $this->request, $this->logger, $tokenProvider, $this->throttler])
+			->setMethods(['loadTwoFactorApp'])
+			->getMock();
+		$this->manager = $manager;
+		$this->prepareProviders();
+		$this->fakeProvider->method('verifyChallenge')->willReturn(true);
+
+		$this->config->expects($this->once())->method('deleteUserValue')
+			->with('ferdinand', Manager::PENDING_TOKEN_APP, '42');
+
+		$this->assertTrue($manager->verifyChallenge('email', $this->user, 'passme'));
+	}
+
+	public function testIsTokenPendingSecondFactor() {
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')->willReturn('ferdinand');
+		$token->method('getId')->willReturn(42);
+		$this->config->method('getUserValue')
+			->willReturnMap([
+				['ferdinand', Manager::PENDING_TOKEN_APP, '42', null, '1700000000'],
+			]);
+
+		$this->assertTrue($this->manager->isTokenPendingSecondFactor($token));
+		$this->assertFalse(Manager::isPendingInConfig($this->config, 'ferdinand', 43));
+		$this->assertFalse(Manager::isPendingInConfig($this->config, 'ferdinand', null));
+	}
+
+	public function testVerifyChallengeCountsWrongCode() {
+		$this->prepareProviders();
+		$this->user->method('getUID')->willReturn('ferdinand');
+		$this->request->method('getRemoteAddress')->willReturn('192.0.2.7');
+		$this->fakeProvider->method('verifyChallenge')->willReturn(false);
+
+		$this->throttler->expects($this->once())->method('registerAttempt')
+			->with('2fa', '192.0.2.7', 'ferdinand');
+
+		$this->assertFalse($this->manager->verifyChallenge('email', $this->user, '000000'));
+	}
+
+	/**
+	 * Läuft die Bremse (hier die über alle Adressen), wird der Code gar nicht
+	 * erst geprüft.
+	 */
+	public function testVerifyChallengeRefusedWhileThrottled() {
+		$this->prepareProviders();
+		$this->user->method('getUID')->willReturn('ferdinand');
+		$this->request->method('getRemoteAddress')->willReturn('192.0.2.7');
+		$this->throttler->method('getRetryAfter')->willReturn(0);
+		$this->throttler->method('getRetryAfterForIdentifier')->with('2fa', 'ferdinand')->willReturn(40);
+		$this->fakeProvider->expects($this->never())->method('verifyChallenge');
+
+		$this->expectException(TooManyAttemptsException::class);
+		$this->manager->verifyChallenge('email', $this->user, '123456');
 	}
 }

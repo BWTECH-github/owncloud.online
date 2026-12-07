@@ -73,7 +73,11 @@ OC.L10N.register(
     "sharing is disabled" : "letiltásra került a megosztás",
     "For more info, please ask the person who sent this link." : "További információért forduljon ahhoz, aki ezt a linket küldte Önnek!",
     "Download" : "Letöltés",
-    "Download %s" : "%s letöltése",
-    "Direct link" : "Közvetlen link"
+    "Direct link" : "Közvetlen link",
+    "Rights" : "Jogok",
+    "Can edit" : "Szerkeszthet",
+    "Can view" : "Megtekinthet",
+    "Active public links" : "Aktív nyilvános hivatkozások",
+    "Revoke" : "Visszavonás"
 },
 "nplurals=2; plural=(n != 1);");

@@ -232,6 +232,18 @@ OC.L10N.register(
     "change full name" : "keisti pilną vardą",
     "set new password" : "nustatyti naują slaptažodį",
     "change email address" : "pakeisti el. pašto adresą",
-    "Default" : "Numatytasis"
+    "Default" : "Numatytasis",
+    "Rating: {score}/5" : "Įvertinimas: {score}/5",
+    "Full" : "Pilna",
+    "No entries" : "Įrašų nėra",
+    "More" : "Daugiau",
+    "Profile" : "Profilis",
+    "Notifications" : "Pranešimai",
+    "Language and region" : "Kalba ir regionas",
+    "Change picture" : "Keisti paveikslą",
+    "%s additionally in the trash bin, not counted towards your quota" : "papildomai %s šiukšlinėje, neįskaičiuojama į jūsų kvotą",
+    "Active" : "Aktyvus",
+    "Inactive" : "Neaktyvus",
+    "This session" : "Šis seansas"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

@@ -7,10 +7,6 @@
  * @author Vincent Petry <pvince81@owncloud.com>
  *
  * @copyright Copyright (c) 2018, ownCloud GmbH
- * @copyright Copyright (c) 2026, BW-Tech GmbH
- *
- * Modified by BW-Tech GmbH on 2026-08-17.
- * Changes: fix(a11y): park inactive file list views in inert templates
  * @license AGPL-3.0
  *
  * This code is free software: you can redistribute it and/or modify
@@ -182,12 +178,13 @@ class ViewControllerTest extends TestCase {
 				'owner' => 'MyName',
 				'ownerDisplayName' => 'MyDisplayName',
 			]));
-		$this->config->expects($this->exactly(3))
+		$this->config->expects($this->exactly(4))
 			->method('getUserValue')
 			->will($this->returnValueMap([
 				[$this->user->getUID(), 'files', 'file_sorting', 'name', 'name'],
 				[$this->user->getUID(), 'files', 'file_sorting_direction', 'asc', 'asc'],
 				[$this->user->getUID(), 'files', 'show_hidden', false, false],
+				[$this->user->getUID(), 'files', 'details_pinned', false, '1'],
 			]));
 
 		$this->config
@@ -201,6 +198,11 @@ class ViewControllerTest extends TestCase {
 		$this->urlGenerator->method('getAbsoluteUrl')
 			->with('/owncloud/remote.php/dav/files/test%40%23%3F%25test/')
 			->willReturn('http://example.org/owncloud/remote.php/dav/files/test%40%23%3F%25test/');
+		// Jeder Navigationseintrag trägt seit a851ecffb7 ein echtes Ziel
+		// (?view=<kennung>) statt href="#".
+		$this->urlGenerator->method('linkToRoute')
+			->with('files.view.index')
+			->willReturn('/owncloud/index.php/apps/files/');
 
 		$nav = new Template('files', 'appnavigation');
 		$nav->assign('navigationItems', [
@@ -212,6 +214,7 @@ class ViewControllerTest extends TestCase {
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('files'), 'All files', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/',
 			],
 			[
 				'id' => 'favorites',
@@ -221,33 +224,43 @@ class ViewControllerTest extends TestCase {
 				'name' => null,
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=favorites',
 			],
 			[
 				'id' => 'sharingin',
 				'appname' => 'files_sharing',
 				'script' => 'list.php',
+				'styles' => ['sharedfilelist'],
+				'scripts' => ['app', 'sharedfilelist'],
 				'order' => 10,
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('files_sharing'), 'Shared with you', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=sharingin',
 			],
 			[
 				'id' => 'sharingout',
 				'appname' => 'files_sharing',
 				'script' => 'list.php',
+				'styles' => ['sharedfilelist'],
+				'scripts' => ['app', 'sharedfilelist'],
 				'order' => 15,
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('files_sharing'), 'Shared with others', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=sharingout',
 			],
 			[
 				'id' => 'sharinglinks',
 				'appname' => 'files_sharing',
 				'script' => 'list.php',
+				'styles' => ['sharedfilelist'],
+				'scripts' => ['app', 'sharedfilelist'],
 				'order' => 20,
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('files_sharing'), 'Shared by link', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=sharinglinks',
 			],
 			[
 				'id' => 'systemtagsfilter',
@@ -257,15 +270,19 @@ class ViewControllerTest extends TestCase {
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('systemtags'), 'Tags', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=systemtagsfilter',
 			],
 			[
 				'id' => 'trashbin',
 				'appname' => 'files_trashbin',
 				'script' => 'list.php',
+				'styles' => ['trash'],
+				'scripts' => ['app', 'filelist'],
 				'order' => 50,
 				'name' => new \OC_L10N_String(\OC::$server->getL10NFactory()->get('files_trashbin'), 'Deleted files', []),
 				'active' => false,
 				'icon' => '',
+				'href' => '/owncloud/index.php/apps/files/?view=trashbin',
 			],
 		]);
 		$nav->assign('webdavUrl', 'http://example.org/owncloud/remote.php/dav/files/test%40%23%3F%25test/');
@@ -281,6 +298,7 @@ class ViewControllerTest extends TestCase {
 				'defaultFileSorting' => 'name',
 				'defaultFileSortingDirection' => 'asc',
 				'showHiddenFiles' => 0,
+				'detailsPinned' => 1,
 				'fileNotFound' => 0,
 				'mailNotificationEnabled' => 'no',
 				'mailPublicNotificationEnabled' => 'no',
@@ -288,36 +306,12 @@ class ViewControllerTest extends TestCase {
 				'allowShareWithLink' => 'yes',
 				'publicUploadEnabled' => 'yes',
 				'appNavigation' => $nav,
-				'appContents' => [
-					[
-						'id' => 'files',
-						'content' => null,
-					],
-					[
-						'id' => 'favorites',
-						'content' => null,
-					],
-					[
-						'id' => 'sharingin',
-						'content' => null,
-					],
-					[
-						'id' => 'sharingout',
-						'content' => null,
-					],
-					[
-						'id' => 'sharinglinks',
-						'content' => null,
-					],
-					[
-						'id' => 'systemtagsfilter',
-						'content' => null,
-					],
-					[
-						'id' => 'trashbin',
-						'content' => null,
-					],
-				],
+				// Der Server rendert nur noch die aufgerufene Ansicht. 'MyView'
+				// ist kein Navigationseintrag, also faellt sie auf "Alle
+				// Dateien" zurueck; renderScript() ist im Test abgeloest und
+				// liefert null.
+				'activeView' => 'files',
+				'activeContent' => null,
 			]
 		);
 		$policy = new Http\ContentSecurityPolicy();
@@ -477,11 +471,19 @@ class ViewControllerTest extends TestCase {
 		$this->userSession->expects($this->any())
 			->method('isLoggedIn')
 			->will($this->returnValue(true));
+		// Im Betrieb liefert t() einen Text; der leere Mock lieferte null, und
+		// fehlerseite() (seit d913de11d8) nimmt nur Zeichenketten an.
+		$this->l10n->method('t')->willReturnArgument(0);
 
 		$response = $this->viewController->index('MyDir', 'MyView', '123');
 		$this->assertInstanceOf('OCP\AppFramework\Http\TemplateResponse', $response);
-		$params = $response->getParams();
 		$this->assertEquals(Http::STATUS_NOT_FOUND, $response->getStatus());
+		// Keine Sackgasse: die Seite steht in der Schale, nennt den Grund und
+		// führt zu Start zurück (core/templates/error.part.php).
+		$this->assertEquals('user', $response->getRenderAs());
+		$params = $response->getParams();
+		$this->assertTrue($params['schale']);
+		$this->assertEquals('This file is not available (any more).', $params['fehler'][0][0]);
 	}
 
 	/**

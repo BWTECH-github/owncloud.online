@@ -9,11 +9,12 @@ if (!isset($_)) {//also provide standalone error page
 }
 // @codeCoverageIgnoreEnd
 ?>
-<ul>
-	<li class='error'>
-		<?php p($l->t('Access forbidden')); ?><br/>
-		<p class='hint'><?php if (isset($_['file'])) {
-			p($_['file']);
-		}?></p>
-	</li>
-</ul>
+<?php print_unescaped($this->inc('error.part', [
+	'app' => 'core',
+	'fehler' => [[
+		$l->t('Access forbidden'),
+		isset($_['file'])
+			? $l->t('You do not have access to “%s”.', [$_['file']])
+			: $l->t('Your account does not have permission for this page.')
+	]],
+])); ?>

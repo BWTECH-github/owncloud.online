@@ -1,5 +1,0 @@
-# Quelle der Market-App unter apps-external/market. Von build/sync-market.sh
-# geschrieben - nicht von Hand ändern, sondern das Skript mit dem neuen Stand
-# aufrufen.
-repo=https://github.com/BWTECH-github/market.git
-commit=20f323c060e641e2ea0be234d9faecbdbf886928

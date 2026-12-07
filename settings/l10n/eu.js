@@ -255,6 +255,18 @@ OC.L10N.register(
     "change full name" : "aldatu izena",
     "set new password" : "ezarri pasahitz berria",
     "change email address" : "aldatu eposta helbidea",
-    "Default" : "Lehenetsia"
+    "Default" : "Lehenetsia",
+    "Rating: {score}/5" : "Balorazioa: {score}/5",
+    "Full" : "Beteta",
+    "No entries" : "Sarrerarik ez",
+    "More" : "Gehiago",
+    "Profile" : "Profila",
+    "Notifications" : "Jakinarazpenak",
+    "Language and region" : "Hizkuntza eta eskualdea",
+    "Change picture" : "Aldatu irudia",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s gehiago zakarrontzian, ez da zure kuotan zenbatzen",
+    "Active" : "Aktiboa",
+    "Inactive" : "Inaktiboa",
+    "This session" : "Saio hau"
 },
 "nplurals=2; plural=(n != 1);");

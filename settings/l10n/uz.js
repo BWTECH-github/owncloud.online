@@ -54,6 +54,7 @@ OC.L10N.register(
     "Browser" : "Brauzer",
     "Most recent activity" : "Oxirgi faoliyat",
     "Name" : "Ism",
-    "Settings" : "Sozlamalar"
+    "Settings" : "Sozlamalar",
+    "Rating: {score}/5" : "Reyting: {score}/5"
 },
 "nplurals=1; plural=0;");

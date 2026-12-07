@@ -23,31 +23,16 @@
 	font-size: 1.2em;
 }
 
+/* Rahmen, Farbe und Deckkraft der Ablageflaeche stehen jetzt in
+   core/css/owncloud-online-public.css: hier waren es 3px gepunktet #888888
+   auf opacity .5 - gemessen 3,98:1 Text und 1,75:1 Rahmen, beides unter
+   WCAG AA. Der Zeiger bleibt, er sagt "anklickbar". */
 .public-upload-view--dropzone {
-	border: 3px dotted #888888;
-	border-radius: 20px;
-	padding: 80px 20px;
-	margin-top: 20px;
-	margin-bottom: 20px;
-	margin-left: 15%;
-	margin-right: 15%;
 	cursor: pointer;
-	font-size: 18px;
-	color: #000000;
-	opacity: 0.5;
-	-webkit-transition: opacity 200ms;
-	-moz-transition: opacity 200ms;
-	-o-transition: opacity 200ms;
-	transition: opacity 200ms;
 }
 
 .public-upload-view--dropzone>span {
 	vertical-align: middle;
-}
-
-.public-upload-view--dropzone:hover,
-.public-upload-view--dropzone .dragover {
-	opacity: 1;
 }
 
 .public-upload-view--dropzone .icon {

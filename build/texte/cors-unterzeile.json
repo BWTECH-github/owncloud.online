@@ -1,0 +1,30 @@
+{
+  "Access from other websites": {
+    "de": "Zugriff von anderen Websites",
+    "de_DE": "Zugriff von anderen Websites",
+    "de_AT": "Zugriff von anderen Websites",
+    "de_CH": "Zugriff von anderen Websites",
+    "en_GB": "Access from other websites",
+    "fr": "Accès depuis d'autres sites web",
+    "es": "Acceso desde otros sitios web",
+    "it": "Accesso da altri siti web",
+    "nl": "Toegang vanaf andere websites",
+    "pt_BR": "Acesso a partir de outros sites",
+    "pt_PT": "Acesso a partir de outros sítios web",
+    "pl": "Dostęp z innych witryn",
+    "ru": "Доступ с других сайтов",
+    "uk": "Доступ з інших сайтів",
+    "tr": "Diğer web sitelerinden erişim",
+    "cs_CZ": "Přístup z jiných webů",
+    "sv": "Åtkomst från andra webbplatser",
+    "da": "Adgang fra andre websteder",
+    "nb_NO": "Tilgang fra andre nettsteder",
+    "fi_FI": "Pääsy muilta verkkosivustoilta",
+    "ja": "他のウェブサイトからのアクセス",
+    "zh_CN": "来自其他网站的访问",
+    "zh_TW": "來自其他網站的存取",
+    "ko": "다른 웹사이트에서의 액세스",
+    "ar": "الوصول من مواقع ويب أخرى",
+    "he": "גישה מאתרים אחרים"
+  }
+}

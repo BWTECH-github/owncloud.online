@@ -99,10 +99,17 @@
 				// else an image is transferred and should be shown
 				} else {
 					$div.show();
+					// alt="" ist Absicht, kein Versaeumnis: das Bild steht an
+					// JEDER heutigen Aufrufstelle unmittelbar neben dem Namen
+					// (Seitenleiste, Kontokarte, Benutzertabelle,
+					// Teilen-Dialog). Ein Anzeigename im alt liesse die
+					// Sprachausgabe ihn zweimal vorlesen - in einer Liste mit
+					// fuenfzig Konten der schlimmere Befund als das fehlende
+					// Attribut. Fehlen darf es trotzdem nicht (WCAG 1.1.1).
 					if (ie8fix === true) {
-						$div.html('<img width="' + size + '" height="' + size + '" src="'+url+'#'+Math.floor(Math.random()*1000)+'">');
+						$div.html('<img alt="" width="' + size + '" height="' + size + '" src="'+url+'#'+Math.floor(Math.random()*1000)+'">');
 					} else {
-						$div.html('<img width="' + size + '" height="' + size + '" src="'+url+'">');
+						$div.html('<img alt="" width="' + size + '" height="' + size + '" src="'+url+'">');
 					}
 				}
 				if(typeof callback === 'function') {
@@ -116,6 +123,8 @@
 			}
 
 			var img = new Image();
+			// Schmueckend, siehe Begruendung im Zweig darueber.
+			img.alt = '';
 
 			// If the new image loads successfully set it.
 			img.onload = function() {

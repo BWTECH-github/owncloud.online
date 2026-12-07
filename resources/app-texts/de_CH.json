@@ -1,0 +1,284 @@
+{
+  "language": "de_CH",
+  "machineTranslated": false,
+  "author": {
+    "originalAuthors": "die ursprünglichen Autoren",
+    "modifiedBy": "%1$s, angepasst von %2$s",
+    "basedOn": "%1$s auf Grundlage der Arbeit von %2$s"
+  },
+  "licenses": {
+    "agpl": "AGPL",
+    "agplv3": "AGPL-3.0",
+    "agpl-3.0": "AGPL-3.0",
+    "agpl-3.0-only": "AGPL-3.0",
+    "gpl": "GPL",
+    "gplv2": "GPL-2.0",
+    "gpl-2.0": "GPL-2.0",
+    "gpl-2.0-only": "GPL-2.0",
+    "gplv3": "GPL-3.0",
+    "gpl-3.0": "GPL-3.0",
+    "gpl-3.0-only": "GPL-3.0",
+    "mit": "MIT",
+    "apl2": "Apache-2.0",
+    "apache": "Apache-2.0",
+    "apache2": "Apache-2.0",
+    "apache-2.0": "Apache-2.0"
+  },
+  "apps": {
+    "activity": {
+      "name": "Aktivität",
+      "summary": "Ereignisse im Aktivitätsverlauf und per E-Mail verfolgen",
+      "description": "Zeigt in einem Verlauf, was mit Dateien und Ordnern geschieht: neue, geänderte, gelöschte und wiederhergestellte Dateien, Freigaben, Kommentare, Tags und Downloads über öffentliche Links. Jeder Benutzer legt in den persönlichen Einstellungen fest, welche Ereignisse im Verlauf erscheinen und welche zusätzlich per E-Mail kommen – stündlich, täglich oder wöchentlich. Filter und eine Ansicht nur für Favoriten halten den Verlauf übersichtlich."
+    },
+    "announcementcenter": {
+      "name": "Ankündigungen",
+      "summary": "Nachrichten an alle Benutzer senden",
+      "description": "Administratoren senden Ankündigungen an alle Benutzer, etwa zu geplanten Wartungen oder geänderten Funktionen. Die Benutzer sehen sie unter der Glocke in der Weboberfläche und in den Desktop- und Mobil-Apps; auch die Aktivitäts-E-Mails enthalten sie."
+    },
+    "audit_log": {
+      "name": "Audit-Protokoll",
+      "summary": "Aktionen von Benutzern und Administratoren für Prüfungen aufzeichnen",
+      "description": "Zeichnet Aktionen von Benutzern und Administratoren auf: An- und Abmeldungen, Dateivorgänge, Freigaben, Benutzer- und Gruppenverwaltung, Tags, Kommentare, App-Verwaltung und Aufrufe auf der Kommandozeile. Das Protokoll wird als JSON geschrieben und lässt sich mit Splunk, ELK und anderen SIEM-Werkzeugen auswerten. Passwörter und Geheimnisse in protokollierten Befehlen werden unkenntlich gemacht."
+    },
+    "brute_force_protection": {
+      "name": "Brute-Force-Schutz",
+      "summary": "Verhindert, dass Angreifer Passwörter erraten",
+      "description": "Erschwert das Erraten von Passwörtern erheblich. Nach einer einstellbaren Zahl fehlgeschlagener Anmeldungen an einem Konto von derselben IP-Adresse werden weitere Anmeldeversuche von dieser Adresse für eine einstellbare Zeit gesperrt. Noch besser geschützt sind Konten zusammen mit starken Passwörtern (Passwortrichtlinie) und einem zweiten Faktor (Zwei-Faktor-Authentifizierung)."
+    },
+    "calendar": {
+      "name": "Kalender",
+      "summary": "Kalender mit CalDAV-Abgleich für owncloud.online",
+      "description": "Die Weboberfläche für den in owncloud.online eingebauten CalDAV-Server. Monats-, Wochen- und Tagesansicht mit Ziehen und Ablegen, Teilnehmer und Erinnerungen. Kalender lassen sich mit Benutzern und Gruppen teilen und über einen öffentlichen Link oder Einbettungscode veröffentlichen, externe Kalender lassen sich abonnieren (WebCal). Termine gleichen sich per CalDAV mit den eigenen Geräten ab.\n\nBasiert auf der Kalender-App von Georg Ehrke, Raghu Nayyar, Bernhard Fröhler, Julian Müller und anderen (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Konfigurationsbericht",
+      "summary": "Einen Konfigurationsbericht erzeugen",
+      "description": "Erzeugt auf Knopfdruck eine Momentaufnahme des Systems: Version, aktive Apps mit ihren Versionen, Datenbanktyp und Tabellengrössen, PHP-Version und Erweiterungen, eingebundene externe Speicher, Kennzahlen zu Freigaben und Speicher sowie den Inhalt der config.php. Gedacht für Support-Fälle: Statt zwölf Rückfragen beantwortet eine Datei die Fragen.\n\nPasswörter und Geheimnisse werden entfernt: `passwordsalt`, `secret`, `dbpassword` und die Zugangsdaten externer Speicher werden durch einen Platzhalter ersetzt, bevor der Bericht entsteht. Sieh ihn trotzdem durch, bevor du ihn weitergibst: Pfade, Hostnamen und Kontonamen bleiben darin stehen.\n\nZwei Wege: in der Verwaltung unter Allgemein oder auf der Kommandozeile mit `occ configreport:generate`. Der Weg über die Kommandozeile ist der verlässlichere, weil er auch dann noch geht, wenn die Weboberfläche nicht erreichbar ist. Anders als die ursprüngliche App schickt diese Fassung keine Daten von sich aus an einen Server; der Bericht verlässt das System nur, wenn du ihn weitergibst."
+    },
+    "customgroups": {
+      "name": "Benutzerdefinierte Gruppen",
+      "summary": "Eigene Gruppen zum Teilen anlegen",
+      "description": "Benutzer legen eigene Gruppen zum Teilen an, ohne einen Administrator zu fragen – in den Einstellungen unter Benutzerdefinierte Gruppen. Mitglieder teilen mit der Gruppe, sehen, wer dazugehört, und können sie verlassen; Gruppenadministratoren fügen ausserdem Mitglieder hinzu oder entfernen sie, benennen die Gruppe um, löschen sie und vergeben Rollen. Eine benutzerdefinierte Gruppe sehen nur ihre Mitglieder; Administratoren sehen und ändern alle. Teilen mit diesen Gruppen geht in der Weboberfläche und in den Desktop- und Mobil-Apps."
+    },
+    "e2eeshare": {
+      "name": "Ende-zu-Ende-Verschlüsselung",
+      "summary": "Ende-zu-Ende-verschlüsselte Ordner und Freigaben",
+      "description": "Verschlüsselung auf dem Gerät für Ordner und Freigaben: Dateien werden auf dem Gerät des Benutzers verschlüsselt und liegen auf dem Server nur als Chiffrat. Kompatibel mit dem E2EE-Dateiformat v1 (Outlook-Add-in, E2eeReader, Schlüsselserver)."
+    },
+    "encryption": {
+      "name": "Standard-Verschlüsselungsmodul",
+      "summary": "Dateien verschlüsselt auf dem Server speichern",
+      "description": "Serverseitige Verschlüsselung legt Dateien als Chiffrat auf dem Speicher ab. Wer den Speicher lesen kann – ein Hoster, eine entwendete Festplatte, ein Sicherungsband, ein S3-Bucket –, sieht AES-256-Chiffrat statt deiner Dokumente. Gegen einen Angreifer, der den laufenden Server beherrscht, hilft sie nicht, denn dort liegt der Schlüssel.\n\nDateien werden beim Schreiben verschlüsselt und beim Lesen entschlüsselt. Freigaben, Versionen, gelöschte Dateien sowie die Desktop- und Mobil-Apps funktionieren unverändert; Benutzer merken nichts davon. Zwei Betriebsarten: ein Hauptschlüssel für das ganze System (empfohlen, ohne Zutun der Benutzer) oder Schlüssel je Konto, abgeleitet aus dem Anmeldepasswort.\n\nDas Einschalten ist praktisch endgültig. `occ encryption:decrypt-all` meldet Erfolg, lässt Dateiversionen und gelöschte Dateien aber verschlüsselt liegen, und `occ encryption:disable` verweigert, solange noch eine verschlüsselte Datei da ist. Der Rückweg bedeutet deshalb: alle Dateiversionen löschen und alle Papierkörbe leeren. Entscheide das vorher, nicht hinterher.\n\nBestehende Dateien werden nicht von allein verschlüsselt – dafür gibt es `occ encryption:encrypt-all`. Sichere die Schlüsselablage (`data/files_encryption`): Ohne sie sind verschlüsselte Dateien endgültig verloren."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Dateizugriff über Regeln steuern",
+      "description": "Erlaubt oder verbietet Dateivorgänge anhand von Regeln. Mögliche Bedingungen: Benutzergruppe, Uploadgrösse, Gerät, IP-Adresse, Uhrzeit, Dateityp (MIME-Typ), System-Tags, öffentliche Links, Art und Adresse der Anfrage sowie reguläre Ausdrücke. Die Regeln werden in der Verwaltung, mit occ-Befehlen oder über die REST-API gepflegt. Entwickelt von der BW-Tech GmbH für owncloud.online."
+    },
+    "files_antivirus": {
+      "name": "Antivirus",
+      "summary": "Schützt vor Viren und anderer Schadsoftware",
+      "description": "Prüft Dateien beim Hochladen auf Viren und andere Schadsoftware, bevor sie gespeichert werden. Befallene Dateien lassen sich protokollieren und abweisen. Arbeitet mit ClamAV und mit jedem Scanner, der ICAP unterstützt – damit kann die Prüfung auf einem eigenen Server laufen. Im erweiterten Modus legen Regeln fest, wie mit Prüfergebnissen umgegangen wird. Jeder Upload kostet zusätzliche Rechenzeit, besonders wenn der Scanner auf demselben Server läuft, und die Virendefinitionen müssen aktuell bleiben. Die Einstellungen liegen in der Verwaltung unter Sicherheit."
+    },
+    "files_external_s3": {
+      "name": "Externer Speicher: S3",
+      "summary": "S3-Objektspeicher als externen Speicher einbinden",
+      "description": "Bindet S3-kompatiblen Objektspeicher (S3-HTTP-API) als externen Speicher ein. Administratoren – und, wenn erlaubt, auch Benutzer – richten ihn unter Speicher in den Einstellungen ein. Der Bucket erscheint dann als Ordner, lässt sich mit der Desktop-App abgleichen und wie jeder andere Ordner teilen; die Dateien bleiben im Objektspeicher."
+    },
+    "files_mediaviewer": {
+      "name": "Medienbetrachter",
+      "summary": "Bilder und Videos ansehen, zeigen und teilen",
+      "description": "Öffnet Bilder und Videos aus der Dateiliste und aus öffentlichen Links in einer Vollbildansicht: zoomen, Diashow, Bilder drehen, nach Name oder Datum sortieren und direkt aus der Ansicht herunterladen. Unterstützt viele Bild- und Videoformate (abhängig von der Serverausstattung), SVG und Mobilgeräte."
+    },
+    "files_pdfviewer": {
+      "name": "PDF-Betrachter",
+      "summary": "PDF-Dateien im Browser ansehen",
+      "description": "Zeigt PDF-Dateien direkt im Browser an, ohne sie vorher herunterzuladen – auch in öffentlichen Links. Beruht auf PDF.js von Mozilla und braucht einen aktuellen Browser."
+    },
+    "files_primary_s3": {
+      "name": "S3 als Hauptspeicher",
+      "summary": "Objektspeicher über S3 als Hauptspeicher nutzen",
+      "description": "Nutzt S3-kompatiblen Objektspeicher (zum Beispiel Ceph oder Scality RING) als Hauptspeicher von owncloud.online statt des lokalen Dateisystems. Objektspeicher wächst mit der Datenmenge mit und bringt Replikation und Hochverfügbarkeit mit. Unterstützt mehrteilige Uploads (Dateien über 5 GB) und S3-Versionierung.\n\nAbleger einer Open-Source-App (GPL-2.0), von der BW-Tech GmbH für owncloud.online angepasst."
+    },
+    "files_texteditor": {
+      "name": "Texteditor",
+      "summary": "Textdateien direkt bearbeiten",
+      "description": "Öffnet und bearbeitet Textdateien direkt in der Dateiliste: Ein Klick auf eine Textdatei öffnet sie im Editor, neue Textdateien entstehen über das Menü für neue Dateien. Auch geteilte Dateien lassen sich bearbeiten, wenn die Freigabe es erlaubt."
+    },
+    "firstrunwizard": {
+      "name": "Einrichtungsassistent",
+      "summary": "Neue Benutzer bei der ersten Anmeldung begrüssen",
+      "description": "Zeigt bei der ersten Anmeldung ein Begrüssungsfenster mit Links zu den Desktop- und Mobil-Apps und der WebDAV-Adresse. Benutzer können es jederzeit in den persönlichen Einstellungen wieder öffnen."
+    },
+    "gallery": {
+      "name": "Galerie",
+      "summary": "Bildersammlungen ansehen, zeigen und teilen",
+      "description": "Zeigt Bilder aus der Dateiliste und aus öffentlichen Links als Album mit Bildraster, dazu eine Vollbildansicht und Diashow. Nach Name oder Datum sortieren, Beschreibung und Urheberhinweis je Album, Bilder direkt herunterladen und zwischen Galerie und Dateiliste wechseln. Ordner mit einer Datei namens „.nomedia“ werden übersprungen."
+    },
+    "guests": {
+      "name": "Gäste",
+      "summary": "Einfach per E-Mail-Adresse mit Externen teilen",
+      "description": "Teilen mit Personen ausserhalb der Organisation: Im Teilen-Dialog genügt deren E-Mail-Adresse. Die Eingeladenen erhalten eine E-Mail mit Aktivierungslink, wählen ein Passwort und melden sich mit ihrer E-Mail-Adresse an – auch in den Desktop- und Mobil-Apps. Gäste nutzen nur die Apps, die ein Administrator freigibt (unter Teilen in der Verwaltung), und stehen in der Benutzerverwaltung in einer eigenen Gruppe. Ansonsten sind es normale Konten mit dem Standard-Kontingent des Servers."
+    },
+    "impersonate": {
+      "name": "Als Benutzer anmelden",
+      "summary": "Helfen, indem man sich als anderer Benutzer anmeldet",
+      "description": "Administratoren und Gruppenadministratoren melden sich als ein anderer Benutzer an, um bei Problemen zu helfen und genau zu sehen, was dieser sieht. Das geht über das Menü des Benutzers in der Benutzerverwaltung; eine Leiste zeigt, wessen Konto gerade benutzt wird, und führt jederzeit zum eigenen Konto zurück. Für welche Gruppen das erlaubt ist, lässt sich in der Verwaltung unter Nutzer-Authentifizierung einschränken."
+    },
+    "notifications": {
+      "name": "Benachrichtigungen",
+      "summary": "Benachrichtigungen für interne Ereignisse",
+      "description": "Bringt Benachrichtigungen in owncloud.online: Apps wie Ankündigungen oder Benutzerdefinierte Gruppen senden sie, und sie erscheinen unter der Glocke in der Kopfzeile der Weboberfläche. Die Desktop- und Mobil-Apps lesen sie über die Schnittstelle. E-Mail-Benachrichtigungen richtet jeder Benutzer in den persönlichen Einstellungen unter Benachrichtigungen ein."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "Anmeldung von Apps über OAuth2-Token",
+      "description": "Verbindet die Desktop- und Mobil-Apps sowie Anwendungen anderer Anbieter über den Standard OAuth2 statt über das Passwort. Benutzer melden sich einmal im Browser an; die App erhält ein eigenes Zugriffstoken und sieht das Passwort nie. Jedes Gerät und jede Anwendung bekommt ein eigenes Token, das Benutzer in den persönlichen Einstellungen sehen und löschen können – zum Beispiel, wenn ein Gerät verloren geht."
+    },
+    "oco_expire": {
+      "name": "Automatisch löschen",
+      "summary": "Alte Dateien nach einer einstellbaren Zahl von Tagen automatisch in den Papierkorb verschieben",
+      "description": "Verschiebt einmal täglich Dateien in den Papierkorb, die vor mehr als der eingestellten Zahl von Tagen hochgeladen und zuletzt geändert wurden; von dort lassen sie sich noch wiederherstellen. Die Aufbewahrungsdauer wird in der Verwaltung unter Arbeitsabläufe & Tags eingestellt, Gruppen wie die Administratoren lassen sich ausnehmen. Ordner, externe Speicher und erhaltene Freigaben bleiben immer unberührt. Ein Probelauf listet die Dateien vorher auf: `occ oco_expire:run --dry-run`. Ist eine ausgenommene Gruppe nicht auffindbar, wird nichts gelöscht."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Dokumente, Tabellen und Präsentationen im Browser mit Collabora Online bearbeiten – mit SecureView für vertrauliche Freigaben",
+      "description": "Öffnet und bearbeitet Textdokumente, Tabellen und Präsentationen (ODF- und Microsoft-Office-Formate) im Browser mit Collabora Online. Die Dokumente bleiben auf dem eigenen Server; Speichern legt wie gewohnt Versionen an.\n\nSecureView für Freigaben an Benutzer und Gruppen: Empfänger sehen das Dokument nur an, mit Wasserzeichen; Herunterladen, Abgleichen und Kopieren sind gesperrt. Drucken, Text kopieren und Bearbeiten lassen sich je Freigabe erlauben.\n\nEinrichtung: in der Verwaltung unter Zusätzlich die Adresse des Collabora-Online-Servers eintragen. Voraussetzungen sind Redis und ein Collabora-Online-Server; wer SecureView nutzt, betreibt keine weitere Office-App daneben."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Link zum Selfservice-Portal",
+      "description": "Fügt einen Link zum Selfservice-Portal von owncloud.online hinzu."
+    },
+    "oco_webtools": {
+      "name": "Web-Tools",
+      "summary": "Verbindet owncloud.online mit Web-Tools wie Moodle und WebUntis",
+      "description": "Fügt dem Menü von owncloud.online Links zu externen Web-Tools hinzu, jeweils mit eigenem Symbol. Administratoren richten sie in der Verwaltung unter Allgemein ein; jeder angemeldete Benutzer findet sie dann im Menü und öffnet sie in einem neuen Tab."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "Anbindung an ONLYOFFICE",
+      "description": "Verbindet owncloud.online mit einem ONLYOFFICE-Docs-Server: Textdokumente, Tabellen und Präsentationen im Browser erstellen und bearbeiten – auch gemeinsam in Echtzeit, mit Änderungsverfolgung, Versionsverlauf und Kommentaren. PDF-Formulare ausfüllen, PDFs kommentieren und ältere Formate in DOCX, XLSX und PPTX umwandeln; mehr als 50 Dateiformate werden unterstützt. Die Serveradresse wird in der Verwaltung eingetragen."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Anmeldung und SSO mit OpenID Connect (OIDC)",
+      "description": "Benutzer melden sich über einen externen Identitätsanbieter mit OpenID Connect an, etwa Keycloak, Microsoft Entra ID oder ADFS. Das bringt Single Sign-on und die Sicherheitsfunktionen des Anbieters – zum Beispiel Mehr-Faktor-Authentifizierung – und verwaltet Clients zentral beim Anbieter.\n\nAbleger der Open-Source-App openidconnect, von der BW-Tech GmbH für owncloud.online angepasst."
+    },
+    "password_policy": {
+      "name": "Passwortrichtlinie",
+      "summary": "Regeln für Passwörter von Konten und öffentlichen Links festlegen",
+      "description": "Legt Regeln für Passwörter von Benutzerkonten und öffentlichen Links fest: Mindestlänge, Ziffern, Gross- und Kleinbuchstaben und Sonderzeichen. Ausserdem lässt sich verhindern, dass frühere Passwörter wiederverwendet werden, bei der ersten Anmeldung ein neues Passwort verlangen, Passwörter nach einer Frist ablaufen lassen (mit Erinnerung vorab) und für öffentliche Links ein spätestes Ablaufdatum vorgeben – abhängig davon, ob sie ein Passwort haben. Gilt für lokale Konten und Gäste, nicht für Konten aus LDAP oder anderen Benutzerverzeichnissen. Die Einstellungen liegen in der Verwaltung unter Sicherheit."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Office-Dokumente direkt im Browser bearbeiten",
+      "description": "Öffnet und bearbeitet Office-Dokumente direkt im Browser mit einem Collabora-Online-Server; owncloud.online speichert die Dateien (WOPI). Unterwegs ohne Verbindung lassen sich Dokumente mit der App Collabora Office für Android und iOS bearbeiten."
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online-Design",
+      "summary": "Das Erscheinungsbild von owncloud.online",
+      "description": "Liefert das Erscheinungsbild von owncloud.online und den Link zum Selfservice-Portal."
+    },
+    "twofactor_totp": {
+      "name": "Zwei-Faktor-Authentifizierung",
+      "summary": "Mehr Sicherheit bei der Anmeldung mit 2FA/TOTP",
+      "description": "Ergänzt die Anmeldung um einen zweiten Faktor: Neben dem Passwort wird ein sechsstelliger Code aus einer Authenticator-App (TOTP) eingegeben, zum Beispiel auf dem Telefon. Ein gestohlenes Passwort allein genügt dann nicht mehr. Administratoren können den zweiten Faktor einzelner Benutzer abschalten, etwa wenn ein Telefon verloren geht."
+    },
+    "user_ldap": {
+      "name": "LDAP-Integration",
+      "summary": "LDAP-Benutzerverzeichnisse anbinden",
+      "description": "Verbindet owncloud.online mit einem oder mehreren LDAP-Verzeichnissen oder dem Active Directory. Benutzer melden sich mit ihrem Verzeichniskonto an; die Passwörter bleiben im Verzeichnis und werden nicht gespeichert. Gruppen und Merkmale wie E-Mail-Adresse, Kontingent und Profilbild lassen sich mit Filtern aus dem Verzeichnis übernehmen."
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO-Integration",
+      "summary": "Single Sign-on mit einem SAML-2.0-Identitätsanbieter über den Shibboleth-Service-Provider",
+      "description": "Anmeldung über den SAML-2.0-Identitätsanbieter der eigenen Organisation. Der Shibboleth-Service-Provider im Apache-Webserver prüft, wer sich anmeldet; die App ordnet die Person einem Konto zu – einem, das sie bei der ersten Anmeldung anlegt, oder einem aus einem anderen Benutzerverzeichnis wie LDAP. Die angeforderte Seite bleibt über die Anmeldung hinweg erhalten, das Abmelden kann auch die Sitzung beim Service-Provider beenden, und occ-Befehle helfen bei Modus, Zuordnung und Prüfung. Läuft mit PHP-FPM und mod_php."
+    },
+    "wnd": {
+      "name": "Windows-Netzlaufwerk",
+      "summary": "Windows-Netzlaufwerke (SMB/CIFS) einbinden",
+      "description": "Bindet Windows-Netzlaufwerke (SMB/CIFS) als externen Speicher ein. Unterstützt Änderungsbenachrichtigungen, Windows-Berechtigungen (ACL) zusammen mit LDAP, Anmeldung per Kerberos, einen gemeinsamen Modus mit geteilten Datei-IDs und Schutz vor Kontosperren durch falsche Passwörter. Änderungen erscheinen im Aktivitätsverlauf. Entwickelt von der BW-Tech GmbH für owncloud.online."
+    },
+    "workflow": {
+      "name": "Workflow",
+      "summary": "Dateien automatisch über Tags verarbeiten",
+      "description": "Automatisiert den Umgang mit Dateien über Tags. Automatisches Taggen: Administratoren legen Bedingungen fest – etwa Dateigrösse, Dateityp oder Gruppenzugehörigkeit –, unter denen hochgeladene Dateien automatisch ein Tag erhalten. Aufbewahrung: Je Tag lässt sich eine Frist festlegen, nach der eine Hintergrundaufgabe Dateien und Ordner löscht, die das Tag selbst oder an einem übergeordneten Ordner tragen."
+    },
+    "comments": {
+      "name": "Kommentare",
+      "summary": "Dateien kommentieren",
+      "description": "Ergänzt Dateien und Ordner um Kommentare. Die Kommentare stehen in den Details einer Datei in der Dateiliste und sind für alle sichtbar, die Zugriff auf die Datei haben."
+    },
+    "dashboard": {
+      "name": "Start",
+      "summary": "Startseite nach der Anmeldung",
+      "description": "Die Startseite nach der Anmeldung: zuletzt verwendete Dateien, angeheftete Ordner, die Dateiliste und der Aktivitätsverlauf auf einen Blick."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Zugriff über WebDAV, CalDAV und CardDAV",
+      "description": "Stellt die WebDAV-Schnittstelle von owncloud.online bereit, über die die Desktop- und Mobil-Apps und andere WebDAV-Programme zugreifen, dazu CalDAV und CardDAV für Kalender und Kontakte."
+    },
+    "federatedfilesharing": {
+      "name": "Föderiertes Teilen",
+      "summary": "Dateien mit Benutzern auf anderen Servern teilen",
+      "description": "Benutzer teilen Dateien und Ordner mit Benutzern auf anderen Servern über deren Federated-Cloud-ID (benutzer@server)."
+    },
+    "federation": {
+      "name": "Föderation",
+      "summary": "Vertrauenswürdige Server verbinden",
+      "description": "Verbindet owncloud.online mit anderen vertrauenswürdigen Servern, um deren Benutzerverzeichnisse auszutauschen. Beim Teilen über Servergrenzen hinweg finden Benutzer dann Personen auf diesen Servern über ihren Namen."
+    },
+    "files": {
+      "name": "Dateien",
+      "summary": "Dateiverwaltung",
+      "description": "Die Dateiverwaltung von owncloud.online: Dateien und Ordner im Browser hochladen, ordnen und teilen."
+    },
+    "files_external": {
+      "name": "Externer Speicher",
+      "summary": "Externe Speicher wie SMB, SFTP oder WebDAV einbinden",
+      "description": "Administratoren binden externe Speicher ein – zum Beispiel Windows-Freigaben (SMB/CIFS), SFTP, WebDAV oder andere owncloud.online-Server – für einzelne Benutzer, Gruppen oder alle; wenn erlaubt, auch Benutzer selbst. Jeder Speicher erscheint als Ordner in der Dateiliste und lässt sich wie jeder andere Ordner teilen. Eingerichtet wird er unter Speicher in den Einstellungen oder auf der Kommandozeile."
+    },
+    "files_sharing": {
+      "name": "Dateien teilen",
+      "summary": "Dateien und Ordner mit Benutzern, Gruppen und über öffentliche Links teilen",
+      "description": "Benutzer teilen Dateien und Ordner mit anderen Benutzern und Gruppen und – wenn Administratoren es erlauben – mit allen über einen öffentlichen Link. Administratoren legen fest, welche Gruppen teilen dürfen, und können für Links ein Passwort und ein Ablaufdatum verlangen. Wird die App abgeschaltet, verschwinden alle bestehenden Freigaben für alle Empfänger."
+    },
+    "files_trashbin": {
+      "name": "Gelöschte Dateien",
+      "summary": "Gelöschte Dateien wiederherstellen",
+      "description": "Gelöschte Dateien landen zuerst im Papierkorb. Dort lassen sie sich samt ihren Versionen wiederherstellen oder endgültig löschen. Auch aus einer Freigabe gelöschte Dateien lassen sich wiederherstellen, sind danach aber nicht mehr geteilt. Standardmässig bleiben Dateien 30 Tage im Papierkorb; er belegt nie mehr als die Hälfte des freien Speichers eines Benutzers, sonst werden die ältesten Dateien zuerst entfernt."
+    },
+    "files_versions": {
+      "name": "Versionen",
+      "summary": "Ältere Fassungen geänderter Dateien aufbewahren",
+      "description": "Bewahrt ältere Fassungen von Dateien auf, wenn sie geändert werden. Benutzer können jederzeit eine frühere Version wiederherstellen; die ersetzte Datei wird dabei selbst zur Version. Alte Versionen werden automatisch ausgedünnt und belegen nie mehr als die Hälfte des freien Speichers eines Benutzers – sonst werden die ältesten zuerst entfernt."
+    },
+    "market": {
+      "name": "Markt",
+      "summary": "Apps aus dem Marktplatz oder einem lokalen Katalog in owncloud.online finden, installieren und aktualisieren",
+      "description": "Apps direkt in owncloud.online finden, installieren und aktualisieren. Verbindet sich standardmässig mit dem owncloud.online-Marktplatz; ein lokaler Katalog funktioniert auch ohne Internetzugang. Dafür sind Administratorrechte nötig.\n\nBeruht auf Open-Source-Code der ursprünglichen Autoren, von der BW-Tech GmbH angepasst."
+    },
+    "oco_mcp": {
+      "name": "MCP-Connector",
+      "summary": "Model-Context-Protocol-Server – macht owncloud.online für KI-Assistenten zugänglich",
+      "description": "Macht owncloud.online zu einem Model-Context-Protocol-Server (MCP). KI-Assistenten können Dateien auflisten, lesen, durchsuchen, schreiben, teilen und taggen und – für Administratoren – Benutzer und Gruppen verwalten, immer als der angemeldete Benutzer mit denselben Rechten. Standardmässig nur lesend; Schreiben verlangt die App-Einstellungen `enable_write` und `write_groups` (mindestens eine Gruppe). Anmeldung mit einem App-Passwort; Browsersitzungen werden abgewiesen. Der Endpunkt ist `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "Provisioning-API",
+      "summary": "Benutzer, Gruppen und Apps über eine Schnittstelle verwalten",
+      "description": "Externe Systeme verwalten owncloud.online über eine HTTP-Schnittstelle: Benutzer anlegen, ändern, löschen und abfragen, Gruppen und Kontingente verwalten, den belegten Speicher abfragen und Apps ein- oder ausschalten. Gruppenadministratoren können dasselbe für die Gruppen, die sie verwalten."
+    },
+    "systemtags": {
+      "name": "Gemeinschaftliche Tags",
+      "summary": "Dateien gemeinsam mit anderen taggen",
+      "description": "Benutzer versehen Dateien und Ordner mit Tags. Die Tags gelten für alle Benutzer – praktisch für Teams und für Regeln in der App Workflow. Auf Systemen, die sich mehrere Organisationen teilen, ist es besser, die App abzuschalten, weil die Tag-Namen für alle sichtbar sind."
+    },
+    "updatenotification": {
+      "name": "Update-Benachrichtigung",
+      "summary": "Administratoren über Updates informieren",
+      "description": "Zeigt Administratoren, wenn eine neue Version von owncloud.online bereitsteht, und übernimmt die Anmeldung für das Update-Programm."
+    }
+  }
+}

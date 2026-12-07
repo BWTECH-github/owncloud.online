@@ -1,0 +1,18 @@
+{ "translations": {
+    "Start" : "Simula",
+    "Good morning" : "Magandang umaga",
+    "Hello" : "Kumusta",
+    "Good evening" : "Magandang gabi",
+    "Recently used" : "Kamakailang ginamit",
+    "Pinned" : "Nakapin",
+    "Activity" : "Aktibidad",
+    "All files" : "Lahat ng file",
+    "Shared with" : "Ibinahagi kay",
+    "Drag files here to upload" : "I-drag ang mga file dito para i-upload",
+    "_%n entry_::_%n entries_" : ["%n entry","%n na entry"],
+    "Nothing here yet — files you work on show up here." : "Wala pang laman — lilitaw dito ang mga file na pinagtatrabahuhan mo.",
+    "Mark a folder as a favourite and it appears here." : "Markahan ang folder bilang paborito at lilitaw ito dito.",
+    "Download" : "I-download",
+    "{selection} selected" : "{selection} ang napili"
+},"pluralForm" :"nplurals=2; plural=(n > 1);"
+}

@@ -48,6 +48,11 @@ OC.L10N.register(
     "Available for" : "Hauentzat eskuragarri",
     "Add storage" : "Gehitu biltegiratzea",
     "Delete" : "Ezabatu",
-    "Allow users to mount the following external storage" : "Baimendu erabiltzaileak hurrengo kanpo biltegiratzeak muntatzen"
+    "Allow users to mount the following external storage" : "Baimendu erabiltzaileak hurrengo kanpo biltegiratzeak muntatzen",
+    "Storage with id \"%d\" not found" : "Ez da aurkitu \"%d\" id-a duen biltegia",
+    "Do you want to review the mount point configuration in the admin settings?" : "Muntatze-puntuaren konfigurazioa administrazio-ezarpenetan berrikusi nahi duzu?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Muntatze-puntuaren konfigurazioa zure ezarpen pertsonaletan berrikusi nahi duzu?",
+    "Connected" : "Konektatuta",
+    "Checking connection …" : "Konexioa egiaztatzen …"
 },
 "nplurals=2; plural=(n != 1);");

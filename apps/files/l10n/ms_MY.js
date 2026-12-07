@@ -24,6 +24,13 @@ OC.L10N.register(
     "Settings" : "Tetapan",
     "Upload too large" : "Muatnaik terlalu besar",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Fail yang cuba dimuat naik melebihi saiz maksimum fail upload server",
-    "Text file" : "Fail teks"
+    "Text file" : "Fail teks",
+    "_%n byte_::_%n bytes_" : ["%n bait"],
+    "_%n file_::_%n files_" : ["%n fail"],
+    "_%n folder_::_%n folders_" : ["%n folder"],
+    "_Uploading %n file_::_Uploading %n files_" : ["Memuat naik %n fail"],
+    "_including %n hidden_::_including %n hidden_" : ["termasuk %n tersembunyi"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["sepadan dengan '{filter}'"],
+    "This folder is still empty" : "Folder ini masih kosong"
 },
 "nplurals=1; plural=0;");

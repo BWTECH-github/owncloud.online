@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Nincsenek bejegyzések ebben a könyvtárban",
     "Select all" : "Összes kijelölése",
     "Name" : "Név",
-    "Deleted" : "Törölve"
+    "Deleted" : "Törölve",
+    "Original location" : "Eredeti hely",
+    "Deleted in" : "Törlés ekkor",
+    "Empty trash" : "Kuka ürítése"
 },
 "nplurals=2; plural=(n != 1);");

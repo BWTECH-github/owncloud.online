@@ -113,6 +113,7 @@ OC.L10N.register(
     "No favorites" : "هیچ برگزیده",
     "Files and folders you mark as favorite will show up here" : "فایل‌ها و پوشه‌های انتخاب شده به عنوان برگزیده توسط شما، در اینجا نمایش داده می‌شود",
     "Text file" : "فایل متنی",
-    "New text file.txt" : "متن جدید file.txt"
+    "New text file.txt" : "متن جدید file.txt",
+    "This folder is still empty" : "این پوشه هنوز خالی است"
 },
 "nplurals=2; plural=(n > 1);");

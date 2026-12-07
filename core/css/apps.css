@@ -690,7 +690,8 @@ em {
 }
 
 .subTabHeaders > .subTabHeader {
-	color: #6d6d6d; /* OC-WCAG-084: 4,87:1 auf #F8F8F8, #888 war 3,34:1 (vgl. apps/files/css/files.css:174) */
+	/* --oco-text-secondary auf #F8F8F8 = 5,49:1 (vorher #888 = 3,34:1) */
+	color: var(--oco-text-secondary);
 	background-color: #F8F8F8;
 	padding: 5px;
 	cursor: pointer;
@@ -720,17 +721,15 @@ em {
 	vertical-align: middle;
 }
 
-.popovermenu .menuitem {
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=50)";
-	filter: alpha(opacity=50);
-	opacity: .5;
-}
-
-.popovermenu .menuitem:hover,
-.popovermenu .menuitem:focus {
-	-ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=100)";
-	filter: alpha(opacity=100);
-	opacity: 1;
+/* Menüeinträge stehen in voller Textfarbe. Gedämpft auf .5 kam Schwarz als
+   #808080 auf Weiß heraus, 3,94:1 – für Text zu wenig (WCAG 1.4.3). Die
+   Rückmeldung unter Zeiger und Fokus trägt jetzt die Zeile, nicht mehr die
+   Deckkraft. Am li und nicht am Eintrag: Anker tragen weiter unten
+   padding 10 und margin -10 und ragen damit 5 Pixel in die Nachbarzeilen –
+   eine Fläche am Anker läge halb über dem Eintrag darunter. */
+.popovermenu li:hover,
+.popovermenu li:focus-within {
+	background-color: var(--oco-surface-muted, #edf1f6);
 }
 
 .popovermenu {
@@ -771,12 +770,4 @@ em {
 	height: 16px;
 	margin-right: 10px;
 	vertical-align: middle;
-}
-
-.popovermenu .menuitem {
-	opacity: 0.5;
-}
-
-.popovermenu li:hover .menuitem {
-	opacity: 1;
 }

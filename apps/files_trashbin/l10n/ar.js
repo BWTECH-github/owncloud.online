@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "لم يتم العثور على أي مدخلات في هذا المجلد",
     "Select all" : "تحديد الكل",
     "Name" : "الاسم",
-    "Deleted" : "تم الحذف"
+    "Deleted" : "تم الحذف",
+    "Original location" : "الموقع الأصلي",
+    "Deleted in" : "يُحذف خلال",
+    "Empty trash" : "إفراغ سلة المهملات"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

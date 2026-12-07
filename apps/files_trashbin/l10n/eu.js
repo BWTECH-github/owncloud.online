@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Ez da sarrerarik aurkitu karpeta honetan",
     "Select all" : "Hautatu dena",
     "Name" : "Izena",
-    "Deleted" : "Ezabatuta"
+    "Deleted" : "Ezabatuta",
+    "Original location" : "Jatorrizko kokapena",
+    "Deleted in" : "Ezabatuko da",
+    "Empty trash" : "Hustu zakarrontzia"
 },
 "nplurals=2; plural=(n != 1);");

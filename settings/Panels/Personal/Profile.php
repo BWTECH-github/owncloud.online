@@ -22,7 +22,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-11-09.
+ * Modified by BW-Tech GmbH on 2026-11-10.
  * Changes:
  *   - only show http/https imprint and privacy URLs
  */
@@ -44,7 +44,14 @@ class Profile implements ISettings {
 	protected $groupManager;
 	/* @var IUserSession */
 	protected $userSession;
-	/** @var IFactory */
+	/**
+	 * Sprachfabrik und Sprachhelfer werden von diesem Panel nicht mehr
+	 * gebraucht, seit der Sprachwaehler in Panels/Personal/Locale.php
+	 * gewandert ist. Die Konstruktorsignatur bleibt trotzdem unveraendert:
+	 * SettingsManager und die vorhandenen Tests reichen beide Dienste weiter.
+	 *
+	 * @var IFactory
+	 */
 	protected $lfactory;
 
 	/**
@@ -80,25 +87,13 @@ class Profile implements ISettings {
 	}
 
 	public function getPanel() {
-		$activeLangCode = $this->config->getUserValue(
-			$this->userSession->getUser()->getUID(),
-			'core',
-			'lang',
-			$this->lfactory->findLanguage()
-		);
-
-		list($userLang, $commonLanguages, $languages) = $this->localeHelper->getNormalizedLanguages(
-			$this->lfactory,
-			$activeLangCode
-		);
-
-		$selector = new Template('settings', 'language');
-		$selector->assign('selectName', 'lang');
-		$selector->assign('selectId', 'languageinput');
-		$selector->assign('activelanguage', $userLang);
-		$selector->assign('commonlanguages', $commonLanguages);
-		$selector->assign('languages', $languages);
-
+		// Hier wurde frueher der komplette Sprachwaehler aufgebaut und als
+		// 'languageSelector' zugewiesen. Seit die Sprachauswahl im eigenen
+		// Abschnitt "Sprache und Region" steht (Panels/Personal/Locale.php),
+		// gibt panels/personal/profile.php diesen Wert nicht mehr aus - das
+		// Ermitteln aller verfuegbaren Sprachen und das Rendern des zweiten
+		// Templates liefen also bei jedem Aufruf der persoenlichen
+		// Einstellungen ins Leere und sind deshalb entfallen.
 		$tmpl = new Template('settings', 'panels/personal/profile');
 		$tmpl->assign('email', $this->userSession->getUser()->getEMailAddress());
 		$tmpl->assign('displayName', $this->userSession->getUser()->getDisplayName());
@@ -110,7 +105,6 @@ class Profile implements ISettings {
 		$groups = $this->groupManager->getUserGroups($this->userSession->getUser());
 		$tmpl->assign('groups', $groups);
 		$tmpl->assign('username', $this->userSession->getUser()->getUID());
-		$tmpl->assign('languageSelector', $selector->fetchPage());
 		// Nur http/https: p() im Template escapt, verhindert aber kein
 		// „javascript:“ im href eines vor der Prüfung gespeicherten Werts.
 		$tmpl->assign('legal_privacy_policy', \OC_Defaults::sanitizeLegalUrl($this->config->getAppValue('core', 'legal.privacy_policy_url')));

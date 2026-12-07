@@ -39,13 +39,13 @@ class FilesPage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/';
 	protected $fileNamesXpath = "//span[@class='nametext']";
 	protected $fileNameMatchXpath = "//span[@class='nametext' and .=%s]";
-	//we need @id='app-content-files' because id='fileList' is used multiple times
+	//we need @data-view='files' because id='fileList' is used multiple times
 	//see https://github.com/owncloud/core/issues/27870
-	protected $fileListXpath = ".//div[@id='app-content-files']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-files']//div[@id='emptycontent']";
+	protected $fileListXpath = ".//div[@data-view='files']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='files']//div[@id='emptycontent']";
 	protected $newFolderTooltipXpath = './/div[contains(@class, "newFileMenu")]//div[@class="tooltip-inner"]';
-	protected $deleteAllSelectedBtnXpath = ".//*[@id='app-content-files']//*[@class='delete-selected']";
-	protected $deleteAllSelectedMobileBtnXpath = ".//*[@id='app-content-files']//*[@class='delete-selected mobile button']";
+	protected $deleteAllSelectedBtnXpath = ".//*[@data-view='files']//*[@class='delete-selected']";
+	protected $deleteAllSelectedMobileBtnXpath = ".//*[@data-view='files']//*[@class='delete-selected mobile button']";
 	protected $homePageIconXpath = "//div[@class='breadcrumb']//div[contains(@class, 'img')]";
 	protected $folderBreadCrumbXpath = "//div[@class='breadcrumb']//a[contains(@href,'%s')]";
 	protected $uploadCreatePermissionDeniedMessageSelector = ".notCreatable.notPublic";
@@ -53,7 +53,9 @@ class FilesPage extends FilesPageBasic {
 	protected $closeOCDialogXpath = "//div/a[@class='oc-dialog-close']";
 	protected $publicLinkQuickActionXpath = "//td[contains(@class, 'filename')]//span[@class ='nametext' and .='%s']/following-sibling::span//a[contains(@class, 'action-create-public-link')]";
 	protected $selectResourceXpath = "//span[@class='nametext' and .='%s']/parent::a/preceding-sibling::label";
-	protected $downloadButtonXpath = "//span[@id='selectedActionsList']//a[@class='download']";
+	// Redesign: die Button-Welle hat aus dem <a> ein <button class="download">
+	// gemacht; elementneutral matchen beide Fassungen.
+	protected $downloadButtonXpath = "//span[@id='selectedActionsList']//*[self::a or self::button][@class='download']";
 
 	/**
 	 *

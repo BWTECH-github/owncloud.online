@@ -72,6 +72,11 @@ OC.L10N.register(
     "Advanced settings" : "Haladó beállítások",
     "Delete" : "Törlés",
     "Allow users to mount external storage" : "Külső tárolók engedélyezése a felhasználók részére",
-    "Allow users to mount the following external storage" : "A felhasználók számára engedélyezett külső tárolók:"
+    "Allow users to mount the following external storage" : "A felhasználók számára engedélyezett külső tárolók:",
+    "Storage with id \"%d\" not found" : "Nem található \"%d\" azonosítójú tároló",
+    "Do you want to review the mount point configuration in the admin settings?" : "Szeretné ellenőrizni a csatolási pont beállításait az adminisztrációs beállításokban?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Szeretné ellenőrizni a csatolási pont beállításait a személyes beállításaiban?",
+    "Connected" : "Kapcsolódva",
+    "Checking connection …" : "Kapcsolat ellenőrzése …"
 },
 "nplurals=2; plural=(n != 1);");

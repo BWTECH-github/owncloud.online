@@ -12,6 +12,7 @@ namespace Test\Command;
 use OC\Command\FileAccess;
 use OCP\Command\IBus;
 use OCP\Command\ICommand;
+use OCP\ILogger;
 use Test\BackgroundJob\DummyJobList;
 use Test\TestCase;
 
@@ -107,10 +108,13 @@ class AsyncBusTest extends TestCase {
 	}
 
 	public function testMemberCallable() {
+		// Seit der Härtung (cae05f6ace) stellt CallableJob keine Objekte aus
+		// der Auftragsliste mehr her: [Objekt, Methode] wird sichtbar
+		// abgelehnt statt ausgeführt.
 		$command = new StateFullCommand('bar');
 		$this->bus->push([$command, 'handle']);
-		$this->runJobs();
-		$this->assertEquals('bar', self::$lastCommand);
+		$this->runJobsExpectingRefusal();
+		$this->assertEquals('', self::$lastCommand);
 	}
 
 	public function testFunctionCallable() {
@@ -129,10 +133,24 @@ class AsyncBusTest extends TestCase {
 
 	public function testClosureThis() {
 		// clean class to prevent phpunit putting closure in $this
+		//
+		// $this ist ein Objekt, und Objekte stellt ClosureJob seit der
+		// Härtung nicht mehr her. Der Auftrag wird abgelehnt, statt mit einem
+		// unvollständigen $this zu laufen und erst dort mit \Error zu sterben.
 		$test = new ThisClosureTest();
 		$test->test($this->bus);
-		$this->runJobs();
-		$this->assertEquals('closure-this', self::$lastCommand);
+		$this->runJobsExpectingRefusal();
+		$this->assertEquals('', self::$lastCommand);
+	}
+
+	public function testClosureUseObject() {
+		// Ein Objekt über use (...) zählt genauso wie $this.
+		$command = new StateFullCommand('bar');
+		$this->bus->push(static function () use ($command) {
+			$command->handle();
+		});
+		$this->runJobsExpectingRefusal();
+		$this->assertEquals('', self::$lastCommand);
 	}
 
 	public function testClosureBind() {
@@ -164,6 +182,20 @@ class AsyncBusTest extends TestCase {
 		$jobs = $this->jobList->getAll();
 		foreach ($jobs as $job) {
 			$job->execute($this->jobList);
+		}
+	}
+
+	/**
+	 * Wie runJobs(), verlangt aber, dass der Auftrag mit einer
+	 * InvalidArgumentException abgelehnt und das protokolliert wird.
+	 */
+	private function runJobsExpectingRefusal() {
+		$logger = $this->createMock(ILogger::class);
+		$logger->expects($this->once())
+			->method('logException')
+			->with($this->isInstanceOf(\InvalidArgumentException::class));
+		foreach ($this->jobList->getAll() as $job) {
+			$job->execute($this->jobList, $logger);
 		}
 	}
 }

@@ -15,13 +15,15 @@
 .ui-widget-content a {
 	color: #333333;
 }
+/* Kopf des Datumswaehlers: Ink auf Teal 9,28:1 (vorher Weiss, 1,64:1);
+   die Kante in --oco-teal-deep, damit sie sich mit 3:1 vom Weiss abhebt. */
 .ui-widget-header {
-	border: 1px solid #00E4BD;
-	background: #00E4BD url('images/ui-bg_flat_35_1d2d44_40x100.png') 50% 50% repeat-x;
-	color: #ffffff;
+	border: 1px solid var(--oco-teal-deep);
+	background: var(--oco-teal);
+	color: var(--oco-ink);
 }
 .ui-widget-header a {
-	color: #ffffff;
+	color: var(--oco-ink);
 }
 
 /* Interaction states
@@ -56,18 +58,19 @@
 .ui-state-hover a:visited {
 	color: #333;
 }
+/* Gewaehlter Tag: Ink auf Teal statt Teal auf Hellgrau (1,54:1). */
 .ui-state-active,
 .ui-widget-content .ui-state-active,
 .ui-widget-header .ui-state-active {
-	border: 1px solid #00E4BD;
-	background: #00E4BD;
+	border: 1px solid var(--oco-teal-deep);
+	background: var(--oco-teal);
 	font-weight: bold;
-	color: #26384d;
+	color: var(--oco-ink);
 }
 .ui-state-active a,
 .ui-state-active a:link,
 .ui-state-active a:visited {
-	color: #26384d;
+	color: var(--oco-ink);
 }
 
 /* Interaction Cues

@@ -39,10 +39,10 @@ class SharedByLinkPage extends FilesPageCRUD {
 	protected $path = '/index.php/apps/files/?view=sharinglinks';
 	protected $fileNamesXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext'))]";
 	protected $fileNameMatchXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext')) and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-sharinglinks']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-sharinglinks']//div[@id='emptycontent']";
+	protected $fileListXpath = ".//div[@data-view='sharinglinks']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='sharinglinks']//div[@id='emptycontent']";
 	protected $filePathInRowXpath = "//span[@class='nametext extra-data']";
-	protected $deleteAllSelectedBtnXpath = ".//*[@id='app-content-files']//*[@class='delete-selected']";
+	protected $deleteAllSelectedBtnXpath = ".//*[@data-view='files']//*[@class='delete-selected']";
 	/**
 	 *
 	 * @var FilesPageCRUD $filesPageCRUDFunctions

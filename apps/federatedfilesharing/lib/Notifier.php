@@ -54,6 +54,7 @@ class Notifier implements INotifier {
 			// Deal with known subjects
 			case 'remote_share':
 				$params = $notification->getSubjectParameters();
+				$params = $this->withDisplayCloudIds($params);
 				if ($params[0] !== $params[1] && $params[1] !== null) {
 					$notification->setParsedSubject(
 						(string) $l->t('"%1$s" shared "%3$s" with you (on behalf of "%2$s")', $params)
@@ -65,6 +66,7 @@ class Notifier implements INotifier {
 				}
 
 				$messageParams = $notification->getMessageParameters();
+				$messageParams = $this->withDisplayCloudIds($messageParams);
 				if ($messageParams[0] !== $messageParams[1] && $messageParams[1] !== null) {
 					$notification->setParsedMessage(
 						(string) $l->t('"%1$s" invited you to view "%3$s" (on behalf of "%2$s")', $messageParams)
@@ -100,5 +102,25 @@ class Notifier implements INotifier {
 				// Unknown subject => Unknown notification => throw
 				throw new \InvalidArgumentException();
 		}
+	}
+
+	/**
+	 * Absender und Besitzer (die ersten beiden Parameter) ohne Schema.
+	 *
+	 * Die Cloud-ID kommt als „admin@http://cloud.example/“ an; die Meldung
+	 * lautete damit „"admin@http://127.0.0.1:18252" hat … mit dir geteilt“.
+	 * Für Lesende ist das Protokoll Rauschen. Die Prüfung im Aufrufer, ob
+	 * beide Parameter gleich sind, sieht beide gleich bereinigt.
+	 *
+	 * @param array $params
+	 * @return array
+	 */
+	private function withDisplayCloudIds(array $params) {
+		foreach ([0, 1] as $i) {
+			if (isset($params[$i]) && \is_string($params[$i])) {
+				$params[$i] = \rtrim(\preg_replace('#@https?://#i', '@', $params[$i]), '/');
+			}
+		}
+		return $params;
 	}
 }

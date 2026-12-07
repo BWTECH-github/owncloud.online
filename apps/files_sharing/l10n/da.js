@@ -104,7 +104,11 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "For yderligere information, kontakt venligst personen der sendte linket. ",
     "%s is publicly shared" : "%s er offentlig delt",
     "Download" : "Hent",
-    "Download %s" : "Hent %s",
-    "Direct link" : "Direkte link"
+    "Direct link" : "Direkte link",
+    "Rights" : "Rettigheder",
+    "Can edit" : "Kan redigere",
+    "Can view" : "Kan se",
+    "Active public links" : "Aktive offentlige links",
+    "Revoke" : "Tilbagekald"
 },
 "nplurals=2; plural=(n != 1);");

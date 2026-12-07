@@ -422,6 +422,21 @@ OC.L10N.register(
     "change full name" : "전체 이름 변경",
     "set new password" : "새 암호 설정",
     "change email address" : "이메일 주소 변경",
-    "Default" : "기본값"
+    "Default" : "기본값",
+    "Rating: {score}/5" : "평점: {score}/5",
+    "Full" : "가득 참",
+    "No entries" : "항목 없음",
+    "More" : "더 보기",
+    "Profile" : "프로필",
+    "Notifications" : "알림",
+    "Language and region" : "언어 및 지역",
+    "Change picture" : "사진 변경",
+    "Upgrade storage" : "저장 공간 확장",
+    "%s additionally in the trash bin, not counted towards your quota" : "휴지통에 %s 추가, 할당량에 포함되지 않음",
+    "Active" : "활성",
+    "Inactive" : "비활성",
+    "This session" : "현재 세션",
+    "Access from other websites" : "다른 웹사이트에서의 액세스",
+    "Quota of {uid} set to {quota}" : "{uid}의 할당량을 {quota}(으)로 설정했습니다"
 },
 "nplurals=1; plural=0;");

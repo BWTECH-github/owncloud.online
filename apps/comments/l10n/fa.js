@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "شما دیدگاهی ارسال کردید",
     "%1$s commented" : "%1$s دیدگاه ارسال شد",
     "You commented on %2$s" : "شما بر %2$s دیدگاهی ارسال کردید",
-    "%1$s commented on %2$s" : "%1$s دیدگاهی در %2$s ارسال کرده است"
+    "%1$s commented on %2$s" : "%1$s دیدگاهی در %2$s ارسال کرده است",
+    "_%n unread comment_::_%n unread comments_" : ["%n دیدگاه خوانده نشده","%n دیدگاه خوانده نشده"]
 },
 "nplurals=2; plural=(n > 1);");

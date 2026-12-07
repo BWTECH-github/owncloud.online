@@ -1,8 +1,26 @@
 { "translations": {
-    "Request again" : "Kwa doki",
-    "The update was unsuccessful. Please check the server log or contact your administrator." : "Yubo manyen pe otiyo. Tim ber inen coc me server onyo iwac bot ladit me sistem.",
     "_{count} file conflict_::_{count} file conflicts_" : ["",""],
     "_download %n file_::_download %n files_" : ["",""],
-    "_{count} search result in other places_::_{count} search results in other places_" : ["",""]
+    "_{count} search result in other places_::_{count} search results in other places_" : ["",""],
+    "A trademark of" : "Alama me cato wil pa",
+    "Best regards," : "Ki mot,",
+    "Memcached is configured as distributed cache, but the wrong PHP module \"memcache\" is installed. \\\\OC\\\\Memcache\\\\Memcached only supports \"memcached\" and not \"memcache\". See the <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki about both modules</a>." : "Kiketo Memcached macalo cache ma kipoko, ento kiketo modul me PHP marac \"memcache\". \\\\OC\\\\Memcache\\\\Memcached tiyo keken ki \"memcached\" ento pe ki \"memcache\". Nen <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">wiki me memcached ikom modul aryo weng</a>.",
+    "Personal note from the sender: \\n %s." : "Coc pa ngat ma ocwalo: \\n %s.",
+    "Search files and folders" : "Yeny pwail ki folda",
+    "Search files and folders …" : "Yeny pwail ki folda …",
+    "Skip to content" : "Kal wa i jami",
+    "The update was unsuccessful. " : "Loko manyen pe olare. ",
+    "owncloud.online start page" : "Potbuk me acaki me owncloud.online",
+    "your %s Team" : "dul %s mameri",
+    "_%n minute_::_%n minutes_" : ["dakika %n", "dakika %n"],
+    "_%n second_::_%n seconds_" : ["cekonde %n", "cekonde %n"],
+    "_Please enter at least {chars} character for suggestions_::_Please enter at least {chars} characters for suggestions_" : ["Tim ber ket nukuta {chars} onyo makato wek imi tam", "Tim ber ket nukuta {chars} onyo makato wek imi tam"],
+    "_{count} search result in another folder_::_{count} search results in other folders_" : ["adwogi me yeny {count} i folda mukene", "adwogi me yeny {count} i folda mukene"],
+    "More" : "Mapol",
+    "Back" : "Dok cen",
+    "Main navigation" : "Yoo madit",
+    "Move to the trash?" : "Kwany i tomia?",
+    "This cannot be undone." : "Man pe romo dwoko cen.",
+    "Request again" : "Kwa doki"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

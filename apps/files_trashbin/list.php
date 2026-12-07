@@ -23,8 +23,8 @@
 // Check if we are a user
 OCP\User::checkLoggedIn();
 
+// Stil und Skripte dieser Ansicht stehen an ihrem Navigationseintrag
+// (appinfo/app.php). Hier steht nur noch das Markup - dieser Einstieg laeuft
+// erst, wenn der Papierkorb auch gezeigt wird.
 $tmpl = new OCP\Template('files_trashbin', 'index', '');
-OCP\Util::addStyle('files_trashbin', 'trash');
-OCP\Util::addScript('files_trashbin', 'app');
-OCP\Util::addScript('files_trashbin', 'filelist');
 $tmpl->printPage();

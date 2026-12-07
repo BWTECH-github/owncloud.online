@@ -11,9 +11,22 @@ name: Upgrade
 #   B  gezielt die Fehlerklasse: eine App vom Typ theme mit Versionssprung
 
 on:
-  workflow_call:
+  # Laeuft nur noch auf Ansage oder fuer ein Release.
+  #
+  # Vorher stiess jeder Push auf main einen vollstaendigen Lauf an. Bei der
+  # Taktung dieses Repos - viele kleine Commits am Tag - ist das teuer, ohne
+  # dass jemand die Ergebnisse einzeln liest. Wer den Lauf braucht, startet ihn
+  # ueber "Run workflow".
   workflow_dispatch:
 
+  # ci.yml ruft diesen Lauf als Baustein auf (uses: ./.github/workflows/
+  # upgrade-test.yml). Ohne workflow_call bricht JEDER CI-Lauf sofort ab -
+  # und mit ihm der PHP-Unit-Job, der im selben Aufruf haengt.
+  workflow_call:
+
+  # Der eigene Tag-Trigger ist bewusst weg: bei einem v*-Tag startet ci.yml
+  # ohnehin und ruft diesen Lauf mit auf. Blieben beide, liefe der
+  # Upgrade-Test bei jedem Release doppelt.
 permissions:
   contents: read
 
@@ -28,10 +41,11 @@ jobs:
     outputs:
       liste: ${{ steps.ermitteln.outputs.liste }}
     steps:
+      # Flach (Standard fetch-depth 1): die Tags werden unten nur aufgelistet,
+      # nicht geholt. Ein vollständiger Abruf (fetch-depth: 0) scheitert bei
+      # diesem Repo an GitHubs Paket ("pack has 540 unresolved deltas").
       - name: Checkout owncloud.online
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
 
       - name: Collect the last two releases
         id: ermitteln
@@ -43,9 +57,16 @@ jobs:
           # wegen des doppelten v sogar nach vorne - der Test wuerde dann von
           # ownCloud 9 aus aktualisieren.
           eigene() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; }
-          aktuell="$(git tag --points-at HEAD | eigene | head -1 || true)"
+          # Die Tags kommen vom Server, nicht aus der (flachen) Historie.
+          # ls-remote nennt einen annotierten Tag zweimal: einmal das
+          # Tag-Objekt, einmal mit ^{} den Commit, auf den er zeigt.
+          tags="$(git ls-remote --tags origin)"
+          kopf="$(git rev-parse HEAD)"
+          aktuell="$(echo "$tags" | awk -v k="$kopf" '$1 == k { print $2 }' \
+            | sed -e 's#^refs/tags/##' -e 's#\^{}$##' | eigene | head -1 || true)"
           gewaehlt=""
-          for t in $(git tag --list 'v*' | eigene | sort -V -r); do
+          for t in $(echo "$tags" | awk '{ print $2 }' | grep -v '\^{}$' \
+              | sed 's#^refs/tags/##' | eigene | sort -V -r); do
             [ "$t" = "$aktuell" ] && continue
             gewaehlt="$gewaehlt $t"
             [ "$(echo $gewaehlt | wc -w)" -ge 2 ] && break
@@ -72,11 +93,11 @@ jobs:
         von: ${{ fromJSON(needs.versionen.outputs.liste) }}
 
     steps:
+      # Flach wie überall; der Ausgangs-Tag wird im Installationsschritt
+      # einzeln geholt. Die volle Historie (fetch-depth: 0) lässt sich bei
+      # diesem Repo nicht abrufen ("pack has 540 unresolved deltas").
       - name: Checkout owncloud.online
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          # Vollstaendige Historie: der Ausgangs-Tag wird gebraucht.
-          fetch-depth: 0
 
       - name: Setup PHP 8.4
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
@@ -97,6 +118,9 @@ jobs:
       - name: Install ${{ matrix.von }}
         run: |
           set -euo pipefail
+          # Nur den Ausgangs-Tag, flach: für den Arbeitsbaum reicht sein Stand.
+          git fetch --depth=1 --no-tags origin \
+            "+refs/tags/${{ matrix.von }}:refs/tags/${{ matrix.von }}"
           git worktree add --detach "$RUNNER_TEMP/alt" "${{ matrix.von }}"
           cd "$RUNNER_TEMP/alt"
           composer install --no-interaction --no-dev --no-progress

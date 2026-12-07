@@ -34,9 +34,11 @@ input[type="button"],
 	 * gegen #f8f8f8 und 3,62:1 gegen die Knopffuellung. Bewusst nicht der
 	 * Schwellwert #8596ae (3,01:1) - ein 1-px-Rahmen rendert bei 150 %
 	 * Skalierung als 0,667 Geraetepixel und wird kantengeglaettet.
-	 * WCAG 2.1 AA, SC 1.4.11
+	 * Im Redesign gilt fuer Kanten von Bedienelementen der Token
+	 * --oco-border-control (wie bei den Knoepfen unten); #767f8c bleibt
+	 * der Rueckfall. WCAG 2.1 AA, SC 1.4.11
 	 */
-	border: 1px solid #767f8c;
+	border: 1px solid var(--oco-border-control, #767f8c);
 	outline: none;
 	border-radius: 3px;
 }
@@ -233,7 +235,7 @@ select:hover {
 
 .select2-choices {
 	/* dieselbe Feldrolle wie oben, siehe Rechenkommentar dort */
-	border: 1px solid #767f8c;
+	border: 1px solid var(--oco-border-control, #767f8c);
 	border-radius: 3px;
 	color: #333;
 	background-image: none;
@@ -268,25 +270,30 @@ button, .button,
 	background-color: rgba(240,240,240,.9);
 	font-weight: 600;
 	color: #555;
-	/*
-	 * Knopfrahmen. Ueber Weiss komponiert ergab rgba(221,221,221,.9) den
-	 * Wert #e0e0e0 mit 1,32:1, und die Fuellung selbst grenzt sich mit
-	 * nur 1,12:1 ab - der Rahmen ist also auch hier die einzige
-	 * Abgrenzung. Deckend gesetzt, damit der Wert nicht vom Untergrund
-	 * abhaengt. WCAG 2.1 AA, SC 1.4.11
-	 */
-	border: 1px solid #767f8c;
+	/* Der Rahmen ist bei diesen Knoepfen die einzige Begrenzung. rgba(221,221,221,.9)
+	   traegt gegen Weiss 1,23:1 - WCAG 1.4.11 verlangt 3:1. Der Entwurf gibt
+	   diesen Elementen sonst eigene Regeln; sichtbar wird der Wert dort, wo er
+	   das nicht tut (gemessen an den Sortierknoepfen der Galerie).
+	   --oco-border-control traegt 3,57:1. */
+	border: 1px solid var(--oco-border-control, rgba(221,221,221,.9));
 	cursor: pointer;
 }
 select, .button.multiselect {
 	font-weight: 400;
 }
-input[type="submit"]:hover, input[type="submit"]:focus,
-input[type="button"]:hover, input[type="button"]:focus,
-button:hover, button:focus,
-.button:hover, .button:focus,
-.button a:focus,
-select:hover, select:focus, select:active {
+/* Nur der Zeigerkontakt hellt auf. Die :focus-Zweige standen hier ebenfalls
+   und faerbten JEDE fokussierte Schaltflaeche auf #111 - auch die umgebauten
+   der Schale, deren Grundregel (eine Klasse) gegen button:focus (Element +
+   Pseudoklasse) verliert und nur fuer :hover einen eigenen Zweig traegt.
+   Gemessen an der dunklen Auswahlleiste: die weissen Aktionen kippten im
+   Tastaturfokus auf 1,24:1 (WCAG 1.4.3). Den Fokus zeigt der Fokusrahmen
+   (:focus-visible in styles.css bzw. der Schale); eine zweite Anzeige ueber
+   Farbe und Fuellung braucht es nicht, und sie hat hier nichts verloren. */
+input[type="submit"]:hover,
+input[type="button"]:hover,
+button:hover,
+.button:hover,
+select:hover, select:active {
 	background-color: rgba(255, 255, 255, .95);
 	color: #111;
 }
@@ -321,45 +328,50 @@ input:disabled+label, input:disabled:hover+label, input:disabled:focus+label {
 	cursor: default;
 }
 
-/* Primary action button, use sparingly */
+/* Primary action button, use sparingly
+ *
+ * Die Farben kamen aus dem alten ownCloud-Aussehen: dunkelblau #35537a mit
+ * hellgrauer Schrift #ddd und einem tuerkisen Rand. Auf den Gastseiten legte
+ * core/css/owncloud-online-modern.css seine Markenfarbe darueber - in der
+ * angemeldeten Oberflaeche wird jenes Blatt aber nicht mehr ausgeliefert
+ * (lib/private/TemplateLayout.php, dropLegacyDesignLayer). Ueberall dort, wo
+ * das Redesign nicht ausdruecklich eine eigene Regel setzt - in Dialogen und
+ * Aufklappformularen - stand deshalb der dunkelblaue Altknopf: gemessen
+ * "Erstellen" rgb(53,83,122) auf rgb(221,221,221) neben tuerkisen Flaechen
+ * derselben Ansicht, und im selben Dialog stiessen zwei Gestaltungen
+ * aufeinander.
+ *
+ * Jetzt traegt der Grundknopf dieselbe Markenfarbe wie die Flaechen des
+ * Redesigns. Die Ersatzwerte hinter dem Komma sind Pflicht: dieses Blatt
+ * laedt auch dort, wo owncloud-tokens.css fehlen kann (Installations- und
+ * Fehlerseiten). --oco-ink auf --oco-teal traegt 8,4:1, der Rand
+ * --oco-teal-deep 5,1:1 gegen die Fuellung (WCAG 1.4.11). */
 .primary, input[type="submit"].primary, input[type="button"].primary, button.primary, .button.primary {
-	border: 1px solid #26384d;
-	background-color: #00E4BD;
-	color: #26384d;
+	border: 1px solid var(--oco-teal-deep, #00584a);
+	background-color: var(--oco-teal, #00e4bd);
+	color: var(--oco-ink, #062B27);
 }
-/*
- * Zeiger und Tastaturfokus: dieselbe Markenfläche eine Stufe dunkler, damit
- * der Zustand sichtbar wechselt, ohne das Farbschema zu wechseln. Schrift und
- * Rahmen bleiben #26384d (der Rahmen kommt aus der Basisregel) und erreichen
- * auf #00c9a7 5,65:1, der Rahmen gegen die Seite 11,96:1. Beim Tastaturfokus
- * kommt der globale Umriss #262B45 aus core/css/styles.css dazu: 6,55:1 gegen
- * diese Füllung, 13,87:1 gegen die Seite. WCAG 2.1 AA, SC 1.4.3 und SC 1.4.11
- */
 .primary:hover, input[type="submit"].primary:hover, input[type="button"].primary:hover, button.primary:hover, .button.primary:hover,
 .primary:focus, input[type="submit"].primary:focus, input[type="button"].primary:focus, button.primary:focus, .button.primary:focus {
-	background-color: #00c9a7;
-	color: #26384d;
+	background-color: var(--oco-teal-strong, #00c9a7);
+	color: var(--oco-ink, #062B27);
 }
-/*
- * Gedrueckter Zustand: die Fuellung ist der Markenton selbst, deshalb traegt
- * der Rahmen der Basisregel (#00E4BD) hier 1,00:1 und der Knopf grenzt sich mit
- * 1,64:1 nicht mehr gegen die weisse Seite ab. #262B45 ist der Rahmen- und
- * Umrissbestand des Forks (identisch mit dem globalen Fokusindikator in
- * core/css/styles.css) und erreicht 8,48:1 auf der Fuellung, 13,87:1 gegen die
- * Seite. Der Markenton selbst bleibt unangetastet. WCAG 2.1 AA, SC 1.4.11
- */
+/* Gedrueckt: Ink auf Teal (9,28:1). Vorher teilten sich :active und :disabled
+   eine Regel mit #bbb auf Teal (1,17:1). */
 .primary:active, input[type="submit"].primary:active, input[type="button"].primary:active, button.primary:active, .button.primary:active {
-	background-color: #00E4BD;
-	border-color: #262B45;
-	color: #26384d;
+	background-color: var(--oco-teal);
+	color: var(--oco-ink);
 }
+/* Deaktiviert: gedaempfte Flaeche, sichtbar anders als der aktive Knopf
+   (inactive-ink auf inactive-bg 4,77:1). Gilt fuer OC-Dialoge an #content;
+   in #app-content/#body-settings gewinnen die id-gewichteten Schalenregeln. */
 .primary:disabled, input[type="submit"].primary:disabled, input[type="button"].primary:disabled, button.primary:disabled, .button.primary:disabled,
 .primary:disabled:hover, input[type="submit"].primary:disabled:hover, input[type="button"].primary:disabled:hover, button.primary:disabled:hover, .button.primary:disabled:hover,
 .primary:disabled:focus, input[type="submit"].primary:disabled:focus, input[type="button"].primary:disabled:focus, button.primary:disabled:focus, .button.primary:disabled:focus {
-	background-color: #e6eaef;
-	border-color: rgba(0,0,0,0);
-	color: #4a5568;
-	cursor: default;
+	background-color: var(--oco-inactive-bg);
+	border-color: var(--oco-inactive-bar);
+	color: var(--oco-inactive-ink);
+	cursor: not-allowed;
 }
 
 @keyframes shake {

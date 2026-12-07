@@ -16,6 +16,11 @@ OC.L10N.register(
     "No entries found in this folder" : "Keine Einträge in diesem Ordner gefunden",
     "Select all" : "Alle auswählen",
     "Name" : "Name",
-    "Deleted" : "gelöscht"
+    "Deleted" : "gelöscht",
+    "Original location" : "Ursprünglicher Ort",
+    "Deleted in" : "Endgültig gelöscht in",
+    "Empty trash" : "Alle endgültig löschen",
+    "Delete all files in the trash permanently?" : "Alle gelöschten Dateien endgültig löschen?",
+    "Directory \"{dir}\" not found" : "Verzeichnis „{dir}“ nicht gefunden"
 },
 "nplurals=2; plural=(n != 1);");

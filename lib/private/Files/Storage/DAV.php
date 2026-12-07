@@ -159,7 +159,7 @@ class DAV extends Common {
 
 	/** {@inheritdoc} */
 	public function getId() {
-		return 'webdav::' . $this->user . '@' . $this->host . '/' . $this->root;
+		return $this->personalStorageId('webdav::' . $this->user . '@' . $this->host . '/' . $this->root);
 	}
 
 	public function createBaseUri() {

@@ -8,6 +8,9 @@ OC.L10N.register(
     "Declined" : "अस्वीकार कर दिया गया ",
     "Shared by" : "द्वारा साझा",
     "Password" : "पासवर्ड",
-    "Download" : "डाउनलोड"
+    "Download" : "डाउनलोड",
+    "Rights" : "अधिकार",
+    "Can edit" : "संपादित कर सकते हैं",
+    "Can view" : "देख सकते हैं"
 },
 "nplurals=2; plural=(n != 1);");

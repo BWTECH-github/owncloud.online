@@ -1,0 +1,3058 @@
+/* owncloud.online — Grundgeruest des Redesigns
+ * ==========================================================================
+ * Loest die 45 Pixel hohe Kopfleiste ab: linke Seitenleiste 244, daneben eine
+ * weisse Kopfleiste 64 und darunter der Inhalt.
+ *
+ * Dieses Blatt wird zusammen mit der Design-Ebene ans Ende der Ladereihenfolge
+ * sortiert (TemplateLayout::designLayerLast) und liegt dort HINTER ihr. Damit
+ * gewinnt es ueber die Reihenfolge und braucht kein !important - ausser gegen
+ * die wenigen !important aus frueheren Blaettern, die einzeln kommentiert sind.
+ *
+ * Die Anmeldeseite ist ausgenommen: sie traegt #body-login und wird von keiner
+ * Regel hier getroffen.
+ * ======================================================================== */
+
+/* --- 1. Rahmen ---------------------------------------------------------- */
+
+body.oco-shell {
+	margin: 0;
+	/* 100vh bleibt als Rückfall für Browser ohne dvh (Chrome < 108,
+	   Safari < 15.4, Firefox < 101). Auf Telefonen ist 100vh die GROSSE
+	   Höhe, gerechnet mit eingeklappter Adressleiste. Die klappt hier nie
+	   ein, weil die Seite selbst nicht rollt. Gemessen im Chrome des
+	   Android-Emulators: 100vh = 778, sichtbar 722. Der Rahmen lag 56 Pixel
+	   unter der Fensterkante: Listenenden unter der Reiterleiste, das Konto
+	   im Seitenmenü unerreichbar, und die Wurzel hatte 56 Pixel Rollweg,
+	   mit dem die Kopfleiste nach oben aus dem Bild rutschen konnte. 100dvh
+	   ist die sichtbare Höhe. Dasselbe Paar steht bei .oco-layout,
+	   #oco-sidebar und .oco-main. */
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+	background: var(--oco-canvas);
+	color: var(--oco-text-primary);
+	font-family: var(--oco-font-ui);
+}
+
+/* Der Sprunglink lag bisher in der alten Design-Ebene. Er bleibt bis zum
+   Tastaturfokus ausserhalb des Bildes.
+
+   Er steht im Markup jetzt HINTER der Marke, also innerhalb von #oco-sidebar.
+   Auf breiten Fenstern ist die Leiste position:static und damit nicht der
+   Bezugsrahmen dieses absolut gesetzten Links - ihr overflow-y:auto schneidet
+   ihn deshalb nicht ab, er bezieht sich weiter auf die Seite.
+
+   Der Abstand von 4 Pixeln zur Ecke ist kein Schmuck: der Fokusrahmen liegt
+   aussen (2 Pixel Versatz plus 2 Pixel Breite). Bei top/left 0 lag er
+   ausserhalb des Koerpers, den body.oco-shell auf overflow:hidden setzt - im
+   Bild fehlten oben und links genau die vier Pixel Rahmen, gemessen und im
+   Bildschirmfoto sichtbar. */
+body.oco-shell .bwt-skip-link {
+	position: absolute;
+	top: 4px;
+	left: -9999px;
+	z-index: 3000;
+	padding: 8px 14px;
+	background: var(--oco-navy);
+	color: var(--oco-surface);
+	border-radius: var(--oco-radius-sm);
+	font: 600 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+}
+
+body.oco-shell .bwt-skip-link:focus {
+	left: 4px;
+}
+
+/* --- 1b. EIN Fokusrahmen für die ganze Shell (WCAG 2.4.7, 1.4.11) --------
+ * Kennwerte aus owncloud-tokens.css: Farbe --oco-focus-color (4,88:1 auf
+ * Weiß), Breite --oco-focus-width, Abstand --oco-focus-offset.
+ *
+ * outline statt box-shadow: die Outline wird von overflow nicht
+ * abgeschnitten und folgt dem border-radius des Elements - die Rundung des
+ * Rahmens kommt damit vom Element selbst (runde Knöpfe tragen runde
+ * Rahmen, Pillen pillige). Wo ein Rahmen eckig um einen runden Knopf saß,
+ * fehlte dem Element der Radius, nicht der Regel ein Sonderfall.
+ *
+ * !important schlägt die Alt-Regel OC-A11Y-02 (styles.css: dunkelblaue
+ * outline #262B45 mit !important auf denselben Selektoren). Ohne diesen
+ * Vorrang stände sie überall als zweiter, eckiger Rahmen neben dem Ring
+ * des Entwurfs - genau der gemeldete Doppelrahmen. Außerhalb der Shell
+ * (Anmeldeseite, öffentliche Links ohne oco-shell) bleibt die Alt-Regel
+ * unangetastet in Kraft.
+ *
+ * Der Abstand steht in einer eigenen, lokalen Variable: Innenring-Kontexte
+ * (nächste Regel) wechseln nur den Wert und brauchen keine zweite
+ * Vollregel, die mit dieser um Wichtigkeit ringen müsste. */
+body.oco-shell :is(a, button, input, select, textarea, summary,
+	[tabindex], [role='button'], [role='link'], [role='tab'],
+	[role='menuitem'], [role='checkbox'], .menuitem):focus-visible {
+	outline: var(--oco-focus-width) solid var(--oco-focus-color) !important;
+	outline-offset: var(--_oco-fokus-abstand, var(--oco-focus-offset)) !important;
+}
+
+/* Innenring-Kontexte: Eingabefelder tragen den Rahmen an der eigenen Kante
+ * (sie stehen oft in Karten, deren overflow einen Außenring abschneidet -
+ * gemessener Altbefund am Inhaltsbereich), ebenso Vollbreiten-Einträge in
+ * schmalen, rollenden Spalten. Logo, Neu-Knopf und Kontomenü der
+ * Seitenleiste behalten den Außenring: sie stehen frei mit Randabstand,
+ * und auf dem gefüllten Neu-Knopf hätte ein innenliegender Rahmen zu
+ * wenig Kontrast zur Füllung. */
+body.oco-shell select,
+body.oco-shell textarea,
+body.oco-shell input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='file']):not([type='image']),
+body.oco-shell :is(.oco-appnav-slot, #app-navigation) :is(a, button),
+body.oco-shell #oco-sidebar :is(#apps, #oco-fileviews, .oco-nav-gruppe) li > a,
+body.oco-shell #oco-sidebar a.oco-iconified,
+body.oco-shell #oco-sidebar .oco-nav-gruppe-titel button,
+body.oco-shell #oco-sidebar .settings-button {
+	--_oco-fokus-abstand: var(--oco-focus-offset-feld);
+}
+
+/* Das Sprungziel des Sprunglinks (owncloud-online-shell.js, markSkipTarget)
+ * ist der Inhaltsbehälter selbst. Er füllt die Hauptspalte bis an die Kante,
+ * ein Außenring läge außerhalb und würde vom overflow der Spalte
+ * abgeschnitten - wer springt, sähe nichts.
+ *
+ * Der Innenring steht hier DIREKT am Behälter statt über die lokale Variable.
+ * Eine CSS-Variable vererbt sich: über `--_oco-fokus-abstand` am
+ * #content-wrapper trug jedes Bedienelement der gesamten Produktoberfläche
+ * einen innenliegenden Rahmen - gemessene Kette vom Drei-Punkte-Knopf bis
+ * hinauf zum Behälter, an jeder Stufe -2px. Am Spaltenkopf "GRÖSSE" schnitt
+ * der Ring dadurch durch die letzten zwei Pixel des Wortes, und der runde
+ * Ring der Zeilenaktionen lag im Knopf statt um ihn (Meldungen P1 und P2).
+ *
+ * markSkipTarget sucht sich den Behaelter, der auf der jeweiligen Seite
+ * wirklich rollt (Dateien #app-content-view, Markt #market-app, Einstellungen
+ * #app-content, Start .oco-dash) - alle brauchen denselben Innenring. */
+body.oco-shell #content-wrapper:focus-visible,
+body.oco-shell #app-content-view:focus-visible,
+body.oco-shell #app-content:focus-visible,
+body.oco-shell #market-app:focus-visible,
+body.oco-shell .oco-dash:focus-visible {
+	outline-offset: var(--oco-focus-offset-feld) !important;
+}
+
+/* Das Raster sitzt auf einem eigenen Behaelter. Auf dem Koerper wuerde es
+   jedes Kind zum Rasterfeld machen - auch Ueberlagerungen fremder Apps, die
+   sich dann ueber die Seite legen. */
+body.oco-shell .oco-layout {
+	display: grid;
+	grid-template-columns: var(--oco-sidebar-width) minmax(0, 1fr);
+	/* 100dvh: siehe body.oco-shell. */
+	height: 100vh;
+	height: 100dvh;
+}
+
+/* --- 2. Seitenleiste ---------------------------------------------------- */
+
+#oco-sidebar {
+	grid-column: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	box-sizing: border-box;
+	/* 100dvh: siehe body.oco-shell. */
+	height: 100vh;
+	height: 100dvh;
+	padding: 20px 14px;
+	background: var(--oco-teal-surface);
+	border-right: 1px solid var(--oco-teal-border);
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+/* Die Leiste rollt als Ganzes. Keines ihrer Kinder darf dafür schrumpfen.
+   Mit flex-shrink 1 gab die Spalte ihren Überhang an das einzige Kind ab,
+   dessen Untergrenze unter seinem Inhalt lag: die Marke, der die 44er-Regel
+   (Medienabfrage bis 767) min-height 44px gab. Das 101 Pixel hohe Logo
+   stand dann mittig in einem 44 Pixel hohen Kasten, oben 10 Pixel
+   abgeschnitten und unten 10 Pixel im Eintrag „Start“ (gemessen bei
+   390x664). */
+#oco-sidebar > * {
+	flex-shrink: 0;
+}
+
+/* Die Marke ist dieselbe Datei wie auf der Anmeldeseite - eine Marke, ein
+   Bild. Mittig und etwas groesser als im Entwurf, so gewuenscht. */
+#oco-sidebar .oco-brand {
+	/* header.css stellt #owncloud absolut auf die Fenstermitte - in der
+	   Seitenleiste gehoert die Marke in den Fluss. */
+	position: static;
+	transform: none;
+	display: block;
+	box-sizing: border-box;
+	width: auto;
+	height: auto;
+	padding: 2px 0 4px;
+	opacity: 1;
+	text-align: center;
+}
+
+#oco-sidebar .oco-brand .logo-icon {
+	display: block;
+}
+
+#oco-sidebar .oco-brand img {
+	display: block;
+	width: 156px;
+	height: auto;
+	margin: 0 auto;
+}
+
+/* Nur der Radius: den Rahmen selbst zeichnet die zentrale Fokusregel
+   (Abschnitt 1b), die Outline folgt dieser Rundung. */
+#oco-sidebar .oco-brand:focus-visible {
+	border-radius: var(--oco-radius-nav);
+}
+
+/* --- 2b. „Neu“ ------------------------------------------------------------
+ *
+ * Der eine Hauptknopf: oben in der Seitenleiste, über der Navigation, auf
+ * Start und in jeder Ansicht der Dateien an derselben Stelle
+ * (core/templates/layout.user.php, apps/files/js/neu.js). Gefüllt in der
+ * Akzentfarbe mit Rand und Schatten - so hebt er sich vom aktiven
+ * Navigationseintrag ab, der dieselbe Fläche ohne Rand trägt.
+ *
+ * Ist die Seitenleiste eine Schublade (bis 1023 px), hängt
+ * owncloud-online-shell.js den Platz in die Hauptspalte; dort schwebt er
+ * rechts unten über der Reiterleiste (Regel weiter unten).
+ * ======================================================================== */
+.oco-neu-platz {
+	margin: 2px 0 14px;
+}
+
+/* Die Kennung schlägt die allgemeine Knopfregel (core/css/inputs.css). */
+#oco-upload-button.oco-neu-knopf {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: var(--oco-btn-primary);
+	min-height: var(--oco-btn-primary);
+	margin: 0;
+	padding: 0 18px;
+	border: 1px solid var(--oco-teal-deep);
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+	font: 600 14px/1.25 var(--oco-font-ui);
+	white-space: nowrap;
+	box-shadow: var(--oco-shadow-teal);
+	cursor: pointer;
+	opacity: 1;
+}
+
+#oco-upload-button.oco-neu-knopf:hover,
+#oco-upload-button.oco-neu-knopf[aria-expanded="true"] {
+	background: var(--oco-teal-strong);
+}
+
+/* Gedrückt: derselbe Schleier wie an den Navigationseinträgen, der
+   Schatten fällt weg - der Knopf „sinkt“. */
+#oco-upload-button.oco-neu-knopf:active,
+#oco-upload-button.oco-neu-knopf.oco-gedrueckt {
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+#oco-upload-button.oco-neu-knopf .oco-neu-plus {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	filter: brightness(0);
+	opacity: .8;
+}
+
+/* Verborgen (Gäste in einer Ansicht ohne Anlegerecht, neu.js) bleibt sein
+   Platz stehen: die Navigation darunter springt nicht. visibility nimmt ihn
+   auch aus Tabulatorfolge und Zugänglichkeitsbaum. Ebenso, wenn ONLYOFFICE
+   ihn bei offenem Editor ausblendet (display: none an der Kennung). */
+#oco-upload-button.oco-neu-knopf[hidden] {
+	display: flex;
+	visibility: hidden;
+}
+
+#oco-sidebar .oco-neu-platz {
+	min-height: var(--oco-btn-primary);
+}
+
+/* Schwebend (bis 1023 px): rechts unten, über der Reiterleiste und dem
+   Rand der Bildschirmaussparung; unter Abdunklung (2900), Reiterleiste
+   (2800), Detailleiste und Editoren, über dem Inhalt. Trefferfläche 48 hoch
+   - über den 44 aus WCAG 2.5.5. */
+.oco-main > .oco-neu-platz {
+	position: fixed;
+	right: max(16px, env(safe-area-inset-right, 0px));
+	bottom: calc(var(--oco-tabbar-space, 0px) + 16px + env(safe-area-inset-bottom, 0px));
+	z-index: 2700;
+	margin: 0;
+}
+
+.oco-main > .oco-neu-platz #oco-upload-button.oco-neu-knopf {
+	width: auto;
+	height: 48px;
+	min-height: 48px;
+	min-width: 48px;
+	padding: 0 20px 0 16px;
+	box-shadow: var(--oco-shadow-float-teal);
+}
+
+.oco-main > .oco-neu-platz #oco-upload-button.oco-neu-knopf[hidden] {
+	display: none;
+}
+
+/* Was sonst unten rechts steht, rückt über den schwebenden Knopf: der
+   Inhalt bekommt am Ende Luft (die letzte Zeile samt „…“ lässt sich über
+   ihn hinausrollen), das Upload-Panel steht darüber. */
+body.oco-shell.oco-neu-schwebt {
+	--oco-neu-platz: 64px;
+}
+
+body.oco-shell.oco-neu-schwebt #content-wrapper {
+	padding-bottom: calc(var(--oco-tabbar-space, 0px) + var(--oco-neu-platz));
+}
+
+body.oco-shell.oco-neu-schwebt .oco-uploads {
+	bottom: calc(var(--oco-tabbar-space, 0px) + var(--oco-neu-platz) + 12px);
+}
+
+/* Das Menü am Stammordner nennt sein Ziel (apps/files/js/neu.js): eine
+   ruhige Kopfzeile, kein Eintrag. */
+body.oco-shell .newFileMenu .oco-neu-ziel {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 28px;
+	padding: 0 10px;
+	color: var(--oco-text-muted);
+	font: 600 12px/1.25 var(--oco-font-ui);
+}
+
+body.oco-shell .newFileMenu .oco-neu-ziel .icon {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	opacity: .55;
+}
+
+/* --- 3. Navigation in der Seitenleiste ---------------------------------- */
+
+/* #navigation war ein ueber dem Inhalt schwebendes Klappmenue mit schwarzem
+   Grund. In der Seitenleiste ist es eine einfache Liste. */
+/* core/js/apps.js setzt die Klasse .menu und blendet die Liste damit aus -
+   sie war ein Klappmenue an der alten Kopfleiste. In der Seitenleiste steht
+   sie dauerhaft offen. */
+#oco-sidebar #navigation,
+#oco-sidebar #navigation.menu {
+	position: static;
+	display: block;
+	width: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	border-radius: 0;
+	overflow: visible;
+	z-index: auto;
+}
+
+#oco-sidebar #apps,
+#oco-sidebar #apps > ul,
+#oco-fileviews,
+#oco-fileviews > ul,
+.oco-appnav-slot #app-navigation,
+.oco-appnav-slot #app-navigation > ul {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	position: static;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	background: none;
+	border: none;
+	float: none;
+	overflow: visible;
+}
+
+/* Bis owncloud-online-shell.js die Unternavigation der App in die Seitenleiste
+   umgehaengt hat, stand sie im Inhalt als 250 px breite Spalte. Das Umhaengen
+   kam nach dem ersten Bild und schob die ganze Ansicht nach links (gemessene
+   Layout-Verschiebung 0,21 in "Alle Dateien"). Ausnahmen wie in
+   OCO.moveAppNavigation: Einstellungen und Seiten mit .oco-subnav behalten
+   die Spalte im Inhalt. */
+body.oco-shell:not(#body-settings) #content #app-navigation:not(.oco-subnav) {
+	display: none;
+}
+
+#oco-sidebar #apps li,
+#oco-fileviews li,
+.oco-appnav-slot #app-navigation li {
+	display: block;
+	position: static;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	background: none;
+	border: none;
+}
+
+/* Ladeanzeige beim App-Wechsel: js.js setzt .app-loading an den geklickten
+   Eintrag, und header.css stellt den Kreisel dann absolut auf top:20/left:24
+   in 32x32 - Masse des alten Klappmenues. Im Seitenleisten-Eintrag rutschte
+   er damit unter die Beschriftung (Screenshot-Befund V4). Er nimmt jetzt
+   schlicht den Platz des App-Symbols ein. */
+#oco-sidebar #navigation .app-loading .icon-loading-dark {
+	position: static;
+	top: auto;
+	left: auto;
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	margin: 0;
+}
+
+/* Das gedimmte Symbol (opacity .1) neben dem Kreisel waere doppelt -
+   waehrend des Ladens weicht es ihm. */
+#oco-sidebar #navigation .app-loading .app-icon {
+	display: none;
+}
+
+/* files_trashbin heftet seinen Eintrag ans Fensterende - in der Seitenleiste
+   legte er sich damit ueber die Speicheranzeige und die Benutzerzeile.
+   Die Regel in apps/files_trashbin/css/trash.css traegt !important, deshalb
+   hier mit gleicher Wichtigkeit dagegen. An der App wird nichts geaendert. */
+.oco-appnav-slot #app-navigation li.nav-trashbin {
+	position: static !important;
+	bottom: auto;
+	width: auto !important;
+	background-color: transparent;
+	border-right: none;
+}
+
+/* Der Platz, den der geheftete Eintrag frueher freihalten musste. */
+.oco-appnav-slot #app-navigation > ul {
+	padding-bottom: 0;
+}
+
+.oco-appnav-slot #app-navigation > ul li:last-child,
+.oco-appnav-slot #app-navigation > ul li:nth-last-child(2) {
+	margin-bottom: 0;
+}
+
+/* Der Eintrag der laufenden App steht doppelt: einmal als App in der Liste
+   oben, einmal als "Alle Dateien" in ihrer eigenen Navigation. Der Entwurf
+   zeigt eine Liste - also faellt der App-Eintrag weg, solange die App eine
+   eigene Navigation liefert. */
+body.oco-has-appnav #oco-sidebar #apps li.oco-current-app {
+	display: none;
+}
+
+/* Der gemeinsame Eintragsstil - fuer die App-Liste und fuer die
+   Unternavigation der laufenden App. */
+#oco-sidebar #apps li > a,
+#oco-fileviews li > a,
+.oco-appnav-slot #app-navigation li > a {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	box-sizing: border-box;
+	/* apps.css setzt min-height 44 an den Eintraegen der App-Navigation -
+	   der Entwurf gibt 40 vor. */
+	height: var(--oco-nav-item-height);
+	min-height: var(--oco-nav-item-height);
+	max-height: var(--oco-nav-item-height);
+	width: auto;
+	padding: 0 12px;
+	border-radius: var(--oco-radius-nav);
+	background: none;
+	color: var(--oco-text-nav);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	opacity: 1;
+}
+
+#oco-sidebar #apps li > a:hover,
+#oco-fileviews li > a:hover,
+.oco-appnav-slot #app-navigation li > a:hover {
+	background: var(--oco-nav-hover);
+}
+
+/* Gedrückt: Rückmeldung im Moment des Drückens, nicht erst, wenn die
+   nächste Seite steht (gemessen vorher, rdx 01.12.: rund 310 ms, kalt über
+   eine Sekunde, ohne jede Änderung zwischen dem Drücken auf „Alle Dateien“
+   und dem neuen Bild). Der Schleier liegt als innerer Schatten über Hover
+   und dem aktiven Türkis und unter Symbol und Text; die Rundung folgt dem
+   Eintrag. Kein Übergang: er verzögerte genau die Reaktion, um die es geht
+   (siehe --oco-motion-* in owncloud-tokens.css). */
+#oco-sidebar #apps li > a:active,
+#oco-fileviews li > a:active,
+.oco-appnav-slot #app-navigation li > a:active,
+.oco-nav-gruppe li > a:active,
+#oco-sidebar #apps li > a.oco-gedrueckt,
+#oco-fileviews li > a.oco-gedrueckt,
+.oco-appnav-slot #app-navigation li > a.oco-gedrueckt,
+.oco-nav-gruppe li > a.oco-gedrueckt {
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+#oco-sidebar #apps li > a.active,
+.oco-appnav-slot #app-navigation li > a.active,
+.oco-appnav-slot #app-navigation li.active > a {
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+	font-weight: 600;
+}
+
+/* Symbole werden gedaempft, nicht eingefaerbt - Deckkraft nach der Tabelle
+   des Entwurfs. */
+.oco-icon {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	margin: 0;
+}
+
+.oco-icon--action      { opacity: .40; }
+/* Die Navigationssymbole des Entwurfs sind einfarbig und werden ueber die
+   Deckkraft gedaempft. Zwei Vorlagen des Kerns bringen aber eine eigene
+   Farbe mit - filetypes/folder.svg (#55739a) und actions/starred.svg (#FC0) -
+   und fielen damit aus der Reihe: der Ordner auf dem aktiven Eintrag stand
+   bei 2,2:1 auf Tuerkis, der Stern der Favoriten bei 1,26:1 (WCAG 1.4.11,
+   3:1). brightness(0) macht jede Vorlage einfarbig schwarz, wie es die
+   uebrigen (home, share, link, delete, more) ohnehin sind; gedaempft auf
+   .60 ergibt das 4,9:1 auf der Seitenleiste, auf .72 7,2:1 auf Tuerkis.
+   Kein neuer Farbwert, dasselbe Mittel wie bei den App-Symbolen unten. */
+.oco-icon--nav         { opacity: .60; filter: brightness(0); }
+.oco-icon--star-active { opacity: .80; }
+.oco-icon--on-dark     { filter: brightness(0) invert(1); }
+
+/* header.css daempft die App-Symbole auf .7 - der Entwurf gibt .6 vor. */
+#oco-sidebar .oco-icon--nav,
+#oco-fileviews .oco-icon--nav,
+.oco-appnav-slot .oco-icon--nav {
+	opacity: .60;
+}
+
+#oco-sidebar #apps li > a.active .oco-icon,
+#oco-fileviews li > a.active .oco-icon,
+.oco-appnav-slot #app-navigation li > a.active .oco-icon,
+.oco-appnav-slot #app-navigation li.active > a .oco-icon {
+	opacity: .72;
+}
+
+/* Wo das Symbol des Entwurfs steht, wird die Hintergrundgrafik der App nicht
+   mehr gebraucht. */
+#oco-sidebar a.oco-iconified,
+#oco-fileviews a.oco-iconified,
+.oco-appnav-slot a.oco-iconified {
+	background-image: none;
+	text-indent: 0;
+}
+
+#oco-sidebar #apps li > a span,
+#oco-fileviews li > a span,
+.oco-appnav-slot #app-navigation li > a span {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	/* header.css faerbte die Beschriftung weiss - sie stand auf schwarzem
+	   Grund im Klappmenue. In der hellen Seitenleiste war sie unlesbar. */
+	color: inherit;
+	width: auto;
+	padding: 0;
+	font: inherit;
+	text-align: left;
+}
+
+/* Zaehler am rechten Rand eines Eintrags */
+.oco-appnav-slot #app-navigation .app-navigation-entry-utils,
+.oco-appnav-slot #app-navigation .counter {
+	font: 500 11px/1.25 var(--oco-font-text);
+	color: var(--oco-text-nav-count);
+}
+
+/* Die Unternavigation rollte frueher in sich selbst - der letzte Eintrag war
+   dann auf halber Hoehe abgeschnitten. Jetzt rollt die Seitenleiste als
+   Ganzes; nichts wird angeschnitten. */
+.oco-appnav-slot {
+	display: block;
+	flex: 0 0 auto;
+	min-height: 0;
+	overflow: visible;
+}
+
+.oco-appnav-slot:empty {
+	display: none;
+}
+
+#oco-fileviews {
+	padding-top: 14px;
+	border-top: 1px solid var(--oco-teal-border);
+}
+
+/* Trennlinie zwischen App-Liste und Unternavigation der laufenden App */
+.oco-appnav-slot:not(:empty) {
+	padding-top: 14px;
+	border-top: 1px solid var(--oco-teal-border);
+}
+
+/* Der Einstellungsbereich am Fuss einer App-Navigation war fest ans
+   Fensterende geheftet und lag damit ueber der Benutzerzeile. In der
+   Seitenleiste laeuft er im Fluss mit. */
+.oco-appnav-slot #app-settings {
+	position: static;
+	width: auto;
+	bottom: auto;
+	z-index: auto;
+	margin-top: 6px;
+}
+
+.oco-appnav-slot #app-settings-header,
+.oco-appnav-slot #app-settings-content {
+	border-right: none;
+	background: none;
+}
+
+.oco-appnav-slot #app-settings-header .settings-button {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	box-sizing: border-box;
+	width: 100%;
+	height: var(--oco-nav-item-height);
+	padding: 0 12px;
+	border-radius: var(--oco-radius-nav);
+	background-color: transparent;
+	background-position: 12px center;
+	background-size: 16px 16px;
+	color: var(--oco-text-nav);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-indent: 27px;
+	opacity: .75;
+}
+
+.oco-appnav-slot #app-settings-header .settings-button:hover {
+	background-color: var(--oco-nav-hover);
+}
+
+/* --- 3b. Die Gruppe "Apps" am Ende der Liste ----------------------------
+ * Der Entwurf zeigt eine kurze, ruhige Liste. Jede zusaetzlich installierte
+ * App landete bisher zwischen "Start" und den Ansichten der Dateien; sie
+ * stehen jetzt gesammelt unter einer eigenen Ueberschrift.
+ *
+ * Früher war die Gruppe aufklappbar (#oco-apps-toggle / #oco-apps-list) und
+ * der Markt ihr letzter Eintrag. Beides gibt es im Gerüst nicht mehr:
+ * layout.user.php rendert eine schlichte Gruppe, und der Markt steht in der
+ * Einstellungs-Navigation. Die Regeln dafür trafen ins Leere und sind
+ * gelöscht; hier stehen nur noch die, die das vorhandene Markup treffen.
+ * --------------------------------------------------------------------- */
+
+.oco-nav-gruppe {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	gap: 2px;
+	padding-top: 14px;
+	border-top: 1px solid var(--oco-teal-border);
+}
+
+/* Die Ueberschrift TRAEGT eine Schaltflaeche: die Gruppe ersetzt das
+   Drei-Punkte-Menue des alten owncloud.online eins zu eins und klappt auf
+   Klick auf und zu (owncloud-online-shell.js, setupAppsGroup). Die h2
+   bleibt fuer die Gliederung, bedient wird der Knopf darin - eine
+   Ueberschrift, die selbst auf Klick reagiert, erreicht die Tastatur
+   nicht. */
+.oco-nav-gruppe-titel {
+	margin: 0 0 4px;
+}
+
+.oco-nav-gruppe-titel button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	width: 100%;
+	/* 32 hoch: Trefferflaeche nach WCAG 2.5.8, ohne die schmale Leiste
+	   aufzublasen. */
+	min-height: 32px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	color: var(--oco-text-nav-count);
+	font: 600 11px/1.25 var(--oco-font-ui);
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	cursor: pointer;
+	border-radius: var(--oco-radius-md);
+}
+
+/* Titel der App-Gruppe (IA 2.1): dieselbe Schrift wie „Menü“, aber kein
+   Knopf - die Gruppe klappt nicht. */
+.oco-nav-gruppe-titel--text {
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 12px;
+	color: var(--oco-text-nav-count);
+	font: 600 11px/1.25 var(--oco-font-ui);
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	overflow-wrap: anywhere;
+}
+
+.oco-nav-gruppe-titel button:hover {
+	background-color: var(--oco-nav-hover);
+}
+
+/* Der Pfeil sagt den Zustand an: Spitze nach unten heisst aufklappbar,
+   nach oben heisst zuklappbar. Er ist reine Anzeige (aria-hidden); den
+   Zustand traegt aria-expanded am Knopf. */
+.oco-nav-gruppe-pfeil {
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid var(--oco-text-nav-count);
+	transition: transform var(--oco-motion-base) ease-out;
+}
+
+.oco-nav-gruppe-titel button[aria-expanded='true'] .oco-nav-gruppe-pfeil {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.oco-nav-gruppe-pfeil {
+		transition: none;
+	}
+}
+
+/* Das hidden-Attribut der Liste MUSS gewinnen: die Regel darunter setzt
+   display:flex, und ein Autorenwert schlaegt das UA-display:none des
+   Attributs. Genau daran ist das Zuklappen gescheitert - aria-expanded
+   stimmte, die Liste blieb trotzdem stehen. */
+.oco-nav-gruppe ul[hidden] {
+	display: none !important;
+}
+
+.oco-nav-gruppe ul {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.oco-nav-gruppe li > a {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	box-sizing: border-box;
+	height: var(--oco-nav-item-height);
+	min-height: var(--oco-nav-item-height);
+	padding: 0 12px;
+	border-radius: var(--oco-radius-nav);
+	color: var(--oco-text-nav);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.oco-nav-gruppe li > a:hover {
+	background: var(--oco-nav-hover);
+}
+
+.oco-nav-gruppe li > a.active {
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+	font-weight: 600;
+}
+
+/* Zaehler an den Ansichten der Dateien-App (Favoriten, Geteilt, Links).
+   owncloud-online-counters.js vergibt die Klasse; gestaltet wurde sie bisher
+   nur in owncloud-online-modern.css -- dem Blatt, das die Produktoberflaeche
+   gar nicht mehr laedt. Die Zahlen standen dort also unformatiert.
+   Anders als frueher braucht es kein 'position: absolute': der Eintrag ist
+   eine Flex-Zeile, der Zaehler rueckt mit margin-left:auto nach rechts und
+   kann den Namen nicht mehr ueberdecken. */
+#oco-sidebar .oco-nav-counter,
+.oco-appnav-slot #app-navigation .oco-nav-counter {
+	flex: 0 0 auto;
+	margin-left: auto;
+	box-sizing: border-box;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-teal-selected);
+	color: var(--oco-teal-ink);
+	/* 600, nicht 700: von Inter liegen 400/500/600 im Haus. 700 muesste der
+	   Browser synthetisch fetten - fuer eine 11px-Plakette der schlechtere
+	   Kompromiss, und ein vierter Schnitt kostet Ladezeit fuer zwei Stellen. */
+	font: 600 11px/20px var(--oco-font-text);
+	text-align: center;
+	white-space: nowrap;
+}
+
+#oco-sidebar li.active > a .oco-nav-counter,
+.oco-appnav-slot #app-navigation li.active > a .oco-nav-counter {
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+}
+
+/* Die leere Zaehlerspalte: owncloud-online-counters.js haengt sie sofort an,
+   die Zahl kommt erst nach der Abfrage. Solange sie leer ist, traegt sie
+   keine Fuellung - ihr Platz (min-width) ist aber schon reserviert, damit
+   die eintreffende Zahl nichts verschiebt. Die active-Selektoren stehen mit,
+   weil sie sonst mit hoeherer Spezifitaet die Pillenfarbe zurueckholen. */
+#oco-sidebar .oco-nav-counter:empty,
+.oco-appnav-slot #app-navigation .oco-nav-counter:empty,
+#oco-sidebar li.active > a .oco-nav-counter:empty,
+.oco-appnav-slot #app-navigation li.active > a .oco-nav-counter:empty {
+	background: transparent;
+}
+
+/* Das Symbol kommt aus der App und traegt keine Klasse: layout.user.php
+   setzt ein blosses <img alt="" aria-hidden="true">. */
+.oco-nav-gruppe li > a img {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	/* App-Symbole sind fuer dunkle Kopfleisten gezeichnet - meist weiss.
+	   Auf der hellen Seitenleiste waren sie fast unsichtbar. brightness(0)
+	   macht jede Farbe schwarz, die Deckkraft daempft auf die Staerke der
+	   uebrigen Navigationssymbole. Kein neuer Farbwert noetig. */
+	filter: brightness(0);
+	opacity: .55;
+}
+
+/* --- 4. Fuss der Seitenleiste: Speicher und Benutzer -------------------- */
+
+/* Per Tastatur fokussierte Einträge nicht unter dem angehefteten Fuß
+   verstecken (WCAG 2.4.11): Die Leiste rollt den Fokus bis über den Fuß.
+   Gemessen bei 1440x900 mit 51 Apps: Fuß 174 px hoch, die Einträge
+   „Kalender“ bis „Selfservice“ lagen fokussiert darunter. Der Wert deckt
+   den Fuß mit Speicherkarte samt Fokusring; ohne Speicherkarte rollt die
+   Leiste nur etwas weiter als nötig. */
+#oco-sidebar {
+	scroll-padding-bottom: 190px;
+}
+
+.oco-sidebar-foot {
+	/* Bleibt unten, solange Platz ist. Bei voller Leiste (offenes Menü,
+	   1024x768, Schublade auf dem Telefon) rollt die Navigation unter ihm
+	   durch, Speicher und Konto bleiben am unteren Rand stehen - vorher lagen
+	   sie unter dem Fensterrand. Negativer Rand und negativer Abstand legen
+	   den Fuß über das untere Polster der Leiste, damit er angeheftet und frei
+	   an derselben Stelle steht und das Polster mit verdeckt. */
+	position: sticky;
+	bottom: -20px;
+	z-index: 1;
+	margin-top: auto;
+	margin-bottom: -20px;
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 4px 0 20px;
+	background: var(--oco-teal-surface);
+}
+
+/* Liegen unter dem Fuß noch Einträge, zeigt eine Kante das an
+   (owncloud-online-shell.js, OCO.sidebarFussKante; Befund L4). */
+.oco-sidebar-foot--darunter {
+	box-shadow: 0 -10px 12px -10px rgba(16, 42, 76, .28);
+}
+
+.oco-quota {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	padding: 14px;
+	background: var(--oco-surface);
+	border: 1px solid var(--oco-teal-border);
+	border-radius: var(--oco-radius-card);
+}
+
+.oco-quota[hidden] {
+	display: none;
+}
+
+/* Bis die Zahlen da sind (fillQuota): Platz halten, nichts zeigen. */
+.oco-quota--wartet {
+	visibility: hidden;
+}
+
+.oco-quota-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+}
+
+.oco-quota-title {
+	font: 600 12px/1.25 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+}
+
+.oco-quota-percent {
+	font: 500 11px/1.25 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+.oco-quota-bar {
+	height: 7px;
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-bar-track);
+	overflow: hidden;
+}
+
+.oco-quota-fill {
+	height: 100%;
+	width: 0;
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-success-bar);
+	transition: width 200ms linear;
+}
+
+.oco-quota--warn .oco-quota-fill {
+	background: var(--oco-warn-bar);
+}
+
+.oco-quota-text {
+	font: 400 11px/1.4 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+}
+
+/* --- Niedrige Fenster --------------------------------------------------
+ *
+ * Gemessen am 02.12.2026: Die Leiste braucht 855 Pixel Höhe (Dateien, Menü
+ * zugeklappt), davon 173 der Fuß (Speicher 85, Konto 50, Abstände). Auf
+ * 1366 × 768 lag „Menü“ ganz unter dem Fuß, im Browserfenster eines
+ * Laptops (650 hoch) auch „Tags“, „Gelöschte Dateien“ und ein Teil von
+ * „Per Link geteilt“ - erreichbar nur, wer die Leiste rollt, und dass sie
+ * rollt, sieht man ihr kaum an. Ein Klick dorthin traf die Speicheranzeige.
+ *
+ * Die Navigation geht vor: Bis 800 Pixel Höhe rücken Marke und Abstände
+ * zusammen, die Speicheranzeige wird einzeilig (Titel links, Stand rechts,
+ * darunter der Balken) - damit passt bei 768 alles ohne Rollen. Bis 700
+ * bleibt vom Speicher nur der Balken (der Stand steht im title, shell.js),
+ * und mit der Maus werden die Einträge 36 statt 40 hoch; auf Touch bleiben
+ * sie 44. Darunter rollt die Leiste weiter - der aktive Eintrag wird dann
+ * in den sichtbaren Teil geholt (OCO.aktivenEintragZeigen).
+ */
+@media (max-height: 800px) {
+	#oco-sidebar {
+		gap: 12px;
+		padding-top: 12px;
+	}
+
+	#oco-sidebar .oco-brand img {
+		width: 104px;
+	}
+
+	.oco-sidebar-foot {
+		gap: 8px;
+	}
+
+	.oco-quota {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 6px 8px;
+		padding: 8px 12px;
+	}
+
+	.oco-quota-head {
+		display: contents;
+	}
+
+	.oco-quota-percent {
+		display: none;
+	}
+
+	.oco-quota-text {
+		grid-column: 2;
+		grid-row: 1;
+		align-self: baseline;
+		overflow: hidden;
+		text-align: right;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.oco-quota-bar {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}
+
+@media (max-height: 700px) {
+	#oco-sidebar .oco-brand img {
+		width: 80px;
+	}
+
+	.oco-quota {
+		display: block;
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.oco-quota-head,
+	.oco-quota-text {
+		display: none;
+	}
+}
+
+@media (max-height: 700px) and (min-width: 601px) and (pointer: fine) {
+	#oco-sidebar {
+		--oco-nav-item-height: 36px;
+	}
+}
+
+/* Benutzerzeile: traegt weiterhin #settings, #expand und #expanddiv, weil
+   core/js/js.js daran haengt. */
+#oco-sidebar #settings {
+	position: relative;
+	float: none;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	background: none;
+	/* Die Hand gehört dem Knopf darin, nicht dem Rahmen um ihn: über den
+	   3 Pixeln über und unter dem Knopf versprach sie einen Klick, der
+	   nichts tat (core/css/header.css, #settings { cursor: pointer }). */
+	cursor: default;
+}
+
+/* Seit der Haertung ein <button> statt eines <div role="button"> - also die
+   Grundzuege des Browsers abraeumen (Rahmen, Schriftvererbung, Ausrichtung). */
+#oco-sidebar #settings #expand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	padding: 6px 4px;
+	border: none;
+	border-radius: var(--oco-radius-nav);
+	background: none;
+	color: var(--oco-text-heading);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+#oco-sidebar #settings #expand:hover {
+	background: var(--oco-nav-hover);
+}
+
+/* Auf Einstellungs- und Benutzerseiten ist die Kontozeile der Ort, an dem
+   man steht (ihr Menü führt dorthin) - sie trägt dann den Zustand des
+   aktiven Navigationseintrags. Vorher war in der Leiste nichts aktiv. */
+#oco-sidebar #settings.oco-user--aktiv #expand {
+	background: var(--oco-teal);
+}
+
+/* Kontoname auf Teal: die Nebenfarbe hatte dort 3,56:1 (WCAG 1.4.3), die
+   Ueberschriftfarbe hat 10:1 */
+#oco-sidebar #settings.oco-user--aktiv .oco-user-role {
+	color: var(--oco-text-heading);
+}
+
+#oco-sidebar #settings #expand::after {
+	content: none;
+}
+
+#oco-sidebar #settings .avatardiv {
+	flex: 0 0 32px;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--oco-navy);
+	color: var(--oco-surface);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font: 600 13px/1.25 var(--oco-font-ui);
+	overflow: hidden;
+}
+
+/* Ersatzdarstellung, wenn kein Bild hinterlegt ist.
+ *
+ * layout.user.php setzt dafür die Klasse bwt-default-avatar. Die zugehörige
+ * Regel stand bisher in owncloud-online-modern.css unter "#header .avatardiv"
+ * und konnte im Redesign nie greifen: der Avatar sitzt in #oco-sidebar, und
+ * das alte Blatt wird bei renderAs 'user' gar nicht mehr ausgeliefert. Übrig
+ * blieb der gefüllte Kreis der Regel darüber - ein schwarzer Punkt.
+ *
+ * Die Regel darüber setzt "background" als Kurzform und würde ein
+ * background-image wieder auf none stellen. Deshalb hier eine Maske: das
+ * Personensymbol schneidet aus der Fläche aus, gefärbt wird mit currentColor
+ * (an dieser Stelle var(--oco-surface) aus der Regel darüber). So kommt kein
+ * einziger Farbwert neu ins Blatt.
+ *
+ * Das SVG trägt bewusst kein fill-Attribut: als Alphamaske zählt allein die
+ * Deckkraft der Form. */
+#oco-sidebar #settings .avatardiv.bwt-default-avatar::before {
+	content: "";
+	width: 20px;
+	height: 20px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-9 2-9 6v1h18v-1c0-4-5-6-9-6Z'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-9 2-9 6v1h18v-1c0-4-5-6-9-6Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+#oco-sidebar .oco-user-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+/* Name und Rolle brechen um, statt gekürzt zu werden: aus „Annabelle-Sophie
+   von Mustermann-Langenscheidt“ wurde auf jeder Seite „Annabelle-Sophie v…“.
+   Der Kasten unten in der Seitenleiste wird dafür höher. */
+#oco-sidebar #expandDisplayName {
+	display: block;
+	font: 600 13px/1.2 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+	overflow-wrap: anywhere;
+	opacity: 1;
+	padding: 0;
+}
+
+#oco-sidebar .oco-user-role {
+	font: 400 11px/1.3 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+#oco-sidebar .oco-user-gear {
+	flex: 0 0 15px;
+	width: 15px;
+	height: 15px;
+	opacity: .5;
+}
+
+/* Das Menue klappt in der Seitenleiste nach oben auf. */
+#oco-sidebar #expanddiv {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 6px);
+	left: 0;
+	top: auto;
+	width: auto;
+	margin: 0;
+	padding: 6px;
+	background: var(--oco-surface);
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+	box-shadow: var(--oco-shadow-float);
+	z-index: 2000;
+}
+
+#oco-sidebar #expanddiv::after {
+	content: none;
+}
+
+#oco-sidebar #expanddiv ul {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#oco-sidebar #expanddiv li a {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 36px;
+	padding: 0 10px;
+	border-radius: var(--oco-radius-sm);
+	color: var(--oco-text-primary);
+	font: 500 13px/1.25 var(--oco-font-ui);
+	text-decoration: none;
+	opacity: 1;
+}
+
+#oco-sidebar #expanddiv li a:hover {
+	background: var(--oco-surface-muted);
+}
+
+#oco-sidebar #expanddiv li a img {
+	width: 16px;
+	height: 16px;
+	/* Die Eintraege liefern die WEISSEN Symbole des alten dunklen
+	   Kopfmenues (settings/img/personal.svg u. a. tragen fill="#FFF") - auf
+	   der hellen Flaeche waren sie unsichtbar (Screenshot-Befund V3).
+	   brightness(0) macht jede Vorlage einfarbig schwarz, die halbe
+	   Deckkraft daempft sie auf das Grau der uebrigen Symbole. */
+	filter: brightness(0);
+	opacity: .5;
+}
+
+/* --- 5. Hauptspalte: Kopfleiste ---------------------------------------- */
+
+.oco-main {
+	grid-column: 2;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	/* 100dvh: siehe body.oco-shell. */
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.oco-main > header[role="banner"] {
+	flex: 0 0 var(--oco-topbar-height);
+}
+
+/* Die alte Leiste war fest positioniert, teal und 45 hoch. */
+#body-user.oco-shell #header,
+#body-settings.oco-shell #header {
+	position: static;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	box-sizing: border-box;
+	height: var(--oco-topbar-height);
+	padding: 0 24px;
+	background: var(--oco-surface);
+	background-image: none;
+	border-bottom: 1px solid var(--oco-border);
+	box-shadow: none;
+	line-height: normal;
+}
+
+#body-user.oco-shell #header::after,
+#body-settings.oco-shell #header::after {
+	content: none;
+}
+
+.oco-title {
+	margin: 0;
+	padding: 0;
+	font: 700 19px/1.25 var(--oco-font-ui);
+	letter-spacing: -.01em;
+	color: var(--oco-text-heading);
+	/* Ein langer Titel bricht um, statt mit Auslassungspunkten zu enden (die
+	   Begrüßung „Guten Abend, Annabelle-Sophie“ las sich bei 320 bis 390
+	   Pixeln als „Guten Abend, Ann…“). */
+	overflow-wrap: break-word;
+}
+
+/* Suchfeld: Pille, rechtsbuendig */
+#body-user.oco-shell #header .searchbox,
+#body-settings.oco-shell #header .searchbox,
+#body-user.oco-shell #header form.searchbox,
+#body-settings.oco-shell #header form.searchbox {
+	position: static;
+	top: auto;
+	right: auto;
+	bottom: auto;
+	height: auto;
+	display: flex;
+	align-items: center;
+	flex: 1 1 auto;
+	max-width: 420px;
+	margin-left: auto;
+	padding: 0;
+	background: none;
+}
+
+/* Das Suchfeld schrumpft mit, aber nicht unter seinen Platzhalter: neben
+   einer langen Brotkrume blieb von ihm sonst nur „Suc“ (gemessen bei 1440
+   Pixeln und bei 200 % Zoom). 160 = Lupe (36) + „Suchen“ + Platz fuer den
+   Knopf zum Leeren (44). Was dann fehlt, holt sich die Krume ueber ihren
+   eigenen Rollbalken. Bis 600 Pixel ist das Feld zusammengeklappt eine Lupe
+   (owncloud-online-screens.css) - die Untergrenze gilt erst darueber. */
+@media (min-width: 601px) {
+	#body-user.oco-shell #header .searchbox,
+	#body-settings.oco-shell #header .searchbox,
+	#body-user.oco-shell #header form.searchbox,
+	#body-settings.oco-shell #header form.searchbox {
+		min-width: 160px;
+	}
+}
+
+#body-user.oco-shell #header .searchbox input[type="search"],
+#body-settings.oco-shell #header .searchbox input[type="search"] {
+	box-sizing: border-box;
+	width: 100%;
+	height: var(--oco-btn-pill);
+	margin: 0;
+	/* Rechts 44 statt 14: dort sitzt das Trefferfeld des Knopfes zum Leeren
+	   - 44 breit, buendig mit dem rechten Feldrand. Ohne den Platz liefe der
+	   Text darunter durch. */
+	padding: 0 44px 0 36px;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-canvas) url('../img/actions/search.svg') no-repeat 13px center;
+	background-size: 14px 14px;
+	color: var(--oco-text-primary);
+	font: 400 13px/1.25 var(--oco-font-text);
+	/* Ein Textfeld zeigt die Schreibmarke, nicht die Hand (core/css/styles.css
+	   gab dem früher eingeklappten Feld cursor: pointer). */
+	cursor: text;
+	/* core/css/styles.css gibt dem Feld `transition: all 100ms` – das ließ
+	   auch den Fokusrahmen anlaufen: gemessen beim Tabulator 0 Pixel Rahmen
+	   und die alte Randfarbe, nach 50 ms 1 Pixel, erst nach 100 ms die vollen
+	   2 Pixel. Wer schnell weitertabbt oder im ersten Augenblick hinsieht,
+	   sah nur einen dünnen Rand ohne Ring (WCAG 2.4.7). Rückmeldung auf
+	   Fokus und Zeiger kommt in der Schale ohne Übergang, wie überall. */
+	transition: none;
+}
+
+#body-user.oco-shell #header .searchbox input[type="search"]::placeholder,
+#body-settings.oco-shell #header .searchbox input[type="search"]::placeholder {
+	color: var(--oco-text-muted);
+}
+
+/* Zusatzsignal am Feldrand; den Rahmen zeichnet die zentrale Fokusregel. */
+#body-user.oco-shell #header .searchbox input[type="search"]:focus,
+#body-settings.oco-shell #header .searchbox input[type="search"]:focus {
+	border-color: var(--oco-teal-strong);
+}
+
+/* Der Knopf zum Leeren sitzt IM Feld, rechts. Bezugsrahmen ist das Formular
+   (siehe dessen position: relative weiter unten). */
+body.oco-shell #header .oco-search-clear {
+	position: absolute;
+	/* 8 statt 6: das Trefferfeld unten greift 8 zur Seite aus und endet damit
+	   genau am Feldrand statt darueber hinaus. */
+	right: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 28px;
+	height: 28px;
+	/* Ohne diese Null steht der Knopf 3 Pixel zu tief und 3 zu weit links:
+	   der Kern gibt jedem Knopf in der Kopfleiste margin: 3px 3px 3px 0, und
+	   an einem absolut gesetzten Element verschiebt der Rand die Lage.
+	   Gemessen vorher: Knopfmitte 34,5 gegen Feldmitte 31,5. */
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--oco-radius-pill);
+	background: transparent url('../img/actions/close.svg') no-repeat center;
+	background-size: 12px 12px;
+	cursor: pointer;
+}
+
+body.oco-shell #header .oco-search-clear[hidden] {
+	display: none;
+}
+
+body.oco-shell #header .oco-search-clear:hover {
+	background-color: var(--oco-surface-muted);
+}
+
+/* Die sichtbare Flaeche bleibt 28 - das Trefferfeld wird 44 x 44 und
+   erfuellt damit WCAG 2.5.5 (AAA), nicht nur die 24 aus 2.5.8 (AA). Gemessen
+   war es vorher 32 breit. 8 Ueberstand je Seite bei right: 8px heisst: rechts
+   endet es buendig am Feldrand, links 44 vom Rand entfernt - genau am
+   Innenabstand des Eingabefeldes oben. Es greift also nicht in den Text. */
+body.oco-shell #header .oco-search-clear::after {
+	content: '';
+	position: absolute;
+	left: -8px;
+	right: -8px;
+	top: -8px;
+	bottom: -8px;
+}
+
+/* Das Kreuz des Browsers wäre ein zweites daneben. */
+body.oco-shell #header .searchbox input[type="search"]::-webkit-search-cancel-button {
+	display: none;
+}
+
+/* Die Abstaende in der Kopfleiste kommen alle aus dem gap des Behaelters -
+   16 zwischen den Gruppen, 12 innerhalb der Aktionen. Ein zusaetzlicher Rand
+   hier wuerde den Rhythmus verschieben. */
+#oco-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+/* ==========================================================================
+ * Meldungen (Entwurf: Fehlerzustaende)
+ *
+ * "Inline ueber der betroffenen Karte, Flaeche warn-bg, Text warn-ink,
+ * Radius 12." Die Leiste der App lag farblos ganz oben und legte sich ueber
+ * die Kopfzeile; gestaltet wurde sie bisher von der alten Design-Ebene, die
+ * im Produkt nicht mehr laedt.
+ *
+ * Sie sitzt jetzt im Inhaltsbereich unter der Kopfleiste - dort, wo auch die
+ * Karte steht, auf die sie sich bezieht.
+ * ========================================================================== */
+
+body.oco-shell #notification-container {
+	position: fixed;
+	top: calc(var(--oco-topbar-height) + 12px);
+	left: calc(var(--oco-sidebar-width) + 24px);
+	right: 24px;
+	/* core/css/styles.css:878 setzt width: 100%. Zusammen mit left ergab das
+	   einen Kasten, der um genau diesen Betrag nach rechts aus dem Fenster
+	   ragte (gemessen bei 320 Pixeln: rechte Kante 336) - right blieb dabei
+	   wirkungslos, weil eine gesetzte Breite die zweite Kante bestimmt.
+	   width: auto laesst wieder left UND right zaehlen. */
+	width: auto;
+	z-index: 3300;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+/* Das Menü „Neu“ der Kopfleiste liegt über den Meldungen: Eine stehende
+   Meldung (etwa „Einige der konfigurierten externen Endpunkte sind nicht
+   verbunden“) deckte bei 1440 und 1024 px die Einträge „Hochladen“ und
+   „Neuer Ordner“ ab, der Klick traf die Meldung (apps/files/css/files.css
+   gibt dem Menü 1001). Vor einem Dialog (3250) schließt das Menü, darüber
+   liegt es also nie. */
+body.oco-shell .newFileMenu {
+	z-index: 3310;
+}
+
+body.oco-shell #notification {
+	box-sizing: border-box;
+	max-width: 640px;
+	/* core/css/styles.css deckelt die Meldung auf 100 Pixel Höhe und lässt
+	   sie darin rollen. Auf dem Telefon bricht eine Fehlermeldung mit langem
+	   Dateinamen auf vier, fünf Zeilen um - sie war dann mitten in der Zeile
+	   abgeschnitten und nur über einen 10-Pixel-Rollbalken lesbar. Gedeckelt
+	   wird jetzt erst bei der halben Fensterhöhe; rollen muss eine Meldung
+	   damit praktisch nie. Lange Wörter brechen um. */
+	max-height: 50vh;
+	max-height: 50dvh;
+	overflow-wrap: anywhere;
+	padding: 12px 18px;
+	/* Neutral (MASSSTAB 3.7): Bernstein heißt „etwas stimmt nicht“ und stand
+	   vorher auch auf „gespeichert“ und „verschoben“. Warnfarben nur noch für
+	   type: 'warning', Fehlerfarben für type: 'error'. */
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+	background: var(--oco-surface);
+	color: var(--oco-text-primary);
+	font: 500 13px/1.45 var(--oco-font-text);
+	box-shadow: var(--oco-shadow-float);
+	pointer-events: auto;
+}
+
+body.oco-shell #notification:empty {
+	display: none;
+}
+
+body.oco-shell #notification a {
+	color: var(--oco-teal-ink);
+	text-decoration: underline;
+}
+
+body.oco-shell #notification .row.type-warning {
+	margin: 2px 0;
+	padding: 4px 8px;
+	border: 1px solid var(--oco-warn-border);
+	border-radius: var(--oco-radius-sm);
+	background: var(--oco-warn-bg);
+	color: var(--oco-warn-ink);
+}
+
+/* Fehlermeldungen (OC.Notification mit type: 'error') sahen aus wie jede
+   andere Meldung: gleiche Schrift- und Grundfarbe, kein Symbol - „Fehler beim
+   Verbinden“ war von „erfolgreich aktualisiert“ nicht zu unterscheiden.
+   Steht der Fehler neben anderen Meldungen, trägt seine Zeile Fehlerfarben
+   und ein Symbol (Farbe allein reicht nicht, WCAG 1.4.1); stehen nur Fehler
+   da, trägt die ganze Karte die Fehlerfarben. #b23b3b auf #FBEDED: 5,1:1. */
+body.oco-shell #notification .row.type-error {
+	margin: 2px 0;
+	padding: 4px 8px;
+	border: 1px solid var(--oco-danger-border);
+	border-radius: var(--oco-radius-sm);
+	background: var(--oco-danger-bg);
+	color: var(--oco-danger-ink);
+}
+
+body.oco-shell #notification .row.type-error.closeable {
+	padding-right: 32px;
+}
+
+body.oco-shell #notification .row.type-error .close {
+	right: 4px;
+}
+
+body.oco-shell #notification .row.type-error::before {
+	content: "";
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	margin-right: 8px;
+	vertical-align: -3px;
+	background-color: currentColor;
+	-webkit-mask: url('../img/actions/error.svg') no-repeat center / 16px 16px;
+	mask: url('../img/actions/error.svg') no-repeat center / 16px 16px;
+}
+
+body.oco-shell #notification .row.type-error a {
+	color: inherit;
+}
+
+/* Handlung in der Meldung („Seite neu laden“, core/js/js.js): Textknopf im
+   Fließtext wie ein Verweis (MASSSTAB 3.1), Ziel 24 hoch. */
+body.oco-shell #notification button.oco-neu-laden {
+	min-height: 24px;
+	margin: 0;
+	padding: 0 2px;
+	border: 0;
+	border-radius: var(--oco-radius-sm);
+	background: none;
+	color: inherit;
+	font: 600 13px/1.45 var(--oco-font-text);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+body.oco-shell #notification:has(> .row.type-error):not(:has(> .row:not(.type-error))) {
+	border-color: var(--oco-danger-border);
+	background: var(--oco-danger-bg);
+	color: var(--oco-danger-ink);
+}
+
+body.oco-shell #notification:not(:has(> .row:not(.type-error))) > .row.type-error {
+	margin: 0;
+	padding-top: 0;
+	padding-bottom: 0;
+	padding-left: 0;
+	border: 0;
+	background: none;
+}
+
+/* Der Schliessen-Knopf der Meldung ist ein echter <button> (core/js/js.js),
+   damit er einen Namen tragen kann. Ohne diese Regel gaebe ihm inputs.css
+   Rahmen, Flaeche und Mindesthoehe eines Formularknopfes; er soll das
+   Kreuz-Symbol bleiben und eine 24x24-Trefferflaeche behalten. */
+body.oco-shell #notification button.close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+}
+
+/* Auf schmalen Fenstern steht die Seitenleiste nicht mehr in der Zeile. */
+@media (max-width: 1023px) {
+	body.oco-shell #notification-container {
+		left: 16px;
+		right: 16px;
+	}
+
+	/* Bei offener Schublade liegt die Meldung unter ihr (3000), aber über dem
+	   Schleier (2900): Eine stehende Meldung deckte sonst den Anfang der
+	   Navigation ab (gemessen bei 390 px). */
+	body.oco-shell.oco-sidebar-open #notification-container {
+		z-index: 2950;
+	}
+}
+
+/* Burger nur auf schmalen Fenstern */
+.oco-burger {
+	display: none;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-nav);
+	background: var(--oco-surface) url('../img/actions/menu.svg') no-repeat center / 16px 16px;
+	cursor: pointer;
+}
+
+/* --- 6. Inhaltsbereich -------------------------------------------------- */
+
+/* Die Hoehenkette muss durchgehen: Apps wie Dateien setzen ihren Inhalt auf
+   100 % und haengen den Nachladescroll an #app-content. Bricht die Kette,
+   bleibt die Liste 108 Pixel hoch und laedt nicht nach. */
+body.oco-shell #content-wrapper {
+	position: static;
+	flex: 1 1 auto;
+	display: flex;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	padding-top: 0;
+	overflow: hidden;
+	background: var(--oco-canvas);
+}
+
+body.oco-shell #content {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	min-width: 0;
+	background: none;
+}
+
+body.oco-shell #content .hascontrols {
+	margin-top: 0;
+}
+
+/* Die App-Navigation ist in die Seitenleiste gewandert; der Inhalt nimmt die
+   Breite, die sie frueher belegt hat. */
+body.oco-shell #app-content {
+	/* relative bleiben: die Dateien-App legt Lade-Maske und Ueberlagerungen
+	   absolut hinein. Auf static beziehen die sich aufs Fenster und decken
+	   die ganze Seite zu. */
+	position: relative;
+	float: none;
+	flex: 1 1 auto;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	min-width: 0;
+	margin-left: 0;
+	overflow: auto;
+	background: none;
+}
+
+/* Manche Apps legen #app-content in ein zusätzliches div#app (hier die
+   Ankündigungen, apps-external/announcementcenter/templates/main.php).
+   #app ist ein gewöhnlicher Block mit height: 100% (core/css/apps.css),
+   die Flex-Regel oben greift darin nicht, und #app-content wuchs mit
+   seinem Inhalt: 1341 Pixel hoch in einem 326 bzw. 836 Pixel hohen
+   Rahmen (gemessen bei 844x390 und 1440x900). #content-wrapper schnitt
+   den Rest ab, es gab nichts zu rollen, die Liste der Ankündigungen war
+   unerreichbar. Mit der Höhe des Rahmens rollt #app-content selbst. Unter
+   768 Pixeln setzt core/css/mobile.css #app-content absolut in #content,
+   dort ergibt sich dieselbe Höhe. */
+body.oco-shell #content > #app > #app-content {
+	height: 100%;
+}
+
+/* Auf schmalen Fenstern schwebt die Seitenleiste ueber dem Inhalt. */
+@media (max-width: 1023px) {
+	body.oco-shell .oco-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	#oco-sidebar {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		/* Ohne diese Zeile gilt die Höhe aus der Grundregel, und bei einer
+		   überbestimmten festen Box verliert bottom gegen height. Mit auto
+		   spannen top und bottom die Leiste genau über die sichtbare Fläche,
+		   auch dort, wo der Browser dvh noch nicht kennt. Vorher war die
+		   Leiste im Emulator-Chrome 778 hoch bei 722 sichtbar: vom Konto
+		   (Einstellungen, Abmelden) blieben selbst am Rollende 11 von 44
+		   Pixeln im Bild. */
+		height: auto;
+		z-index: 3000;
+		width: var(--oco-sidebar-width);
+		transform: translateX(-100%);
+		transition: transform var(--oco-motion-base);
+	}
+
+	/* Der Schatten nur an der offenen Leiste: Eingeklappt steht sie links
+	   außerhalb des Fensters, ihr weicher Schatten (40 px) ragte aber herein
+	   und lag als grauer Streifen am linken Rand. */
+	body.oco-shell.oco-sidebar-open #oco-sidebar {
+		box-shadow: var(--oco-shadow-float);
+		transform: translateX(0);
+	}
+
+	.oco-main {
+		grid-column: 1;
+	}
+
+	.oco-burger {
+		display: block;
+	}
+
+	body.oco-shell.oco-sidebar-open::before {
+		content: "";
+		position: fixed;
+		inset: 0;
+		z-index: 2900;
+		background: var(--oco-scrim);
+	}
+}
+
+/* ==========================================================================
+ * Untere Reiterleiste (Entwurf 10, Mobil)
+ *
+ * Auf breiten Fenstern ist sie mit display:none entfernt -- damit auch aus
+ * dem Zugaenglichkeitsbaum, sonst laege dieselbe Navigation doppelt vor.
+ * ========================================================================== */
+
+.oco-tabbar {
+	display: none;
+}
+
+@media (max-width: 767px) {
+	.oco-tabbar {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 2800;
+		display: block;
+		box-sizing: border-box;
+		height: var(--oco-tabbar-height);
+		padding: 10px 8px 0;
+		border-top: 1px solid var(--oco-border);
+		background: var(--oco-surface);
+	}
+
+	.oco-tabbar ul {
+		display: flex;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.oco-tabbar li {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.oco-tabbar a {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		/* Mindesthoehe statt fester Hoehe: eine Beschriftung, die nicht in
+		   eine Zeile passt, bricht um („Mit Dir / geteilt“, „Gelöschte /
+		   Dateien“). Zwei Zeilen passen in die 56, drei in die 74 Pixel, die
+		   die Leiste unter ihrem oberen Polster hat. */
+		min-height: 56px;
+		padding: 0 4px;
+		border-radius: var(--oco-radius-nav);
+		color: var(--oco-text-muted);
+		font: 500 11px/1.25 var(--oco-font-text);
+		text-align: center;
+	}
+
+	/* Vorher einzeilig mit Auslassungspunkten: bei 320 bis 390 Pixeln las man
+	   „Mit Dir get…“ und „Gelöschte Dat…“. */
+	.oco-tabbar a span {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		hyphens: auto;
+	}
+
+	.oco-tabbar a .oco-icon {
+		width: 20px;
+		height: 20px;
+		opacity: .60;
+	}
+
+	.oco-tabbar a.active {
+		/* Die Akzentfarbe, wie im Entwurf - bisher stand hier die gewoehnliche
+		   Textfarbe, der aktive Reiter unterschied sich also nur durch das
+		   Gewicht. */
+		color: var(--oco-teal-ink);
+		/* Familie ist Inter (geerbt vom Grundzustand oben) - 700 gibt es dort
+		   nicht, siehe Plakette weiter oben. */
+		font-weight: 600;
+	}
+
+	.oco-tabbar a.active .oco-icon {
+		opacity: .72;
+	}
+
+	/* Gedrückt - wie die Einträge der Seitenleiste. */
+	.oco-tabbar a:active,
+	.oco-tabbar a.oco-gedrueckt {
+		box-shadow: inset 0 0 0 100vmax var(--oco-press);
+	}
+
+	/* Der Platz, den die Leiste unten belegt. Alles, was am unteren Rand
+	   steht, rechnet mit diesem Wert statt mit der Leistenhöhe: das Polster
+	   des Inhalts hier, das Upload-Panel (owncloud-online-screens.css) und
+	   die Meldebox der Start-Ansicht (apps/dashboard/css/dashboard.css).
+	   Außerhalb dieser Stufe ist er nicht gesetzt, die Verwender fallen auf
+	   0 zurück. */
+	body.oco-shell {
+		--oco-tabbar-space: var(--oco-tabbar-height);
+	}
+
+	/* Der Inhalt darf nicht unter der Leiste verschwinden. */
+	body.oco-shell #content-wrapper {
+		padding-bottom: var(--oco-tabbar-space);
+	}
+
+}
+
+/* Querformat auf dem Telefon: keine Reiterleiste.
+   Gemessen bei 750x342 (iPhone 13 quer): Kopfleiste 64 und Reiterleiste 84
+   belegten 148 der 342 Pixel. In der Dateiliste blieben unter den klebenden
+   Köpfen keine Zeilen übrig, Zeilenmenü, Details und Umbenennen waren nicht
+   zu erreichen, und Dialogknöpfe lagen unter der Leiste. Telefone, die quer
+   768 Pixel und mehr messen (Pixel 7: 863x360), zeigen die Leiste ohnehin
+   nicht. Mit dieser Stufe gilt dasselbe für alle Telefone im Querformat. Die
+   Navigation bleibt über das Menü erreichbar.
+   orientation: landscape hält hochkant gehaltene kleine Telefone heraus:
+   deren sichtbare Höhe kann mit Browserleisten unter 500 fallen.
+   Die Stufe hängt bewusst nur an der Größe, nicht am Gerät: Ein
+   Desktop-Browser mit 200 % Zoom (1440x900 wird 720x450) fällt auch
+   hinein. Dort gilt ohnehin die Telefon-Oberfläche mit Reiterleiste, und
+   ohne die 84 Pixel der Leiste bleibt mehr Platz für den Inhalt (bei 720x450
+   #content 386 statt 302 Pixel hoch). Die Höhe 500 ist dieselbe wie bei den
+   übrigen Stufen für flache Fenster.
+   --oco-tabbar-height fällt mit auf 0: Die Leiste belegt keinen Platz mehr.
+   Erweiterungen, die für die Leiste Platz lassen, rechnen damit, ohne
+   geändert werden zu müssen: das Meldungsfeld der Glocke (notifications,
+   max-height ohne 84 Pixel), der Editor von richdocuments (bottom) und die
+   Hinweise im Markt (apps-external/market, bottom). */
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 500px) {
+	body.oco-shell {
+		--oco-tabbar-height: 0px;
+		--oco-tabbar-space: 0px;
+	}
+
+	.oco-tabbar {
+		display: none;
+	}
+}
+
+/* Kerndialoge (core/css/jquery.ocdialog.css: Dialog z-index 1000,
+   Abdunklung 999) lagen unter allem, was das Gerüst darüber stapelt: unter
+   der Reiterleiste (2800), der schwebenden Seitenleiste (3000) und der
+   Detailansicht (3200, auf dem Telefon Vollbild). Gemessen bei 390x664:
+   „Öffentlichen Link erstellen“ in der Detailansicht öffnete seinen Dialog
+   unsichtbar darunter, ein Tipp auf die Stelle traf Knöpfe der
+   Detailansicht. Bei offenem modalem Dialog blieb die Reiterleiste hell und
+   antippbar. Datumswähler und Meldungen (3300) sowie die Auswahllisten von
+   select2 (9999) bleiben darüber. */
+body.oco-shell .oc-dialog-dim {
+	z-index: 3240;
+}
+
+body.oco-shell .oc-dialog {
+	z-index: 3250;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#oco-sidebar,
+	.oco-quota-fill {
+		transition: none;
+	}
+
+	/* Detailbereich der Dateien: core/css/apps.css laesst ihn 300 ms
+	   hereingleiten (margin-right) */
+	body.oco-shell #app-sidebar {
+		transition: none;
+	}
+}
+
+/* Der Ladekringel (core/css/icons.css: `animation: rotate .8s infinite linear`)
+   dreht sich als einziges Element der Oberflaeche dauerhaft. Wer wenig Bewegung
+   wuenscht, bekommt ihn dreifach verlangsamt statt abgeschaltet: ein stehender
+   Ring liest sich als "haengt", 2,4 s bleiben als Bewegung erkennbar und
+   beruhigen das Bild (WCAG 2.2.2, Empfehlung). */
+@media (prefers-reduced-motion: reduce) {
+	.loading:after,
+	.loading-small:after,
+	.icon-loading:after,
+	.icon-loading-dark:after,
+	.icon-loading-small:after,
+	.icon-loading-small-dark:after {
+		animation-duration: 2.4s;
+	}
+}
+
+/* --- 7. Abloesung des alten Layouts ------------------------------------
+ * Die Runde vom 19.06.2026 hat die Suche als festen Balken unter die
+ * Kopfleiste gelegt, den Inhalt darunter geschoben und die Steuerleiste
+ * daran geklebt. Das war die richtige Antwort auf die 45-Pixel-Leiste - mit
+ * der Seitenleiste ist es gegenstandslos. Die Regeln dort tragen !important,
+ * deshalb hier mit gleicher Wichtigkeit dagegen. Wer den alten Zustand
+ * sehen will, findet ihn in owncloud-online-modern.css ab dem Abschnitt
+ * "BUGFIX-RUNDE 2026-06-19".
+ * --------------------------------------------------------------------- */
+
+/* Hier stand ein zweiter Wähler `body.oco-shell.oco-files-view #header
+ * .searchbox` im selben Regelblock. Er war eine Dublette: der Wähler darüber
+ * greift ohne jede Klasse auf jeder Produktseite, die Klasse konnte nichts
+ * hinzufügen. Sie wird seit dieser Runde auch nirgends mehr gesetzt
+ * (owncloud-online-counters.js). Gemessen wurde vorher, ob die Suchleiste
+ * überhaupt springt: Lage von form.searchbox vom ersten Bild bis zur Ruhe,
+ * Dateien und Einstellungen, 1440 und 1024 Pixel - viermal x/y/Breite
+ * unverändert. */
+body.oco-shell #header .searchbox {
+	/* relative statt static: das Formular ist der Bezugsrahmen für den Knopf
+	   zum Leeren, der im Feld sitzt. Es bleibt damit im Fluss und verschiebt
+	   nichts - worum es der Regel hier geht, ist, dass die Suchleiste NICHT
+	   absolut oder fest steht (der alte Kern legte sie über die Kopfleiste). */
+	position: relative !important;
+	top: auto !important;
+	left: auto !important;
+	right: auto !important;
+	bottom: auto !important;
+	width: auto !important;
+	height: auto !important;
+	/* Der linke Aussenabstand bleibt automatisch: er schiebt Suche, Hochladen
+	   und Glocke als Gruppe an den rechten Rand. Ohne ihn kleben sie links am
+	   Titel und die halbe Kopfleiste bleibt leer. */
+	margin: 0 0 0 auto !important;
+	padding: 0 !important;
+	background-color: transparent !important;
+	border-bottom: none !important;
+	animation: none !important;
+	z-index: auto !important;
+}
+
+body.oco-shell #header .searchbox input[type='search'] {
+	max-width: none !important;
+	width: 100% !important;
+	height: var(--oco-btn-pill) !important;
+}
+
+/* Der Inhalt braucht keinen Platz mehr fuer den alten Suchbalken - aber den
+   Innenabstand des Entwurfs schon. Die Regel aus der Runde vom 19.06. trug
+   !important, deshalb hier mit gleicher Wichtigkeit dagegen.
+
+   Nicht bei geoeffneter Detailspalte: dort ist #app-content nur noch die
+   Reihe aus Liste und Panel, der Innenabstand sitzt an der Liste selbst
+   (owncloud-online-screens.css, `.with-app-sidebar { padding: 0 }`). Mit
+   !important hat diese Regel den Nullwert ueberstimmt - 20px Luecke ueber
+   dem Panel und 40px ueber der Liste (Audit CSS1). */
+body.oco-shell #content.app-files #app-content:not(.with-app-sidebar) {
+	padding-top: 20px !important;
+}
+
+/* Hier stand `body.oco-shell.oco-files-view #app-sidebar { top: auto
+   !important }`. Die Regel kaempfte gegen ein `top` aus
+   owncloud-online-modern.css, das im Produkt nicht mehr geladen wird - und
+   zerstoerte dabei das Overlay-Detailpanel zwischen 768 und 1279 Pixeln,
+   das sein `top` selbst setzt. Ersatzlos gestrichen (Audit G6). */
+
+/* --- 8. Kopfleiste: Brotkrume und Hochladen ----------------------------
+ * Die Brotkrume wird von owncloud-online-shell.js aus der Brotkrume der
+ * laufenden App neu gezeichnet. Deshalb steht hier eigenes, schlankes
+ * Markup - kein Umbiegen der App-Grafiken.
+ * --------------------------------------------------------------------- */
+
+/* overflow:hidden schneidet lange Brotkrumen ab - und schnitt bisher auch den
+   Fokusrahmen ab. Der Behaelter ist genau so hoch wie die Krume (24) und
+   beginnt genau an ihrer linken Kante; der Aussenring (2 Versatz + 2 Breite)
+   lag damit vollstaendig ausserhalb. Gemessen und im Bild bestaetigt: die
+   fokussierte Krume trug ueberhaupt keinen sichtbaren Rahmen - genau die
+   Meldung "Ueberschriften/Namen im header brauchen einen besseren Kasten".
+
+   Vier Pixel Polster machen dem Ring Platz, vier Pixel negativer Aussenabstand
+   nehmen sie im Layout wieder zurueck: die Krumen stehen an derselben Stelle
+   wie vorher, nur der Beschnittkasten ist rundum vier Pixel groesser.
+
+   Ein langer Pfad wird nicht mehr abgeschnitten, er rollt: die Krumen
+   behalten ihre volle Breite, der Behaelter bekommt einen eigenen
+   waagerechten Rollbalken, und owncloud-online-shell.js rollt ihn beim
+   Zeichnen ans Ende - der aktuelle Ordner steht damit immer sichtbar da, die
+   uebergeordneten erreicht man durch Zurueckrollen. Vorher war jede Krume
+   ab 1024 Pixeln mitten im Wort hart abgeschnitten („Kundenprojekt
+   Energieversorgung Ba“, „Technische Dokumenta“): text-overflow wirkt am
+   inline-flex-Kasten von a.oco-crumb nicht. In der Kopfleiste ist fuer einen
+   Umbruch kein Platz, sie ist fest 64 Pixel hoch. */
+.oco-breadcrumb-slot {
+	display: none;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+	padding: 4px;
+	margin: -4px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
+}
+
+/* Sobald die App eine Brotkrume liefert, weicht der Titel ihr -- aber nur
+   fuer das Auge. Mit display:none haette die Seite gar keine Ueberschrift
+   erster Ordnung mehr; wer sich mit der Sprachausgabe an Ueberschriften
+   entlanghangelt, faende in der Dateien-App keinen Einstieg. */
+body.oco-has-breadcrumb .oco-title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+body.oco-has-breadcrumb .oco-breadcrumb-slot {
+	display: flex;
+}
+
+.oco-crumb {
+	flex: 0 0 auto;
+	font: 400 14px/1.25 var(--oco-font-text);
+	color: var(--oco-text-secondary);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+/* Die Krume ist ein Bedienelement: sie fuehrt in den Ordner. Gemessen war sie
+   78 x 14 - vierzehn Pixel hoch, also weit unter der Zielgroesse aus WCAG 2.5.8
+   (24 x 24).
+   Ein Pseudoelement haette hier nicht genuegt: es vergroessert das Klickziel,
+   aber nicht die Flaeche, die eine Pruefung (und ein Finger auf dem Bildschirm
+   beim Ziehen) sieht. Die Krume bekommt deshalb echte Hoehe; die Schrift bleibt
+   mittig, die Zeile sieht unveraendert aus. */
+a.oco-crumb {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+}
+
+a.oco-crumb:hover {
+	color: var(--oco-text-heading);
+}
+
+/* Gedrückt. Polster und Gegenrand stehen dauerhaft, nicht erst beim
+   Drücken: die Krume behält ihren Platz, und der Schleier hat ein paar
+   Pixel Luft um die Schrift. */
+a.oco-crumb {
+	padding: 0 4px;
+	margin: 0 -4px;
+	border-radius: var(--oco-radius-sm);
+}
+
+a.oco-crumb:active,
+a.oco-crumb.oco-gedrueckt {
+	box-shadow: inset 0 0 0 100vmax var(--oco-press);
+}
+
+/* Nur der Radius: den Rahmen zeichnet die zentrale Fokusregel. */
+a.oco-crumb:focus-visible {
+	border-radius: var(--oco-radius-sm);
+}
+
+.oco-crumb--current {
+	font: 600 14px/1.25 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+}
+
+.oco-crumb-sep {
+	color: var(--oco-crumb-sep);
+	flex: 0 0 auto;
+}
+
+/* Das Original bleibt im Dokument, damit die App daran weiterrechnet. */
+body.oco-shell #controls .breadcrumb {
+	display: none;
+}
+
+.oco-btn-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	box-sizing: border-box;
+	height: var(--oco-btn-pill);
+	padding: 0 15px;
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-surface);
+	color: var(--oco-text-heading);
+	font: 600 13px/1.25 var(--oco-font-ui);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.oco-btn-pill:hover {
+	background-color: var(--oco-surface-muted);
+}
+
+.oco-btn-pill img {
+	width: 14px;
+	height: 14px;
+	opacity: .6;
+}
+
+.oco-btn-pill[hidden] {
+	display: none;
+}
+
+
+/* "Hochladen" ist als einziger Eintrag des Neu-Menues ein <button>
+   (apps/files/js/newfilemenu.js) - alle anderen sind <a>. Damit greift auf ihm
+   die allgemeine Knopfregel aus core/css/inputs.css: width auto, ein Pixel
+   Rahmen, eigene Fuellung, eigene Schriftstaerke. Gemessen war er 95 x 32 in
+   einer 140 Pixel breiten Zeile, waehrend die Geschwister 140 x 30 sind - der
+   Fokusrahmen umschloss deshalb einen schmaleren Kasten als die Zeile, genau
+   die Meldung "Hochladen wird nicht komplett umschlossen".
+
+   Zurueckgesetzt wird nur hier, nicht in inputs.css: dort haengt die ganze
+   Anwendung dran. Angefasst wird die Huelle, nicht der Ablauf - der Knopf
+   loest weiter dasselbe verborgene Dateifeld aus. */
+body.oco-shell .newFileMenu button.menuitem {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	border: 0;
+	background: none;
+	/* Einzeln statt als font-Kurzform: die Kurzform setzt line-height auf
+	   normal zurueck und machte die Zeile 23 statt 30 Pixel hoch - der Eintrag
+	   sass dann sichtbar enger als seine Geschwister. */
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+/* --- 8b. Gemeinsame Bausteine -------------------------------------------
+ * Karte, Kartenkopf, Hinweischip, Segmentschalter, Schalter, Statuschips.
+ * Sie kommen in mehreren Screens vor und stehen deshalb einmal hier.
+ * --------------------------------------------------------------------- */
+
+.oco-card {
+	background: var(--oco-surface);
+	/* Kartenrahmen einheitlich auf 3:1: #7E90A8 statt #e3e8ef, also 1,15:1
+	   -> 3,04:1 auf der Arbeitsfläche #F5F7FA. Diese Karte ist selbst kein
+	   Bedienelement, WCAG 1.4.11 verlangt hier nichts — sie steht aber neben
+	   welchen, die es sind, und ein Feld aus harten und weichen Kanten
+	   nebeneinander sieht kaputt aus. Entscheidung des Nutzers: alle Karten
+	   tragen dieselbe Kante. Der Token --oco-border bleibt unangetastet. */
+	border: 1px solid var(--oco-border-control);
+	border-radius: var(--oco-radius-card-lg);
+	overflow: hidden;
+}
+
+/* flex-wrap: Reicht die Breite nicht für alles in einer Reihe, rutschen
+   Verweise und Knöpfe in eine zweite Zeile, statt von der Karte (overflow:
+   hidden für den Radius) abgeschnitten zu werden – bei 320 und 360 Pixeln
+   fehlte von „Alle Dateien“ das Ende. */
+.oco-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--oco-space-3);
+	padding: 14px 18px;
+	border-bottom: 1px solid var(--oco-border-inner);
+}
+
+/* Der Titel kann ein Ordnername sein - er bricht um, statt über die Karte
+   hinauszulaufen. */
+.oco-card-title {
+	min-width: 0;
+	font: 600 13px/1.25 var(--oco-font-ui);
+	color: var(--oco-text-heading);
+	overflow-wrap: anywhere;
+}
+
+.oco-card-count {
+	font: 400 12px/1.25 var(--oco-font-text);
+	color: var(--oco-text-muted);
+	white-space: nowrap;
+}
+
+/* Der gestrichelte Hinweis in der Kartenkopfzeile. */
+.oco-hint-chip {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	box-sizing: border-box;
+	height: 28px;
+	margin-left: auto;
+	padding: 0 12px;
+	background: var(--oco-teal-surface);
+	border: 1px dashed var(--oco-teal-dash-sm);
+	border-radius: var(--oco-radius-pill);
+	color: var(--oco-teal-ink);
+	font: 600 11px/1.25 var(--oco-font-text);
+	white-space: nowrap;
+}
+
+/* Statuschips.
+ *
+ * Die Pillenform ist im Redesign den Bedienelementen vorbehalten - Knöpfe und
+ * Filterchips. Ein Statuschip sagt, wie etwas IST; er nimmt deshalb den
+ * kleinen Radius und den Standardzeiger. Vorher trugen der Rechte-Chip
+ * ("Ansehen") und der Knopf daneben ("Widerrufen") dieselbe Silhouette in
+ * derselben fast weißen Fläche - der Zustand sah aus wie eine Handlung, und
+ * es wurde daraufgeklickt. Der Filterchip holt sich die Pille in
+ * owncloud-online-screens.css zurück, er IST ein Knopf. */
+/* `gap`, weil der Chip ein Flex-Kasten ist: reine Leerzeichen zwischen zwei
+   Kindern sind darin keine Elemente und werden verworfen. Der Apps-Chip
+   traegt "Alle" und ein <span> mit "· 33" - gerendert stand dort "Alle· 33",
+   waehrend zwischen Punkt und Zahl ein Abstand war. Ein Chip mit nur einem
+   Kind bleibt unveraendert, `gap` wirkt erst ab zwei. */
+/* 24 Pixel sind die Mindesthöhe, nicht die Höhe, und der Chip ist nie
+   breiter als sein Platz: ein langer Text (Gruppenname im Profil) bricht im
+   Chip um. Mit fester Höhe und nowrap war ein Gruppenchip bei 320 Pixeln
+   350 Pixel breit, und der ganze Inhaltsbereich rollte waagerecht. */
+.oco-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	box-sizing: border-box;
+	max-width: 100%;
+	min-height: 24px;
+	padding: 3px 10px;
+	border-radius: var(--oco-radius-sm);
+	font: 600 11px/1.25 var(--oco-font-text);
+	overflow-wrap: anywhere;
+	cursor: default;
+}
+
+.oco-chip--neutral  { background: var(--oco-neutral-bg);  color: var(--oco-neutral-ink); }
+
+/* Hinweisbanner (Papierkorb) */
+.oco-notice {
+	display: flex;
+	align-items: center;
+	gap: var(--oco-space-3);
+	box-sizing: border-box;
+	padding: 14px 18px;
+	background: var(--oco-notice-bg);
+	border: 1px solid var(--oco-notice-border);
+	border-radius: var(--oco-radius-card);
+	color: var(--oco-notice-ink);
+	font: 400 13px/1.5 var(--oco-font-text);
+	text-wrap: pretty;
+}
+
+.oco-notice-dot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 26px;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--oco-notice-dot);
+	color: var(--oco-surface);
+	font: 700 14px/1.25 var(--oco-font-ui);
+}
+
+/* Haupt- und Nebenknopf (MASSSTAB 3.1): eine Pille, 38 hoch - im Inhalt, in
+   Karten, im Detailbereich und in Dialogen dieselbe Gestalt. Der große Knopf
+   (44, Radius 10) heißt eigens .oco-btn-gross und steht nur als Einladung im
+   Leerzustand einer Ansicht. */
+.oco-btn-primary,
+.oco-btn-outline {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	box-sizing: border-box;
+	height: var(--oco-btn-pill);
+	padding: 0 18px;
+	border-radius: var(--oco-radius-pill);
+	font: 700 13px/1.35 var(--oco-font-ui);
+	cursor: pointer;
+}
+
+/* Kante --oco-teal-deep: --oco-teal auf Weiß hat nur 1,64:1, die Kante trägt
+   8,42:1 nach außen und 5,14:1 gegen die Füllung (WCAG 1.4.11). */
+.oco-btn-primary {
+	border: 1px solid var(--oco-teal-deep);
+	background: var(--oco-teal);
+	color: var(--oco-ink);
+}
+
+.oco-btn-primary:hover {
+	background: var(--oco-teal-strong);
+	color: var(--oco-ink);
+}
+
+.oco-btn-outline {
+	padding: 0 16px;
+	border: 1px solid var(--oco-border-control);
+	background: var(--oco-surface);
+	color: var(--oco-text-heading);
+	font-weight: 600;
+}
+
+.oco-btn-outline:hover {
+	background-color: var(--oco-surface-muted);
+	color: var(--oco-text-heading);
+}
+
+.oco-btn-primary.oco-btn-gross,
+.oco-btn-outline.oco-btn-gross {
+	height: var(--oco-btn-primary);
+	padding: 0 22px;
+	border-radius: var(--oco-radius-button);
+	font-size: 14px;
+	line-height: 1.25;
+}
+
+.oco-btn-danger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: var(--oco-btn-pill);
+	padding: 0 15px;
+	border: 1px solid var(--oco-danger-ink);
+	border-radius: var(--oco-radius-pill);
+	background: var(--oco-surface);
+	color: var(--oco-danger-ink);
+	font: 600 13px/1.25 var(--oco-font-ui);
+	cursor: pointer;
+}
+
+.oco-btn-danger:hover {
+	background: var(--oco-danger-bg);
+}
+
+/* Die Regeln der Dateiliste und der uebrigen Screens stehen in
+   core/css/owncloud-online-screens.css - dieses Blatt traegt das Geruest
+   (Seitenleiste, Kopfleiste, Inhaltsrahmen) und die gemeinsamen Bausteine. */
+
+
+/* ==========================================================================
+   Screen 10 - die Masse des Entwurfs auf dem Telefon
+   ========================================================================== */
+
+@media (max-width: 767px) {
+
+	/* Kopfbereich in der Markenfarbe. Der Text darauf wird dunkel: das Teal
+	   ist hell, weisse Schrift darauf erreicht keine 4,5:1. */
+	body.oco-shell #header {
+		background: var(--oco-teal) !important;
+	}
+
+	body.oco-shell #header,
+	body.oco-shell #header a,
+	body.oco-shell #header button,
+	body.oco-shell #header .oco-title {
+		color: var(--oco-navy);
+	}
+
+	/* Die Symbole der Kopfleiste sind dunkle Grafiken auf hellem Grund -
+	   auf dem Teal bleiben sie lesbar, brauchen aber etwas mehr Deckkraft. */
+	body.oco-shell #header .oco-icon {
+		opacity: .85;
+	}
+
+	/* Suchpille: 44 statt 38. Der Entwurf nennt 44, und darunter liegt die
+	   Mindestgroesse fuer ein Bedienziel. */
+	body.oco-shell #header .searchbox,
+	body.oco-shell #header .searchbox input[type='search'] {
+		height: 44px !important;
+		min-height: 44px;
+	}
+
+	/* Bedienziele der Kopfleiste auf 44 x 44. Gemessen waren sie 31x36
+	   (Menü) und 36x36 (Hochladen) - beide unter der Mindestgröße aus
+	   WCAG 2.5.8 und unter dem, was der Entwurf verlangt.
+
+	   Ausgenommen ist der Knopf zum Leeren der Suche: sein Trefferfeld ist
+	   schon auf jeder Breite 44 x 44 (::after weiter oben). Traefe ihn diese
+	   Regel, waeren es 44 sichtbar PLUS 8 Ueberstand je Seite - 60 breit in
+	   einem Feld mit 44 Innenabstand, der Text liefe wieder darunter. */
+	body.oco-shell #header button:not(#oco-search-clear),
+	body.oco-shell #header .menutoggle,
+	body.oco-shell #header #oco-sidebar-toggle {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	/* Zeilen der Dateiliste: 60 statt 52. */
+	body.oco-shell #filestable tbody tr {
+		height: var(--oco-row-height-mobile);
+	}
+
+	body.oco-shell #filestable tbody tr td {
+		height: var(--oco-row-height-mobile);
+	}
+}
+
+@media (max-width: 767px) {
+	/* Der Entwurf verlangt 44 x 44 für jedes Bedienziel. Gemessen lagen die
+	   Einträge der Seitenleiste, die Chips der Start-Ansicht, der
+	   Zurück-Pfeil des Detailpanels und die Sprungmarke darunter - zwischen
+	   32 und 40. */
+	/* Der Sprunglink steht hier nicht mehr mit: unter 1024 Pixeln gibt es ihn
+	   gar nicht mehr (er wäre in der zugeklappten, inerten Leiste tot).
+	   Die Marke auch nicht: sie ist mit dem Logo 107 hoch und braucht keine
+	   Untergrenze. Die 44 ersetzten ihr automatisches Minimum, und die
+	   Flex-Spalte stauchte sie darauf zusammen. */
+	body.oco-shell #oco-sidebar a:not(.bwt-skip-link):not(.oco-brand),
+	body.oco-shell #oco-sidebar button,
+	body.oco-shell .oco-panel-back,
+	body.oco-shell .oco-dash-chip {
+		min-height: 44px;
+	}
+
+	/* Bei Einträgen mit Text genügt die Höhe; reine Symbolknöpfe brauchen
+	   auch die Breite. */
+	body.oco-shell .oco-panel-back {
+		min-width: 44px;
+	}
+
+	/* Die Eintraege sollen ihre Beschriftung weiterhin mittig fuehren.
+	   Der Sprunglink ist ausgenommen: diese Regel traegt eine Kennung und
+	   schlug damit sein display:none aus der Medienabfrage darueber - auf dem
+	   Telefon stand er dadurch wieder im Baum, in der inerten Leiste, also
+	   unerreichbar. Gemessen bei 420 Pixeln Breite.
+	   Die Marke bleibt ebenfalls ein Block: in einer Flex-Reihe ist der
+	   Rahmen um das Logo nur so breit wie das Bild, und dessen margin: auto
+	   zentriert nicht mehr. Das Logo stand dann links statt mittig. */
+	body.oco-shell #oco-sidebar a:not(.bwt-skip-link):not(.oco-brand),
+	body.oco-shell .oco-dash-chip {
+		display: flex;
+		align-items: center;
+	}
+}
+
+@media (max-width: 767px) {
+	/* Zweiter Durchgang, wieder gemessen statt geraten: die Sortierknöpfe der
+	   Tabellenköpfe, der Knopf "Papierkorb leeren", die Glocke sowie die
+	   Knöpfe der Profilseite lagen ebenfalls unter 44.
+	   Die Glocke bringt ihre Größe seit notifications 1.0.0 selbst mit.
+
+	   Die Zeilenaktionen der Dateiliste stehen hier NICHT mehr mit. Sie sitzen
+	   im Fluss der Namenszelle, und eine Untergrenze für ihre Größe
+	   verschiebt die halbe Zeile - warum, steht am Block darunter. */
+	body.oco-shell #filestable .columntitle,
+	body.oco-shell .oco-btn-danger,
+	body.oco-shell #selectavatar,
+	body.oco-shell #removeavatar,
+	body.oco-shell #oco-language,
+	body.oco-shell #oco-sidebar li.active > a {
+		min-height: 44px;
+	}
+
+	body.oco-shell #selectavatar,
+	body.oco-shell #removeavatar {
+		min-width: 44px;
+	}
+
+	/* Die Zeilenaktionen sitzen IM Fluss der Namenszelle: der Stern vor dem
+	   Kästchen, Teilen und Punkte in der Leiste hinter dem Namen. Wachsen sie
+	   selbst, wächst die Zeile mit. Genau das tat die Untergrenze, die hier
+	   stand - gemessen bei 560 und 700 Pixel Fensterbreite:
+
+	     - Der Stern wurde von 24 auf 44 Pixel breit. Seine Seitenränder von
+	       je -4 blieben, der Vorlauf der Zeile wuchs damit um 20 Pixel. Der
+	       Platzhalter der Zusammenfassung und der Einzug der Kopfzeile gingen
+	       nicht mit: beide standen 20 Pixel neben dem Dateinamen.
+	     - In die 64 Pixel breite Leiste passen zwei Ziele zu 44 nicht hinein.
+	       Das Teilen-Symbol lag gemessene 22 Pixel weit über dem Dateinamen
+	       und fing dort dessen Klick ab.
+
+	   Der Kommentar an dieser Stelle hat immer schon gesagt, dass die Aktionen
+	   die Zeile nicht auseinanderziehen dürfen. Die Regel darunter tat es
+	   trotzdem, weil sie am Element selbst ansetzte.
+
+	   Deshalb wächst hier nicht mehr das Element, sondern eine Fläche
+	   darüber: ::before liegt absolut und mittig über der Aktion und ragt
+	   nach allen Seiten hinaus. Der Kasten der Aktion behält seine 24 Pixel,
+	   die Flussbreite der Zeile ändert sich um keinen Pixel - und der Finger
+	   trifft trotzdem 44 x 44. (WCAG 2.5.8 verlangt 24 x 24 als Mindestmaß;
+	   44 x 44 ist das Ziel des Entwurfs.)
+
+	   Der Selektor nennt die beiden Orte einzeln statt "#filestable .action":
+	   unter dieser Klasse stehen auch die Einträge des Zeilenmenüs. Die
+	   stehen untereinander und sind 36 Pixel hoch - eine Fläche, die über
+	   ihren Kasten hinausragt, griffe in den Nachbareintrag. */
+	body.oco-shell #filestable td.filename > .action-favorite,
+	body.oco-shell #filestable .fileactions .action {
+		position: relative;
+	}
+
+	body.oco-shell #filestable td.filename > .action-favorite::before,
+	body.oco-shell #filestable .fileactions .action::before {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		/* Mindestens 44, bei einem breiteren Ziel dessen eigenes Maß: der
+		   Chip "Wiederherstellen" im Papierkorb ist 68 Pixel breit. */
+		width: 100%;
+		height: 100%;
+		min-width: 44px;
+		min-height: 44px;
+		transform: translate(-50%, -50%);
+	}
+
+	/* Die letzte Fläche der Zeile endet an der Kartenkante. Mittig über dem
+	   24-px-Symbol ragte sie 10 Pixel hinaus, die Kante steht dort aber nur 8
+	   entfernt: Die Karte meldete 2 Pixel Überlauf (scrollWidth über
+	   clientWidth), und ein Fokus am rechten Rand konnte den Inhalt
+	   verschieben - overflow-x: hidden rollt programmatisch. 40 statt 44
+	   breit, die Höhe bleibt; WCAG 2.5.8 verlangt 24. */
+	body.oco-shell #filestable .fileactions .action:last-child::before {
+		min-width: 40px;
+	}
+
+	/* Zwei Trefferflächen dürfen einander nicht überlappen, sonst
+	   entscheidet die Reihenfolge im Markup, welche von beiden den Klick
+	   bekommt. Flächen von 44 Pixeln brauchen ein Raster von 44: 24 Symbol
+	   plus 20 Abstand. Die Leiste trägt zwei davon und wird dafür vier
+	   Pixel breiter als die 64 aus owncloud-online-screens.css. Die Symbole
+	   rücken dabei sogar näher zusammen als bisher - mit den aufgeblähten
+	   Kästen lagen sie 56 Pixel auseinander.
+
+	   Der Selektor nennt die Zelle, und das aus zwei Gründen. Erstens steht
+	   die Grundbreite in owncloud-online-screens.css, und dieses Blatt lädt
+	   nach dem Gerüst - bei gleicher Spezifität bliebe die Regel hier
+	   wirkungslos. Zweitens hängt die Leiste nicht überall an derselben
+	   Zelle: in "Mit Ihnen geteilt" steht sie in td.share-state neben der
+	   Freigabemarke, sonst in td.filename (beides gemessen). Zellen sind
+	   beide, deshalb "td".
+
+	   Der Papierkorb bleibt außen vor: dort bestimmt der Chip
+	   "Wiederherstellen" die Breite der Leiste, und seine Regel trägt zwei
+	   Kennungen und gewinnt damit gegen diese. */
+	body.oco-shell #filestable td .fileactions {
+		gap: 20px;
+		width: 68px;
+	}
+
+	/* Eine ausstehende oder abgelehnte Freigabe trägt drei Aktionen (Teilen,
+	   Annehmen, Ablehnen) - 112 Pixel. In 68 festen lief die Leiste nach
+	   links aus und legte das Teilen-Symbol über den Namen ("Ausste|hend").
+	   Hier richtet sie sich nach ihrem Inhalt, der Name bricht früher um. */
+	body.oco-shell #filestable td .fileactions:has(.action-accept) {
+		width: auto;
+	}
+}
+
+/* ==========================================================================
+   9. Rechter Rand der Listen und senkrechte Mitte der Zeilen
+   --------------------------------------------------------------------------
+   Sichtrunde: „In den Dateiansichten klebt die letzte Spalte am Kartenrand"
+   und „Freigabe/Aktivität hängt oben".
+
+   Die Regeln stehen hier und nicht in owncloud-online-screens.css, weil sie
+   eine Vorgabe des KERNS zurücknehmen (apps/files/css/files.css,
+   apps-external/activity/css/style.css). Das Gerüst lädt nach den App-Blättern
+   und vor den Screens — genau der Platz, an dem eine solche Rücknahme ohne
+   !important trägt und von den Screens weiterhin überschrieben werden kann.
+   ========================================================================== */
+
+/* Die Zeitangabe der Dateilisten ist im Kern ein 110 Pixel breiter Block, der
+   nach links schwebt (apps/files/css/files.css: `.modified { float: left;
+   width: 110px; padding: 15px 0 }`). Die Spalte des Entwurfs ist 130 Pixel
+   breit und trägt 24 Pixel Polster rechts — in die verbleibenden 88 Pixel
+   passt der Block nicht, er ragte 22 Pixel darüber hinaus.
+
+   Gemessen bei 1600 Pixeln in fünf der sechs Dateiansichten (Alle Dateien,
+   Favoriten, beide Geteilt-Ansichten, Papierkorb): der Wert stand 3 Pixel vor
+   der Kartenkante, während die Überschrift darüber 25 Pixel Abstand hielt.
+   Das Polster war also gesetzt und blieb wirkungslos.
+
+   Ohne feste Breite und ohne Schweben richtet das `text-align: right` der
+   Zelle den Wert am Polster aus — 25 Pixel, genau wie die Überschrift. Die
+   Spaltenflucht bleibt unberührt: die Zelle behält Lage und Breite, nur ihr
+   Inhalt hört früher auf. */
+body.oco-shell #filestable td.date .modified,
+body.oco-shell #filestable td.column-last > span:first-child {
+	float: none;
+	display: block;
+	width: auto;
+	max-width: 100%;
+	/* Das senkrechte Polster von 15 Pixeln stammt aus der 50 Pixel hohen
+	   Zeile des alten Layouts. Die Zeilenhöhe kommt jetzt von der Zeile
+	   selbst, die Zelle stellt ihren Inhalt senkrecht mittig (vertical-align:
+	   middle). Mit dem Polster hing der Wert in hohen Zeilen oben. */
+	padding: 0;
+}
+
+/* „Über Link geteilt" führt als letzte Spalte das Ablaufdatum. Ihre Werte
+   stehen in einer `td.date` und sind damit rechtsbündig; die Überschrift war
+   linksbündig und trug 18 statt 24 Pixel Polster. Dieselbe Spalte hätte damit
+   einen anderen Rand gehabt als in den fünf übrigen Ansichten. */
+body.oco-shell #filestable thead th.column-expiration {
+	padding-right: 24px;
+	text-align: right;
+}
+
+/* Wie bei Größe und Geändert: der Sortierpfeil hängt rechts am Text und
+   schöbe ihn sonst vom Rand weg (siehe owncloud-online-screens.css). */
+body.oco-shell #filestable thead th.column-expiration .columntitle {
+	flex-direction: row-reverse;
+}
+
+/* Die Aktivitätsliste stapelt ihre Zeile aus drei Bausteinen, die alle nach
+   oben ziehen: das Symbol steht `vertical-align: top`, die Zeitangabe schwebt
+   nach rechts (`float: right` mit dem Polster-Trick `padding: 20px;
+   margin: -20px`), und die Vorschau steht nach einem `<br>` in einer zweiten
+   Zeile. Gemessen: Kasten 65 Pixel hoch, Betreff und Zeitangabe mit ihrer
+   Textmitte 23 Pixel über der Kastenmitte — der Text klebte oben, darunter
+   45 Pixel Leere neben dem Vorschaubild.
+
+   Daraus wird ein Raster: Betreff und Zeitangabe in der ersten Zeile,
+   Zusatzmeldung und Vorschauen darunter, alle an derselben Kante wie der
+   Betreff; das Symbol steht davor in einer eigenen Rinne. Das Markup der
+   App bleibt unberührt, und die Sicht folgt der Reihenfolge im Markup: das
+   frühere `order` zog die Vorschau vor den Betreff, damit lief der Fokus
+   rückwärts durch die Zeile (WCAG 2.4.3, 1.3.2).
+
+   Die Reihe davor (Flex mit Umbruch) trug nicht: der Betreff ging mit
+   seiner vollen Textbreite als Basis in die Zeile, ein langer Betreff brach
+   deshalb samt Zeitangabe unter das Symbol, und Betreff, Meldung und
+   Vorschau begannen an drei verschiedenen Kanten (gemessen bei 1440 Pixeln:
+   324, 298 und 322).
+
+   Der Selektor greift ausdrücklich nur den Strom der App (`#container`
+   trägt dort `data-activity-filter`). Das Aktivitäts-Register im Detailpanel
+   benutzt dieselben Klassennamen mit eigener Anordnung und bleibt außen vor. */
+body.oco-shell #container[data-activity-filter] .box .messagecontainer {
+	position: relative;
+	display: grid;
+	/* Spalten zu mindestens 60 Pixeln, eine Vorschau (50) samt Luft. Eine
+	   gebündelte Aktivität („a, b und 3 weitere“) bringt eine Vorschau je
+	   Datei mit; in diesen Spalten stehen sie nebeneinander und brechen bei
+	   Bedarf in die nächste Rasterzeile um, statt sich zu stapeln. Ein festes
+	   Raster aus Symbol, Text und Zeit hätte für jede Vorschau eine eigene
+	   Zeile aufgemacht. */
+	grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+	column-gap: 8px;
+	row-gap: 4px;
+	align-items: start;
+	/* Die App setzt width: 100 Prozent; mit dem Polster für die Rinne liefe
+	   der Kasten sonst 26 Pixel über die Karte hinaus. */
+	width: auto;
+	padding-left: 26px;
+}
+
+/* Der Zeilenumbruch vor der Vorschau hat im Raster nichts zu tun. */
+body.oco-shell #container[data-activity-filter] .box .messagecontainer > br {
+	display: none;
+}
+
+/* Das Symbol ist reine Zier (ein leeres Element mit Hintergrundbild) und
+   steht in der Rinne links, mittig zur ersten Textzeile (Zeilenhöhe 22,
+   Symbol 16). Als eigene Rasterspalte hätte es die Spalten der Vorschauen
+   verschoben. */
+body.oco-shell #container[data-activity-filter] .box .activity-icon {
+	position: absolute;
+	top: 3px;
+	left: 0;
+	margin: 0;
+}
+
+body.oco-shell #container[data-activity-filter] .box .activitysubject {
+	grid-column: 1 / -3;
+	grid-row: 1;
+	/* Die App setzt 85 Prozent; die Breite kommt jetzt aus dem Raster. */
+	width: auto;
+	min-width: 0;
+	margin: 0;
+	/* Lange Dateinamen ohne Trennstelle brechen, statt über den Kasten zu
+	   laufen. */
+	overflow-wrap: anywhere;
+}
+
+/* Die letzten zwei Spalten (mindestens 128 Pixel) gehören der Zeitangabe.
+   Sie steht rechts und bricht um, wenn eine Sprache mehr braucht, statt
+   über den Betreff zu laufen. Die Zeilenhöhe des Betreffs stellt sie auf
+   dessen erste Zeile. */
+body.oco-shell #container[data-activity-filter] .box .activitytime {
+	grid-column: -3 / -1;
+	grid-row: 1;
+	justify-self: end;
+	float: none;
+	margin: 0;
+	padding: 0;
+	line-height: 22px;
+	text-align: right;
+}
+
+/* Die Zusatzmeldung gehört unter die Zeile, nicht in sie. */
+body.oco-shell #container[data-activity-filter] .box .activitymessage {
+	grid-column: 1 / -1;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Die Vorschau steht entweder nackt im Kasten oder in einem Verweis auf die
+   Datei. Andere unmittelbare Verweise gibt es in der Zeile nicht — der Verweis
+   des Betreffs sitzt IN `.activitysubject`. Sie nimmt je eine Spalte und
+   liegt an deren Anfang, damit der Verweis nur das Bild umfasst. Der linke
+   Rand von 24 Pixeln aus der App fällt: die Kante ist jetzt die des
+   Betreffs. */
+body.oco-shell #container[data-activity-filter] .box .messagecontainer > a,
+body.oco-shell #container[data-activity-filter] .box .messagecontainer > img.preview {
+	justify-self: start;
+	margin: 0;
+}
+
+body.oco-shell #container[data-activity-filter] .box .messagecontainer img.preview {
+	display: block;
+	margin: 0;
+}
+
+/* Telefon: für Betreff und Zeitangabe nebeneinander reicht die Breite nicht.
+   Die Zeitangabe stand dort bisher allein am rechten Rand einer eigenen
+   Zeile; jetzt steht sie unter dem Betreff an dessen Kante. */
+@media (max-width: 767px) {
+	body.oco-shell #container[data-activity-filter] .box .activitysubject {
+		grid-column: 1 / -1;
+	}
+
+	body.oco-shell #container[data-activity-filter] .box .activitytime {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		justify-self: start;
+		line-height: inherit;
+		text-align: left;
+	}
+}
+
+/* --- 9b. Telefon: der Dateiname darf die Zeile nutzen -------------------- */
+
+@media (max-width: 767px) {
+	/* Der Kern deckelt den Dateinamen auf dem Telefon hart:
+	   apps/files/css/mobile.css gibt `.nametext` 180 und `.innernametext` nur
+	   100 Pixel. Das stammt aus dem alten Layout, in dem Größe und Datum
+	   daneben standen; im Entwurf sind beide Spalten auf dem Telefon
+	   ausgeblendet, der Name hat die Zeile für sich.
+
+	   Ehrlich gemessen bleibt dieser Deckel aber nicht die bindende Grenze:
+	   `.nametext` selbst ist bei 390 Pixeln Fensterbreite nur 70 Pixel breit,
+	   weil die Namenszelle Stern (44), Kästchen samt Symbol (54) und
+	   Zeilenaktionen (64) trägt und a.name die 50 freien Pixel der 360 Pixel
+	   breiten Zelle NICHT aufnimmt. Das liegt an der Flex-Reihe in
+	   owncloud-online-screens.css und ist dort zu heilen — mit Deckel wäre es
+	   danach aber sofort wieder gedeckelt. Der Deckel fällt deshalb hier.
+
+	   Gekürzt wird nicht: reicht die Breite nicht, bricht der Name um
+	   (apps/files/css/files.css, owncloud-online-screens.css). */
+	body.oco-shell #filestable td.filename .nametext,
+	body.oco-shell #filestable td.filename .nametext .innernametext {
+		max-width: none;
+	}
+}
+
+/* --- 9c. Die leere Steuerleiste bläht den Rollbereich der Karte ----------
+ *
+ * core/css/styles.css gibt #controls `width: 100%`. Im Redesign trägt die
+ * Leiste nichts mehr (Brotkrume und Aktionen sind ausgezogen) und ist 0 Pixel
+ * hoch — auf 390 Pixeln Fensterbreite maß sie trotzdem 390 statt der 362
+ * Pixel ihrer Karte und machte deren Rollbereich um 28 Pixel breit als ihren
+ * sichtbaren Kasten. Zu sehen war davon nichts (die Karte schneidet waagerecht
+ * ab), messbar aber sehr wohl — und ein Rollbereich, der breiter ist als die
+ * Karte, ist eine Falle für jede spätere Änderung.
+ *
+ * Die Karte ist eine Flex-Spalte; ohne eigene Breite streckt sich ein Kind
+ * darin von selbst auf genau ihre Breite. #file_action_panel, das die
+ * Betrachter-Apps in diese Leiste hängen, behält damit seine volle Breite.
+ *
+ * !important ist hier kein Zaunpfahl, sondern notwendig: core/js/js.js misst
+ * die Leiste beim Laden aus und schreibt das Ergebnis als INLINE-Stil an
+ * #controls (Util/resizeBreadcrumbs). Gegen einen Inline-Stil kommt kein
+ * Blatt ohne !important an — ohne das blieb die Regel wirkungslos (gemessen:
+ * width weiterhin 390px, Rollbereich weiterhin 390 statt 362). Dieselbe
+ * Begründung steht in settings/css/settings.css für die Einstellungen. */
+body.oco-shell #content.app-files #controls {
+	width: auto !important;
+	max-width: 100% !important;
+}
+
+/* ===========================================================================
+ * 10. NACHLESE DER ABNAHME — WCAG 2.1 AA, gemessen am laufenden 18130
+ *
+ * Ein Muster zieht sich durch fast alle Funde: die Redesign-Blätter setzen
+ * eine Farbe, die den Kontrast erfüllt — und eine ältere Kernregel dämpft sie
+ * danach mit `opacity`. Im Blatt steht dann der richtige Wert, auf dem Schirm
+ * steht ein anderer. Gemessen wird deshalb immer die tatsächlich gerenderte
+ * Farbe, nicht der Tokenwert.
+ * =========================================================================== */
+
+/* --- 10a. <em> wird global halbdurchsichtig ------------------------------
+ *
+ * core/css/apps.css setzt `em { opacity: .5 }` ("do not use italic typeface
+ * style, instead lighter color"). Die Zusatzhinweise unter den Feldern tragen
+ * damit die halbe Farbe: --oco-text-muted (#6a717c, 4,92:1 auf Weiß) kam als
+ * #b5b8be = 1,99:1 heraus, der Kernwert #555 als #aaaaaa = 2,32:1.
+ * Beide Male ist der Text die einzige Erklärung, die das Feld hat.
+ *
+ * Die Dämpfung wird aufgehoben und die "hellere Farbe", die der Kommentar im
+ * Kern meint, kommt aus dem Token: --oco-text-secondary trägt 5,83:1 auf
+ * Weiß. Blätter mit höherer Spezifität (Profilkarte, Avatarhinweis) behalten
+ * ihr --oco-text-muted; ihnen fehlte nur die Deckkraft. */
+body.oco-shell em {
+	opacity: 1;
+	filter: none;
+	color: var(--oco-text-secondary);
+}
+
+/* --- 10b. Das Suchfeld stand auf 70 Prozent Deckkraft --------------------
+ *
+ * core/css/styles.css dämpft `.searchbox input[type="search"]` auf .7. Der
+ * Rahmen ist hier aber die einzige Begrenzung des Feldes: --oco-border-control
+ * ist eigens auf 3,26:1 ausgelegt, gerendert kamen 2,2:1 heraus (WCAG 1.4.11).
+ * Der Platzhalter fiel im selben Zug von 4,59:1 auf 2,7:1 (WCAG 1.4.3).
+ * Beides ist mit der Dämpfung behoben — die Farben stimmten schon. */
+#body-user.oco-shell #header .searchbox input[type="search"],
+#body-settings.oco-shell #header .searchbox input[type="search"] {
+	opacity: 1;
+	filter: none;
+}
+
+/* --- 10c. Symbole der Handlungsknöpfe ------------------------------------
+ *
+ * .oco-icon--action stand auf .40. Das schwarze Symbol kommt damit als
+ * #999999 auf Weiß heraus = 2,85:1; ein Symbolknopf ohne Rahmen und ohne
+ * Füllung hat aber nichts anderes, woran man ihn erkennt (WCAG 1.4.11,
+ * gemessen am Zeilenmenü der Startseite: 2,88:1).
+ * .55 ergibt #737373 = 4,74:1 und bleibt deutlich gedämpfter als der Text
+ * daneben. Die übrigen Stufen der Tabelle bleiben, wie sie sind: --nav sitzt
+ * auf der Teal-Fläche und misst dort über 5:1, --on-dark ist deckend. */
+.oco-icon--action { opacity: .55; }
+
+/* --- 10d. Der Ausrufungspunkt im Hinweisstreifen -------------------------
+ *
+ * Weiß auf --oco-notice-dot (#E9A93B) ergibt 2,06:1, der Punkt selbst steht
+ * mit 1,93:1 auf --oco-notice-bg. --oco-warn-ink trägt Weiß mit 5,45:1 und
+ * hebt sich mit 5,12:1 von der Hinweisfläche ab — dieselbe Farbfamilie,
+ * nur so dunkel, wie die Schrift darin es verlangt. */
+.oco-notice-dot {
+	background: var(--oco-warn-ink);
+}
+
+/* --- 10f2. Der gesperrte Hauptknopf sah aus wie der bereite --------------
+ *
+ * Solange ein Formular unvollstaendig ist, schalten die Skripte den Knopf auf
+ * disabled (settings/js/users/groups.js, admin.js, panels/cors.js) - die
+ * Flaeche blieb aber tealfarben, der Zustand also unsichtbar. Gedaempfte
+ * Flaeche mit dunklem Text: --oco-inactive-ink auf --oco-inactive-bg 4,77:1.
+ * Der schwache Rand ist zulaessig, 1.4.11 nimmt inaktive Bedienelemente aus.
+ * Steht hinter der Randregel, weil sie den Rand spaeter setzt. */
+.oco-btn-primary:disabled,
+.oco-btn-primary:disabled:hover,
+.oco-btn-primary[aria-disabled="true"] {
+	background: var(--oco-inactive-bg);
+	border-color: var(--oco-inactive-bar);
+	color: var(--oco-inactive-ink);
+	cursor: not-allowed;
+}
+
+/* --- Das Aufklappfeld (select2) traegt EINEN Fokusrahmen ------------------
+ *
+ * Gemessen war es vorher ein doppelter, in zwei verschiedenen Farben: das
+ * Suchfeld im Kasten trug 2px --oco-focus-color mit Versatz -2px, der
+ * Container gleichzeitig 2px #262B45 mit Versatz +1px (core/css/styles.css).
+ *
+ * core/css/styles.css will das Suchfeld ausdruecklich ohne Rahmen und setzt
+ * dort outline: none !important - der Kommentar dazu steht seit Langem in der
+ * Datei. Die Regel verliert aber gegen die zentrale Fokusregel weiter oben in
+ * diesem Blatt: (0,3,0) gegen (0,3,1), und sie steht ausserdem frueher.
+ * Der dokumentierte Vorsatz war damit seit Einfuehrung des Schalenblattes
+ * wirkungslos. Diese Ausnahme stellt ihn wieder her - und zwar HIER, weil
+ * nur hier genug Gewicht dafuer da ist.
+ *
+ * Warum ueberhaupt am Container: fokussierbar ist das Mini-Suchfeld, das mit
+ * jeder Auswahl schrumpft (bei einem gewaehlten Eintrag noch 38px breit).
+ * Ein Rahmen darum sitzt mitten im Feld. Was ein sehender Nutzer als "das
+ * Feld" wahrnimmt, ist der Container - select2 markiert ihn beim Fokussieren
+ * mit .select2-container-active. */
+body.oco-shell .select2-container .select2-input:focus-visible,
+body.oco-shell .select2-container .select2-focusser:focus-visible,
+body.oco-shell .select2-drop .select2-input:focus-visible {
+	outline: none !important;
+}
+
+/* --oco-focus-color ist --oco-teal-deep (#00584a) und traegt auf #ffffff
+ * 8,42:1 - WCAG 1.4.11 und 2.4.7 sind damit erfuellt. Vorher stand hier
+ * #262B45 aus core/css/styles.css, das an keinem Token haengt.
+ * Der Radius folgt dem Kasten (--oco-radius-md), sonst laege ein eckiger
+ * Rahmen um ein gerundetes Feld.
+ *
+ * Nicht, solange der Fokus auf einem Entfernen-Kreuz eines gewaehlten
+ * Eintrags steht: das Kreuz ist ein eigener Halt und bekommt seinen eigenen
+ * Ring. Sonst laege fuer zwei Halte hintereinander derselbe Rahmen um den
+ * ganzen Kasten, und der zweite Tabschritt sähe aus wie keiner. */
+body.oco-shell .select2-container.select2-container-active:not(:has(.select2-search-choice-close:focus-visible)),
+body.oco-shell .select2-container.select2-dropdown-open:not(:has(.select2-search-choice-close:focus-visible)) {
+	outline: var(--oco-focus-width) solid var(--oco-focus-color);
+	outline-offset: var(--oco-focus-offset);
+	border-radius: var(--oco-radius-md);
+}
+
+/* Den Kastenring in diesem Fall AUSDRUECKLICH abschalten, nicht bloss nicht
+   setzen. Die Regel darueber faellt wegen :has() weg - und dann gewinnt
+   wieder die Altregel aus core/css/styles.css:1259
+   (.select2-container.select2-container-active { outline: 2px solid #262B45 }),
+   die von der Ausnahme gar nicht erfasst ist. Gemessen auf
+   /settings/admin?sectionid=general lagen daraufhin ZWEI Ringe gleichzeitig:
+   rgb(0,88,74) am Entfernen-Kreuz und rgb(38,43,69) um den ganzen Kasten -
+   der zweite in einer Farbe, die an keinem Token haengt. */
+body.oco-shell .select2-container.select2-container-active:has(.select2-search-choice-close:focus-visible),
+body.oco-shell .select2-container.select2-dropdown-open:has(.select2-search-choice-close:focus-visible) {
+	outline: none;
+}
+
+/* --- Fokusrahmen am Rand des Rollbehaelters nicht abschneiden -------------
+   Chrome rollt das per Tastatur fokussierte Element buendig an die Kante des
+   Rollbehaelters und rechnet die Outline nicht mit. Gemessen bei 720x450:
+   beim Halt auf #uploadavatarbutton stand der Ring 4,0 px, bei #emailbutton
+   4,4 px unter der Unterkante von DIV#content und wurde dort gekappt.
+   scroll-padding haelt an jeder Kante genau so viel frei, wie Ringbreite und
+   Versatz zusammen brauchen (2 + 2 px), plus vier Pixel Reserve. Es wirkt nur
+   dort, wo tatsaechlich gerollt wird - an den uebrigen Behaeltern kostet es
+   nichts. */
+body.oco-shell #content,
+body.oco-shell #app-content,
+body.oco-shell #app-content-view,
+body.oco-shell #market-app {
+	scroll-padding: 8px;
+}
+
+/* --- Kurzinfos (Bootstrap-Tooltip, core/css/tooltip.css) -----------------
+   Die Kurzinfo stand im Bootstrap-Bild: schwarz, 90 % deckend, Helvetica,
+   Radius 4 - und mit z-index 1070 unter der Detailleiste als Überlagerung
+   (2400), der Schublade (3000) und jedem Dialog (3250). Im Dialog war sie
+   damit gar nicht zu sehen. Sie liegt jetzt auf der Ebene der Meldungen
+   (3300, MASSSTAB 1.3) und trägt Schrift, Farben und Radius der Schale.
+   --oco-surface auf --oco-ink hat 15,2:1. */
+body.oco-shell .tooltip {
+	z-index: 3300;
+	font-family: var(--oco-font-ui);
+}
+
+body.oco-shell .tooltip.in {
+	opacity: 1;
+}
+
+body.oco-shell .tooltip-inner {
+	max-width: 240px;
+	padding: 4px 8px;
+	border-radius: var(--oco-radius-xs);
+	background-color: var(--oco-ink);
+	box-shadow: var(--oco-shadow-hover);
+	color: var(--oco-surface);
+	font: 500 12px/1.4 var(--oco-font-ui);
+}
+
+body.oco-shell .tooltip.top .tooltip-arrow,
+body.oco-shell .tooltip.top-left .tooltip-arrow,
+body.oco-shell .tooltip.top-right .tooltip-arrow {
+	border-top-color: var(--oco-ink);
+}
+
+body.oco-shell .tooltip.bottom .tooltip-arrow,
+body.oco-shell .tooltip.bottom-left .tooltip-arrow,
+body.oco-shell .tooltip.bottom-right .tooltip-arrow {
+	border-bottom-color: var(--oco-ink);
+}
+
+body.oco-shell .tooltip.left .tooltip-arrow {
+	border-left-color: var(--oco-ink);
+}
+
+body.oco-shell .tooltip.right .tooltip-arrow {
+	border-right-color: var(--oco-ink);
+}
+
+/* --- Seitenwechsel: dünner Balken am oberen Rand ------------------------
+ *
+ * Zeigt an, dass ein Verweis auf eine andere Seite unterwegs ist
+ * (owncloud-online-shell.js, OCO.seitenwechselAnzeigen). Er kommt erst nach
+ * 150 ms: steht die nächste Seite schneller, gibt es kein Aufblitzen. Rein
+ * zur Ansicht - aria-hidden, kein Fokus, keine Ansage, kein Klickziel.
+ *
+ * Er wächst schnell an und wird dann langsamer, bleibt aber unter dem
+ * vollen Rand: ein voller Balken hieße "fertig". Bei reduzierter Bewegung
+ * steht er ruhig in voller Breite.
+ * ======================================================================== */
+.oco-seitenwechsel {
+	position: fixed;
+	top: 0;
+	right: 0;
+	left: 0;
+	z-index: 3400;
+	height: 3px;
+	background: var(--oco-teal-ink);
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+.oco-seitenwechsel--an {
+	visibility: visible;
+	animation: oco-seitenwechsel 8s cubic-bezier(.08, .75, .2, 1) forwards;
+}
+
+[dir="rtl"] .oco-seitenwechsel {
+	transform-origin: 100% 50%;
+}
+
+@keyframes oco-seitenwechsel {
+	from { transform: scaleX(.06); }
+	to   { transform: scaleX(.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.oco-seitenwechsel--an {
+		animation: none;
+		transform: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.oco-seitenwechsel {
+		background: Highlight;
+	}
+}
+
+/* Touch-Ziele (Befund L1): Auf Touch-Breiten und groben Zeigern (Finger)
+   sind Bedienelemente mindestens 44 hoch - WCAG 2.5.5. Es wachsen die
+   Flächen, nicht die Symbole: Felder, Knöpfe und Einträge über ihre Maße
+   (Tokens), wo ein Maß fest steht, über eine Mindesthöhe. Filterchips
+   behalten ihre 34 und haben schon ein Trefferfeld von 44 (::after). */
+@media (max-width: 600px), (pointer: coarse) {
+	:root {
+		--oco-nav-item-height: 44px;
+		--oco-input-height: 44px;
+		--oco-btn-pill: 44px;
+		--oco-btn-small: 44px;
+	}
+
+	/* Unternavigation der Einstellungen und des Markts, Gruppenliste der
+	   Benutzerverwaltung: 38 hoch gemessen. */
+	/* html davor: die Blätter danach (owncloud-online-screens.css) setzen
+	   dieselben Selektoren mit kleineren Werten. */
+	html body.oco-shell #app-navigation li > a,
+	html #body-settings.oco-shell #app-navigation li > a {
+		min-height: 44px;
+	}
+
+	/* Einträge der Menüs (Zeilenmenü der Dateien, Neu-Menü): 36 hoch. */
+	html body.oco-shell .popovermenu:not(#oco-g1) :is(a, button, label).menuitem,
+	html body.oco-shell .popovermenu:not(#oco-g1) .menuitem.action {
+		min-height: 44px;
+	}
+}
+

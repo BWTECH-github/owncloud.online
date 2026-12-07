@@ -1,76 +1,41 @@
 <?php
-/** @var \OCP\IL10N $l */
-/** @var array $_ */
+/**
+ * Die Verbund-Kennung im Profil.
+ *
+ * Der Entwurf (Screen 8) führt sie als Feldpaar mit einer Kopieren-Aktion.
+ * Die Knöpfe zum Teilen über GNU Social, Diaspora, Twitter und Facebook sind
+ * ersatzlos entfallen — sie stammen aus einer Zeit, in der das Verteilen der
+ * eigenen Kennung über soziale Netze vorgesehen war, und schickten dabei
+ * Kennung und Servernamen an fremde Dienste. Wer sie weitergeben will,
+ * kopiert sie.
+ *
+ * Modified by BW-Tech GmbH for owncloud.online.
+ *
+ * @var \OCP\IL10N $l
+ * @var array $_
+ */
 script('federatedfilesharing', 'settings-personal-general');
 style('federatedfilesharing', 'settings-personal-general');
-if ($_['showShareIT']) {
-	script('federatedfilesharing', '3rdparty/gs-share/gs-share');
-	style('federatedfilesharing', '3rdparty/gs-share/style');
-}
 ?>
 
 <?php if ($_['outgoingServer2serverShareEnabled']): ?>
-	<div id="fileSharingSettings" class="section">
-		<h2 class="app-name"><?php p($l->t('Federated Cloud')); ?></h2>
+	<div id="fileSharingSettings" class="section oco-karte">
+		<h2 class="app-name oco-karte-titel"><?php p($l->t('Federated Cloud')); ?></h2>
 
-		<p>
-			<?php p($l->t('Your Federated Cloud ID:')); ?>
-			<strong><?php p($_['cloudId']); ?></strong>
-		</p>
-
-		<br>
-
-		<?php if ($_['showShareIT']) {
-			?>
-		<p>
-			<?php p($l->t('Share it:')); ?>
-			<div class="gs-share">
-			<button data-url="<?php p(\urlencode($_['reference'])); ?>"
-				data-title='<?php p(\urlencode($_['message_without_URL'])); ?>'
-				class='js-gs-share social-gnu'>
-				GNU Social
-			</button>
+		<div class="oco-feldpaar oco-verbund">
+			<label for="oco-cloudid"><?php p($l->t('Your Federated Cloud ID:')); ?></label>
+			<div class="oco-verbund-zeile">
+				<?php /* Mehrzeilig und schreibgeschützt: die Kennung bricht um,
+						 statt im einzeiligen Feld neben „Kopieren“ abgeschnitten
+						 zu werden. Auswählen und Kopieren gehen wie vorher. */ ?>
+				<textarea id="oco-cloudid" readonly="readonly" rows="1"
+					spellcheck="false"><?php p($_['cloudId']); ?></textarea>
+				<button type="button" class="oco-verbund-kopieren"
+						data-wert="<?php p($_['cloudId']); ?>">
+					<?php p($l->t('Copy')); ?>
+				</button>
 			</div>
-			<button class="social-diaspora pop-up"
-				data-url='https://sharetodiaspora.github.io/?title=<?php p($_['message_without_URL']); ?>&url=<?php p(\urlencode($_['reference'])); ?>'>
-				Diaspora
-			</button>
-			<button class="social-twitter pop-up"
-				data-url='https://twitter.com/intent/tweet?text=<?php p(\urlencode($_['message_with_URL'])); ?>'>
-				Twitter
-			</button>
-			<button class="social-facebook pop-up"
-				data-url='https://www.facebook.com/sharer/sharer.php?u=<?php p(\urlencode($_['reference'])); ?>'>
-				Facebook
-			</button>
-			<button id="oca-files-sharing-add-to-your-website">
-				<?php p($l->t('Add to your website')) ?>
-			</button>
-		</p>
-
-		<div class="hidden" id="oca-files-sharing-add-to-your-website-expanded">
-		<p style="margin: 10px 0">
-			<a target="_blank" rel="noreferrer" href="<?php p($_['reference']); ?>"
-				style="padding:10px;background-color:#041e42;color:#fff;border-radius:3px;padding-left:4px;">
-				<img src="<?php p($_['owncloud_logo_path']); ?>"
-					style="width:50px;position:relative;top:8px;">
-				<?php p($l->t('Share with me via owncloud.online')); ?>
-			</a>
-		</p>
-
-		<p>
-			<?php p($l->t('HTML Code:')); ?>
-			<xmp><a target="_blank" rel="noreferrer" href="<?php p($_['reference']); ?>"
-	style="padding:10px;background-color:#041e42;color:#fff;border-radius:3px;padding-left:4px;">
-	<img src="<?php  p($_['urlGenerator']->getAbsoluteURL($_['owncloud_logo_path'])); ?>"
-		style="width:50px;position:relative;top:8px;">
-	<?php p($l->t('Share with me via owncloud.online')); ?>
-
-</a></xmp>
-		</p>
+			<p class="oco-verbund-status" role="status" aria-live="polite"></p>
 		</div>
-		<?php
-		} ?>
-
 	</div>
 <?php endif; ?>

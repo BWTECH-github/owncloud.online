@@ -23,6 +23,13 @@ OC.L10N.register(
     "%2$s changed %1$s" : "%2$s পরিবর্তন করেছে %1$s কে",
     "You deleted %1$s" : "আপনি %1$s কে মুছেছেন",
     "%2$s deleted %1$s" : "%2$s মুছেছে %1$s কে",
-    "Settings" : "সেটিংস"
+    "Settings" : "সেটিংস",
+    "_%n byte_::_%n bytes_" : ["%n বাইট", "%n বাইট"],
+    "_%n file_::_%n files_" : ["%n ফাইল", "%n ফাইল"],
+    "_%n folder_::_%n folders_" : ["%n ফোল্ডার", "%n ফোল্ডার"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n ফাইল আপলোড করা হচ্ছে", "%n ফাইল আপলোড করা হচ্ছে"],
+    "_including %n hidden_::_including %n hidden_" : ["%n লুকানো সহ", "%n লুকানো সহ"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}'-এর সাথে মেলে", "'{filter}'-এর সাথে মেলে"],
+    "This folder is still empty" : "এই ফোল্ডারটি এখনও খালি"
 },
 "nplurals=2; plural=(n != 1);");

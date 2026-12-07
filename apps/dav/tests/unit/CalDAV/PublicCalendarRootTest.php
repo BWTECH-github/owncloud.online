@@ -135,6 +135,40 @@ class PublicCalendarRootTest extends TestCase {
 	}
 
 	/**
+	 * Eine Veröffentlichung, die nicht vom Besitzer stammt (früher durch einen
+	 * Empfänger mit Schreibrecht möglich), ist kein öffentlicher Kalender.
+	 */
+	public function testPublicationByAnotherPrincipalIsNotPublic() {
+		$this->backend->createCalendar(self::UNIT_TEST_USER, 'Example', []);
+		$calendarInfo = $this->backend->getCalendarsForUser(self::UNIT_TEST_USER)[0];
+		$foreign = $this->getMockBuilder(Calendar::class)->disableOriginalConstructor()->getMock();
+		$foreign->method('getPrincipalURI')->willReturn('principals/users/caldav-unit-test-empfaenger');
+		$foreign->method('getResourceId')->willReturn($calendarInfo['id']);
+		$publicUri = $this->backend->setPublishStatus(true, $foreign);
+
+		$this->assertSame([], $this->backend->getPublicCalendars());
+		$this->expectException(\Sabre\DAV\Exception\NotFound::class);
+		$this->publicCalendarRoot->getChild($publicUri);
+	}
+
+	/**
+	 * Schaltet der Admin öffentliche Links ab (oder schließt den Besitzer vom
+	 * Teilen aus), ist ein schon veröffentlichter Kalender nicht mehr erreichbar.
+	 */
+	public function testPolicyHidesAPublishedCalendar() {
+		$this->createPublicCalendar();
+		$publicUri = $this->backend->getPublicCalendars()[0]['uri'];
+		$policy = $this->createMock(\OCA\DAV\CalDAV\Publishing\PublicLinkPolicy::class);
+		$policy->method('linksAllowedFor')->with('caldav-unit-test')->willReturn(false);
+		$root = new PublicCalendarRoot($this->backend, $policy);
+		$root->disableListing = false;
+
+		$this->assertSame([], $root->getChildren());
+		$this->expectException(\Sabre\DAV\Exception\NotFound::class);
+		$root->getChild($publicUri);
+	}
+
+	/**
 	 * @return Calendar
 	 */
 	protected function createPublicCalendar() {

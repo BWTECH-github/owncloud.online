@@ -119,6 +119,24 @@ class OcmController extends Controller {
 	 * @NoCSRFRequired
 	 * @PublicPage
 	 *
+	 * Base endpoint of the OCM API
+	 *
+	 * Die Route zeigte auf eine Methode, die es nicht gab: jeder Abruf von
+	 * /apps/federatedfilesharing/ endete in einer ReflectionException und
+	 * damit in HTTP 500. Entfernen liess sie sich nicht, weil discovery()
+	 * die Adresse des Endpunkts ueber genau diesen Routennamen bildet.
+	 * Ein Abruf beantwortet jetzt dasselbe wie /ocm-provider.
+	 *
+	 * @return JSONResponse
+	 */
+	public function index() {
+		return new JSONResponse($this->discovery());
+	}
+
+	/**
+	 * @NoCSRFRequired
+	 * @PublicPage
+	 *
 	 * EndPoint discovery
 	 * Responds to /ocm-provider/ requests
 	 *

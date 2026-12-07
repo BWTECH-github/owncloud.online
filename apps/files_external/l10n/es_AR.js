@@ -45,6 +45,11 @@ OC.L10N.register(
     "Available for" : "Disponible para",
     "Add storage" : "Añadir almacenamiento",
     "Delete" : "Borrar",
-    "Allow users to mount the following external storage" : "Permitir a los usuarios montar el siguiente almacenamiento externo"
+    "Allow users to mount the following external storage" : "Permitir a los usuarios montar el siguiente almacenamiento externo",
+    "Storage with id \"%d\" not found" : "No se encontró el almacenamiento con el id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "¿Querés revisar la configuración del punto de montaje en la configuración de administración?",
+    "Do you want to review the mount point configuration in your personal settings?" : "¿Querés revisar la configuración del punto de montaje en tu configuración personal?",
+    "Connected" : "Conectado",
+    "Checking connection …" : "Verificando la conexión …"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

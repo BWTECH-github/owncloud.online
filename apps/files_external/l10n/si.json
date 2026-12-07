@@ -16,6 +16,11 @@
     "Name" : "නම",
     "Folder name" : "ෆොල්ඩරයේ නම",
     "Configuration" : "වින්‍යාසය",
-    "Delete" : "මකා දමන්න"
+    "Delete" : "මකා දමන්න",
+    "Storage with id \"%d\" not found" : "\"%d\" හැඳුනුම ඇති ගබඩාව හමු නොවීය",
+    "Do you want to review the mount point configuration in the admin settings?" : "පරිපාලක සැකසුම්වල ආරෝහණ ලක්ෂ්‍යයේ වින්‍යාසය සමාලෝචනය කිරීමට ඔබට අවශ්‍යද?",
+    "Do you want to review the mount point configuration in your personal settings?" : "ඔබගේ පුද්ගලික සැකසුම්වල ආරෝහණ ලක්ෂ්‍යයේ වින්‍යාසය සමාලෝචනය කිරීමට ඔබට අවශ්‍යද?",
+    "Connected" : "සම්බන්ධයි",
+    "Checking connection …" : "සම්බන්ධතාවය පරීක්ෂා කරමින් …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

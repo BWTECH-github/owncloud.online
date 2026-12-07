@@ -91,6 +91,13 @@ class Throttler {
 	private const IP_FREE_ATTEMPTS = 20;
 
 	/**
+	 * Freiversuche je Kennung über alle Adressen (getRetryAfterForIdentifier()).
+	 * Großzügiger als je Adresse, weil hier auch die Versuche des echten Nutzers
+	 * mitzählen: Wer sich ein paarmal vertippt, soll nicht warten müssen.
+	 */
+	private const IDENTIFIER_ANY_IP_FREE_ATTEMPTS = 10;
+
+	/**
 	 * First cooldown once the grace is used up. The ladder then doubles
 	 * (5, 10, 20, 40, 80 ...) up to MAX_DELAY_SECONDS. Starting at five
 	 * seconds rather than one keeps the very first cooldown long enough to
@@ -211,6 +218,59 @@ class Throttler {
 	}
 
 	/**
+	 * Bringt die Kennung auf eine kanonische Schreibweise, BEVOR sie zum
+	 * Zaehlerschluessel wird.
+	 *
+	 * DER ANGRIFF: Die Anmeldung loest den Namen unabhaengig von Gross- und
+	 * Kleinschreibung auf (AccountMapper::getByUid), der Zaehler stand bis
+	 * hierher aber auf dem rohen Eingabewert. Damit war die Bremse je Konto
+	 * geschenkt: Wer bei jedem Versuch die Schreibweise wechselt, bekommt fuer
+	 * jede Variante eigene Freiversuche und eine eigene, wieder bei Null
+	 * beginnende Eskalation. Am laufenden System belegt - je fuenf
+	 * Fehlversuche gegen 'admin', 'Admin', 'ADMIN' und 'aDmin' erzeugten VIER
+	 * getrennte Zaehler mit je vier Zeilen, obwohl alle vier dasselbe Konto
+	 * meinen (POST user=ADMIN meldet sich als 'admin' an). Bei einem Namen aus
+	 * n Buchstaben stehen so 2^n Varianten zur Verfuegung; uebrig blieb allein
+	 * die viel spaeter greifende Bremse je IP.
+	 *
+	 * DIE GEGENMASSNAHME: derselbe Schluessel fuer dasselbe Ziel. Kleinbuchstaben
+	 * und keine umschliessenden Leerzeichen - danach fallen alle Schreibweisen
+	 * auf einen Zaehler, und die Eskalation je Konto greift wieder ab dem
+	 * vierten Versuch.
+	 *
+	 * WICHTIG, damit hier nichts kippt: Das ist ausschliesslich der
+	 * Zaehlerschluessel. Die Anmeldung selbst sieht diesen Wert nie - sie
+	 * bekommt weiterhin den Namen, den der Aufrufer geschickt hat, und
+	 * entscheidet unveraendert selbst, wie streng sie ihn nimmt.
+	 *
+	 * ZU DEN TOKEN (Aktion 'share_password'): Auch sie werden hier klein
+	 * geschrieben. Zwei verschiedene Token muessten sich dafuer in NUR der
+	 * Gross-/Kleinschreibung unterscheiden, sonst faellt nichts zusammen; bei
+	 * fuenfzehn zufaelligen Zeichen ist das praktisch ausgeschlossen. Und
+	 * selbst dann waere die Folge ein gemeinsamer Zaehler, also mehr Bremse
+	 * statt weniger - die Richtung, in die ein Fehler hier fallen darf.
+	 *
+	 * @param string $identifier roher Anmeldename oder Token
+	 * @return string
+	 */
+	private function normalizeIdentifier($identifier) {
+		$identifier = \trim((string)$identifier);
+		if (\function_exists('mb_strtolower')) {
+			// Ausdruecklich UTF-8: ohne feste Angabe haengt das Ergebnis an der
+			// internen Kodierung der Instanz, und derselbe Name ergaebe je nach
+			// Einstellung verschiedene Schluessel.
+			$klein = \mb_strtolower($identifier, 'UTF-8');
+			// Bei ungueltigem UTF-8 liefert mb_strtolower eine leere
+			// Zeichenkette. Dann lieber den getrimmten Rohwert behalten, als
+			// alle solchen Kennungen auf denselben Zaehler zu werfen.
+			if ($klein !== '' || $identifier === '') {
+				return $klein;
+			}
+		}
+		return \strtolower($identifier);
+	}
+
+	/**
 	 * Record a failed authentication attempt.
 	 *
 	 * @param string $action e.g. 'login', 'share_password'
@@ -229,7 +289,7 @@ class Throttler {
 					'occurred' => $qb->createNamedParameter($this->timeFactory->getTime(), IQueryBuilder::PARAM_INT),
 					'ip' => $qb->createNamedParameter($ip),
 					'ip_bucket' => $qb->createNamedParameter($this->computeIpBucket($ip)),
-					'identifier' => $qb->createNamedParameter($identifier),
+					'identifier' => $qb->createNamedParameter($this->normalizeIdentifier($identifier)),
 				]);
 			$qb->execute();
 		} catch (\Exception $e) {
@@ -281,7 +341,7 @@ class Throttler {
 			$qb->delete(self::DB_TABLE)
 				->where($qb->expr()->eq('action', $qb->createNamedParameter($action)))
 				->andWhere($qb->expr()->eq('ip', $qb->createNamedParameter($ip)))
-				->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($identifier)));
+				->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($this->normalizeIdentifier($identifier))));
 			$qb->execute();
 		} catch (\Exception $e) {
 			$this->logStorageFailure($e, 'clear recorded attempts');
@@ -335,6 +395,82 @@ class Throttler {
 			$this->logStorageFailure($e, 'read recorded attempts');
 			return 0;
 		}
+	}
+
+	/**
+	 * Verbleibende Wartezeit für eine Kennung über ALLE Adressen hinweg.
+	 *
+	 * Die drei Maße in computeCooldown() hängen alle an der Adresse. Wer viele
+	 * Adressen hat, bekäme so für dieselbe Kennung immer neue Freiversuche. Wo
+	 * die Kennung ein Geheimnis schützt, das sich durchprobieren lässt (der
+	 * zweite Faktor eines Kontos), zählt dieses Maß alle Fehlversuche gegen die
+	 * Kennung, egal von wo, mit großzügigeren Freiversuchen.
+	 *
+	 * @param string $action
+	 * @param string $identifier
+	 * @return int seconds, 0 if the caller may attempt immediately
+	 */
+	public function getRetryAfterForIdentifier($action, $identifier) {
+		if ($this->appHandlesAction($action)) {
+			return 0;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select([$qb->createFunction('count(*) as `num_attempts`, max(`occurred`) as `last_attempt`')])
+				->from(self::DB_TABLE)
+				->where($qb->expr()->eq('action', $qb->createNamedParameter($action)))
+				->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($this->normalizeIdentifier($identifier))))
+				->andWhere($qb->expr()->gt('occurred', $qb->createNamedParameter(
+					$this->timeFactory->getTime() - self::LOOKBACK_SECONDS,
+					IQueryBuilder::PARAM_INT
+				)));
+			$result = $qb->execute();
+			$stats = $this->toStats($result->fetchAssociative());
+			$result->free();
+		} catch (\Exception $e) {
+			$this->logStorageFailure($e, 'read recorded attempts');
+			return 0;
+		}
+		$delay = $this->exponentialDelay($stats['count'] - self::IDENTIFIER_ANY_IP_FREE_ATTEMPTS, self::MAX_DELAY_SECONDS);
+		if ($delay <= 0) {
+			return 0;
+		}
+		$retryAfter = $stats['last'] + $delay - $this->timeFactory->getTime();
+		return \min(\max(0, $retryAfter), $delay);
+	}
+
+	/**
+	 * Zahl der Versuche einer Kennung über alle Adressen in den letzten
+	 * $seconds Sekunden (höchstens LOOKBACK_SECONDS). Für Mengengrenzen wie
+	 * „so viele Mails je Stunde“, bei denen nicht die Wartezeit, sondern die
+	 * Menge zählt. Auch bei aktiver App brute_force_protection, die solche
+	 * Aktionen nicht kennt.
+	 *
+	 * @param string $action
+	 * @param string $identifier
+	 * @param int $seconds
+	 * @return int
+	 */
+	public function countRecentForIdentifier($action, $identifier, $seconds) {
+		$seconds = \max(1, \min((int)$seconds, self::LOOKBACK_SECONDS));
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select([$qb->createFunction('count(*) as `num_attempts`, max(`occurred`) as `last_attempt`')])
+				->from(self::DB_TABLE)
+				->where($qb->expr()->eq('action', $qb->createNamedParameter($action)))
+				->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($this->normalizeIdentifier($identifier))))
+				->andWhere($qb->expr()->gt('occurred', $qb->createNamedParameter(
+					$this->timeFactory->getTime() - $seconds,
+					IQueryBuilder::PARAM_INT
+				)));
+			$result = $qb->execute();
+			$stats = $this->toStats($result->fetchAssociative());
+			$result->free();
+		} catch (\Exception $e) {
+			$this->logStorageFailure($e, 'read recorded attempts');
+			return 0;
+		}
+		return $stats['count'];
 	}
 
 	/**
@@ -397,6 +533,32 @@ class Throttler {
 	}
 
 	/**
+	 * Weist ab, statt zu warten: wirft TooManyAttemptsException, sobald noch
+	 * eine Abkuehlung laeuft. Vor der Pruefung der Anmeldedaten aufrufen; der
+	 * laufende Versuch wird wie gehabt getrennt ueber registerAttempt() gezaehlt.
+	 *
+	 * Das ist der Ersatz fuer sleepDelay(): Schlafen haelt fuer die Dauer der
+	 * Abkuehlung einen FPM-Arbeiter fest, und bei pm.max_children = 12 genuegt
+	 * ein Dutzend gleichzeitiger gedrosselter Anfragen, um die Instanz
+	 * stillzulegen. Die Bremse waere dann selbst der Angriff.
+	 *
+	 * @param string $action
+	 * @param string $ip
+	 * @param string $identifier
+	 * @throws TooManyAttemptsException wenn die Abkuehlung noch laeuft
+	 */
+	public function rejectIfThrottled($action, $ip, $identifier) {
+		$retryAfter = $this->getRetryAfter($action, $ip, $identifier);
+		if ($retryAfter > 0) {
+			$this->logger->debug(
+				"Rejecting $action attempt from $ip, retry after {$retryAfter}s",
+				['app' => 'core']
+			);
+			throw new TooManyAttemptsException($action, $retryAfter);
+		}
+	}
+
+	/**
 	 * Sleep out the remaining cooldown, for callers that cannot render one.
 	 * Call this BEFORE checking credentials; the current attempt is registered
 	 * separately via registerAttempt() once its own outcome is known.
@@ -404,6 +566,9 @@ class Throttler {
 	 * Interactive callers should prefer getRetryAfter() and tell the user
 	 * instead - sleeping leaves them with nothing but a page that hangs.
 	 *
+	 * @deprecated Haelt einen Arbeitsprozess fest und oeffnet damit einen Weg
+	 *             zur Selbstlaehmung. Neue Aufrufer nehmen rejectIfThrottled()
+	 *             oder getRetryAfter(). Bleibt nur fuer fremde Aufrufer stehen.
 	 * @param string $action
 	 * @param string $ip
 	 * @param string $identifier
@@ -428,7 +593,7 @@ class Throttler {
 			->from(self::DB_TABLE)
 			->where($qb->expr()->eq('action', $qb->createNamedParameter($action)))
 			->andWhere($qb->expr()->eq('ip', $qb->createNamedParameter($ip)))
-			->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($identifier)))
+			->andWhere($qb->expr()->eq('identifier', $qb->createNamedParameter($this->normalizeIdentifier($identifier))))
 			->andWhere($qb->expr()->gt('occurred', $qb->createNamedParameter(
 				$this->timeFactory->getTime() - self::LOOKBACK_SECONDS,
 				IQueryBuilder::PARAM_INT

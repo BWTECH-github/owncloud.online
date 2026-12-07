@@ -24,22 +24,21 @@
 
 		attach: function() {
 			var self = this;
-			$('#app-content-favorites').on('show.plugin-favorites', function(e) {
-				self.showFileList($(e.target));
-			});
-			$('#app-content-favorites').on('hide.plugin-favorites', function() {
-				self.hideFileList();
-			});
+			OCA.Files.registerView('favorites', {
+				show: function($el) {
+					self.showFileList($el);
+				},
+				hide: function() {
+					self.hideFileList();
+				}
+			}, '.plugin-favorites');
 		},
 
 		detach: function() {
-			if (this.favoritesFileList) {
-				this.favoritesFileList.destroy();
-				OCA.Files.fileActions.off('setDefault.plugin-favorites', this._onActionsUpdated);
-				OCA.Files.fileActions.off('registerAction.plugin-favorites', this._onActionsUpdated);
-				$('#app-content-favorites').off('.plugin-favorites');
-				this.favoritesFileList = null;
-			}
+			this.hideFileList();
+			OCA.Files.fileActions.off('setDefault.plugin-favorites', this._onActionsUpdated);
+			OCA.Files.fileActions.off('registerAction.plugin-favorites', this._onActionsUpdated);
+			OCA.Files.unregisterView('.plugin-favorites');
 		},
 
 		showFileList: function($el) {
@@ -49,9 +48,15 @@
 			return this.favoritesFileList;
 		},
 
+		/**
+		 * Baut die Liste ab. Nicht nur leeren: der Behaelter wird beim Wechsel
+		 * neu aufgebaut, eine ueberlebende Liste haengte danach an Markup, das
+		 * nicht mehr im Dokument steht.
+		 */
 		hideFileList: function() {
 			if (this.favoritesFileList) {
-				this.favoritesFileList.$fileList.empty();
+				this.favoritesFileList.destroy();
+				this.favoritesFileList = null;
 			}
 		},
 
@@ -66,8 +71,7 @@
 			// register favorite list for sidebar section
 			return new OCA.Files.FavoritesFileList(
 				$el, {
-					fileActions: fileActions,
-					scrollContainer: $('#app-content')
+					fileActions: fileActions
 				}
 			);
 		},
@@ -91,8 +95,12 @@
 			// when the user clicks on a folder, redirect to the corresponding
 			// folder in the files app instead of opening it directly
 			fileActions.register('dir', 'Open', OC.PERMISSION_READ, '', function (filename, context) {
-				OCA.Files.App.setActiveView('files', {silent: true});
-				OCA.Files.App.fileList.changeDirectory(OC.joinPaths(context.$file.attr('data-path'), filename), true, true);
+				// Der Wechsel baut die Zielansicht erst auf - ihre Dateiliste
+				// gibt es also erst, wenn das Versprechen eingeloest ist.
+				var pfad = OC.joinPaths(context.$file.attr('data-path'), filename);
+				OCA.Files.App.setActiveView('files', {silent: true}).then(function() {
+					OCA.Files.App.fileList.changeDirectory(pfad, true, true);
+				});
 			});
 			fileActions.setDefault('dir', 'Open');
 			return fileActions;

@@ -12,9 +12,12 @@
 	var NS_DAV = OC.Files.Client.NS_DAV;
 
 	var TEMPLATE_LOCK_STATUS_ACTION =
-		'<button type="button" class="action action-lock-status permanent" title="{{message}}">' +
-		'<span class="icon icon-lock-closed" />' +
-		'</button>';
+		// aria-label zusaetzlich zum title: das Tooltip-Skript des Kerns raeumt
+		// den title nach data-original-title um und laesst ihn leer zurueck. Der
+		// Verweis enthaelt nur ein Symbol und stuende danach ohne Namen da.
+		'<a class="action action-lock-status permanent" title="{{message}}" aria-label="{{message}}" href="#" role="button">' +
+		'<span class="icon icon-lock-closed"></span>' +
+		'</a>';
 
 	/**
 	 * Parses an XML lock node

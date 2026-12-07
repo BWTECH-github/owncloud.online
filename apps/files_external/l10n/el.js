@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "Διαγραφή",
     "Allow users to mount external storage" : "Να επιτρέπεται στους χρήστες η σύνδεση εξωτερικού χώρου αποθήκευσης",
     "Allow users to mount the following external storage" : "Να επιτρέπεται στους χρήστες να συνδέσουν τον παρακάτω εξωτερικό χώρο αποθήκευσης",
-    "Allow sharing on user-mounted external storages" : "Να επιτρέπεται η κοινή χρήση σε εξωτερικού χώρους αποθήκευσης που είναι προσαρτημένοι από τον χρήστη"
+    "Allow sharing on user-mounted external storages" : "Να επιτρέπεται η κοινή χρήση σε εξωτερικού χώρους αποθήκευσης που είναι προσαρτημένοι από τον χρήστη",
+    "Storage with id \"%d\" not found" : "Δεν βρέθηκε αποθηκευτικός χώρος με αναγνωριστικό \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Θέλετε να ελέγξετε τις ρυθμίσεις του σημείου προσάρτησης στις ρυθμίσεις διαχειριστή;",
+    "Do you want to review the mount point configuration in your personal settings?" : "Θέλετε να ελέγξετε τις ρυθμίσεις του σημείου προσάρτησης στις προσωπικές σας ρυθμίσεις;",
+    "Connected" : "Συνδέθηκε",
+    "Checking connection …" : "Έλεγχος σύνδεσης …"
 },
 "nplurals=2; plural=(n != 1);");

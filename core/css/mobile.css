@@ -1,4 +1,7 @@
-@media only screen and (max-width: 768px) {
+/* 767, nicht 768: das Redesign zaehlt 768 noch zur Tablet-Stufe. Bei genau
+   dieser Breite griffen sonst beide Stufen gleichzeitig, und die Regeln
+   dieser Datei setzen sich mit !important durch. */
+@media only screen and (max-width: 767px) {
 
 #body-login #header {
 	padding-top: 10px;
@@ -144,9 +147,6 @@ table.multiselect thead {
 #oc-dialog-filepicker-content .filelist .date {
 	display: none;
 }
-#oc-dialog-filepicker-content .filelist .filename {
-	max-width: 80%;
-}
 
 
 /* fix controls bar jumping when navigation is slid out */
@@ -159,6 +159,95 @@ table.multiselect thead {
 }
 
 
+
+/* --- Ausnahme fuer die Oberflaeche des Redesigns -------------------------- *
+ *
+ * Die Regeln oben stammen aus dem alten Wischmuster: die Navigation liegt
+ * links darunter, der Inhalt schiebt sich mit z-index 1000 darueber. In den
+ * Einstellungen des Redesigns ist die Unternavigation aber eine zweite Spalte
+ * und kein Wischfach - dort lag der Inhalt schlicht obenauf. Die Eintraege
+ * waren sichtbar, aber kein Klick kam an: gemessen 15 sichtbare Eintraege,
+ * null davon betaetigbar.
+ *
+ * Statt des Wischmusters stehen Unternavigation und Inhalt auf dem Telefon
+ * untereinander - so, wie es die uebrigen Ansichten des Redesigns tun. */
+body.oco-shell#body-settings #app-navigation,
+body.oco-shell#body-settings #app-content {
+	position: static !important;
+	width: 100% !important;
+	left: auto !important;
+	right: auto !important;
+	top: auto !important;
+	bottom: auto !important;
+	z-index: auto !important;
+}
+
+body.oco-shell#body-settings #app-navigation {
+	margin-bottom: 12px;
+}
+
+/* Die Breitenangabe oben blieb wirkungslos.
+ *
+ * owncloud-online-screens.css macht #content zur Flex-Reihe und gibt der
+ * Unternavigation `flex: 0 0 210px`. Eine Flex-Basis sticht die Breite: auf
+ * 390 Pixeln behielt die Navigation ihre 210, dem Inhalt blieben 180. Gemessen
+ * stand die Profilseite in dieser 180 Pixel schmalen Spalte, Knöpfe und
+ * Eingabefelder ragten bis zu 58 Pixel über den rechten Fensterrand hinaus,
+ * und #app-content rollte waagerecht (17 px Überbreite).
+ *
+ * Untereinander stehen die beiden erst, wenn auch die Reihe zur Spalte wird
+ * und die Flex-Basis fällt. Ohne !important: der Selektor trägt mit body
+ * einen Typ mehr als der der Screens-Ebene und gewinnt damit, obwohl er
+ * früher geladen wird. */
+body.oco-shell#body-settings #content {
+	flex-direction: column;
+}
+
+/* Die Breite oben ist ein Erbe des Wischmusters und passt nicht zur Karte:
+ * die Benutzerverwaltung trägt als Karte 16 Pixel Rand je Seite
+ * (settings/css/settings.css). Volle Breite PLUS Rand ergab 32 Pixel
+ * Überbreite an #content — gemessen auf 360 und 390 Pixeln. Als Kind der
+ * Spalte füllt der Inhalt seine Breite von selbst und lässt dem Rand Platz. */
+body.oco-shell#body-settings #app-content {
+	width: auto !important;
+}
+
+body.oco-shell#body-settings #app-navigation {
+	flex: 0 0 auto;
+	/* Die Trennlinie gehört an die Kante, an der die Navigation endet: unten
+	   statt rechts. */
+	border-right: none;
+	border-bottom: 1px solid var(--oco-border-section);
+	/* Übereinander braucht die Navigation eine Obergrenze: #content schneidet
+	   ab (#content-wrapper trägt overflow: hidden), und die Einstellungen
+	   führen vierzehn Einträge. Ohne Deckel nähme die Navigation die ganze
+	   Höhe, der Inhalt darunter bliebe null Pixel hoch und wäre nicht mehr zu
+	   erreichen. Mit dem Deckel rollt sie in sich (overflow-y: auto steht in
+	   owncloud-online-screens.css). 30 statt 40: bei 844 Pixeln Höhe nahm
+	   der Kasten 338 Pixel vor jedem Inhalt ein; den laufenden Bereich nennt
+	   die Kopfleiste, den aktiven Eintrag rollt S.settingsNavAktiv in den
+	   Blick (owncloud-online-screens.js). */
+	max-height: 30vh;
+	/* dvh: siehe body.oco-shell in owncloud-online-shell.css. */
+	max-height: 30dvh;
+}
+
+/* Dasselbe gilt fuer die Dateiansichten - dort haengt die App-Navigation im
+ * Redesign in der Seitenleiste (#oco-appnav-slot). Bleibt sie absolut
+ * positioniert und 250 Pixel breit, legt sie einen unsichtbaren Kasten ueber
+ * Marke, App-Liste und Speicheranzeige: sichtbar, aber nicht zu treffen.
+ *
+ * Die Angaben tragen !important, weil die Regel weiter oben in derselben
+ * Datei ebenfalls !important traegt. */
+body.oco-shell #oco-appnav-slot #app-navigation {
+	position: static !important;
+	width: auto !important;
+	left: auto !important;
+	right: auto !important;
+	top: auto !important;
+	bottom: auto !important;
+	z-index: auto !important;
+}
 
 /* end of media query */
 }

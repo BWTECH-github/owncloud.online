@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "Ingen oppføringer funnet i denne mappen",
     "Select all" : "Velg alle",
     "Name" : "Navn",
-    "Deleted" : "Slettet"
+    "Deleted" : "Slettet",
+    "Original location" : "Opprinnelig plassering",
+    "Deleted in" : "Slettes om",
+    "Empty trash" : "Tøm papirkurven",
+    "Delete all files in the trash permanently?" : "Slette alle filer i papirkurven permanent?"
 },
 "nplurals=2; plural=(n != 1);");

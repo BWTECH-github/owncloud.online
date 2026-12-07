@@ -146,11 +146,15 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "За повече информация, моля попитайте лицето, което е изпратило тази връзка.",
     "%s is publicly shared" : "%s е публично споделена",
     "Download" : "Изтегляне",
-    "Download %s" : "Изтегляне на %s",
     "Direct link" : "Директна връзка",
     "Nothing to configure." : "Няма нищо за конфигуриране.",
     "Group Sharing Blacklist" : "Черен списък на групи за споделяне",
     "Exclude groups from receiving shares" : "Групи изключени от получаването на споделяния",
-    "Only certain groups are allowed to create public links" : "Само на определени групи е разрешено да създават публични връзки"
+    "Only certain groups are allowed to create public links" : "Само на определени групи е разрешено да създават публични връзки",
+    "Rights" : "Права",
+    "Can edit" : "Може да редактира",
+    "Can view" : "Може да преглежда",
+    "Active public links" : "Активни публични връзки",
+    "Revoke" : "Отмяна"
 },
 "nplurals=2; plural=(n != 1);");

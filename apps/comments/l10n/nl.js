@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "U heeft gereageerd",
     "%1$s commented" : "%1$s heeft gereageerd",
     "You commented on %2$s" : "U heeft gereageerd op %2$s",
-    "%1$s commented on %2$s" : "%1$s heeft gereageerd op %2$s"
+    "%1$s commented on %2$s" : "%1$s heeft gereageerd op %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n ongelezen reactie","%n ongelezen reacties"]
 },
 "nplurals=2; plural=(n != 1);");

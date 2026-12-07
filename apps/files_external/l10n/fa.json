@@ -45,6 +45,11 @@
     "Available for" : "در دسترس برای",
     "Add storage" : "اضافه کردن حافظه",
     "Advanced settings" : "تنظیمات پیشرفته",
-    "Delete" : "حذف"
+    "Delete" : "حذف",
+    "Storage with id \"%d\" not found" : "فضای ذخیره‌سازی با شناسهٔ \"%d\" یافت نشد",
+    "Do you want to review the mount point configuration in the admin settings?" : "آیا می‌خواهید پیکربندی نقطهٔ اتصال را در تنظیمات مدیریت بررسی کنید؟",
+    "Do you want to review the mount point configuration in your personal settings?" : "آیا می‌خواهید پیکربندی نقطهٔ اتصال را در تنظیمات شخصی خود بررسی کنید؟",
+    "Connected" : "متصل",
+    "Checking connection …" : "در حال بررسی اتصال …"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

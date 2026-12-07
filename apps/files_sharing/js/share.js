@@ -16,9 +16,12 @@
 	});
 
 	var TEMPLATE_PUBLIC_LINK_ACTION =
-		'<button type="button" class="action action-create-public-link permanent" title="{{tooltip}}">' +
+		// Anker mit Ziel und role="button" wie die übrigen Zeilenaktionen: die
+		// Gestaltung hängt an a.action, die Leertaste liefert OCO.wireButtonAnchors.
+		// Ohne href war der Knopf per Tastatur nicht erreichbar. [OC-WCAG-286]
+		'<a class="action action-create-public-link permanent" href="#" role="button" title="{{tooltip}}">' +
 		'	<span class="icon icon-public-create" />' +
-		'</button>';
+		'</a>';
 
 	if (!OCA.Sharing) {
 		OCA.Sharing = {};
@@ -176,6 +179,11 @@
 				iconClass: 'icon-shared',
 				type: OCA.Files.FileActions.TYPE_INLINE,
 				actionHandler: function(fileName) {
+					// Wer auf „Teilen“ klickt, will teilen: Das Freigabefeld bekommt
+					// den Fokus, sobald es geladen ist (core/js/sharedialogview.js).
+					// Öffnet die Leiste über eine Zeile oder die Tastatur, bleibt er,
+					// wo er ist.
+					OC.Share.fokusAufFreigabefeld = true;
 					fileList.showDetailsView(fileName, 'shareTabView');
 				},
 				render: function(actionSpec, isDefault, context) {
@@ -200,15 +208,28 @@
 					OC.Share.markFileAsShared($tr, false, false);
 				}
 
-				// FIXME: this is too convoluted. We need to get rid of the above updates
-				// and only ever update the model and let the events take care of rerendering
-				fileInfoModel.set({
-					shareTypes: shareModel.getShareTypes(),
-					// in case markFileAsShared decided to change the icon,
-					// we need to modify the model
-					// (FIXME: yes, this is hacky)
-					icon: $tr.attr('data-icon')
-				});
+				// Nur setzen, was sich wirklich geändert hat. Das Laden der Freigaben
+				// meldet sich auch ohne Änderung, und schon ["3"] aus der Zeile gegen
+				// [3] aus der Freigabe oder ein fehlendes data-icon galt als neu:
+				// Die Liste zeichnete die Zeile bei jedem Öffnen der Detailleiste
+				// neu (und sortierte sie um) - der nächste Klick traf daneben.
+				var alsZahlen = function(liste) {
+					return _.map(liste || [], function(art) {
+						return parseInt(art, 10);
+					}).sort();
+				};
+				var aenderung = {};
+				if (!_.isEqual(alsZahlen(shareModel.getShareTypes()), alsZahlen(fileInfoModel.get('shareTypes')))) {
+					aenderung.shareTypes = shareModel.getShareTypes();
+				}
+				// markFileAsShared kann das Symbol getauscht haben
+				var symbol = $tr.attr('data-icon');
+				if (symbol && symbol !== fileInfoModel.get('icon')) {
+					aenderung.icon = symbol;
+				}
+				if (!_.isEmpty(aenderung)) {
+					fileInfoModel.set(aenderung);
+				}
 
 				fileList._setShareTreeLinkView();
 				fileList._setShareTreeUserGroupView();
@@ -324,6 +345,21 @@
 			var shareDialog = shareTab._dialog;
 			var linkShareView;
 			var initNewShareLinkView = true;
+			// Die Zeile wird nach dem Anlegen neu gezeichnet: Fokus danach
+			// wieder auf das Symbol derselben Zeile legen
+			var trace = OC.Util.focusTrace(document.activeElement);
+			var restoreFocus = function() {
+				_.defer(function() {
+					var now = document.activeElement;
+					if (now && now !== document.body && document.body.contains(now)) {
+						return;
+					}
+					var target = OC.Util.focusFind(trace, document.getElementById('fileList') || document.body);
+					if (target) {
+						target.focus();
+					}
+				});
+			};
 
 			var attributes = {
 				permissions: OC.PERMISSION_READ,
@@ -401,6 +437,7 @@
 						'files_sharing',
 						'Public link has been copied to the clipboard.'
 					), { timeout: 7 });
+					restoreFocus();
 					return;
 				}
 
@@ -421,6 +458,7 @@
 							'files_sharing',
 							'A new public link with download & view permissions has been created and copied to the clipboard.'
 						), { timeout: 7 });
+						restoreFocus();
 					},
 					error: function () {
 						OC.Notification.show(t(
@@ -436,12 +474,17 @@
 		_copyToClipboard: function(text) {
 			// Clipboard.js apparently does not work for file actions, so we have
 			// to do it the "old" way.
+			var previous = document.activeElement;
 			var dummy = document.createElement("textarea");
 			document.body.appendChild(dummy);
 			dummy.value = text;
 			dummy.select();
 			document.execCommand("copy");
 			document.body.removeChild(dummy);
+			// select() hat den Fokus genommen
+			if (previous && previous !== document.body && document.body.contains(previous)) {
+				previous.focus();
+			}
 		}
 	};
 })();

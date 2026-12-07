@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Нема ништо во оваа папка",
     "Select all" : "Избери се",
     "Name" : "Име",
-    "Deleted" : "Избришан"
+    "Deleted" : "Избришан",
+    "Original location" : "Оригинална локација",
+    "Deleted in" : "Се брише за",
+    "Empty trash" : "Испразни ја корпата"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

@@ -140,6 +140,9 @@
     "Please check that the data directory contains a file \".ocdata\" in its root." : "Mohon periksa apakah direktori data berisi sebuah berkas \".ocdata\" di direktori induknya.",
     "User unknown" : "Pengguna tidak diketahui",
     "Could not obtain lock type %d on \"%s\"." : "Tidak bisa memperoleh jenis kunci %d pada \"%s\".",
-    "Storage is temporarily not available" : "Penyimpanan sementara ini tidak tersedia"
+    "Storage is temporarily not available" : "Penyimpanan sementara ini tidak tersedia",
+    "Profile" : "Profil",
+    "Notifications" : "Notifikasi",
+    "Language and region" : "Bahasa dan wilayah"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

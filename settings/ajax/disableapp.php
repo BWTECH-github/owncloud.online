@@ -31,5 +31,15 @@ if (!\array_key_exists('appid', $_POST)) {
 $appId = (string)$_POST['appid'];
 $appId = OC_App::cleanAppId($appId);
 
+// Der Knopf fehlt bei Kern-Apps schon in der Liste; die Route muss es
+// trotzdem selbst wissen, sonst reicht ein Aufruf von Hand.
+if (!OC_App::canDisable($appId)) {
+	$l = \OC::$server->getL10N('settings');
+	// admin-apps.js liest result.data.message - OC_JSON::error() packt selbst
+	// nichts in data.
+	OC_JSON::error(['data' => ['message' => $l->t('This app is part of the core and cannot be disabled.')]]);
+	exit;
+}
+
 OC_App::disable($appId);
 OC_JSON::success();

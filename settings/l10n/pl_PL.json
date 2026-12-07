@@ -1,4 +1,11 @@
 { "translations": {
+    "Delete" : "Usuń",
+    "Save" : "Zapisz",
+    "Cancel" : "Anuluj",
+    "Name" : "Nazwa",
+    "Personal" : "Osobiste",
+    "Settings" : "Ustawienia",
+    "Rating: {score}/5" : "Ocena: {score}/5",
     "Log entries" : "Wpisy dziennika",
     "Level" : "Poziom",
     "App" : "Aplikacja",
@@ -28,12 +35,6 @@
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Zbyt wiele żądań. Proszę spróbować ponownie za %n sekundę.","Zbyt wiele żądań. Proszę spróbować ponownie za %n sekundy.","Zbyt wiele żądań. Proszę spróbować ponownie za %n sekund.","Zbyt wiele żądań. Proszę spróbować ponownie za %n sekundy."],
     "Only administrators can read the log." : "Tylko administratorzy mogą czytać dziennik.",
     "The log file is not available." : "Plik dziennika jest niedostępny.",
-    "Trace (cause {number})" : "Ślad (przyczyna {number})",
-    "Delete" : "Usuń",
-    "Save" : "Zapisz",
-    "Cancel" : "Anuluj",
-    "Name" : "Nazwa",
-    "Personal" : "Osobiste",
-    "Settings" : "Ustawienia"
+    "Trace (cause {number})" : "Ślad (przyczyna {number})"
 },"pluralForm" :"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);"
 }

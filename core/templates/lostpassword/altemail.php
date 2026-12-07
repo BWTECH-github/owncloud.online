@@ -22,8 +22,18 @@
  * Modified by BW-Tech GmbH on 2026-06-25.
  * Changes:
  *   - unified BW-TECH signature footer, drop casual Cheers sign-off
+ *
+ * Modified by BW-Tech GmbH on 2026-09-15.
+ * Changes:
+ *   - follow the HTML mail: same salutation, same order, same closing note
  */
-print_unescaped(\str_replace('{link}', $_['link'], $l->t('Use the following link to reset your password: {link}')));
+print_unescaped($l->t('Hello,'));
+print_unescaped("\n\n");
+print_unescaped($l->t('someone asked to reset the password of your account at %s.', [$theme->getName()]));
+print_unescaped("\n\n");
+print_unescaped($l->t('Reset password:'));
+print_unescaped("\n" . $_['link'] . "\n\n");
+print_unescaped($l->t('If it was not you, no action is needed: without this link the password stays as it is.'));
 print_unescaped("\n\n");
 ?>
 <?php print_unescaped($this->inc('plain.mail.footer'));

@@ -10,6 +10,8 @@
  *   - correct the WCAG headers and the select2 focus-ring comment
  *   - give the external storage controls an accessible name
  *   - Accessibility at ownCloud.online - WACG-AA Check
+ *   - label every storage cell (data-label) for the stacked row layout
+ *   - placeholder rows while the storages load, recheck button in the status cell
  */
 
 	use OCP\Files\External\Auth\AuthMechanism;
@@ -65,7 +67,11 @@
 		</label>
 	</p>
 	<?php endif; ?>
-	<?php if (!$_['enableExternalStorage']): ?>
+	<?php /* Nur für Benutzer: die Verwaltung sieht den Zustand am Schalter
+	         darüber und schaltet ihn dort selbst - der Satz „durch den
+	         Administrator deaktiviert“ stand ihr direkt darunter und blieb
+	         auch nach dem Einschalten stehen. */ ?>
+	<?php if (!$_['enableExternalStorage'] && $_['visibilityType'] !== IStoragesBackendService::VISIBILITY_ADMIN): ?>
 	<p><?php p($l->t('External storage has been disabled by the administrator')); ?></p>
 	<?php endif; ?>
 
@@ -79,28 +85,58 @@
 	<table id="externalStorage" class="grid" data-admin='<?php print_unescaped(\json_encode($_['visibilityType'] === IStoragesBackendService::VISIBILITY_ADMIN)); ?>'>
 		<thead>
 			<tr>
-				<th></th>
-				<th><?php p($l->t('Folder name')); ?></th>
-				<th><?php p($l->t('External storage')); ?></th>
-				<th><?php p($l->t('Authentication')); ?></th>
-				<th><?php p($l->t('Configuration')); ?></th>
+				<?php /* scope=col an jeder Kopfzelle (1.3.1); die beiden Aktionsspalten
+				         trugen nur ein Leerzeichen und heissen jetzt, was in ihnen steht -
+				         sichtbar bleibt die Spalte leer. */ ?>
+				<th scope="col"><span class="hidden-visually"><?php p($l->t('Status')); ?></span></th>
+				<th scope="col"><?php p($l->t('Folder name')); ?></th>
+				<th scope="col"><?php p($l->t('External storage')); ?></th>
+				<th scope="col"><?php p($l->t('Authentication')); ?></th>
+				<th scope="col"><?php p($l->t('Configuration')); ?></th>
 				<?php if ($_['visibilityType'] === IStoragesBackendService::VISIBILITY_ADMIN) {
-					print_unescaped('<th>'.$l->t('Available for').'</th>');
+					print_unescaped('<th scope="col">'.$l->t('Available for').'</th>');
 				} ?>
-				<th>&nbsp;</th>
-				<th>&nbsp;</th>
+				<th scope="col"><span class="hidden-visually"><?php p($l->t('Advanced settings')); ?></span></th>
+				<th scope="col"><span class="hidden-visually"><?php p($l->t('Delete')); ?></span></th>
 			</tr>
 		</thead>
 		<tbody>
+			<?php /* Platzhalter, bis die Speicher per AJAX da sind (Panels/
+			        StoragePlaceholders.php): gleiche Zellen und Felder wie die
+			        echten Zeilen, damit nichts darunter springt. Unsichtbar bis
+			        auf den Ladekreisel, inert und ohne Namen für Vorleser;
+			        js/settings.js (loadStorages) tauscht sie je Anfrage aus. */ ?>
+			<?php foreach ($_['placeholders'] ?? [] as $placeholder): ?>
+			<tr class="oco-speicher-platzhalter" data-source="<?php p($placeholder['source']); ?>" aria-hidden="true" inert>
+				<td class="status"><span class="icon-loading-small"></span></td>
+				<td class="mountPoint" data-label="<?php p($l->t('Folder name')); ?>"><input type="text" disabled></td>
+				<td class="backend" data-label="<?php p($l->t('External storage')); ?>"><?php p($placeholder['backend']); ?></td>
+				<td class="authentication" data-label="<?php p($l->t('Authentication')); ?>"><?php if ($placeholder['authText'] !== null): ?><?php p($placeholder['authText']); ?><?php else: ?><select disabled></select><?php endif; ?></td>
+				<td class="configuration" data-label="<?php p($l->t('Configuration')); ?>"><?php foreach ($placeholder['fields'] as $field): ?><?php if ($field['type'] === 'checkbox'): ?><div><label><input type="checkbox" disabled><?php p($field['label']); ?></label></div><?php else: ?><div class="oco-feldpaar<?php if ($field['wide']): ?> oco-field-wide<?php endif; ?>"><label><?php p($field['label']); ?></label><input type="text" disabled></div><?php endif; ?><?php endforeach; ?></td>
+				<?php if ($_['visibilityType'] === IStoragesBackendService::VISIBILITY_ADMIN): ?>
+				<td class="applicable" data-label="<?php p($l->t('Available for')); ?>"><input type="text" disabled></td>
+				<?php endif; ?>
+				<td class="mountOptionsToggle"></td>
+				<td class="remove"></td>
+			</tr>
+			<?php endforeach; ?>
 			<tr id="addMountPoint"
 			<?php if ($_['visibilityType'] === IStoragesBackendService::VISIBILITY_PERSONAL && $_['allowUserMounting'] === false): ?>
 				style="display: none;"
 			<?php endif; ?>
 			>
-				<td class="status">
-					<span></span>
-				</td>
-				<td class="mountPoint">
+				<?php /* Leer: angelegte Zeilen bekommen hier den Knopf der
+				        Neuprüfung (js/settings.js, newStorage). */ ?>
+				<td class="status"></td>
+				<?php /* data-label traegt die Beschriftung, die css/settings.css ueber
+				        jedes Feld einer angelegten Zeile schreibt: die Zeile ist dort
+				        ein Raster aus mehreren Reihen, die Spaltenkoepfe stehen nur
+				        noch fuer Screenreader im thead. Ein Attribut statt eines
+				        Elements, weil js/settings.js Zelleninhalte per .text()
+				        ersetzt (td.backend, td.configuration) - ein Kind-Element
+				        ginge dabei verloren, das Attribut bleibt, auch in jeder
+				        geklonten Zeile. */ ?>
+				<td class="mountPoint" data-label="<?php p($l->t('Folder name')); ?>">
 					<?php /* OC-WCAG-066: barrierefreier Name fuer das Ordnernamen-Feld
 					        (SC 3.3.2 / 4.1.2). Ein placeholder ist KEIN Name, und die
 					        Spaltenueberschrift <th> geht nicht in die Namensberechnung
@@ -113,13 +149,15 @@
 					        angelegten Speicherzeile erneut vorhanden - doppelte ids,
 					        und label[for] traefe nur noch die erste. Die implizite
 					        Verknuepfung ueberlebt das Klonen dagegen unveraendert. */ ?>
+					<?php /* Sichtbar steht die Beschriftung über dem Feld (data-label,
+					        css/settings.css), auch in der Zeile zum Hinzufügen; der
+					        Platzhalter war dort die einzige Beschriftung (WCAG 3.3.2). */ ?>
 					<label>
 						<span class="hidden-visually"><?php p($l->t('Folder name')); ?></span>
-						<input type="text" name="mountPoint" value=""
-							placeholder="<?php p($l->t('Folder name')); ?>">
+						<input type="text" name="mountPoint" value="">
 					</label>
 				</td>
-				<td class="backend">
+				<td class="backend" data-label="<?php p($l->t('External storage')); ?>">
 					<?php /* OC-WCAG-001: barrierefreier Name fuer die Backend-Auswahl.
 					        Das Label muss in DIESER Zelle bleiben - js/settings.js
 					        ersetzt beim Anlegen einer Speicherzeile den kompletten
@@ -156,27 +194,39 @@
 						<?php endforeach; ?>
 					</select>
 				</td>
-				<td class="authentication" data-mechanisms='<?php p(\json_encode($_['authMechanisms'])); ?>'></td>
-				<td class="configuration"></td>
+				<td class="authentication" data-label="<?php p($l->t('Authentication')); ?>" data-mechanisms='<?php p(\json_encode($_['authMechanisms'])); ?>'></td>
+				<td class="configuration" data-label="<?php p($l->t('Configuration')); ?>"></td>
 				<?php if ($_['visibilityType'] === IStoragesBackendService::VISIBILITY_ADMIN): ?>
-					<td class="applicable" align="right">
-						<input type="hidden" class="applicableUsers" style="width:20em;" value="" />
+					<?php /* width:100% statt 20em: select2 uebernimmt die Breite aus dem
+					        style-Attribut (Vorgabe width "copy") in seinen Behaelter. Mit
+					        festen 20em war das Feld schmaler als sein eigener Platzhalter
+					        und zwang die Tabelle in die Breite. */ ?>
+					<td class="applicable" data-label="<?php p($l->t('Available for')); ?>">
+						<input type="hidden" class="applicableUsers" style="width:100%;" value="" />
 					</td>
 				<?php endif; ?>
+				<?php /* Zahnrad und Papierkorb sind echte Knöpfe (WCAG 2.1.1): per Tab
+				        erreichbar, Enter/Leertaste lösen aus. Der Name steht am Knopf,
+				        das Bild darin ist reine Zierde (alt=""). */ ?>
 				<td class="mountOptionsToggle hidden">
-					<img class="svg"
+					<button type="button" class="mountOptionsButton"
+						aria-haspopup="true" aria-expanded="false"
 						title="<?php p($l->t('Advanced settings')); ?>"
-						alt="<?php p($l->t('Advanced settings')); ?>"
-						src="<?php print_unescaped(image_path('core', 'actions/settings.svg')); ?>"
-					/>
+						aria-label="<?php p($l->t('Advanced settings')); ?>">
+						<img class="svg" alt=""
+							src="<?php print_unescaped(image_path('core', 'actions/settings.svg')); ?>"
+						/>
+					</button>
 					<input type="hidden" class="mountOptions" value="" />
 				</td>
 				<td class="hidden">
-					<img class="svg"
-						alt="<?php p($l->t('Delete')); ?>"
+					<button type="button" class="removeButton"
 						title="<?php p($l->t('Delete')); ?>"
-						src="<?php print_unescaped(image_path('core', 'actions/delete.svg')); ?>"
-					/>
+						aria-label="<?php p($l->t('Delete')); ?>">
+						<img class="svg" alt=""
+							src="<?php print_unescaped(image_path('core', 'actions/delete.svg')); ?>"
+						/>
+					</button>
 				</td>
 			</tr>
 		</tbody>
@@ -189,7 +239,7 @@
 			value="1" <?php if ($_['allowUserMounting'] == 'yes') {
 				print_unescaped(' checked="checked"');
 			} ?> />
-		<label for="allowUserMounting"><?php p($l->t('Allow users to mount external storage')); ?></label> <span id="userMountingMsg" class="msg"></span>
+		<label for="allowUserMounting"><?php p($l->t('Allow users to mount external storage')); ?></label> <span id="userMountingMsg" class="msg" role="status" aria-live="polite"></span>
 
 		<p id="userMountingBackends"<?php if ($_['allowUserMounting'] != 'yes'): ?> class="hidden"<?php endif; ?>>
 			<?php p($l->t('Allow users to mount the following external storage')); ?><br />
@@ -218,7 +268,7 @@
 				value="1" <?php if ($_['allowUserMountSharing']) {
 					print_unescaped(' checked="checked"');
 				} ?> />
-			<label for="allowUserMountSharing"><?php p($l->t('Allow sharing on user-mounted external storages')); ?></label> <span id="userMountSharingMsg" class="msg"></span>
+			<label for="allowUserMountSharing"><?php p($l->t('Allow sharing on user-mounted external storages')); ?></label> <span id="userMountSharingMsg" class="msg" role="status" aria-live="polite"></span>
 		</p>
 	<?php else: ?>
 		<input type="hidden" name="allowUserMountSharing" id="allowUserMountSharing"

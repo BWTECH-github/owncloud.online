@@ -40,11 +40,11 @@ class TrashbinPage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/?view=trashbin';
 	protected $fileNamesXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext'))]";
 	protected $fileNameMatchXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext')) and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-trashbin']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-trashbin']//div[@id='emptycontent']";
-	protected $deleteAllSelectedBtnXpath = ".//*[@id='app-content-trashbin']//*[@class='delete-selected']";
-	protected $restoreAllSelectedBtnXpath = ".//*[@id='app-content-trashbin']//*[@class='undelete']";
-	protected $restoreAllSelectedMobileBtnXpath = ".//*[@id='app-content-trashbin']//*[@class='undelete mobile button']";
+	protected $fileListXpath = ".//div[@data-view='trashbin']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='trashbin']//div[@id='emptycontent']";
+	protected $deleteAllSelectedBtnXpath = ".//*[@data-view='trashbin']//*[@class='delete-selected']";
+	protected $restoreAllSelectedBtnXpath = ".//*[@data-view='trashbin']//*[@class='undelete']";
+	protected $restoreAllSelectedMobileBtnXpath = ".//*[@data-view='trashbin']//*[@class='undelete mobile button']";
 	protected $selectAllFilesCheckboxXpath = "//label[@for='select_all_trash']";
 	protected $filePathInRowXpath = "//span[@class='nametext extra-data']";
 	/**

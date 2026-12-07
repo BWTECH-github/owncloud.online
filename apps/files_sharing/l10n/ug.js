@@ -144,7 +144,6 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "تېخىمۇ كۆپ ئۇچۇرلار ئۈچۈن، بۇ ئۇلىنىشنى ئەۋەتكەن ئادەم بىلەن ئالاقىلىشىڭ",
     "%s is publicly shared" : "%sبولسا ئاشكارە ھەمبەھىرلەندى",
     "Download" : "چۈشۈر",
-    "Download %s" : "چۈشۈرۈش %s",
     "Direct link" : "بىۋاستە ئۇلىنىش",
     "Nothing to configure." : "تەڭشەيدىغان ھېچنىمە يوق.",
     "Group Sharing Blacklist" : "توپ ھەمبەھىر قارا تىزىملىكى",

@@ -147,7 +147,12 @@
 				title: t('files_sharing', 'Anonymous upload'),
 				uploadButtonLabel: t('files_sharing', 'Click to select files or use drag & drop to upload'),
 				uploadedFilesMessage: t('files_sharing', 'Uploaded files'),
-				uploadProgressText: t('core', 'Uploading...'),
+				// Der Text wurde in der Domaene 'core' gesucht, dort gibt es den
+				// Schluessel aber nicht - t() gibt dann das Original zurueck und
+				// auf der deutschen Ablage-Seite stand "Uploading...". Die eigene
+				// Domaene dieser App fuehrt ihn ("Hochladen…"), genau wie auf der
+				// gewoehnlichen oeffentlichen Ordnerseite.
+				uploadProgressText: t('files_sharing', 'Uploading...'),
 				cancelLabel: t('files_sharing', 'Cancel')
 			}));
 

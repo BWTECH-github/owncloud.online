@@ -217,7 +217,7 @@
 				if (_.isFunction(options.error)) {
 					options.error(self, msg);
 				} else {
-					OC.dialogs.alert(msg, t('core', 'Error while sharing'));
+					OC.Notification.show(msg, {type: 'error'});
 				}
 			});
 		},
@@ -248,14 +248,14 @@
 			}).fail(function(xhr) {
 				var msg = t('core', 'Error');
 				var result = xhr.responseJSON;
-				if (result.ocs && result.ocs.meta) {
+				if (result && result.ocs && result.ocs.meta) {
 					msg = result.ocs.meta.message;
 				}
 
 				if (_.isFunction(options.error)) {
 					options.error(self, msg);
 				} else {
-					OC.dialogs.alert(msg, t('core', 'Error while sharing'));
+					OC.Notification.show(msg, {type: 'error'});
 				}
 			});
 		},
@@ -283,14 +283,14 @@
 			}).fail(function(xhr) {
 				var msg = t('core', 'Error');
 				var result = xhr.responseJSON;
-				if (result.ocs && result.ocs.meta) {
+				if (result && result.ocs && result.ocs.meta) {
 					msg = result.ocs.meta.message;
 				}
 
 				if (_.isFunction(options.error)) {
 					options.error(self, msg);
 				} else {
-					OC.dialogs.alert(msg, t('core', 'Error removing share'));
+					OC.Notification.show(msg, {type: 'error'});
 				}
 			});
 		},
@@ -723,6 +723,12 @@
 					// changes to the model
 					silent: false,
 				});
+			});
+			// Ohne Antwort drehte der Ladekringel des Reiters endlos: 'sync'
+			// beendet ihn, die Meldung sagt, was los ist.
+			deferred.fail(function() {
+				model.trigger('sync', 'GET', model);
+				OC.Notification.show(t('core', 'An error occurred. Please try again'), {type: 'error'});
 			});
 
 			return deferred;

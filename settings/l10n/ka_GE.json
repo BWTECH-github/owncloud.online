@@ -94,6 +94,19 @@
     "Other" : "სხვა",
     "Quota" : "ქვოტა",
     "set new password" : "დააყენეთ ახალი პაროლი",
-    "Default" : "საწყისი პარამეტრები"
+    "Default" : "საწყისი პარამეტრები",
+    "Rating: {score}/5" : "შეფასება: {score}/5",
+    "Full" : "სავსე",
+    "No entries" : "ჩანაწერები არ არის",
+    "More" : "მეტი",
+    "Profile" : "პროფილი",
+    "Notifications" : "შეტყობინებები",
+    "Language and region" : "ენა და რეგიონი",
+    "Change picture" : "სურათის შეცვლა",
+    "%s additionally in the trash bin, not counted towards your quota" : "დამატებით %s ნაგვის ურნაში, არ ითვლება თქვენს კვოტაში",
+    "Active" : "აქტიური",
+    "Inactive" : "არააქტიური",
+    "This session" : "ეს სესია",
+    "Disconnect" : "გათიშვა"
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }

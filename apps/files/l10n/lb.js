@@ -37,6 +37,13 @@ OC.L10N.register(
     "Select all" : "All auswielen",
     "Upload too large" : "Upload ze grouss",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Déi Dateien déi Dir probéiert erop ze lueden sinn méi grouss wei déi Maximal Gréisst déi op dësem Server erlaabt ass.",
-    "Text file" : "Text Fichier"
+    "Text file" : "Text Fichier",
+    "_%n byte_::_%n bytes_" : ["%n Byte", "%n Bytes"],
+    "_%n file_::_%n files_" : ["%n Fichier", "%n Fichieren"],
+    "_%n folder_::_%n folders_" : ["%n Dossier", "%n Dossieren"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n Fichier gëtt eropgelueden", "%n Fichiere ginn eropgelueden"],
+    "_including %n hidden_::_including %n hidden_" : ["Dorënner %n verstoppt", "Dorënner %n verstoppt"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["entsprécht '{filter}'", "entspriechen '{filter}'"],
+    "This folder is still empty" : "Dësen Dossier ass nach eidel"
 },
 "nplurals=2; plural=(n != 1);");

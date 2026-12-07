@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Ingen oppføring i dette området",
     "Select all" : "Vel alt",
     "Name" : "Namn",
-    "Deleted" : "Sletta"
+    "Deleted" : "Sletta",
+    "Original location" : "Opphavleg plassering",
+    "Deleted in" : "Slettast om",
+    "Empty trash" : "Tøm papirkorga"
 },
 "nplurals=2; plural=(n != 1);");

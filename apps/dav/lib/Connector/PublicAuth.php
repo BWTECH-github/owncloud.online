@@ -27,6 +27,8 @@
 
 namespace OCA\DAV\Connector;
 
+use OCA\DAV\Exception\TooManyRequests;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -71,6 +73,32 @@ class PublicAuth extends AbstractBasic {
 	}
 
 	/**
+	 * Prueft das Linkkennwort und uebersetzt die Abweisung der Bremse.
+	 *
+	 * Die Bremse wirft, statt einen Arbeitsprozess schlafen zu legen (siehe
+	 * OCO\Security\Bruteforce\Throttler::rejectIfThrottled). Hier wird daraus
+	 * ein 429 mit Retry-After: ein WebDAV-Client, der stattdessen 401 saehe,
+	 * hielte seine Zugangsdaten fuer falsch und fragte den Menschen - obwohl
+	 * er nur zu frueh dran ist.
+	 *
+	 * @param \OCP\Share\IShare $share
+	 * @param string $password
+	 * @return bool
+	 * @throws TooManyRequests
+	 */
+	private function checkSharePassword($share, $password) {
+		try {
+			return $this->shareManager->checkPassword($share, $password);
+		} catch (TooManyAttemptsException $e) {
+			\OC::$server->getLogger()->debug(
+				'PublicAuth: rejected, brute force cooldown is running',
+				['app' => 'dav']
+			);
+			throw new TooManyRequests($e->getRetryAfter());
+		}
+	}
+
+	/**
 	 * Validates a username and password
 	 *
 	 * This method should return true or false depending on if login
@@ -100,7 +128,7 @@ class PublicAuth extends AbstractBasic {
 				if ($this->session->exists('public_link_authenticated')
 					&& $this->session->get('public_link_authenticated') === (string)$share->getId()) {
 					return true;
-				} elseif ($this->shareManager->checkPassword($share, $password)) {
+				} elseif ($this->checkSharePassword($share, $password)) {
 					return true;
 				} else {
 					if (\in_array('XMLHttpRequest', \explode(',', $this->request->getHeader('X-Requested-With') ?? ''), true)) {

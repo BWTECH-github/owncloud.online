@@ -12,7 +12,7 @@
 			   	print_unescaped('checked="checked" disabled="disabled"');
 			   } ?> />
 		<label
-			for="enableEncryption"><?php p($l->t('Enable server-side encryption')); ?> <span id="startmigration_msg" class="msg"></span> </label><br/>
+			for="enableEncryption"><?php p($l->t('Enable server-side encryption')); ?> <span id="startmigration_msg" class="msg" role="status" aria-live="polite"></span> </label><br/>
 	</p>
 
 	<div id="EncryptionWarning" class="warning hidden">

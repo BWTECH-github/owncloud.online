@@ -147,6 +147,11 @@ OC.L10N.register(
     "No favorites" : "Nessun preferito",
     "Files and folders you mark as favorite will show up here" : "I file e le cartelle che marchi come preferiti saranno mostrati qui",
     "Text file" : "File di testo",
-    "New text file.txt" : "Nuovo file di testo.txt"
+    "New text file.txt" : "Nuovo file di testo.txt",
+    "This folder is still empty" : "Questa cartella è ancora vuota",
+    "Open" : "Apri",
+    "Folder \"{name}\" created" : "Cartella \"{name}\" creata",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" creato in \"Tutti i file\"",
+    "Uploaded to \"All files\"" : "Caricato in \"Tutti i file\""
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -199,6 +199,11 @@
     "Storage connection error. %s" : "Error de conexión de almacenamiento. %s",
     "Storage is temporarily not available" : "El almacenamiento no se encuentra disponible temporalmente",
     "Storage connection timeout. %s" : "Tiempo de conexión de almacenamiento agotado. %s",
-    "\"%s\" is locked" : "\"%s\" está bloqueado"
+    "\"%s\" is locked" : "\"%s\" está bloqueado",
+    "Profile" : "Perfil",
+    "Notifications" : "Notificaciones",
+    "Language and region" : "Idioma y región",
+    "App package must contain the app in a single folder named after its app id" : "El paquete de la aplicación debe contener la aplicación en una sola carpeta con el nombre de su ID",
+    "App cannot be installed because its app id is not valid" : "La aplicación no se puede instalar porque su ID no es válido"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

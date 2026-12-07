@@ -1,8 +1,23 @@
-#filestable tbody tr.externalDisabledRow {
-	background-color: #CCC;
+/* Zustand eines eingehängten externen Speichers in der Dateiliste
+   (js/statusmanager.js). Die Zeilenfläche eines nicht verbundenen Speichers
+   steht in der Schale (core/css/owncloud-online-screens.css,
+   .externalErroredRow); die festen Werte #CCC und #F2DEDE hier verloren
+   dort ohnehin gegen die Zeilenregel. Den Zustand trägt die Statusmarke am
+   Namen, nicht die Farbe (WCAG 1.4.1). Abstand zum Namen gibt der Verweis
+   (Flex-Reihe mit gap). */
+body.oco-shell #filestable tbody td.filename a.name > .oco-extstatus {
+	flex: none;
+	white-space: nowrap;
+	/* Die Marke steht im Verweis: Zeiger wie über dem Namen. */
+	cursor: inherit;
 }
 
+body.oco-shell #filestable tbody td.filename a.name > .oco-extstatus--pruefung {
+	background: var(--oco-neutral-bg);
+	color: var(--oco-neutral-ink);
+}
 
-#filestable tbody tr.externalErroredRow {
-	background-color: #F2DEDE;
+body.oco-shell #filestable tbody td.filename a.name > .oco-extstatus--fehler {
+	background: var(--oco-danger-bg);
+	color: var(--oco-danger-ink);
 }

@@ -28,6 +28,9 @@
     "A safe home for all your data" : "Ein sikker heim for dine data",
     "Imprint" : "Impressum",
     "Authentication error" : "Feil i autentisering",
-    "Storage is temporarily not available" : "Lager er mellombels utilgjengeleg"
+    "Storage is temporarily not available" : "Lager er mellombels utilgjengeleg",
+    "Profile" : "Profil",
+    "Notifications" : "Varsel",
+    "Language and region" : "Språk og region"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

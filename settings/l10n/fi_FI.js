@@ -315,6 +315,21 @@ OC.L10N.register(
     "change full name" : "muuta koko nimi",
     "set new password" : "aseta uusi salasana",
     "change email address" : "vaihda sähköpostiosoite",
-    "Default" : "Oletus"
+    "Default" : "Oletus",
+    "Rating: {score}/5" : "Arvio: {score}/5",
+    "Full" : "Täynnä",
+    "No entries" : "Ei merkintöjä",
+    "More" : "Lisää",
+    "Profile" : "Profiili",
+    "Notifications" : "Ilmoitukset",
+    "Language and region" : "Kieli ja alue",
+    "Change picture" : "Vaihda kuva",
+    "Upgrade storage" : "Laajenna tallennustilaa",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s lisää roskakorissa, ei lasketa kiintiöösi",
+    "Active" : "Aktiivinen",
+    "Inactive" : "Ei aktiivinen",
+    "This session" : "Tämä istunto",
+    "Access from other websites" : "Pääsy muilta verkkosivustoilta",
+    "Quota of {uid} set to {quota}" : "Käyttäjän {uid} kiintiöksi asetettiin {quota}"
 },
 "nplurals=2; plural=(n != 1);");

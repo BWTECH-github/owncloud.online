@@ -101,9 +101,9 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 
 	public function getId() {
 		if ($this->root === '') {
-			return $this->id;
+			return $this->personalStorageId($this->id);
 		} else {
-			return "{$this->id}/{$this->root}";
+			return $this->personalStorageId("{$this->id}/{$this->root}");
 		}
 	}
 

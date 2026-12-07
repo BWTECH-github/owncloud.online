@@ -149,4 +149,24 @@ class LocaleHelperTest extends TestCase {
 		$this->assertEquals($expectedCommonLanguages, $commonLanguages);
 		$this->assertEquals($expectedLanguages, $languages);
 	}
+
+	public function endonymProvider() {
+		return [
+			['ka_GE', 'ქართული'],
+			['nb_NO', 'Norsk bokmål'],
+			['bn_BD', 'বাংলা'],
+			['is', 'Íslenska'],
+			['be', 'Беларуская'],
+		];
+	}
+
+	/**
+	 * Ohne Katalogeintrag steht die Sprache unter ihrem eigenen Namen in der
+	 * Auswahl, nicht unter einer englischen Bezeichnung („Georgian for Georgia“).
+	 *
+	 * @dataProvider endonymProvider
+	 */
+	public function testFallbackNameIsTheLanguagesOwnName($code, $name) {
+		$this->assertSame($name, $this->localeHelper->getLanguageNameByCode($code));
+	}
 }

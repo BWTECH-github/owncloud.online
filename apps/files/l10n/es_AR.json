@@ -62,6 +62,10 @@
     "Upload too large" : "El tamaño del archivo que querés subir es demasiado grande",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Los archivos que intentás subir sobrepasan el tamaño máximo ",
     "Text file" : "Archivo de texto",
-    "New text file.txt" : "Nuevo archivo de texto.txt"
+    "New text file.txt" : "Nuevo archivo de texto.txt",
+    "_%n byte_::_%n bytes_" : ["%n byte", "%n bytes", "%n bytes"],
+    "_including %n hidden_::_including %n hidden_" : ["incluido %n oculto", "incluidos %n ocultos", "incluidos %n ocultos"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["coincide con '{filter}'", "coinciden con '{filter}'", "coinciden con '{filter}'"],
+    "This folder is still empty" : "Esta carpeta todavía está vacía"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

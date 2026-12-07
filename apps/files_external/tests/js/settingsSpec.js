@@ -54,7 +54,8 @@ describe('OCA.External.Settings tests', function() {
 			'<td class="applicable">' +
 			'<input type="hidden" class="applicableUsers">' +
 			'</td>' +
-			'<td class="mountOptionsToggle"><input type="hidden" class="mountOptions"/><img class="svg action"/></td>' +
+			// Das Zahnrad ist ein Knopf wie in templates/settings.php (4b4f270f47)
+			'<td class="mountOptionsToggle"><button type="button" class="mountOptionsButton" aria-expanded="false"><img class="svg" alt=""/></button><input type="hidden" class="mountOptions"/></td>' +
 			'<td><img alt="Delete" title="Delete" class="svg action"/></td>' +
 			'</tr>' +
 			'</tbody>' +
@@ -166,6 +167,27 @@ describe('OCA.External.Settings tests', function() {
 		afterEach(function() {
 			view = null;
 		});
+		describe('status button', function() {
+			// StorageConfig.Status: SUCCESS 0, ERROR 1 (nicht exportiert)
+			var Status = {SUCCESS: 0, ERROR: 1};
+			var $tr;
+
+			beforeEach(function() {
+				$tr = $('<tr><td class="status"><button type="button"><span></span></button></td></tr>');
+			});
+			it('names state and action without doubled punctuation', function() {
+				view.updateStatus($tr, Status.ERROR, 'Storage is not reachable.');
+				expect($tr.find('td.status > button').attr('aria-label'))
+					.toEqual('Error: Storage is not reachable, check again');
+				expect($tr.find('td.status > button').attr('title'))
+					.toEqual('Error: Storage is not reachable.');
+			});
+			it('keeps a state without final punctuation unchanged', function() {
+				view.updateStatus($tr, Status.SUCCESS);
+				expect($tr.find('td.status > button').attr('aria-label'))
+					.toEqual('Connected, check again');
+			});
+		});
 		describe('selecting backend', function() {
 			it('populates the row and creates a new empty one', function() {
 				var $firstRow = view.$el.find('tr:first');
@@ -240,7 +262,7 @@ describe('OCA.External.Settings tests', function() {
 				// TODO: respond and check data-id
 			});
 			it('saves storage after closing mount options dropdown', function() {
-				$tr.find('.mountOptionsToggle img').click();
+				$tr.find('.mountOptionsToggle button').click();
 				$tr.find('[name=previews]').trigger(new $.Event('keyup', {keyCode: 97}));
 				$tr.find('input[data-parameter=field1]').val('test');
 

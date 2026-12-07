@@ -119,6 +119,15 @@ class AuthSettingsController extends Controller {
 	 * @return JSONResponse | array
 	 */
 	public function create($name) {
+		// Wer als anderer Benutzer angemeldet ist (App impersonate), legt für ihn kein
+		// App-Passwort an: Es hätte kein Kennwort und gälte nach dem Rückweg und einem
+		// Kennwortwechsel des Kontos weiter.
+		if ($this->session->get('impersonator') !== null) {
+			$resp = new JSONResponse();
+			$resp->setStatus(Http::STATUS_FORBIDDEN);
+			return $resp;
+		}
+
 		try {
 			$sessionId = $this->session->getId();
 		} catch (SessionNotAvailableException $ex) {

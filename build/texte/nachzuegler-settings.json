@@ -1,0 +1,50 @@
+{
+	"Show password": {
+		"de": "Passwort anzeigen",
+		"de_AT": "Passwort anzeigen",
+		"de_CH": "Passwort anzeigen",
+		"de_DE": "Passwort anzeigen"
+	},
+	"Mail domain": {
+		"de": "Mail-Domain",
+		"de_AT": "Mail-Domain",
+		"de_CH": "Mail-Domain",
+		"de_DE": "Mail-Domain"
+	},
+	"Expire link shares after n days": {
+		"de": "Link-Freigaben nach n Tagen ablaufen lassen",
+		"de_AT": "Link-Freigaben nach n Tagen ablaufen lassen",
+		"de_CH": "Link-Freigaben nach n Tagen ablaufen lassen",
+		"de_DE": "Link-Freigaben nach n Tagen ablaufen lassen"
+	},
+	"Expire user shares after n days": {
+		"de": "Benutzer-Freigaben nach n Tagen ablaufen lassen",
+		"de_AT": "Benutzer-Freigaben nach n Tagen ablaufen lassen",
+		"de_CH": "Benutzer-Freigaben nach n Tagen ablaufen lassen",
+		"de_DE": "Benutzer-Freigaben nach n Tagen ablaufen lassen"
+	},
+	"Expire group shares after n days": {
+		"de": "Gruppen-Freigaben nach n Tagen ablaufen lassen",
+		"de_AT": "Gruppen-Freigaben nach n Tagen ablaufen lassen",
+		"de_CH": "Gruppen-Freigaben nach n Tagen ablaufen lassen",
+		"de_DE": "Gruppen-Freigaben nach n Tagen ablaufen lassen"
+	},
+	"Expire federated shares after n days": {
+		"de": "Verbund-Freigaben nach n Tagen ablaufen lassen",
+		"de_AT": "Verbund-Freigaben nach n Tagen ablaufen lassen",
+		"de_CH": "Verbund-Freigaben nach n Tagen ablaufen lassen",
+		"de_DE": "Verbund-Freigaben nach n Tagen ablaufen lassen"
+	},
+	"Saving...": {
+		"de": "Speichern …",
+		"de_AT": "Speichern …",
+		"de_CH": "Speichern …",
+		"de_DE": "Speichern …"
+	},
+	"Unable to change your language": {
+		"de": "Sprache konnte nicht geändert werden",
+		"de_AT": "Sprache konnte nicht geändert werden",
+		"de_CH": "Sprache konnte nicht geändert werden",
+		"de_DE": "Sprache konnte nicht geändert werden"
+	}
+}

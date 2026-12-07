@@ -81,7 +81,34 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 	protected $mountOptions = [];
 	protected $owner = null;
 
+	/** @var string Besitzer der eigenen Einhängung, zu der dieser Speicher gehört; leer = keine */
+	private $personalOwner = '';
+
 	public function __construct($parameters) {
+	}
+
+	/**
+	 * Der Speicher gehört zur eigenen Einhängung dieses Benutzers
+	 * (siehe \OC\Files\External\PersonalStorageId). Gleich nach dem
+	 * Konstruktor aufzurufen, bevor etwas die Speicher-ID liest.
+	 *
+	 * @param string $owner Benutzerkennung
+	 */
+	public function setPersonalOwner($owner) {
+		$this->personalOwner = (string)$owner;
+	}
+
+	/**
+	 * Für getId() von Speicherklassen, deren ID nur das Konto am fremden Dienst
+	 * nennt: In einer eigenen Einhängung gehört die Kennung des Besitzers dazu,
+	 * sonst teilte sie Dateicache und Datei-IDs mit jeder Einhängung desselben
+	 * Kontonamens.
+	 *
+	 * @param string $id ID aus den Angaben der Einhängung
+	 * @return string
+	 */
+	protected function personalStorageId($id) {
+		return $this->personalOwner === '' ? $id : \OC\Files\External\PersonalStorageId::idFor($this->personalOwner, $id);
 	}
 
 	/**

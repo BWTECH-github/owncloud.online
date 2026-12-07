@@ -1,0 +1,43 @@
+{
+  "Change picture": {
+    "af_ZA": "Verander prent", "ar": "تغيير الصورة", "ast": "Camudar la imaxe",
+    "az": "Şəkli dəyiş", "be": "Змяніць выяву", "bg_BG": "Смяна на снимката",
+    "bn_BD": "ছবি পরিবর্তন", "bs": "Promijeni sliku", "ca": "Canvia la imatge",
+    "cs_CZ": "Změnit obrázek", "cy_GB": "Newid llun", "da": "Skift billede",
+    "de": "Bild ändern", "de_AT": "Bild ändern", "de_CH": "Bild ändern",
+    "de_DE": "Bild ändern", "el": "Αλλαγή εικόνας", "en_GB": "Change picture",
+    "en_US": "Change picture", "eo": "Ŝanĝi bildon", "es": "Cambiar imagen",
+    "es_419": "Cambiar imagen", "es_AR": "Cambiar imagen", "es_CL": "Cambiar imagen",
+    "es_ES": "Cambiar imagen", "es_MX": "Cambiar imagen", "et_EE": "Muuda pilti",
+    "eu": "Aldatu irudia", "fa": "تغییر تصویر", "fi_FI": "Vaihda kuva",
+    "fr": "Changer l'image", "gl": "Cambiar imaxe", "he": "החלפת תמונה",
+    "hi": "चित्र बदलें", "hr": "Promijeni sliku", "hu_HU": "Kép módosítása",
+    "id": "Ubah gambar", "is": "Skipta um mynd", "it": "Cambia immagine",
+    "ja": "画像を変更", "ka_GE": "სურათის შეცვლა", "ko": "사진 변경",
+    "lt_LT": "Keisti paveikslą", "lv": "Mainīt attēlu", "mk": "Промени слика",
+    "nb_NO": "Endre bilde", "nl": "Afbeelding wijzigen", "nn_NO": "Endra bilete",
+    "pl": "Zmień zdjęcie", "pt_BR": "Alterar imagem", "pt_PT": "Alterar imagem",
+    "ro": "Schimbă imaginea", "ru": "Изменить изображение", "sk_SK": "Zmeniť obrázok",
+    "sl": "Spremeni sliko", "sq": "Ndrysho figurën", "sr": "Промени слику",
+    "sv": "Byt bild", "th_TH": "เปลี่ยนรูปภาพ", "tr": "Resmi değiştir",
+    "uk": "Змінити зображення", "vi": "Đổi ảnh", "zh_CN": "更换图片",
+    "zh_HK": "更改圖片", "zh_TW": "更換圖片"
+  },
+  "Upgrade storage": {
+    "de": "Speicher erweitern", "de_AT": "Speicher erweitern",
+    "de_CH": "Speicher erweitern", "de_DE": "Speicher erweitern",
+    "en_GB": "Upgrade storage", "en_US": "Upgrade storage",
+    "fr": "Augmenter l'espace", "es": "Ampliar almacenamiento",
+    "it": "Amplia lo spazio", "nl": "Opslag uitbreiden",
+    "pt_BR": "Ampliar armazenamento", "pl": "Zwiększ przestrzeń",
+    "ru": "Увеличить хранилище", "cs_CZ": "Rozšířit úložiště",
+    "da": "Udvid lagerplads", "sv": "Utöka lagring",
+    "nb_NO": "Utvid lagring", "fi_FI": "Laajenna tallennustilaa",
+    "tr": "Depolamayı yükselt", "ja": "容量を拡張", "zh_CN": "扩展存储",
+    "ko": "저장 공간 확장", "el": "Αναβάθμιση αποθήκευσης",
+    "hu_HU": "Tárhely bővítése", "ro": "Extinde spațiul",
+    "sk_SK": "Rozšíriť úložisko", "uk": "Збільшити сховище",
+    "ca": "Amplia l'emmagatzematge", "bg_BG": "Разширяване на хранилището",
+    "hr": "Proširi pohranu"
+  }
+}

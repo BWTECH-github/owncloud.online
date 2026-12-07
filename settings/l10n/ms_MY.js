@@ -63,6 +63,7 @@ OC.L10N.register(
     "Settings" : "Tetapan",
     "Default Quota" : "Kuota Lalai",
     "Other" : "Lain",
-    "Quota" : "Kuota"
+    "Quota" : "Kuota",
+    "Rating: {score}/5" : "Penilaian: {score}/5"
 },
 "nplurals=1; plural=0;");

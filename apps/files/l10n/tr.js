@@ -147,6 +147,11 @@ OC.L10N.register(
     "No favorites" : "Sık kullanılan öge yok.",
     "Files and folders you mark as favorite will show up here" : "Sık kullanılan olarak işaretlediğiniz dosya ve klasörler burada gösterilecek",
     "Text file" : "Metin dosyası",
-    "New text file.txt" : "Yeni metin dosyası.txt"
+    "New text file.txt" : "Yeni metin dosyası.txt",
+    "This folder is still empty" : "Bu klasör henüz boş",
+    "Open" : "Aç",
+    "Folder \"{name}\" created" : "\"{name}\" klasörü oluşturuldu",
+    "\"{name}\" created in \"All files\"" : "\"{name}\", \"Tüm dosyalar\" içinde oluşturuldu",
+    "Uploaded to \"All files\"" : "\"Tüm dosyalar\" klasörüne yüklendi"
 },
 "nplurals=2; plural=(n > 1);");

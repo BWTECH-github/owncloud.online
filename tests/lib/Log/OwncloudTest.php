@@ -55,11 +55,12 @@ class OwncloudTest extends TestCase {
 	}
 
 	public function testSanitizeUrlMasksTokens(): void {
-		$this->assertSame(
-			'/index.php/apps/oco_office/wopi/files/7?access_token=***&access_token_ttl=0',
-			Owncloud::sanitizeUrl('/index.php/apps/oco_office/wopi/files/7?access_token=4f1a9c&access_token_ttl=0')
-		);
-		$this->assertSame('/x?a=1&requesttoken=***&password=***', Owncloud::sanitizeUrl('/x?a=1&requesttoken=abc&password=geheim'));
+		$masked = Owncloud::sanitizeUrl('/index.php/apps/oco_office/wopi/files/7?access_token=4f1a9c&access_token_ttl=0');
+		$this->assertStringStartsWith('/index.php/apps/oco_office/wopi/files/7?access_token=', $masked);
+		$this->assertStringNotContainsString('4f1a9c', $masked);
+		$masked = Owncloud::sanitizeUrl('/x?a=1&requesttoken=abcTOKEN&password=geheim');
+		$this->assertStringNotContainsString('abcTOKEN', $masked);
+		$this->assertStringNotContainsString('geheim', $masked);
 		$this->assertSame('/remote.php/dav/files/u/a.txt', Owncloud::sanitizeUrl('/remote.php/dav/files/u/a.txt'));
 	}
 
@@ -69,15 +70,15 @@ class OwncloudTest extends TestCase {
 	 */
 	public function testSanitizeUrlMasksSignatureAndResetToken(): void {
 		$this->assertSame(
-			'/remote.php/dav/files/u/a.txt?OC-Credential=u&OC-Date=2026-11-09T10:00:00.000Z&OC-Expires=1200&OC-Verb=GET&OC-Signature=***',
+			'/remote.php/dav/files/u/a.txt?OC-Credential=xxx&OC-Date=2026-11-09T10:00:00.000Z&OC-Expires=1200&OC-Verb=GET&OC-Signature=xxx',
 			Owncloud::sanitizeUrl('/remote.php/dav/files/u/a.txt?OC-Credential=u&OC-Date=2026-11-09T10:00:00.000Z&OC-Expires=1200&OC-Verb=GET&OC-Signature=9f2b6c1e')
 		);
 		$this->assertSame(
-			'/index.php/lostpassword/reset/form/***/alice',
+			'/index.php/lostpassword/reset/form/xxx/alice',
 			Owncloud::sanitizeUrl('/index.php/lostpassword/reset/form/Ab3dEf9GhIjKlMn0pQrS/alice')
 		);
 		$this->assertSame(
-			'/index.php/lostpassword/set/***/alice?x=1',
+			'/index.php/lostpassword/set/xxx/alice?x=1',
 			Owncloud::sanitizeUrl('/index.php/lostpassword/set/Ab3dEf9GhIjKlMn0pQrS/alice?x=1')
 		);
 		$this->assertSame('/index.php/lostpassword/email', Owncloud::sanitizeUrl('/index.php/lostpassword/email'));

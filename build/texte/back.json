@@ -1,0 +1,32 @@
+{
+  "Back": {
+    "ach": "Dok cen", "ady": "КъэгъэзэжьыгъуĖ", "af_ZA": "Terug", "ak": "San kɔ",
+    "am_ET": "ተመለስ", "ar": "رجوع", "ast": "Atrás", "az": "Geri", "be": "Назад",
+    "bg_BG": "Назад", "bn_BD": "পিছনে", "bn_IN": "পিছনে", "bs": "Nazad",
+    "ca": "Enrere", "cs_CZ": "Zpět", "cy_GB": "Yn ôl", "da": "Tilbage",
+    "de": "Zurück", "de_AT": "Zurück", "de_CH": "Zurück", "de_DE": "Zurück",
+    "el": "Πίσω", "en_GB": "Back", "en_US": "Back", "eo": "Reen", "es": "Atrás",
+    "es_419": "Atrás", "es_AR": "Atrás", "es_CL": "Atrás", "es_ES": "Atrás",
+    "es_MX": "Atrás", "et_EE": "Tagasi", "eu": "Atzera", "fa": "بازگشت",
+    "fi_FI": "Takaisin", "fil": "Bumalik", "fr": "Retour", "fy_NL": "Werom",
+    "gl": "Atrás", "gu": "પાછળ", "he": "חזרה", "hi": "वापस", "hr": "Natrag",
+    "hu_HU": "Vissza", "hy": "Հետ", "ia": "Retro", "id": "Kembali",
+    "id_ID": "Kembali", "io": "Retro", "is": "Til baka", "it": "Indietro",
+    "ja": "戻る", "jv": "Bali", "ka_GE": "უკან", "km": "ថយក្រោយ", "kn": "ಹಿಂದೆ",
+    "ko": "뒤로", "ku_IQ": "گەڕانەوە", "lb": "Zréck", "lo": "ກັບຄືນ",
+    "lt_LT": "Atgal", "lv": "Atpakaļ", "mg": "Hiverina", "mk": "Назад",
+    "ml": "പിന്നോട്ട്", "ml_IN": "പിന്നോട്ട്", "mn": "Буцах", "mr": "मागे",
+    "ms_MY": "Kembali", "mt_MT": "Lura", "my_MM": "နောက်သို့", "nb_NO": "Tilbake",
+    "nds": "Torüch", "nl": "Terug", "nn_NO": "Tilbake", "nqo": "ߞߐߛߊߦߌ߲", "oc": "Retorn",
+    "pa": "ਪਿੱਛੇ", "pl": "Wstecz", "pl_PL": "Wstecz", "pt_BR": "Voltar",
+    "pt_PT": "Voltar", "ro": "Înapoi", "ru": "Назад", "ru_RU": "Назад",
+    "si": "ආපසු", "si_LK": "ආපසු", "sk_SK": "Späť", "sl": "Nazaj", "sq": "Prapa",
+    "sr": "Назад", "sr@latin": "Nazad", "su": "Balik", "sv": "Tillbaka",
+    "sv_SE": "Tillbaka", "sw_KE": "Rudi", "ta": "பின்செல்", "ta_IN": "பின்செல்",
+    "ta_LK": "பின்செல்", "te": "వెనుకకు", "tg_TJ": "Бозгашт", "th_TH": "ย้อนกลับ",
+    "tl_PH": "Bumalik", "tr": "Geri", "tr_TR": "Geri", "tzm": "Ɣer deffir",
+    "ug": "قايتىش", "uk": "Назад", "ur_PK": "واپس", "uz": "Orqaga",
+    "vi": "Quay lại", "zh-Hans": "返回", "zh_CN": "返回", "zh_HK": "返回",
+    "zh_TW": "返回"
+  }
+}

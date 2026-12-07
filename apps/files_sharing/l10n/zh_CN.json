@@ -144,11 +144,15 @@
     "For more info, please ask the person who sent this link." : "欲知详情，请联系发给你链接的人。",
     "%s is publicly shared" : "%s 是公开共享的。",
     "Download" : "下载",
-    "Download %s" : "下载 %s",
     "Direct link" : "直接链接",
     "Nothing to configure." : "没有可配置的项目。",
     "Group Sharing Blacklist" : "禁止分享的组的列表",
     "Exclude groups from receiving shares" : "禁止组接受分享",
-    "Only certain groups are allowed to create public links" : "仅特定用户组允许创建公开共享链接"
+    "Only certain groups are allowed to create public links" : "仅特定用户组允许创建公开共享链接",
+    "Rights" : "权限",
+    "Can edit" : "可编辑",
+    "Can view" : "可查看",
+    "Active public links" : "有效的公开链接",
+    "Revoke" : "撤销"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

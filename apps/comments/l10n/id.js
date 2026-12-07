@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Anda berkomentar",
     "%1$s commented" : "%1$s dikomentari",
     "You commented on %2$s" : "Anda berkomentar pada %2$s",
-    "%1$s commented on %2$s" : "%1$s dikomentari pada %2$s"
+    "%1$s commented on %2$s" : "%1$s dikomentari pada %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n komentar belum dibaca"]
 },
 "nplurals=1; plural=0;");

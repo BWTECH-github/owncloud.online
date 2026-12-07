@@ -144,11 +144,13 @@
     "For more info, please ask the person who sent this link." : "請詢問告訴您此連結的人以瞭解更多",
     "%s is publicly shared" : "%s公開已分享的",
     "Download" : "下載",
-    "Download %s" : "下載 %s",
     "Direct link" : "直接連結",
     "Nothing to configure." : "無需配置。",
     "Group Sharing Blacklist" : "群組分享黑名單",
     "Exclude groups from receiving shares" : "將群組從接收股票中排除",
-    "Only certain groups are allowed to create public links" : "仅特定用户组允许创建公开共享链接"
+    "Only certain groups are allowed to create public links" : "仅特定用户组允许创建公开共享链接",
+    "Rights" : "權限",
+    "Can edit" : "可編輯",
+    "Can view" : "可檢視"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

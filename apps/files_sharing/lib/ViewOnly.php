@@ -81,7 +81,11 @@ class ViewOnly {
 					return false;
 				}
 			} elseif ($file instanceof Folder) {
-				return $this->dirRecursiveCheck($file);
+				// Erst beim ersten Verbot abbrechen: Ein „return“ des
+				// Ergebnisses ließ alle weiteren Geschwister ungeprüft.
+				if (!$this->dirRecursiveCheck($file)) {
+					return false;
+				}
 			}
 		}
 

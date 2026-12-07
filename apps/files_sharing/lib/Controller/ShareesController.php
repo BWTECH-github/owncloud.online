@@ -167,36 +167,81 @@ class ShareesController extends OCSController {
 	}
 
 	/**
+	 * Höchstzahl je Anfrage; die Oberfläche fragt 200 an. Ohne Grenze gab ein
+	 * einzelner Aufruf mit perPage=100000 das ganze Verzeichnis heraus und
+	 * war bei LDAP teuer.
+	 */
+	public const MAX_PER_PAGE = 200;
+
+	/**
+	 * Vorschläge ohne Suchbegriff (beim Klick ins Teilen-Feld): nur so viele
+	 * und nur die erste Seite. Mehr findet die Suche ab der Mindestlänge.
+	 */
+	public const EMPTY_SEARCH_LIMIT = 20;
+
+	/**
+	 * Darf ein leerer Suchbegriff Vorschläge liefern? Nur bei erlaubter
+	 * Aufzählung, nur auf der ersten Seite und nie für Gäste: Ein Gast sähe
+	 * sonst mit einer Anfrage die Konten der Instanz samt E-Mail-Adressen.
+	 *
+	 * @param string $search
+	 * @return bool
+	 */
+	private function emptySearchAllowed($search) {
+		if (\strlen(\trim($search)) !== 0 || $this->userSearch->getSearchMinLength() <= 0) {
+			return true;
+		}
+		if (!$this->shareeEnumeration || $this->offset > 0) {
+			return false;
+		}
+		$user = $this->userSession->getUser();
+		return $user === null || !(new UserTypeHelper())->isGuestUser($user->getUID());
+	}
+
+	/**
+	 * @param string $search
+	 * @return int
+	 */
+	private function limitFor($search) {
+		return \strlen(\trim($search)) === 0 ? \min($this->limit, self::EMPTY_SEARCH_LIMIT) : $this->limit;
+	}
+
+	/**
 	 * @param string $search
 	 */
 	protected function getUsers($search) {
 		$this->result['users'] = $this->result['exact']['users'] = $users = [];
 
-		if (\strlen(\trim($search)) === 0 && $this->userSearch->getSearchMinLength() > 0) {
+		// Ein leerer Begriff liefert nur bei erlaubter Aufzählung etwas: das
+		// Teilen-Feld zeigt damit schon beim Klick Vorschläge. Ohne Aufzählung
+		// bleibt er leer wie bisher (Grenzen: emptySearchAllowed()).
+		if (!$this->emptySearchAllowed($search)) {
 			$this->result['users'] = [];
 			return;
 		}
+		$emptySearch = \strlen(\trim($search)) === 0;
+		$limit = $this->limitFor($search);
 
 		$userGroups = [];
 		if ($this->shareWithGroupOnly || $this->shareeEnumerationGroupMembers) {
 			// Search in all the groups this user is part of
 			$userGroups = $this->groupManager->getUserGroupIds($this->userSession->getUser());
 			foreach ($userGroups as $userGroup) {
-				$usersTmp = $this->groupManager->findUsersInGroup($userGroup, $search, $this->limit, $this->offset);
+				$usersTmp = $this->groupManager->findUsersInGroup($userGroup, $search, $limit, $this->offset);
 				foreach ($usersTmp as $uid => $user) {
 					$users[$uid] = $user;
 				}
 			}
 		} else {
 			// Search in all users
-			$usersTmp = $this->userManager->find($search, $this->limit, $this->offset);
+			$usersTmp = $this->userManager->find($search, $limit, $this->offset);
 
 			foreach ($usersTmp as $user) {
 				$users[$user->getUID()] = $user;
 			}
 		}
 
-		if (!$this->shareeEnumeration || \sizeof($users) < $this->limit) {
+		if (!$this->shareeEnumeration || \sizeof($users) < $limit) {
 			$this->reachedEndFor[] = 'users';
 		}
 
@@ -210,6 +255,10 @@ class ShareesController extends OCSController {
 			 * because of that, we need to learn uid from User object
 			 */
 			$uid = $user->getUID();
+			// Gesperrte Konten gehören nicht in die Vorschläge ohne Begriff.
+			if ($emptySearch && !$user->isEnabled()) {
+				continue;
+			}
 
 			/* @var $user IUser */
 			$entry = [
@@ -231,8 +280,9 @@ class ShareesController extends OCSController {
 					\strtolower($uid) === $lowerSearch
 					// Check if exact display name
 					|| \strtolower($user->getDisplayName()) === $lowerSearch
-					// Check if exact first email
-					|| \strtolower($user->getEMailAddress()) === $lowerSearch
+					// Check if exact first email (Konten ohne Adresse liefern null –
+					// strtolower(null) ist seit PHP 8.1 eine Deprecation im Protokoll)
+					|| \strtolower($user->getEMailAddress() ?? '') === $lowerSearch
 					// Check for exact search term matches (when mail attributes configured as search terms + no enumeration)
 					|| \in_array($lowerSearch, \array_map('strtolower', $user->getSearchTerms()))
 				)
@@ -312,17 +362,18 @@ class ShareesController extends OCSController {
 	protected function getGroups($search) {
 		$this->result['groups'] = $this->result['exact']['groups'] = [];
 
-		if (\strlen(\trim($search)) === 0 && $this->userSearch->getSearchMinLength() > 0) {
+		// Leerer Begriff wie bei getUsers(): nur mit erlaubter Aufzählung.
+		if (!$this->emptySearchAllowed($search)) {
 			$this->result['groups'] = [];
 			return;
 		}
 
-		$groups = $this->groupManager->search($search, $this->limit, $this->offset, 'sharing');
+		$groups = $this->groupManager->search($search, $this->limitFor($search), $this->offset, 'sharing');
 		$groupIds = \array_map(function (IGroup $group) {
 			return $group->getGID();
 		}, $groups);
 
-		if (!$this->shareeEnumeration || \sizeof($groups) < $this->limit) {
+		if (!$this->shareeEnumeration || \sizeof($groups) < $this->limitFor($search)) {
 			$this->reachedEndFor[] = 'groups';
 		}
 
@@ -655,7 +706,8 @@ class ShareesController extends OCSController {
 		} else {
 			$this->shareeEnumerationGroupMembers = false;
 		}
-		$this->limit = (int) $perPage;
+		$perPage = \min((int) $perPage, self::MAX_PER_PAGE);
+		$this->limit = $perPage;
 		$this->offset = $perPage * ($page - 1);
 
 		return $this->searchSharees($search, $itemType, $shareTypes, $page, $perPage);

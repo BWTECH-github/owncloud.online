@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Siz izoh qoldirdingiz",
     "%1$s commented" : "%1$s izoh qoldirildi",
     "You commented on %2$s" : "%2$sga izoh qoldirdingiz",
-    "%1$s commented on %2$s" : "%1$s%2$sga izoh qoldirdi"
+    "%1$s commented on %2$s" : "%1$s%2$sga izoh qoldirdi",
+    "_%n unread comment_::_%n unread comments_" : ["%n ta o'qilmagan izoh"]
 },
 "nplurals=1; plural=0;");

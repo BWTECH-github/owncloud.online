@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "nga Filer hittades i denna mapp",
     "Select all" : "Välj allt",
     "Name" : "Namn",
-    "Deleted" : "Raderad"
+    "Deleted" : "Raderad",
+    "Original location" : "Ursprunglig plats",
+    "Deleted in" : "Raderas om",
+    "Empty trash" : "Töm papperskorgen",
+    "Delete all files in the trash permanently?" : "Radera alla filer i papperskorgen permanent?"
 },
 "nplurals=2; plural=(n != 1);");

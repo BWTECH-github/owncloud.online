@@ -120,6 +120,9 @@ module.exports = function(config) {
 			},
 			{
 				name: 'settings',
+				// Wandler des md-Helfers aus admin-apps.js; die App-Verwaltung
+				// lädt ihn per vendor_script.
+				vendorFiles: ['core/vendor/markdown-it/dist/browser/markdown-it.umd.min.js'],
 				srcFiles: [
 					'settings/js/users/groups.js',
 					'settings/js/users/deleteHandler.js',
@@ -132,6 +135,7 @@ module.exports = function(config) {
 					'settings/tests/js/users/groupsSpec.js',
 					'settings/tests/js/users/deleteHandlerSpec.js',
 					'settings/tests/js/apps/appSettingsSpec.js',
+					'settings/tests/js/apps/mdHelperSpec.js',
 					'settings/tests/js/setpasswordSpec.js',
 					'settings/tests/js/panels/mailSpec.js',
 					'settings/tests/js/panels/logviewerSpec.js'
@@ -213,6 +217,16 @@ module.exports = function(config) {
 				preprocessors[corePath + guestFile] = 'coverage';
 			}
 		});
+		// Die Teilen-Specs des Kerns bauen auf OCA.Files.FileInfoModel und
+		// OCA.Files.FileList auf. Läuft der Kern allein (KARMA_TESTSUITE=core),
+		// fehlte die Dateien-App, und rund 130 Specs scheiterten schon im
+		// beforeEach. Ihre Quellen kommen dann mit, ihre Specs nicht.
+		var filesAppDabei = appsToTest.some(function(app) {
+			return app === 'files' || (app && app.name === 'files');
+		});
+		if (!filesAppDabei) {
+			files.push('apps/files/js/*.js');
+		}
 		// core tests
 		files.push(corePath + 'tests/specs/**/*.js');
 	}
@@ -226,6 +240,8 @@ module.exports = function(config) {
 			};
 		}
 
+		// Fremdbibliotheken der App: geladen, aber ohne Abdeckungsmessung
+		files = files.concat(app.vendorFiles || []);
 		// add source files/patterns
 		files = files.concat(app.srcFiles || []);
 		// add test files/patterns

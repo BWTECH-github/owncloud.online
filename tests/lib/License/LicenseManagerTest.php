@@ -169,7 +169,7 @@ class LicenseManagerTest extends TestCase {
 
 		$this->config->method('getSystemValue')
 			->will($this->returnValueMap([
-				['grace_period.demo_key.link', 'https://owncloud.com/try-enterprise/', 'proto://link'],
+				['grace_period.demo_key.link', '', 'proto://link'],
 			]));
 
 		$this->appManager->method('getAppPath')

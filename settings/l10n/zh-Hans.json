@@ -416,6 +416,7 @@
     "change full name" : "變更全名",
     "set new password" : "設定新密碼",
     "change email address" : "更改電子郵件地址",
-    "Default" : "默认"
+    "Default" : "默认",
+    "Rating: {score}/5" : "评分: {score}/5"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

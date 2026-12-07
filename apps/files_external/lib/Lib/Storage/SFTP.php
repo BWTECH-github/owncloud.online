@@ -171,7 +171,7 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 		// we should not change it to keep compatible with
 		// old storage ids
 		$id .= '/' . $this->root;
-		return $id;
+		return $this->personalStorageId($id);
 	}
 
 	/**
@@ -208,6 +208,11 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	 */
 	private function hostKeysPath() {
 		try {
+			// Ohne angemeldeten Benutzer (occ, Cron) gibt es keinen App-Speicher; die Abfrage
+			// schrieb dann bei jeder Verbindung „Can't get app storage“ als Fehler ins Protokoll
+			if (!\OC::$server->getUserSession()->isLoggedIn()) {
+				return false;
+			}
 			$storage_view = \OCP\Files::getStorage('files_external');
 			if ($storage_view) {
 				return \OC::$server->getConfig()->getSystemValue('datadirectory') .
@@ -320,6 +325,10 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	public function filetype($path) {
 		try {
 			$stat = $this->getConnection()->stat($this->absPath($path));
+			// Fehlender Pfad: stat() liefert false
+			if (!\is_array($stat)) {
+				return false;
+			}
 			/* ToDo: Investigate if NET_SFTP_TYPE_REGULAR is an available constant */
 			/* @phan-suppress-next-line PhanUndeclaredConstant */
 			if ($stat['type'] == NET_SFTP_TYPE_REGULAR) {

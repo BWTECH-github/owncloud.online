@@ -36,8 +36,8 @@ class SharedWithYouPage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/?view=sharingin';
 	protected $fileNamesXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext'))]";
 	protected $fileNameMatchXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext')) and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-sharingin']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-sharingin']//div[@id='emptycontent']";
+	protected $fileListXpath = ".//div[@data-view='sharingin']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='sharingin']//div[@id='emptycontent']";
 	protected $acceptPendingFederatedXpath = "//table//a[@class='action action-accept permanent']";
 
 	/**

@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Yorum yaptınız",
     "%1$s commented" : "%1$s yorumlanmış",
     "You commented on %2$s" : "%2$s için yorum yaptınız",
-    "%1$s commented on %2$s" : "%1$s, %2$s için yorum yaptı"
+    "%1$s commented on %2$s" : "%1$s, %2$s için yorum yaptı",
+    "_%n unread comment_::_%n unread comments_" : ["%n okunmamış yorum","%n okunmamış yorum"]
 },
 "nplurals=2; plural=(n > 1);");

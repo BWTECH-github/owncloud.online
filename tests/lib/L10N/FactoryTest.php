@@ -97,6 +97,50 @@ class FactoryTest extends TestCase {
 		return new Factory($this->config, $this->request, $this->themeService, $this->serverRoot, $this->userSession);
 	}
 
+	/**
+	 * Factory mit den echten Sprachregeln: Vorgegeben sind nur die Kataloge
+	 * je App (Schlüssel 'core' für den Kern), default_language und die
+	 * Browsersprache.
+	 *
+	 * @param array $catalogs Structure: App => string[]
+	 * @param string|false $defaultLanguage
+	 * @param string $acceptLanguage
+	 * @return Factory|MockObject
+	 */
+	private function getFactoryWithCatalogs(array $catalogs, $defaultLanguage = false, string $acceptLanguage = '') {
+		$factory = $this->getFactory(['findAvailableLanguages']);
+		$factory->method('findAvailableLanguages')
+			->willReturnCallback(static function ($app = null) use ($catalogs) {
+				return $catalogs[$app ?? 'core'];
+			});
+		$this->config->method('getSystemValue')
+			->willReturnMap([
+				['installed', false, true],
+				['default_language', false, $defaultLanguage],
+				['theme', '', ''],
+			]);
+		$this->request->method('getHeader')
+			->with('ACCEPT_LANGUAGE')
+			->willReturn($acceptLanguage);
+
+		return $factory;
+	}
+
+	/**
+	 * @param string|null $language Kontosprache, null für ein Konto ohne Sprache
+	 * @param string|null $source Herkunft (lang_source), null für eine selbst gewählte Sprache
+	 */
+	private function loginUserWithLanguage(?string $language, ?string $source = null): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('MyUserUid');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->config->method('getUserValue')
+			->willReturnMap([
+				['MyUserUid', 'core', 'lang', null, $language],
+				['MyUserUid', 'core', 'lang_source', null, $source],
+			]);
+	}
+
 	public function dataFindAvailableLanguages(): array {
 		return [
 			[null],
@@ -162,18 +206,120 @@ class FactoryTest extends TestCase {
 		$this->assertSame('jp', $factory->findLanguage('MyApp'));
 	}
 
+	public function testFindLanguageFallsBackToBaseOfStoredUserLanguage(): void {
+		// de_AT-Konto, die App bringt nur de mit: de, nicht default_language
+		// und nicht die Browsersprache.
+		$factory = $this->getFactory(['languageExists']);
+		$factory->method('languageExists')
+			->willReturnCallback(static function ($app, $lang) {
+				return $lang === 'de';
+			});
+		$this->request->expects($this->never())->method('getHeader');
+		$this->config
+			->expects($this->once())
+			->method('getSystemValue')
+			->with('installed', false)
+			->willReturn(true);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('MyUserUid');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->config
+			->expects($this->exactly(2))
+			->method('getUserValue')
+			->withConsecutive(
+				['MyUserUid', 'core', 'lang', null],
+				['MyUserUid', 'core', 'lang_source', null],
+			)
+			->willReturnOnConsecutiveCalls('de_AT', null);
+
+		$this->assertSame('de', $factory->findLanguage('MyApp'));
+		// Die Variante bleibt die Sprache der Anfrage - Apps mit de_AT
+		// bekommen weiter de_AT.
+		$this->assertSame('de_AT', self::invokePrivate($factory, 'requestLanguage'));
+	}
+
+	public function testFindLanguageFallsBackToBaseOfRequestLanguage(): void {
+		$factory = $this->getFactory(['languageExists']);
+		self::invokePrivate($factory, 'requestLanguage', ['de_CH']);
+		$factory
+			->expects($this->exactly(2))
+			->method('languageExists')
+			->withConsecutive(
+				['MyApp', 'de_CH'],
+				['MyApp', 'de'],
+			)
+			->willReturnOnConsecutiveCalls(false, true);
+		$this->config->expects($this->never())->method('getSystemValue');
+
+		$this->assertSame('de', $factory->findLanguage('MyApp'));
+	}
+
+	public function testGetWithMissingVariantUsesBaseLanguage(): void {
+		// Ausdrücklich verlangte Variante (z. B. Mail an ein de_AT-Konto):
+		// Basissprache statt der Sprache des angemeldeten Kontos.
+		$factory = $this->getFactory(['languageExists', 'findLanguage', 'getL10nFilesForApp']);
+		$factory->method('languageExists')
+			->willReturnCallback(static function ($app, $lang) {
+				return $lang === 'de';
+			});
+		$factory->expects($this->never())->method('findLanguage');
+		$factory->expects($this->once())
+			->method('getL10nFilesForApp')
+			->with('myapp', 'de')
+			->willReturn([]);
+
+		$this->assertSame('de', $factory->get('myapp', 'de_AT')->getLanguageCode());
+	}
+
+	public function testGetWithExplicitLanguageIgnoresUserLanguage(): void {
+		// Mail an ein französisches Konto, während ein schwedisches angemeldet
+		// ist: Es zählt der Empfänger, nicht der Rückfall für das Konto.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'fr', 'sv'],
+			'MyApp' => ['en', 'fr'],
+		], 'de_DE');
+		$this->loginUserWithLanguage('sv');
+
+		$this->assertSame('fr', $factory->get('MyApp', 'fr')->getLanguageCode());
+	}
+
+	public function dataGetBaseLanguage(): array {
+		return [
+			['de_AT', 'de'],
+			['de_CH', 'de'],
+			['de_DE', 'de'],
+			['pt_BR', 'pt'],
+			['sr@latin', 'sr'],
+			['de', null],
+			['en', null],
+			['', null],
+			[null, null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetBaseLanguage
+	 *
+	 * @param string|null $lang
+	 * @param string|null $expected
+	 */
+	public function testGetBaseLanguage($lang, $expected): void {
+		$this->assertSame($expected, Factory::getBaseLanguage($lang));
+	}
+
 	public function testFindLanguageWithNotExistingRequestLanguageAndNotExistingStoredUserLanguage(): void {
 		$factory = $this->getFactory(['languageExists']);
 		self::invokePrivate($factory, 'requestLanguage', ['de']);
 		$factory
-			->expects($this->exactly(3))
+			->expects($this->exactly(4))
 			->method('languageExists')
 			->withConsecutive(
 				['MyApp', 'de'],
 				['MyApp', 'jp'],
+				[null, 'jp'],
 				['MyApp', 'es'],
 			)
-			->willReturnOnConsecutiveCalls(false, false, true);
+			->willReturnOnConsecutiveCalls(false, false, false, true);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getSystemValue')
@@ -206,14 +352,15 @@ class FactoryTest extends TestCase {
 		$factory = $this->getFactory(['languageExists']);
 		self::invokePrivate($factory, 'requestLanguage', ['de']);
 		$factory
-			->expects($this->exactly(3))
+			->expects($this->exactly(4))
 			->method('languageExists')
 			->withConsecutive(
 				['MyApp', 'de'],
 				['MyApp', 'jp'],
+				[null, 'jp'],
 				['MyApp', 'es'],
 			)
-			->willReturnOnConsecutiveCalls(false, false, false);
+			->willReturnOnConsecutiveCalls(false, false, false, false);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getSystemValue')
@@ -249,14 +396,15 @@ class FactoryTest extends TestCase {
 		$factory = $this->getFactory(['languageExists']);
 		self::invokePrivate($factory, 'requestLanguage', ['de']);
 		$factory
-			->expects($this->exactly(3))
+			->expects($this->exactly(4))
 			->method('languageExists')
 			->withConsecutive(
 				['MyApp', 'de'],
 				['MyApp', 'jp'],
+				[null, 'jp'],
 				['MyApp', 'es'],
 			)
-			->willReturnOnConsecutiveCalls(false, false, false);
+			->willReturnOnConsecutiveCalls(false, false, false, false);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getSystemValue')
@@ -287,6 +435,163 @@ class FactoryTest extends TestCase {
 				->with('MyUserUid', 'core', 'lang', 'en');
 
 		$this->assertSame('en', $factory->findLanguage('MyApp'));
+	}
+
+	public function testFindLanguageUsesEnglishForAppWithoutCatalogForUserLanguage(): void {
+		// Schwedisches Konto im SaaS: Die App bringt nur de_DE mit.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'sv'],
+			'MyApp' => ['en', 'de_DE'],
+		], 'de_DE', 'de-DE');
+		$this->loginUserWithLanguage('sv');
+		$this->config->expects($this->never())->method('setUserValue');
+
+		$this->assertSame('en', $factory->findLanguage('MyApp'));
+		// Beim zweiten Aufruf ist requestLanguage schon gesetzt.
+		$this->assertSame('en', $factory->findLanguage('MyApp'));
+	}
+
+	public function testFindLanguageSkipsBrowserLanguageForAppWithoutCatalogForUserLanguage(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'fr', 'sv'],
+			'MyApp' => ['en', 'fr'],
+		], false, 'fr');
+		$this->loginUserWithLanguage('sv');
+
+		$this->assertSame('en', $factory->findLanguage('MyApp'));
+	}
+
+	public function testFindLanguageUsesEnglishWhenCoreKnowsOnlyBaseOfUserLanguage(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'sv'],
+			'MyApp' => ['en', 'de_DE'],
+		], 'de_DE');
+		$this->loginUserWithLanguage('sv_FI');
+
+		$this->assertSame('en', $factory->findLanguage('MyApp'));
+		$this->assertSame('sv', $factory->findLanguage());
+	}
+
+	public function testEnglishFallbackOfOneAppKeepsUserLanguageForCoreAndOtherApps(): void {
+		// <html lang> und OC.getLocale() kommen aus findLanguage() ohne App.
+		// Das 'en' einer App darf dort und bei Apps mit Katalog nicht ankommen.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'sv'],
+			'MyApp' => ['en', 'de_DE'],
+			'OtherApp' => ['en', 'de_DE', 'sv'],
+		], 'de_DE');
+		$this->loginUserWithLanguage('sv');
+
+		$this->assertSame('en', $factory->findLanguage('MyApp'));
+
+		$this->assertSame('sv', self::invokePrivate($factory, 'requestLanguage'));
+		$this->assertSame('sv', $factory->findLanguage());
+		$this->assertSame('sv', $factory->findLanguage('OtherApp'));
+	}
+
+	public function testFindLanguagePrefersBaseLanguageOfAppOverEnglish(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'es', 'es_AR'],
+			'MyApp' => ['en', 'de_DE', 'es'],
+		], 'de_DE');
+		$this->loginUserWithLanguage('es_AR');
+
+		$this->assertSame('es', $factory->findLanguage('MyApp'));
+	}
+
+	public function testFindLanguageKeepsDefaultLanguageWhenCoreLacksUserLanguage(): void {
+		// Kern und App zeigen dieselbe Ersatzsprache.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE'],
+			'MyApp' => ['en', 'de_DE'],
+		], 'de_DE');
+		$this->loginUserWithLanguage('xx');
+
+		$this->assertSame('de_DE', $factory->findLanguage('MyApp'));
+		$this->assertSame('de_DE', $factory->findLanguage());
+	}
+
+	public function testFindLanguageKeepsBrowserLanguageWhenCoreLacksUserLanguage(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'fr'],
+			'MyApp' => ['en', 'fr'],
+		], false, 'fr');
+		$this->loginUserWithLanguage('xx');
+		$this->config->expects($this->never())->method('setUserValue');
+
+		$this->assertSame('fr', $factory->findLanguage('MyApp'));
+		$this->assertSame('fr', $factory->findLanguage());
+	}
+
+	public function testFindLanguageUsesDefaultLanguageForAccountWithoutLanguage(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'sv'],
+			'MyApp' => ['en', 'de_DE'],
+		], 'de_DE', 'sv');
+		$this->loginUserWithLanguage(null);
+
+		$this->assertSame('de_DE', $factory->findLanguage('MyApp'));
+		$this->assertSame('de_DE', $factory->findLanguage());
+	}
+
+	public function testFindLanguageFollowsNewBrowserLanguageOverRememberedOne(): void {
+		// Ohne default_language: Die zuletzt gemerkte Browsersprache weicht der
+		// Browsersprache dieser Anfrage und wird mit Herkunft „browser“ neu gemerkt.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'fr'],
+		], false, 'fr');
+		$this->loginUserWithLanguage('de_DE', Factory::LANG_SOURCE_BROWSER);
+		$this->config->expects($this->exactly(2))
+			->method('setUserValue')
+			->withConsecutive(
+				['MyUserUid', 'core', 'lang', 'fr'],
+				['MyUserUid', 'core', 'lang_source', Factory::LANG_SOURCE_BROWSER],
+			);
+
+		$this->assertSame('fr', $factory->findLanguage());
+	}
+
+	public function testFindLanguageUsesRememberedBrowserLanguageWithoutHeader(): void {
+		// Sync-Client oder Hintergrundjob ohne Accept-Language: zuletzt gemerkte Browsersprache statt Englisch.
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'fr'],
+		], false, '');
+		$this->loginUserWithLanguage('fr', Factory::LANG_SOURCE_BROWSER);
+		$this->config->expects($this->never())->method('setUserValue');
+
+		$this->assertSame('fr', $factory->findLanguage());
+	}
+
+	public function testFindLanguageKeepsChosenLanguageAgainstBrowser(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'fr'],
+		], false, 'fr');
+		$this->loginUserWithLanguage('de_DE');
+		$this->config->expects($this->never())->method('setUserValue');
+
+		$this->assertSame('de_DE', $factory->findLanguage());
+	}
+
+	public function testFindLanguageUsesDefaultLanguageOnAnonymousPages(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'de_DE', 'sv'],
+			'MyApp' => ['en', 'de_DE'],
+		], 'de_DE', 'sv');
+		$this->userSession->method('getUser')->willReturn(null);
+
+		$this->assertSame('de_DE', $factory->findLanguage('MyApp'));
+		$this->assertSame('de_DE', $factory->findLanguage());
+	}
+
+	public function testFindLanguageUsesBrowserLanguageOnAnonymousPagesWithoutDefaultLanguage(): void {
+		$factory = $this->getFactoryWithCatalogs([
+			'core' => ['en', 'fr', 'sv'],
+			'MyApp' => ['en', 'fr'],
+		], false, 'fr');
+		$this->userSession->method('getUser')->willReturn(null);
+
+		$this->assertSame('fr', $factory->findLanguage('MyApp'));
+		$this->assertSame('fr', $factory->findLanguage());
 	}
 
 	/**
@@ -536,6 +841,11 @@ class FactoryTest extends TestCase {
 			['files', 'de', [OC::$SERVERROOT . '/apps/files/l10n/de.json']],
 			['files', '_lang_never_exists_', []],
 			['_app_never_exists_', 'de', [OC::$SERVERROOT . '/core/l10n/de.json']],
+			// Regionalvariante: Basissprache zuerst, die Variante überschreibt
+			['core', 'de_AT', [OC::$SERVERROOT . '/core/l10n/de.json', OC::$SERVERROOT . '/core/l10n/de_AT.json']],
+			['files', 'de_DE', [OC::$SERVERROOT . '/apps/files/l10n/de.json', OC::$SERVERROOT . '/apps/files/l10n/de_DE.json']],
+			// Variante ohne eigene Datei: nur die Basissprache
+			['files', 'de_XX', [OC::$SERVERROOT . '/apps/files/l10n/de.json']],
 		];
 	}
 

@@ -8,6 +8,11 @@ script('settings', 'panels/persistentlocking');
 ?>
 <div class="section" id="persistentlocking">
 	<h2 class="app-name"><?php p($l->t('Manual File Locking')); ?></h2>
+	<?php /* Bis hierher gab die Karte gar keine Rueckmeldung: ein abgelehnter
+			 Wert verschwand kommentarlos. Die Live-Region traegt jetzt sowohl
+			 die Bestaetigung als auch die Begruendung einer Ablehnung -
+			 role="alert", weil auch Fehler darin landen (WCAG 4.1.3). */ ?>
+	<span id="persistentlocking_msg" class="msg" role="alert" aria-live="assertive" aria-atomic="true"></span>
 	<label for="lockTimeoutDefault"><?php p($l->t('Default timeout for the locks if not specified (in seconds)'));?></label>
 	<input type="number"
 		name="lock_timeout_default"

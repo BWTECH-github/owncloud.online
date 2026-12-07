@@ -1,6 +1,9 @@
 OC.L10N.register(
     "settings",
     {
+    "Couldn't send reset email. Please contact your administrator." : "Ora iso ngirim reset email. Tulung celuk administratormu.",
+    "Invalid request" : "Panjalukan salah",
+    "Rating: {score}/5" : "Rating: {score}/5",
     "Log entries" : "Entri log",
     "Level" : "Tingkat",
     "App" : "Aplikasi",
@@ -30,8 +33,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Panjaluk kakehan. Mangga coba maneh sajrone %n detik."],
     "Only administrators can read the log." : "Mung administrator sing bisa maca log.",
     "The log file is not available." : "Berkas log ora kasedhiya.",
-    "Trace (cause {number})" : "Lacak (sabab {number})",
-    "Couldn't send reset email. Please contact your administrator." : "Ora iso ngirim reset email. Tulung celuk administratormu.",
-    "Invalid request" : "Panjalukan salah"
+    "Trace (cause {number})" : "Lacak (sabab {number})"
 },
 "nplurals=1; plural=0;");

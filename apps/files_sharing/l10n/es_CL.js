@@ -10,6 +10,9 @@ OC.L10N.register(
     "%2$s shared %1$s with you" : "%2$s compartió %1$s con usted",
     "Shares" : "Compartidos",
     "Password" : "Clave",
-    "Download" : "Descargar"
+    "Download" : "Descargar",
+    "Rights" : "Permisos",
+    "Can edit" : "Puede editar",
+    "Can view" : "Puede ver"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

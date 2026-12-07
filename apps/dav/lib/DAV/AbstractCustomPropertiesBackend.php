@@ -317,7 +317,99 @@ abstract class AbstractCustomPropertiesBackend implements BackendInterface {
 		} elseif ($valueType === self::VT_XML) {
 			return new Complex($value);
 		} elseif ($valueType === self::VT_OBJECT) {
-			return \unserialize($value);
+			return $this->unserializePropertyValue($value);
+		}
+	}
+
+	/**
+	 * Entserialisiert einen gespeicherten Eigenschaftswert mit Klassenschranke.
+	 *
+	 * Bisher stand hier ein nacktes unserialize(). Der Wert kommt zwar aus der
+	 * eigenen Datenbank und wird von encodeValue() geschrieben - ein offener
+	 * Angriffsweg ist das also nicht -, aber ein nacktes unserialize() ist die
+	 * denkbar weiteste Schranke: JEDE geladene Klasse darf entstehen, samt
+	 * __wakeup() und __destruct(). Wer irgendwann Schreibzugriff auf die
+	 * Tabelle bekommt, haette daraus eine Gadget-Kette bauen koennen.
+	 *
+	 * Zwei Durchgaenge, wie in OC\Command\CommandJob:
+	 *  1. ohne Objekte, nur um die enthaltenen Klassennamen abzulesen;
+	 *  2. mit genau diesen Namen - und nur, wenn sie aus einem der Bereiche
+	 *     stammen, die hier ueberhaupt Eigenschaftswerte ablegen. Damit sind
+	 *     die Klassen der mitgelieferten Fremdbibliotheken ausgeschlossen,
+	 *     und genau aus denen bestehen die bekannten Gadget-Ketten.
+	 *
+	 * @param string $value
+	 * @return mixed null, wenn der Wert nicht sicher gelesen werden kann
+	 */
+	private function unserializePropertyValue($value) {
+		$erlaubteBereiche = ['Sabre\\', 'OC\\', 'OCA\\', 'OCP\\', 'OCO\\'];
+
+		$ohneObjekte = \unserialize($value, ['allowed_classes' => false]);
+		if ($ohneObjekte === false && $value !== \serialize(false)) {
+			return null;
+		}
+
+		$klassen = [];
+		$this->collectClassNames($ohneObjekte, $klassen);
+		if ($klassen === []) {
+			// Nur Zeichenketten, Zahlen und Arrays - der zweite Durchgang
+			// braeuchte gar nichts anderes zu tun.
+			return $ohneObjekte;
+		}
+
+		foreach ($klassen as $klasse) {
+			$erlaubt = false;
+			foreach ($erlaubteBereiche as $bereich) {
+				if (\strpos($klasse, $bereich) === 0) {
+					$erlaubt = true;
+					break;
+				}
+			}
+			if (!$erlaubt) {
+				\OC::$server->getLogger()->warning(
+					'refusing to unserialize custom property value containing class {class}',
+					['app' => 'dav', 'class' => $klasse]
+				);
+				return null;
+			}
+		}
+
+		return \unserialize($value, ['allowed_classes' => $klassen]);
+	}
+
+	/**
+	 * Sammelt rekursiv die Klassennamen aus einem Wert, der mit
+	 * allowed_classes => false gelesen wurde. Objekte liegen dort als
+	 * __PHP_Incomplete_Class vor und tragen ihren Namen als Eigenschaft.
+	 *
+	 * @param mixed $wert
+	 * @param array $namen
+	 * @param int $tiefe Rekursionsbremse gegen tief verschachtelte Nutzlasten
+	 * @return void
+	 */
+	private function collectClassNames($wert, array &$namen, $tiefe = 0) {
+		if ($tiefe > 32) {
+			// Zu tief: als "nicht sicher lesbar" behandeln, indem ein Name
+			// eingetragen wird, den keine Positivliste kennt.
+			$namen[] = '__zu_tief__';
+			return;
+		}
+		if ($wert instanceof \__PHP_Incomplete_Class) {
+			$felder = (array)$wert;
+			$name = $felder['__PHP_Incomplete_Class_Name'] ?? null;
+			if (\is_string($name) && $name !== '' && !\in_array($name, $namen, true)) {
+				$namen[] = $name;
+			}
+			unset($felder['__PHP_Incomplete_Class_Name']);
+			foreach ($felder as $feld) {
+				$this->collectClassNames($feld, $namen, $tiefe + 1);
+			}
+			return;
+		}
+		if (\is_array($wert)) {
+			foreach ($wert as $feld) {
+				$this->collectClassNames($feld, $namen, $tiefe + 1);
+			}
 		}
 	}
 }

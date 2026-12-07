@@ -121,6 +121,19 @@ OC.L10N.register(
     "Other" : "Anna",
     "Quota" : "Kvote",
     "set new password" : "lag nytt passord",
-    "Default" : "Standard"
+    "Default" : "Standard",
+    "Rating: {score}/5" : "Vurdering: {score}/5",
+    "Full" : "Full",
+    "No entries" : "Ingen oppføringar",
+    "More" : "Meir",
+    "Profile" : "Profil",
+    "Notifications" : "Varsel",
+    "Language and region" : "Språk og region",
+    "Change picture" : "Endra bilete",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s i tillegg i papirkorga, tel ikkje mot kvoten din",
+    "Active" : "Aktiv",
+    "Inactive" : "Inaktiv",
+    "This session" : "Denne økta",
+    "Disconnect" : "Kople frå"
 },
 "nplurals=2; plural=(n != 1);");

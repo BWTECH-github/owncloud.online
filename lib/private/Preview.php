@@ -794,6 +794,16 @@ class Preview {
 			} else {
 				$this->getMimeIcon();
 			}
+			// Auch das Sinnbild des Medientyps kann fehlschlagen - es ist eine
+			// SVG-Datei, und GD kann SVG nicht lesen. Bisher wurde danach
+			// blind show() aufgerufen: das schickte einen leeren Content-Type
+			// und einen leeren Rumpf mit Status 200, also eine Antwort, die
+			// vorgibt, ein Bild zu sein. Wer keine Vorschau bauen kann, sagt
+			// das mit 404 - genau so, wie es der angemeldete Weg ueber
+			// remote.php/dav fuer dieselben Dateien tut.
+			if (!$this->preview->valid()) {
+				throw new NotFoundException('No preview available.');
+			}
 			$this->preview->show($mimeTypeForHeaders);
 		}
 	}
@@ -1260,10 +1270,34 @@ class Preview {
 	}
 
 	/**
+	 * Konto, zu dessen files/-Ordner der Hook-Pfad gehört.
+	 *
+	 * View und WebDAV rechnen den Pfad relativ zu Filesystem::getView(), dem
+	 * Dateisystem, für das setupFS() lief. Das muss nicht das angemeldete
+	 * Konto sein: Der ONLYOFFICE-Rückruf meldet die Empfängerin einer Freigabe
+	 * an und richtet das Dateisystem der Eigentümerin ein. Mit dem angemeldeten
+	 * Konto hing der Pfad der Eigentümerin am Home der Empfängerin, und jedes
+	 * Speichern schrieb eine NotFoundException ins Protokoll.
+	 *
+	 * @param string[] $args
+	 * @return string|false
+	 */
+	private static function getHookUser($args) {
+		if (isset($args['user'])) {
+			return $args['user'];
+		}
+		$wurzel = Filesystem::getRoot();
+		if (\is_string($wurzel) && \preg_match('#^/([^/]+)/files$#', $wurzel, $treffer) === 1) {
+			return $treffer[1];
+		}
+		return \OC_User::getUser();
+	}
+
+	/**
 	 * @param string[] $args
 	 */
 	private static function getUserFolder($args): ?Folder {
-		$user = $args['user'] ?? \OC_User::getUser();
+		$user = self::getHookUser($args);
 		if ($user === false) {
 			try {
 				$path = Files\Filesystem::normalizePath($args['path']);
@@ -1325,9 +1359,9 @@ class Preview {
 				return;
 			}
 
-			// User des Schreibvorgangs: sein files/-Ordner passt zum Hook-Pfad
-			// (bei Shares weicht der Owner-Pfad ab); Fallback auf den Owner
-			$uid = $args['user'] ?? \OC_User::getUser();
+			// Konto, zu dessen files/-Ordner der Hook-Pfad gehört (bei Shares
+			// weicht der Owner-Pfad ab); Fallback auf den Owner
+			$uid = self::getHookUser($args);
 			if (!\is_string($uid) || $uid === '') {
 				$uid = $node->getOwner()->getUID();
 			}

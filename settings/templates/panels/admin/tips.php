@@ -7,6 +7,10 @@
 ?>
 <div id="admin-tips" class="section">
 	<h2 class="app-name"><?php p($l->t('Tips & tricks'));?></h2>
+	<?php /* Alle Verweise oeffnen ein neues Fenster. Den Hinweis dazu und den
+			 aria-hidden-Pfeil setzt OCO.markNewWindowLinks (shell.js) - diese
+			 Seite laeuft unter renderAs 'user' und laedt es. Ein zweiter,
+			 statischer Hinweis stuende gemessen doppelt im Namen (3.2.2). */ ?>
 	<ul>
 		<li><a target="_blank" rel="noreferrer" href="<?php p(link_to_docs(\OCP\Constants::DOCS_ADMIN_BACKUP)); ?>"><?php p($l->t('How to do backups'));?> ↗</a></li>
 		<li><a target="_blank" rel="noreferrer" href="<?php p(link_to_docs(\OCP\Constants::DOCS_ADMIN_PERFORMANCE)); ?>"><?php p($l->t('Performance tuning'));?> ↗</a></li>

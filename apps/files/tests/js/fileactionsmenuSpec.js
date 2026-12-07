@@ -221,12 +221,22 @@ describe('OCA.Files.FileActionsMenu tests', function() {
 		});
 	});
 	describe('default actions from registerDefaultActions', function() {
+		var redirectStub, getFileInfoStub;
+
 		beforeEach(function() {
 			fileActions.clear();
 			fileActions.registerDefaultActions();
+			redirectStub = sinon.stub(OC, 'redirect');
+			// Vor dem Download fragt die Liste "files" einmal nach, ob es die
+			// Datei noch gibt (91894ed4ab) - erst danach startet der Download.
+			getFileInfoStub = sinon.stub(fileList.filesClient, 'getFileInfo')
+				.returns($.Deferred().resolve(207, {name: 'testName.txt'}).promise());
+		});
+		afterEach(function() {
+			redirectStub.restore();
+			getFileInfoStub.restore();
 		});
 		it('redirects to download URL when clicking download', function() {
-			var redirectStub = sinon.stub(OC, 'redirect');
 			var fileData = {
 				id: 18,
 				type: 'file',
@@ -250,15 +260,30 @@ describe('OCA.Files.FileActionsMenu tests', function() {
 
 			menu.$el.find('.action-download').click();
 
+			expect(getFileInfoStub.calledOnce).toEqual(true);
+			expect(getFileInfoStub.getCall(0).args[0]).toEqual('/subdir/testName.txt');
 			expect(redirectStub.calledOnce).toEqual(true);
 			expect(redirectStub.getCall(0).args[0]).toContain(
 				OC.webroot +
 				'/remote.php/webdav/subdir/testName.txt'
 			);
-			redirectStub.restore();
+		});
+		it('does not redirect when the file does not exist any more', function() {
+			var notificationStub = sinon.stub(OC.Notification, 'show');
+			getFileInfoStub.returns($.Deferred().reject(404).promise());
+			fileActions.display($tr.find('td.filename'), true, fileList);
+			menu.remove();
+			menu = new OCA.Files.FileActionsMenu();
+			menu.show(menuContext);
+
+			menu.$el.find('.action-download').click();
+
+			expect(redirectStub.notCalled).toEqual(true);
+			expect(notificationStub.calledOnce).toEqual(true);
+			expect(fileList.findFileEl('testName.txt').length).toEqual(0);
+			notificationStub.restore();
 		});
 		it('takes the file\'s path into account when clicking download', function() {
-			var redirectStub = sinon.stub(OC, 'redirect');
 			var fileData = {
 				id: 18,
 				type: 'file',
@@ -287,7 +312,6 @@ describe('OCA.Files.FileActionsMenu tests', function() {
 			expect(redirectStub.getCall(0).args[0]).toContain(
 				OC.webroot + '/remote.php/webdav/anotherpath/there/testName.txt'
 			);
-			redirectStub.restore();
 		});
 		it('deletes file when clicking delete', function() {
 			var deleteStub = sinon.stub(fileList, 'do_delete');

@@ -191,7 +191,10 @@ class Hooks {
 				$files = $event->getArgument('files');
 
 				$pathsToCheck = [];
-				if (\is_array($files)) {
+				if ($files === [] || $files === '') {
+					// Keine Auswahl heißt „ganzer Ordner“ (OC_Files::get).
+					$pathsToCheck[] = $dir;
+				} elseif (\is_array($files)) {
 					foreach ($files as $file) {
 						$pathsToCheck[] = $dir . '/' . $file;
 					}

@@ -1,10 +1,28 @@
 OC.L10N.register(
     "core",
     {
-    "Request again" : "ߊ߬ ߢߌߣߌ߲߫ ߕߎ߲߯",
-    "The update was unsuccessful. Please check the server log or contact your administrator." : "ߞߎߘߊߦߊߟߌ ߡߊ߫ ߢߊ߬. ߘߌ߬ߢߍ߬ ߞߊ߬ ߛߍߙߛߍ߬ ߟߊ߫ ߛߓߍߟߌ ߟߎ߬ ߝߟߍ߫ ߥߟߊ߫ ߞߊ߬ ߌ ߟߊ߫ ߞߎ߲߬ߠߊ߬ߛߌ߰ߟߊ ߥߟߌ߫.",
     "_{count} file conflict_::_{count} file conflicts_" : [""],
     "_download %n file_::_download %n files_" : [""],
-    "_{count} search result in other places_::_{count} search results in other places_" : [""]
+    "_{count} search result in other places_::_{count} search results in other places_" : [""],
+    "A trademark of" : "A trademark of",
+    "Best regards," : "Best regards,",
+    "Memcached is configured as distributed cache, but the wrong PHP module \"memcache\" is installed. \\\\OC\\\\Memcache\\\\Memcached only supports \"memcached\" and not \"memcache\". See the <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki about both modules</a>." : "Memcached is configured as distributed cache, but the wrong PHP module \"memcache\" is installed. \\\\OC\\\\Memcache\\\\Memcached only supports \"memcached\" and not \"memcache\". See the <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki about both modules</a>.",
+    "Personal note from the sender: \\n %s." : "Personal note from the sender: \\n %s.",
+    "Search files and folders" : "Search files and folders",
+    "Search files and folders …" : "Search files and folders …",
+    "Skip to content" : "Skip to content",
+    "The update was unsuccessful. " : "The update was unsuccessful. ",
+    "owncloud.online start page" : "owncloud.online start page",
+    "your %s Team" : "your %s Team",
+    "_%n minute_::_%n minutes_" : ["%n minutes"],
+    "_%n second_::_%n seconds_" : ["%n seconds"],
+    "_Please enter at least {chars} character for suggestions_::_Please enter at least {chars} characters for suggestions_" : ["Please enter at least {chars} characters for suggestions"],
+    "_{count} search result in another folder_::_{count} search results in other folders_" : ["{count} search results in other folders"],
+    "More" : "ߛߌߦߊߡߊ߲",
+    "Back" : "ߞߐߛߊߦߌ߲",
+    "Main navigation" : "ߛߌߟߊ߫ ߓߊ",
+    "Move to the trash?" : "ߊ߬ ߟߊߕߊ߯ ߝߌߘߊ ߘߐ߫؟",
+    "This cannot be undone." : "ߣߌ߲߬ ߕߍ߫ ߛߊ߬ߦߌ߬ ߟߊ߫.",
+    "Request again" : "ߊ߬ ߢߌߣߌ߲߫ ߕߎ߲߯"
 },
 "nplurals=1; plural=0;");

@@ -101,6 +101,46 @@ class ThrottlerTest extends TestCase {
 	}
 
 	/**
+	 * Zweiter Faktor: Wer für jeden Versuch eine neue Adresse nimmt, bekommt je
+	 * Adresse neue Freiversuche. Das Maß über alle Adressen zählt trotzdem
+	 * jeden Fehlversuch gegen das Konto.
+	 */
+	public function testRetryAfterForIdentifierCountsAcrossAddresses() {
+		for ($i = 1; $i <= 10; $i++) {
+			$this->throttler->registerAttempt('2fa', "198.51.{$i}.7", 'alice');
+		}
+		$this->assertSame(0, $this->throttler->getRetryAfterForIdentifier('2fa', 'alice'), 'ten attempts are free');
+		$this->assertSame(0, $this->throttler->getRetryAfter('2fa', '198.51.11.7', 'alice'), 'a fresh address alone is not throttled');
+
+		$this->throttler->registerAttempt('2fa', '198.51.11.7', 'Alice');
+		$this->assertSame(5, $this->throttler->getRetryAfterForIdentifier('2fa', 'alice'));
+		$this->assertSame(0, $this->throttler->getRetryAfterForIdentifier('2fa', 'bob'), 'other accounts stay free');
+		$this->assertSame(0, $this->throttler->getRetryAfterForIdentifier('login', 'alice'), 'other actions stay free');
+
+		for ($i = 0; $i < 20; $i++) {
+			$this->throttler->registerAttempt('2fa', "203.0.113.{$i}", 'alice');
+		}
+		$this->assertSame(120, $this->throttler->getRetryAfterForIdentifier('2fa', 'alice'));
+		$this->now += 121;
+		$this->assertSame(0, $this->throttler->getRetryAfterForIdentifier('2fa', 'alice'), 'waiting counts');
+	}
+
+	/**
+	 * Mengengrenzen (Link-Mails): gezählt wird je Kennung über alle Adressen
+	 * im gewählten Zeitfenster.
+	 */
+	public function testCountRecentForIdentifier() {
+		$this->throttler->registerAttempt('link_mail', '198.51.100.1', 'anna');
+		$this->throttler->registerAttempt('link_mail', '198.51.100.2', 'Anna');
+		$this->throttler->registerAttempt('link_mail', '198.51.100.2', 'ben');
+		$this->assertSame(2, $this->throttler->countRecentForIdentifier('link_mail', 'anna', 3600));
+		$this->assertSame(0, $this->throttler->countRecentForIdentifier('login', 'anna', 3600));
+		$this->now += 3601;
+		$this->assertSame(0, $this->throttler->countRecentForIdentifier('link_mail', 'anna', 3600), 'the hour is over');
+		$this->assertSame(2, $this->throttler->countRecentForIdentifier('link_mail', 'anna', 7200));
+	}
+
+	/**
 	 * The back-off must climb but never exceed the 120s cap, so a locked-out
 	 * user is always given a wait that can be stated honestly.
 	 */
@@ -129,6 +169,66 @@ class ThrottlerTest extends TestCase {
 		$this->assertGreaterThan(0, $this->throttler->getDelay('login', '1.2.3.4', 'alice'));
 		$this->assertSame(0, $this->throttler->getDelay('login', '9.9.9.9', 'alice'), 'different IP');
 		$this->assertSame(0, $this->throttler->getDelay('share_password', '1.2.3.4', 'alice'), 'different action');
+	}
+
+	/**
+	 * Die Anmeldung loest den Namen unabhaengig von der Schreibweise auf, also
+	 * muss auch die Bremse das tun. Sonst verschafft sich ein Angreifer fuer
+	 * jede Schreibvariante desselben Kontos eigene Freiversuche und eine eigene
+	 * Eskalation - bei einem Namen aus n Buchstaben 2^n mal.
+	 *
+	 * GEGENPROBE: Ohne Throttler::normalizeIdentifier() traegt jede Variante
+	 * genau einen Versuch, alle vier bleiben in der Schonfrist, und getDelay()
+	 * liefert 0 statt 5.
+	 */
+	public function testIdentifierIsCountedRegardlessOfSpelling() {
+		foreach (['alice', 'Alice', 'ALICE', 'AlIcE'] as $schreibweise) {
+			$this->throttler->registerAttempt('login', '1.2.3.4', $schreibweise);
+		}
+
+		$this->assertSame(
+			5,
+			$this->throttler->getDelay('login', '1.2.3.4', 'alice'),
+			'four attempts on one account must land on one counter, whatever the casing'
+		);
+		$this->assertSame(
+			5,
+			$this->throttler->getDelay('login', '1.2.3.4', 'ALICE'),
+			'and the lookup must find that counter from any spelling too'
+		);
+	}
+
+	/**
+	 * Umschliessende Leerzeichen duerfen ebenso wenig einen zweiten Zaehler
+	 * aufmachen.
+	 */
+	public function testIdentifierIsTrimmedBeforeCounting() {
+		for ($i = 0; $i < 4; $i++) {
+			$this->throttler->registerAttempt('login', '1.2.3.4', ' alice ');
+		}
+
+		$this->assertSame(5, $this->throttler->getDelay('login', '1.2.3.4', 'alice'));
+	}
+
+	/**
+	 * Die Kehrseite muss ebenfalls stimmen: Wer sich erfolgreich anmeldet, wird
+	 * seinen Zaehler los - auch wenn er sich anders geschrieben hat als beim
+	 * Fehlversuch. Ohne die Normalisierung bliebe die Bremse stehen und der
+	 * legitime Nutzer waere weiter ausgesperrt.
+	 */
+	public function testResetDelayFindsTheCounterRegardlessOfSpelling() {
+		for ($i = 0; $i < 4; $i++) {
+			$this->throttler->registerAttempt('login', '1.2.3.4', 'alice');
+		}
+		$this->assertGreaterThan(0, $this->throttler->getDelay('login', '1.2.3.4', 'alice'));
+
+		$this->throttler->resetDelay('login', '1.2.3.4', 'ALICE');
+
+		$this->assertSame(
+			0,
+			$this->throttler->getDelay('login', '1.2.3.4', 'alice'),
+			'a successful login must clear the counter it actually belongs to'
+		);
 	}
 
 	/**

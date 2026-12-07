@@ -69,12 +69,14 @@
 	}
 }
 
+/* Namen und Adressen in den Vorschlägen brechen um, statt gekürzt zu werden
+   („Benedikt-Maximilian Freiherr von Hohe…“) - wer jemanden auswählt, muss
+   sehen, wen. */
 .share-autocomplete-item .autocomplete-item-text {
+	min-width: 0;
 	margin-left: 10px;
 	margin-right: 10px;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	overflow: hidden;
+	overflow-wrap: anywhere;
 	vertical-align: middle;
 }
 
@@ -304,11 +306,21 @@ a.toggleShareDetails:hover {
 	background-image: none;
 }
 
-.select2-search-choice {
+/* Kleinschreibung gehoert zu E-Mail-Adressen, nicht zu jedem gewaehlten
+   Eintrag im Produkt. Der Waehler war ungegrenzt und traf JEDES select2:
+   gemessen am Gruppenfeld der Zwei-Faktor-Einstellung stand
+   text-transform: lowercase - eine Gruppe "Buchhaltung" erschien dort als
+   "buchhaltung". Die Regel liegt jetzt am E-Mail-Feld, fuer das sie
+   gedacht war. */
+.emailPrivateLinkForm--dropDown .select2-search-choice {
 	text-transform: lowercase;
 }
 
-.select2-container-multi .select2-search-choice-close {
+/* Ebenso die Lage des Kreuzes: sie steht seit dem select2-Block in
+   core/css/owncloud-online-screens.css zentral. Hier bleibt nur der
+   E-Mail-Dialog, der ausserhalb der Schale (oeffentliche Seite) keinen
+   Zugriff auf jenen Block hat. */
+.emailPrivateLinkForm--dropDown .select2-search-choice-close {
 	left: inherit;
 	right: 3px;
 }

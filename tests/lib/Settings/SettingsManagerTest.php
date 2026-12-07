@@ -23,6 +23,8 @@ namespace Test\Settings;
 
 use OC\Settings\SettingsManager;
 use OCP\License\ILicenseManager;
+use OCP\Settings\ISettings;
+use OCP\Template;
 use Test\TestCase;
 
 class SettingsManagerTest extends TestCase {
@@ -179,5 +181,142 @@ class SettingsManagerTest extends TestCase {
 		$this->assertArrayHasKey('general', $panelClasses);
 		$this->assertContains('OC\Settings\Panels\Admin\Legacy', $panelClasses['additional']);
 		$this->assertContains('OC\Settings\Panels\Admin\SecurityWarning', $panelClasses['general']);
+	}
+
+	/**
+	 * Verwalter, dessen Verwaltungsbereich 'encryption' genau diese Panels
+	 * enthält. Alle anderen Bereiche sind leer.
+	 *
+	 * @param ISettings[] $panels
+	 * @return SettingsManager
+	 */
+	private function managerWithEncryptionPanels(array $panels) {
+		$manager = $this->getMockBuilder(SettingsManager::class)
+			->setConstructorArgs([
+				$this->l,
+				$this->appManager,
+				$this->userSession,
+				$this->logger,
+				$this->groupManager,
+				$this->config,
+				$this->defaults,
+				$this->urlGenerator,
+				$this->helper,
+				$this->lockingProvider,
+				$this->dbconnection,
+				$this->licenseManager,
+				$this->certificateManager,
+				$this->factory
+			])
+			->onlyMethods(['getAdminPanels', 'getPersonalPanels'])
+			->getMock();
+		$manager->method('getAdminPanels')->willReturnCallback(function ($sectionID) use ($panels) {
+			return $sectionID === 'encryption' ? $panels : [];
+		});
+		$manager->method('getPersonalPanels')->willReturn([]);
+		return $manager;
+	}
+
+	/**
+	 * @param mixed $result was getPanel() liefert
+	 * @return ISettings
+	 */
+	private function panelReturning($result) {
+		$panel = $this->createMock(ISettings::class);
+		$panel->method('getPanel')->willReturn($result);
+		return $panel;
+	}
+
+	/**
+	 * @param callable $render liefert das HTML von fetchPage()
+	 * @return ISettings
+	 */
+	private function panelRendering(callable $render) {
+		$template = $this->createMock(Template::class);
+		$template->method('fetchPage')->willReturnCallback($render);
+		return $this->panelReturning($template);
+	}
+
+	public function testSectionWithoutPanelOutputShowsNoContent() {
+		// Wie „Verschlüsselung“ beim Kunden-Admin im SaaS: das Panel von
+		// files_primary_s3 liefert ohne Objektspeicher null.
+		$manager = $this->managerWithEncryptionPanels([
+			$this->panelReturning(null),
+			$this->panelRendering(function () {
+				return " \n\t ";
+			}),
+		]);
+
+		$this->assertFalse($manager->sectionShowsContent('admin', 'encryption'));
+		$this->assertFalse($manager->sectionShowsContent('admin', 'unknown'));
+		$this->assertFalse($manager->sectionShowsContent('personal', 'encryption'));
+	}
+
+	public function testFirstPanelWithOutputDecidesOncePerRequest() {
+		$visible = $this->createMock(ISettings::class);
+		$template = $this->createMock(Template::class);
+		$template->method('fetchPage')->willReturn('<div class="section">Inhalt</div>');
+		$visible->expects($this->once())->method('getPanel')->willReturn($template);
+		$neverAsked = $this->createMock(ISettings::class);
+		$neverAsked->expects($this->never())->method('getPanel');
+		$manager = $this->managerWithEncryptionPanels([$this->panelReturning(null), $visible, $neverAsked]);
+
+		$this->assertTrue($manager->sectionShowsContent('admin', 'encryption'));
+		// Die Navigation wird je Seite zweimal gebaut (Spalte und Fenstertitel).
+		$this->assertTrue($manager->sectionShowsContent('admin', 'encryption'));
+	}
+
+	public function testPanelThatOnlyLoadsScriptCountsAndLeavesNoAssets() {
+		// Inhalt, der erst per JavaScript kommt, darf den Bereich nicht
+		// verstecken - und der Probelauf darf das Skript nicht in die
+		// laufende Seite tragen.
+		$scripts = \OC_Util::$scripts;
+		$styles = \OC_Util::$styles;
+		$manager = $this->managerWithEncryptionPanels([
+			$this->panelRendering(function () {
+				\OC_Util::addScript('core', 'settings-probe-test');
+				\OC_Util::addStyle('core', 'settings-probe-test');
+				return '';
+			}),
+		]);
+
+		$this->assertTrue($manager->sectionShowsContent('admin', 'encryption'));
+		$this->assertSame($scripts, \OC_Util::$scripts);
+		$this->assertSame($styles, \OC_Util::$styles);
+	}
+
+	public function testFailingPanelKeepsSectionReachable() {
+		$panel = $this->createMock(ISettings::class);
+		$panel->method('getPanel')->willThrowException(new \RuntimeException('Panel defekt'));
+		$manager = $this->managerWithEncryptionPanels([$panel]);
+
+		$this->assertTrue($manager->sectionShowsContent('admin', 'encryption'));
+	}
+
+	public function testPanelErrorWhileRenderingLeavesNoOpenOutputBuffer() {
+		// Base::load() fängt nur \Exception: Wirft eine Vorlage einen \Error,
+		// bleibt ihr Ausgabepuffer offen, und halbes Panel-HTML stünde sonst
+		// auf jeder Einstellungsseite.
+		$level = \ob_get_level();
+		$manager = $this->managerWithEncryptionPanels([
+			$this->panelRendering(function () {
+				\ob_start();
+				echo '<div class="section">halb';
+				throw new \Error('Vorlage defekt');
+			}),
+		]);
+
+		$this->assertTrue($manager->sectionShowsContent('admin', 'encryption'));
+		$this->assertSame($level, \ob_get_level());
+	}
+
+	public function testRenderPanelSkipsEmptyOutput() {
+		$this->assertNull(SettingsManager::renderPanel($this->panelReturning(null)));
+		$this->assertNull(SettingsManager::renderPanel($this->panelRendering(function () {
+			return "  \n";
+		})));
+		$this->assertSame('<p>x</p>', SettingsManager::renderPanel($this->panelRendering(function () {
+			return '<p>x</p>';
+		})));
 	}
 }

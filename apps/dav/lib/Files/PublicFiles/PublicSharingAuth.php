@@ -21,6 +21,8 @@
 namespace OCA\DAV\Files\PublicFiles;
 
 use OC\User\LoginException;
+use OCA\DAV\Exception\TooManyRequests;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use Sabre\DAV\Auth\Backend\AbstractBasic;
@@ -146,7 +148,15 @@ class PublicSharingAuth extends AbstractBasic {
 		if ($username !== 'public') {
 			return false;
 		}
-		return $this->shareManager->checkPassword($this->share, $password);
+		try {
+			return $this->shareManager->checkPassword($this->share, $password);
+		} catch (TooManyAttemptsException $e) {
+			// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu legen
+			// (siehe OCO\Security\Bruteforce\Throttler::rejectIfThrottled).
+			// 429 mit Retry-After statt 401: der Client soll wiederkommen,
+			// nicht seine Zugangsdaten fuer falsch halten.
+			throw new TooManyRequests($e->getRetryAfter());
+		}
 	}
 
 	/**

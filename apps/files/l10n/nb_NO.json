@@ -114,6 +114,11 @@
     "No favorites" : "Ingen favoritter",
     "Files and folders you mark as favorite will show up here" : "Filer og mapper som du gjør til favoritter vises her",
     "Text file" : "Tekstfil",
-    "New text file.txt" : "Ny tekstfil.txt"
+    "New text file.txt" : "Ny tekstfil.txt",
+    "This folder is still empty" : "Denne mappen er fortsatt tom",
+    "Open" : "Åpne",
+    "Folder \"{name}\" created" : "Mappen «{name}» er opprettet",
+    "\"{name}\" created in \"All files\"" : "«{name}» er opprettet i «Alle filer»",
+    "Uploaded to \"All files\"" : "Lastet opp til «Alle filer»"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

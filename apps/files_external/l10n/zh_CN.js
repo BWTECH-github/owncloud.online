@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "删除",
     "Allow users to mount external storage" : "允许用户挂载外部存储",
     "Allow users to mount the following external storage" : "允许用户挂载以下外部存储",
-    "Allow sharing on user-mounted external storages" : "允许用户挂载的外部储存共享"
+    "Allow sharing on user-mounted external storages" : "允许用户挂载的外部储存共享",
+    "Storage with id \"%d\" not found" : "未找到 ID 为 \"%d\" 的存储",
+    "Do you want to review the mount point configuration in the admin settings?" : "是否在管理设置中检查挂载点配置？",
+    "Do you want to review the mount point configuration in your personal settings?" : "是否在个人设置中检查挂载点配置？",
+    "Connected" : "已连接",
+    "Checking connection …" : "正在检查连接 …"
 },
 "nplurals=1; plural=0;");

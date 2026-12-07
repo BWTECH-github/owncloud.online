@@ -52,6 +52,11 @@ OC.L10N.register(
     "Add storage" : "Aldoni memorilon",
     "Advanced settings" : "Altanivela agordo",
     "Delete" : "Forigi",
-    "Allow users to mount the following external storage" : "Permesi uzantojn munti la jenajn malenajn memorilojn"
+    "Allow users to mount the following external storage" : "Permesi uzantojn munti la jenajn malenajn memorilojn",
+    "Storage with id \"%d\" not found" : "Konservejo kun la identigilo \"%d\" ne troviĝis",
+    "Do you want to review the mount point configuration in the admin settings?" : "Ĉu vi volas kontroli la agordon de la surmetingo en la administraj agordoj?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Ĉu vi volas kontroli la agordon de la surmetingo en viaj personaj agordoj?",
+    "Connected" : "Konektita",
+    "Checking connection …" : "Kontrolante konekton …"
 },
 "nplurals=2; plural=(n != 1);");

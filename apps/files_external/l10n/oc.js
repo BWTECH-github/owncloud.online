@@ -95,6 +95,11 @@ OC.L10N.register(
     "Advanced settings" : "Paramètres avançats",
     "Delete" : "Suprimir",
     "Allow users to mount external storage" : "Autorizar los utilizaires a montar l'espaci d'emmagazinatge extèrne",
-    "Allow users to mount the following external storage" : "Autorizar los utilizaires a montar los emmagazinatges extèrnes seguents"
+    "Allow users to mount the following external storage" : "Autorizar los utilizaires a montar los emmagazinatges extèrnes seguents",
+    "Storage with id \"%d\" not found" : "Emmagazinatge amb l'identificant \"%d\" pas trobat",
+    "Do you want to review the mount point configuration in the admin settings?" : "Volètz verificar la configuracion del punt de montatge dins los paramètres d'administracion ?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Volètz verificar la configuracion del punt de montatge dins vòstres paramètres personals ?",
+    "Connected" : "Connectat",
+    "Checking connection …" : "Verificacion de la connexion …"
 },
 "nplurals=2; plural=(n > 1);");

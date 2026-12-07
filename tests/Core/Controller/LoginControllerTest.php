@@ -170,6 +170,28 @@ class LoginControllerTest extends TestCase {
 		$this->assertEquals($expectedResponse, $this->loginController->showLoginForm('', '', ''));
 	}
 
+	public function testShowLoginFormForLoggedInUsersWithRedirectUrl() {
+		// Wer schon angemeldet ist und das Anmeldeblatt mit einer angeforderten
+		// Seite aufruft, kommt auf diese Seite - nicht auf die Startseite.
+		// Früher entschied das OC_Util::getDefaultPageUrl() über $_REQUEST;
+		// jetzt steht es sichtbar im Ablauf der Anmeldung.
+		$this->userSession
+			->expects($this->once())
+			->method('isLoggedIn')
+			->willReturn(true);
+		$this->urlGenerator
+			->expects($this->once())
+			->method('getAbsoluteURL')
+			->with('/index.php/apps/files/')
+			->willReturn('http://localhost/index.php/apps/files/');
+
+		$expectedResponse = new RedirectResponse('http://localhost/index.php/apps/files/');
+		$this->assertEquals(
+			$expectedResponse,
+			$this->loginController->showLoginForm('', '%2Findex.php%2Fapps%2Ffiles%2F', '')
+		);
+	}
+
 	public function testResponseForNotLoggedinUser() {
 		$params = [
 			'messages' => [],
@@ -792,6 +814,30 @@ class LoginControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->loginController->tryLogin('john@doe.com', $password, null));
 	}
 
+	/**
+	 * „Angemeldet bleiben“ mit zweitem Faktor: Das Dauercookie entsteht erst
+	 * nach bestandener Prüfung, vorher wäre es ein Zugang allein mit Kennwort.
+	 */
+	public function testLoginWithTwoFactorAndRememberMeDefersTheCookie() {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('john');
+		$this->userSession->method('login')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->userSession->expects($this->never())
+			->method('setNewRememberMeTokenForLoggedInUser');
+		$this->twoFactorManager->method('isTwoFactorAuthenticated')->with($user)->willReturn(true);
+		$this->twoFactorManager->expects($this->once())->method('prepareTwoFactorLogin')->with($user);
+		$this->session->expects($this->once())
+			->method('set')
+			->with('two_factor_remember_login', true);
+		$this->urlGenerator->method('linkToRoute')->willReturn('challenge/url');
+
+		$this->assertEquals(
+			new RedirectResponse('challenge/url'),
+			$this->loginController->tryLogin('john', 'secret', null, null, '1')
+		);
+	}
+
 	public function testToNotLeakLoginName() {
 		/** @var IUser | \PHPUnit\Framework\MockObject\MockObject $user */
 		$user = $this->createMock(IUser::class);
@@ -997,6 +1043,46 @@ class LoginControllerTest extends TestCase {
 
 		$response = $this->getLoginControllerWithDefaultUrl('default url')
 			->tryLogin('alice', 'secret', null, ['Europe/Berlin'], ['1']);
+
+		$this->assertEquals(new RedirectResponse('default url'), $response);
+	}
+
+	/**
+	 * Wer nie selbst gewählt hat, bekommt bei jeder Anmeldung die Zone des Browsers.
+	 */
+	public function testLoginStoresBrowserTimezoneWhenNoneWasChosen() {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$this->userSession->method('login')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->twoFactorManager->method('isTwoFactorAuthenticated')->willReturn(false);
+		$this->config->method('getUserValue')
+			->with('alice', 'core', 'timezone_source', null)
+			->willReturn(null);
+		$this->config->expects($this->once())
+			->method('setUserValue')
+			->with('alice', 'core', 'timezone', 'Europe/Amsterdam');
+
+		$this->getLoginControllerWithDefaultUrl('default url')
+			->tryLogin('alice', 'secret', null, 'Europe/Amsterdam');
+	}
+
+	/**
+	 * Eine unter „Sprache und Region“ gewählte Zone überschreibt die Anmeldung nicht mehr.
+	 */
+	public function testLoginKeepsManuallyChosenTimezone() {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$this->userSession->method('login')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->twoFactorManager->method('isTwoFactorAuthenticated')->willReturn(false);
+		$this->config->method('getUserValue')
+			->with('alice', 'core', 'timezone_source', null)
+			->willReturn('manual');
+		$this->config->expects($this->never())->method('setUserValue');
+
+		$response = $this->getLoginControllerWithDefaultUrl('default url')
+			->tryLogin('alice', 'secret', null, 'Europe/Berlin');
 
 		$this->assertEquals(new RedirectResponse('default url'), $response);
 	}

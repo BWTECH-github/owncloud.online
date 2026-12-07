@@ -22,14 +22,8 @@
 // Check if we are a user
 OCP\User::checkLoggedIn();
 
+// Stile und Skripte dieser Ansicht stehen an ihrem Navigationseintrag
+// (appinfo/app.php). Hier steht nur noch das Markup - dieser Einstieg laeuft
+// erst, wenn die Ansicht auch gezeigt wird.
 $tmpl = new OCP\Template('files_external', 'list', '');
-
-/* Load Status Manager */
-\OCP\Util::addStyle('files_external', 'external');
-\OCP\Util::addScript('files_external', 'statusmanager');
-\OCP\Util::addScript('files_external', 'rollingqueue');
-
-OCP\Util::addScript('files_external', 'app');
-OCP\Util::addScript('files_external', 'mountsfilelist');
-
 $tmpl->printPage();

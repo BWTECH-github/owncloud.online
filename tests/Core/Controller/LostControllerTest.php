@@ -140,9 +140,26 @@ class LostControllerTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Rückwege der Fehlerseite eines ungültigen Links: neuen Link anfordern
+	 * oder zur Anmeldung.
+	 *
+	 * @return array
+	 */
+	private function expectWegeZurAnmeldung(): array {
+		$this->urlGenerator->method('linkToRoute')
+			->with('core.login.showLoginForm')
+			->willReturn('/index.php/login');
+		return [
+			['/index.php/login#request-reset', 'Request new link'],
+			['/index.php/login', 'Go to login'],
+		];
+	}
+
 	public function testResetFormInvalidToken() {
 		$userId = 'admin';
 		$token = 'MySecretToken';
+		$wege = $this->expectWegeZurAnmeldung();
 		$response = $this->lostController->resetform($token, $userId);
 		$expectedResponse = new TemplateResponse(
 			'core',
@@ -150,7 +167,8 @@ class LostControllerTest extends TestCase {
 			[
 				'errors' => [
 					['error' => 'Could not reset password because the token is invalid'],
-				]
+				],
+				'wege' => $wege,
 			],
 			'guest'
 		);
@@ -176,6 +194,7 @@ class LostControllerTest extends TestCase {
 			->will($this->returnValue($user));
 		$userId = 'ValidTokenUser';
 		$token = '12345:MySecretToken';
+		$wege = $this->expectWegeZurAnmeldung();
 		$response = $this->lostController->resetform($token, $userId);
 		$expectedResponse = new TemplateResponse(
 			'core',
@@ -183,7 +202,8 @@ class LostControllerTest extends TestCase {
 			[
 				'errors' => [
 					['error' => 'Could not reset password because the token does not match'],
-				]
+				],
+				'wege' => $wege,
 			],
 			'guest'
 		);
@@ -209,6 +229,7 @@ class LostControllerTest extends TestCase {
 			->method('getUserValue')
 			->with('ValidTokenUser', 'owncloud', 'lostpassword', null)
 			->will($this->returnValue('12345:TheOnlyAndOnlyOneTokenToResetThePassword'));
+		$wege = $this->expectWegeZurAnmeldung();
 		$response = $this->lostController->resetform($token, $userId);
 		$expectedResponse = new TemplateResponse(
 			'core',
@@ -216,7 +237,8 @@ class LostControllerTest extends TestCase {
 			[
 				'errors' => [
 					['error' => 'Could not reset password because the token expired'],
-				]
+				],
+				'wege' => $wege,
 			],
 			'guest'
 		);
@@ -423,11 +445,11 @@ class LostControllerTest extends TestCase {
 		$message
 			->expects($this->once())
 			->method('setPlainBody')
-			->with($this->stringContains('Use the following link to reset your password: https://ownCloud.com/index.php/lostpassword/'));
+			->with($this->stringContains("Reset password:\nhttps://ownCloud.com/index.php/lostpassword/"));
 		$message
 			->expects($this->once())
 			->method('setHtmlBody')
-			->with($this->stringContains('Use the following link to reset your password: <a href="https://ownCloud.com/index.php/lostpassword/">https://ownCloud.com/index.php/lostpassword/</a>'));
+			->with($this->stringContains('<a href="https://ownCloud.com/index.php/lostpassword/"'));
 		$message
 			->expects($this->once())
 			->method('setFrom')
@@ -524,11 +546,11 @@ class LostControllerTest extends TestCase {
 		$message
 			->expects($this->once())
 			->method('setPlainBody')
-			->with($this->stringContains('Use the following link to reset your password: https://ownCloud.com/index.php/lostpassword/'));
+			->with($this->stringContains("Reset password:\nhttps://ownCloud.com/index.php/lostpassword/"));
 		$message
 			->expects($this->once())
 			->method('setHtmlBody')
-			->with($this->stringContains('Use the following link to reset your password: <a href="https://ownCloud.com/index.php/lostpassword/">https://ownCloud.com/index.php/lostpassword/</a>'));
+			->with($this->stringContains('<a href="https://ownCloud.com/index.php/lostpassword/"'));
 		$message
 			->expects($this->once())
 			->method('setFrom')
@@ -589,11 +611,11 @@ class LostControllerTest extends TestCase {
 		$message
 			->expects($this->once())
 			->method('setPlainBody')
-			->with($this->stringContains('Use the following link to reset your password: https://ownCloud.com/index.php/lostpassword/'));
+			->with($this->stringContains("Reset password:\nhttps://ownCloud.com/index.php/lostpassword/"));
 		$message
 			->expects($this->once())
 			->method('setHtmlBody')
-			->with($this->stringContains('Use the following link to reset your password: <a href="https://ownCloud.com/index.php/lostpassword/">https://ownCloud.com/index.php/lostpassword/</a>'));
+			->with($this->stringContains('<a href="https://ownCloud.com/index.php/lostpassword/"'));
 		$message
 			->expects($this->once())
 			->method('setFrom')
@@ -796,11 +818,11 @@ class LostControllerTest extends TestCase {
 		$message
 			->expects($this->once())
 			->method('setPlainBody')
-			->with($this->stringContains('Password changed successfully'));
+			->with($this->stringContains('has been changed'));
 		$message
 			->expects($this->once())
 			->method('setHtmlBody')
-			->with($this->stringContains('Password changed successfully'));
+			->with($this->stringContains('has been changed'));
 		$message
 			->expects($this->once())
 			->method('setFrom')

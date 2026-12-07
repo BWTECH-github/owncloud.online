@@ -104,6 +104,11 @@
     "Delete" : "Slett",
     "Allow users to mount external storage" : "Tillat at brukere kobler opp eksterne lagre",
     "Allow users to mount the following external storage" : "Tillat brukere å koble opp følgende eksterne lagring",
-    "Allow sharing on user-mounted external storages" : "Tillat deling av brukers tilkoblede eksterne lager"
+    "Allow sharing on user-mounted external storages" : "Tillat deling av brukers tilkoblede eksterne lager",
+    "Storage with id \"%d\" not found" : "Fant ikke lager med id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vil du se gjennom konfigurasjonen av monteringspunktet i administratorinnstillingene?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vil du se gjennom konfigurasjonen av monteringspunktet i dine personlige innstillinger?",
+    "Connected" : "Tilkoblet",
+    "Checking connection …" : "Kontrollerer tilkoblingen …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

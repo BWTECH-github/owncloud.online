@@ -100,7 +100,7 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	 * Anfrage, gespeichert wird sie nicht. Wer nach dem Schließen speichern
 	 * will, öffnet die Sitzung vorher ausdrücklich mit reopen().
 	 *
-	 * In 11.0.30 bis 11.0.33 öffnete set() die Sitzung dafür selbst wieder. Damit
+	 * Früher öffnete set() die Sitzung dafür selbst wieder. Damit
 	 * speicherte auch Code, der nur für seine eigene Anfrage umschalten wollte:
 	 * Eine Hintergrundaufgabe, die im Web-Cron das Konto wechselt
 	 * (IUserSession::setUser()), schrieb es in die Sitzung des Browsers, der die

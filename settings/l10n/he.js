@@ -408,6 +408,20 @@ OC.L10N.register(
     "change full name" : "שינוי שם מלא",
     "set new password" : "הגדרת סיסמא חדשה",
     "change email address" : "שינוי כתובת דואר אלקטרוני",
-    "Default" : "ברירת מחדל"
+    "Default" : "ברירת מחדל",
+    "Rating: {score}/5" : "דירוג: {score}/5",
+    "Full" : "מלא",
+    "No entries" : "אין רשומות",
+    "More" : "עוד",
+    "Profile" : "פרופיל",
+    "Notifications" : "התראות",
+    "Language and region" : "שפה ואזור",
+    "Change picture" : "החלפת תמונה",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s נוספים בסל האשפה, אינם נספרים במכסה שלך",
+    "Active" : "פעילה",
+    "Inactive" : "לא פעילה",
+    "This session" : "ההפעלה הזאת",
+    "Access from other websites" : "גישה מאתרים אחרים",
+    "Quota of {uid} set to {quota}" : "המכסה של {uid} הוגדרה ל־{quota}"
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

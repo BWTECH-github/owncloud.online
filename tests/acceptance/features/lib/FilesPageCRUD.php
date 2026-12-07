@@ -43,7 +43,7 @@ class FilesPageCRUD extends FilesPageBasic {
 	protected $newFileFolderButtonXpath = './/*[@id="controls"]//a[@class="button new"]';
 	protected $newFolderButtonXpath = './/div[contains(@class, "newFileMenu")]//a[@data-templatename="New folder"]';
 	protected $newFolderNameInputLabel = 'New folder';
-	protected $deleteAllSelectedBtnXpath = ".//*[@id='app-content-files']//*[@class='delete-selected']";
+	protected $deleteAllSelectedBtnXpath = ".//*[@data-view='files']//*[@class='delete-selected']";
 	protected $fileUploadInputId = "file_upload_start";
 	protected $uploadProgressbarLabelXpath = "//div[@id='uploadprogressbar']/em";
 	protected $newFolderCreateButtonXpath = './/div[contains(@class, "newFileMenu")]//button[@class="create primary"]';

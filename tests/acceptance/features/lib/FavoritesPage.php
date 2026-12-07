@@ -37,8 +37,8 @@ class FavoritesPage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/?view=favorites';
 	protected $fileNamesXpath = "//span[@class='nametext extra-data']";
 	protected $fileNameMatchXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext')) and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-favorites']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-favorites']//div[@id='emptycontent']";
+	protected $fileListXpath = ".//div[@data-view='favorites']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='favorites']//div[@id='emptycontent']";
 	protected $filePathInRowXpath = "//span[@class='nametext extra-data']";
 
 	/**

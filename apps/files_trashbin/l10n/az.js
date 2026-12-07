@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Bu qovluqda heç bir verilən tapılmadı",
     "Select all" : "Hamısıı seç",
     "Name" : "Ad",
-    "Deleted" : "Silinib"
+    "Deleted" : "Silinib",
+    "Original location" : "İlkin yer",
+    "Deleted in" : "Silinəcək",
+    "Empty trash" : "Zibil qutusunu boşalt"
 },
 "nplurals=2; plural=(n != 1);");

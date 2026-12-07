@@ -1,8 +1,9 @@
 <div id="{dialog_name}" title="{title}">
 	<span class="dirtree"></span>
-	<ul class="filelist">
-		<li data-entryname="{filename}" data-type="{type}" title="{filename}">
-			<img />
+	<ul class="filelist" role="listbox" aria-label="{title}">
+		<li data-entryname="{filename}" data-type="{type}" title="{filename}" tabindex="0" role="option" aria-selected="false">
+			<!-- alt leer: der Dateiname steht daneben in span.filename, oc-dialogs.js setzt nur src -->
+			<img alt="" />
 			<div>
 				<span class="filename">{filename}</span>
 				<span class="date">{date}</span>

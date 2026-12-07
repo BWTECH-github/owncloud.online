@@ -1,0 +1,38 @@
+{
+ "Not connected": {
+  "de": "Nicht verbunden",
+  "de_DE": "Nicht verbunden"
+ },
+ "Enter user name and password.": {
+  "de": "Gib Benutzername und Passwort ein.",
+  "de_DE": "Geben Sie Benutzername und Passwort ein."
+ },
+ "{status}, check again": {
+  "de": "{status}, erneut prüfen",
+  "de_DE": "{status}, erneut prüfen"
+ },
+ "Check connection": {
+  "de": "Verbindung prüfen",
+  "de_DE": "Verbindung prüfen"
+ },
+ "This account is locked after too many failed sign-ins. Try again later or contact your administrator.": {
+  "de": "Dieses Konto ist nach zu vielen fehlgeschlagenen Anmeldungen gesperrt. Versuche es später erneut oder wende dich an deinen Administrator.",
+  "de_DE": "Dieses Konto ist nach zu vielen fehlgeschlagenen Anmeldungen gesperrt. Versuchen Sie es später erneut oder wenden Sie sich an Ihre Administration."
+ },
+ "The configuration is incomplete.": {
+  "de": "Die Konfiguration ist unvollständig.",
+  "de_DE": "Die Konfiguration ist unvollständig."
+ },
+ "Sign-in rejected. Check user name and password.": {
+  "de": "Anmeldung abgelehnt. Prüfe Benutzername und Passwort.",
+  "de_DE": "Anmeldung abgelehnt. Prüfen Sie Benutzername und Passwort."
+ },
+ "The server does not respond.": {
+  "de": "Der Server antwortet nicht.",
+  "de_DE": "Der Server antwortet nicht."
+ },
+ "The server cannot be reached.": {
+  "de": "Der Server ist nicht erreichbar.",
+  "de_DE": "Der Server ist nicht erreichbar."
+ }
+}

@@ -67,8 +67,86 @@ class PluginTest extends TestCase {
 			disableOriginalConstructor()->
 			getMock();
 		$this->book->method('getName')->willReturn('cal1');
+		$this->book->method('getOwner')->willReturn('principals/users/anna');
 		$root->addChild($this->book);
 		$this->plugin->initialize($this->server);
+		$this->loginAs('principals/users/anna');
+	}
+
+	/** angemeldeter Principal für die Besitzerprüfung */
+	private function loginAs(string $principal): void {
+		$auth = $this->getMockBuilder(\Sabre\DAV\Auth\Plugin::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getCurrentPrincipal', 'initialize', 'getPluginName'])
+			->getMock();
+		$auth->method('getCurrentPrincipal')->willReturn($principal);
+		$auth->method('getPluginName')->willReturn('auth');
+		$this->server->addPlugin($auth);
+	}
+
+	private function post(string $body): Response {
+		$request = new Request('POST', '');
+		$request->addHeader('Content-Type', 'application/xml');
+		$request->setUrl('cal1');
+		$request->setBody($body);
+		$response = new Response();
+		$this->plugin->httpPost($request, $response);
+		return $response;
+	}
+
+	/**
+	 * Ein Empfänger mit Schreibrecht darf den Kalender des Besitzers weder
+	 * veröffentlichen noch die Veröffentlichung zurücknehmen.
+	 *
+	 * @dataProvider providesPublishBodies
+	 */
+	public function testRecipientCannotPublishOrUnpublish(string $body) {
+		$plugin = new PublishPlugin($this->config, $this->urlGenerator);
+		$root = new SimpleCollection('calendars');
+		$server = new Server($root);
+		$book = $this->getMockBuilder(Calendar::class)->disableOriginalConstructor()->getMock();
+		$book->method('getName')->willReturn('cal1');
+		$book->method('getOwner')->willReturn('principals/users/anna');
+		$book->expects($this->never())->method('setPublishStatus');
+		$root->addChild($book);
+		$plugin->initialize($server);
+		$this->server = $server;
+		$this->plugin = $plugin;
+		$this->loginAs('principals/users/ben');
+
+		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
+		$this->post($body);
+	}
+
+	public function providesPublishBodies() {
+		return [
+			['<o:publish-calendar xmlns:o="http://calendarserver.org/ns/"/>'],
+			['<o:unpublish-calendar xmlns:o="http://calendarserver.org/ns/"/>'],
+		];
+	}
+
+	/**
+	 * Die Richtlinie des Admins (Links aus, Kennwortpflicht, vom Teilen
+	 * ausgeschlossen) gilt auch für CalDAV.
+	 */
+	public function testPublishingRefusedByPolicy() {
+		$policy = $this->createMock(\OCA\DAV\CalDAV\Publishing\PublicLinkPolicy::class);
+		$policy->method('mayPublish')->with('anna')->willReturn(false);
+		$plugin = new PublishPlugin($this->config, $this->urlGenerator, $policy);
+		$root = new SimpleCollection('calendars');
+		$server = new Server($root);
+		$book = $this->getMockBuilder(Calendar::class)->disableOriginalConstructor()->getMock();
+		$book->method('getName')->willReturn('cal1');
+		$book->method('getOwner')->willReturn('principals/users/anna');
+		$book->expects($this->never())->method('setPublishStatus');
+		$root->addChild($book);
+		$plugin->initialize($server);
+		$this->server = $server;
+		$this->plugin = $plugin;
+		$this->loginAs('principals/users/anna');
+
+		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
+		$this->post('<o:publish-calendar xmlns:o="http://calendarserver.org/ns/"/>');
 	}
 
 	public function testPublishing() {

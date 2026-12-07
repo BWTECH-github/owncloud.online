@@ -25,6 +25,13 @@
 		'      <input class="emailPrivateLinkForm--emailToSelf" type="checkbox"> {{toSelf}}' +
 		'    </label>' +
 		'    {{/if}}' +
+		// Nur sichtbar, wenn im Dialog ein Passwort eingegeben wurde
+		// (setPassword). Vorbelegt an: wer Link UND Passwort verschickt,
+		// spart sich die zweite Mail - und kann es hier abwaehlen, wenn das
+		// Passwort auf einem anderen Weg gehen soll.
+		'    <label class="public-link-modal--toSelf emailPrivateLinkForm--passwordRow hidden">' +
+		'      <input class="emailPrivateLinkForm--withPassword" type="checkbox" checked> {{withPassword}}' +
+		'    </label>' +
 		'    <label class="public-link-modal--label" for="emailBodyPrivateLinkField-{{cid}}">{{mailMessageLabel}}</label>' +
 		'    <textarea class="public-link-modal--input emailPrivateLinkForm--emailBodyField" id="emailBodyPrivateLinkField-{{cid}}" rows="3" placeholder="{{mailBodyPlaceholder}}"></textarea>' +
 		'  </div>' +
@@ -78,6 +85,19 @@
 			} else if (this._addresses.length === 0 && $emailElements.is(":visible")) {
 				$emailElements.slideUp();
 			}
+			// Der Linkdialog benennt danach seinen Hauptknopf um.
+			this.trigger('addresses', this._addresses.length);
+		},
+
+		/**
+		 * Steht im Dialog ein Passwort, erscheint das Kaestchen "Passwort in
+		 * der E-Mail mitschicken". Der Wert selbst kommt beim Senden vom
+		 * Linkdialog (sendEmails) - er ist nur dort bekannt.
+		 *
+		 * @param {String} password
+		 */
+		setPassword: function(password) {
+			this.$el.find('.emailPrivateLinkForm--passwordRow').toggleClass('hidden', !password);
 		},
 
 		expandMailBody: function(event) {
@@ -106,6 +126,9 @@
 				link : this.model.getLink(),
 				format:'json'
 			};
+			if (mail.password) {
+				params.password = mail.password;
+			}
 			$.post(
 				OC.linkToOCS('apps/files_sharing/api/v1') + 'notification/notify-public-link-by-email',
 				params,
@@ -134,13 +157,19 @@
 			return OC.validateEmail(email);
 		},
 
-		sendEmails: function() {
+		/**
+		 * @param {String} [password] das im Dialog eingegebene Passwort; geht
+		 *                            nur mit, wenn das Kaestchen dazu an ist
+		 */
+		sendEmails: function(password) {
 			var $formItems         = this.$el.find('.emailPrivateLinkForm input, .emailPrivateLinkForm textarea');
 			var $formSendIndicator = this.$el.find('.emailPrivateLinkForm--sending-indicator');
+			var mitPasswort        = !!password && this.$el.find('.emailPrivateLinkForm--withPassword').is(':checked');
 			var  mail = {
 				 to      : this._addresses.join(','),
 				 toSelf : this.$el.find('.emailPrivateLinkForm--emailToSelf').is(':checked'),
-				 body    : this.$el.find('.emailPrivateLinkForm--emailBodyField').val()
+				 body    : this.$el.find('.emailPrivateLinkForm--emailBodyField').val(),
+				 password : mitPasswort ? password : ''
 			};
 
 			var deferred = $.Deferred();
@@ -175,6 +204,8 @@
 				mailPlaceholder     : t('core', 'Email link to person'),
 				toSelf             : t('core', 'Send copy to self'),
 				mailLabel           : t('core', 'Send link via email'),
+				withPassword        : t('core', 'Include the password in the email'),
+				mailMessageLabel    : t('core', 'Personal message'),
 				mailBodyPlaceholder : t('core', 'Add personal message'),
 				sending             : t('core', 'Sending') + ' ...',
 				sent                : t('core', 'E-Mail sent') + '!'

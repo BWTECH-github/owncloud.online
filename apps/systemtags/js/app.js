@@ -27,7 +27,6 @@
 				$el,
 				{
 					id: 'systemtags',
-					scrollContainer: $('#app-content'),
 					fileActions: this._createFileActions(),
 					config: OCA.Files.App.getFilesConfig()
 				}
@@ -37,9 +36,15 @@
 			return this._fileList;
 		},
 
+		/**
+		 * Baut die Liste ab. Nicht nur leeren: der Behaelter wird beim Wechsel
+		 * neu aufgebaut, eine ueberlebende Liste haengte danach an Markup, das
+		 * nicht mehr im Dokument steht.
+		 */
 		removeFileList: function() {
 			if (this._fileList) {
-				this._fileList.$fileList.empty();
+				this._fileList.destroy();
+				this._fileList = null;
 			}
 		},
 
@@ -62,8 +67,12 @@
 			// when the user clicks on a folder, redirect to the corresponding
 			// folder in the files app instead of opening it directly
 			fileActions.register('dir', 'Open', OC.PERMISSION_READ, '', function (filename, context) {
-				OCA.Files.App.setActiveView('files', {silent: true});
-				OCA.Files.App.fileList.changeDirectory(OC.joinPaths(context.$file.attr('data-path'), filename), true, true);
+				// Der Wechsel baut die Zielansicht erst auf - ihre Dateiliste
+				// gibt es also erst, wenn das Versprechen eingeloest ist.
+				var pfad = OC.joinPaths(context.$file.attr('data-path'), filename);
+				OCA.Files.App.setActiveView('files', {silent: true}).then(function() {
+					OCA.Files.App.fileList.changeDirectory(pfad, true, true);
+				});
 			});
 			fileActions.setDefault('dir', 'Open');
 			return fileActions;
@@ -99,10 +108,8 @@
 })();
 
 $(document).ready(function() {
-	$('#app-content-systemtagsfilter').on('show', function(e) {
-		OCA.SystemTags.App.initFileList($(e.target));
-	});
-	$('#app-content-systemtagsfilter').on('hide', function() {
-		OCA.SystemTags.App.removeFileList();
-	});
+	OCA.Files.registerView('systemtagsfilter', {
+		show: function($el) { OCA.SystemTags.App.initFileList($el); },
+		hide: function() { OCA.SystemTags.App.removeFileList(); }
+	}, '.app-systemtags');
 });

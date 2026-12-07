@@ -19,6 +19,7 @@
     "You commented" : "Jūs pakomentavote",
     "%1$s commented" : "%1$s pakomentavo",
     "You commented on %2$s" : "Jūs pakomentavote %2$s",
-    "%1$s commented on %2$s" : "%1$s pakomentavo %2$s"
+    "%1$s commented on %2$s" : "%1$s pakomentavo %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n neskaitytas komentaras","%n neskaityti komentarai","%n neskaityto komentaro","%n neskaitytų komentarų"]
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

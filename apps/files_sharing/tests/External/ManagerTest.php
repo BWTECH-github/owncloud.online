@@ -441,16 +441,22 @@ class ManagerTest extends TestCase {
 		$this->assertArrayHasKey('user', $called[1]);
 	}
 
+	/**
+	 * Bewusst Adressen statt Namen: Seit Manager::isRemoteAllowed() das Ziel
+	 * prueft, wuerde ein Name hier den Aufloeser des Testrechners befragen -
+	 * die Pruefung haenge dann an Netz und DNS des Laeufers. Eine oeffentlich
+	 * routbare Adresse fuehrt durch dieselbe Wegstrecke, ohne zu fragen.
+	 */
 	public function providesRemoteAddress() {
 		return [
 			[
-				'owncloud.com',
+				'8.8.8.8',
 			],
 			[
-				'owncloud.com/cloud',
+				'8.8.8.8/cloud',
 			],
 			[
-				'owncloud.com/cloud/',
+				'8.8.8.8/cloud/',
 			],
 		];
 	}
@@ -531,7 +537,149 @@ class ManagerTest extends TestCase {
 			->method('newClient')
 			->willReturn($client);
 
-		$this->assertFalse($this->manager->testRemoteUrl($clientService, 'owncloud.com'));
+		$this->assertFalse($this->manager->testRemoteUrl($clientService, '8.8.8.8'));
+	}
+
+	public function providesForbiddenRemote() {
+		return [
+			'Loopback mit Port' => ['127.0.0.1:18130'],
+			'Loopback ohne Port' => ['127.0.0.1'],
+			'privates Netz' => ['10.0.0.5'],
+			'privates Netz, anderer Bereich' => ['192.168.178.42'],
+			'Link-Local' => ['169.254.169.254'],
+			'IPv6-Loopback' => ['[::1]'],
+			'fremder Port' => ['owncloud.com:22'],
+			'fremder Port, hoch' => ['owncloud.com:8080'],
+			// Kurzschreibweisen einer IPv4-Adresse. Sie sehen wie Namen aus,
+			// sind aber keine - und genau daran haengt, dass hier NICHT der
+			// Aufloeser gefragt wird: gemessen kostete jede dieser Eingaben
+			// vorher 10 s Wartezeit auf einer unangemeldeten Route.
+			'IPv4 kurz' => ['127.1'],
+			'IPv4 als Zahl' => ['2130706433'],
+			'IPv4 oktal' => ['0177.0.0.1'],
+			'Link-Local als Zahl' => ['2852039166'],
+			// Einwortname des eigenen Netzes - braucht ebenfalls keine Frage.
+			'Einwortname' => ['localhost'],
+			// Anbieter-NAT nach RFC 6598. FILTER_FLAG_NO_PRIV_RANGE deckt den
+			// Bereich nicht ab; gemessen kam er vorher durch.
+			'Anbieter-NAT' => ['100.64.0.1'],
+			'Vergleichsnetz' => ['198.18.0.1'],
+			'Mehrfachsendung' => ['224.0.0.1'],
+			// Dieselbe Rueckschleife in IPv6-Schreibweisen.
+			'IPv4 in IPv6' => ['[::ffff:127.0.0.1]'],
+			'6to4 auf Loopback' => ['[2002:7f00:1::]'],
+			'NAT64 auf Loopback' => ['[64:ff9b::7f00:1]'],
+			'IPv6 Link-Local' => ['[fe80::1]'],
+			'IPv6 lokal eindeutig' => ['[fd00::1]'],
+		];
+	}
+
+	/**
+	 * Gegenprobe zum SSRF-Fund: Der oeffentliche Weg /testremote darf den Server
+	 * nicht zum Portscanner im eigenen Netz machen. Geprueft wird nicht nur die
+	 * Rueckgabe, sondern dass ueberhaupt KEINE Verbindung entsteht - newClient()
+	 * darf nie gerufen werden. Ohne Manager::isRemoteAllowed() schlaegt genau
+	 * diese Erwartung fehl.
+	 *
+	 * @dataProvider providesForbiddenRemote
+	 * @param string $remoteAddress
+	 */
+	public function testRemoteRefusesLocalAndOddPorts($remoteAddress): void {
+		$clientService = $this->createMock(IClientService::class);
+		$clientService
+			->expects($this->never())
+			->method('newClient');
+
+		$this->assertFalse($this->manager->testRemoteUrl($clientService, $remoteAddress));
+	}
+
+	public function providesHostNameShape() {
+		return [
+			// Diese Formen duerfen den Aufloeser erreichen.
+			['owncloud.com', true],
+			['cloud.example.org', true],
+			['a-b.example.co.uk', true],
+			['owncloud.com.', true],
+			// Diese nicht - jede Frage waere verschenkte Wartezeit auf einer
+			// unangemeldeten Route.
+			['127.1', false],
+			['0177.0.0.1', false],
+			['2130706433', false],
+			['localhost', false],
+			['beispiel.123', false],
+			['beispiel.a', false],
+			['-anfang.example.org', false],
+			['ende-.example.org', false],
+			['leer..example.org', false],
+			[\str_repeat('a', 250) . '.example.org', false],
+		];
+	}
+
+	/**
+	 * Das Tor vor der Namensaufloesung. Es entscheidet ueber die Wartezeit
+	 * einer oeffentlichen Route, deshalb hat es eigene Proben.
+	 *
+	 * @dataProvider providesHostNameShape
+	 * @param string $host
+	 * @param bool $expected
+	 */
+	public function testHostNameShape($host, $expected): void {
+		$method = new \ReflectionMethod(Manager::class, 'isPossibleHostName');
+		$method->setAccessible(true);
+		$this->assertSame($expected, $method->invoke($this->manager, $host), $host);
+	}
+
+	public function providesAddressReachability() {
+		return [
+			// Oeffentlich routbar.
+			['8.8.8.8', true],
+			['1.1.1.1', true],
+			['93.184.216.34', true],
+			['2606:4700:4700::1111', true],
+			// Nicht routbar oder zurueck in das eigene Netz.
+			['0.0.0.0', false],
+			['10.1.2.3', false],
+			['100.64.0.1', false],
+			['100.127.255.255', false],
+			['100.128.0.1', true],
+			['127.0.0.1', false],
+			['169.254.169.254', false],
+			['172.16.0.1', false],
+			['172.32.0.1', true],
+			['192.0.0.1', false],
+			['192.0.2.1', false],
+			['192.168.1.1', false],
+			['198.18.0.1', false],
+			['198.20.0.1', true],
+			['198.51.100.1', false],
+			['203.0.113.1', false],
+			['224.0.0.1', false],
+			['240.0.0.1', false],
+			['255.255.255.255', false],
+			['::', false],
+			['::1', false],
+			['::ffff:127.0.0.1', false],
+			['::ffff:8.8.8.8', true],
+			['2002:7f00:1::', false],
+			['64:ff9b::7f00:1', false],
+			['fc00::1', false],
+			['fd00::1', false],
+			['fe80::1', false],
+			['ff02::1', false],
+			['2001:db8::1', false],
+			['kein.name', false],
+		];
+	}
+
+	/**
+	 * @dataProvider providesAddressReachability
+	 * @param string $address
+	 * @param bool $expected
+	 */
+	public function testPublicAddress($address, $expected): void {
+		$method = new \ReflectionMethod(Manager::class, 'isPublicAddress');
+		$method->setAccessible(true);
+		$this->assertSame($expected, $method->invoke($this->manager, $address), $address);
 	}
 
 	public function testRemoteIsCleanedUp(): void {

@@ -16,44 +16,191 @@ OC.Lostpassword = {
 		// hängt am selben Handler, weil der beide Fälle schon abdeckt: ist
 		// lost_password_link gesetzt, wird dorthin navigiert, sonst geht die
 		// Anforderung per POST an /lostpassword/email.
-		//
-		// off() vor on(): init() darf mehrfach laufen, ohne Handler zu stapeln -
-		// sonst schickte ein Klick die Anforderung einmal pro Aufruf.
+		// init() darf mehrfach laufen: sendLinkError ruft es erneut auf. Ohne
+		// das off() hinge danach jeder Handler doppelt, und ein Klick schickte
+		// die Anforderung einmal öfter (aus Kern a2afedcf36).
 		$('#lost-password, #login-throttle-reset')
 			.off('click', OC.Lostpassword.resetLink)
 			.on('click', OC.Lostpassword.resetLink);
+		// Ist der Verweis ein Schalter (role="button", also keine eigene
+		// Zuruecksetzen-Seite), muss auch die Leertaste ihn ausloesen. Die
+		// Anmeldeseite laedt owncloud-online-shell.js nicht - der zentrale
+		// Handler der Schale (OCO.wireButtonAnchors) greift hier also nicht.
+		$('#lost-password[role="button"], #login-throttle-reset[role="button"]')
+			.off('keydown.lostpassword')
+			.on('keydown.lostpassword', function (event) {
+				if (event.keyCode !== 32) {
+					return;
+				}
+				// Sonst rollt die Leertaste die Seite.
+				event.preventDefault();
+				$(this).click();
+			});
 		$('#reset-password #submit')
 			.off('click', OC.Lostpassword.resetPassword)
 			.on('click', OC.Lostpassword.resetPassword);
 		$('#password')
 			.off('keypress', OC.Lostpassword.onPasswordKeypress)
 			.on('keypress', OC.Lostpassword.onPasswordKeypress);
+		$('#lost-password-submit')
+			.off('click', OC.Lostpassword.sendFromForm)
+			.on('click', OC.Lostpassword.sendFromForm);
+		$('#lost-password-cancel')
+			.off('click', OC.Lostpassword.closeForm)
+			.on('click', OC.Lostpassword.closeForm);
+		$('#lost-password-user').off('keydown.lostpassword').on('keydown.lostpassword', function(event){
+			// Das Feld steht ausserhalb des Anmeldeformulars, die Eingabetaste
+			// wuerde sonst gar nichts tun.
+			if (event.keyCode === 13) {
+				event.preventDefault();
+				OC.Lostpassword.sendFromForm(event);
+			}
+		});
+		// „Neuen Link anfordern“ der Fehlerseite (LostController::resetform) öffnet den Bereich gleich.
+		// Das autofocus des (dann verborgenen) Anmeldefelds nähme den Fokus sonst wieder weg. Der
+		// Anker heißt bewusst wie kein Element: ein Sprungziel setzte den Fokus zurück.
+		if (window.location.hash === '#request-reset') {
+			$('#user').removeAttr('autofocus');
+			OC.Lostpassword.openForm();
+		}
 	},
 
 	resetLink : function(event){
 		event.preventDefault();
-		if (!$('#user').val().length){
-			if ($('#submit').prop('disabled')) {
-				// Sperrzustand: js/login.js hat den Anmeldeknopf deaktiviert, ein
-				// Klick darauf verpufft ohne jede Rückmeldung. Dann das leere Feld
-				// selbst melden - so, wie es der Browser beim Absenden täte.
-				OC.Lostpassword.reportEmptyUser();
-			} else {
-				$('#submit').trigger('click');
-			}
-		} else {
-			if (OC.config['lost_password_link']) {
-				window.location = OC.config['lost_password_link'];
-			} else {
-				$.post(
-					OC.generateUrl('/lostpassword/email'),
-					{
-						user : $('#user').val()
-					},
-					OC.Lostpassword.sendLinkDone
-				);
-			}
+		// Fuehrt eine eigene Seite das Zuruecksetzen durch, gehoert der Nutzer dorthin.
+		if (OC.config['lost_password_link']) {
+			window.location = OC.config['lost_password_link'];
+			return;
 		}
+		// Frueher musste der Benutzername schon oben im Anmeldeformular stehen, sonst
+		// passierte nichts Sinnvolles. Jetzt oeffnet der Link einen eigenen kleinen
+		// Bereich, in dem man ihn eingeben kann - vorbelegt, falls oben schon etwas
+		// steht.
+		OC.Lostpassword.openForm();
+	},
+
+	getForm : function(){
+		return $('#lost-password-form');
+	},
+
+	openForm : function(){
+		var form = OC.Lostpassword.getForm();
+		if (!form.length) {
+			return;
+		}
+		OC.Lostpassword.resetForm();
+		var feld = $('#lost-password-user');
+		if (!feld.val()) {
+			feld.val($('#user').val() || '');
+		}
+		form.removeAttr('hidden');
+		// Eigener Schritt: Die Anmeldung weicht, damit die Karte nur einen Hauptknopf hat.
+		$('form[name="login"], #alternative-logins').attr('hidden', 'hidden');
+		$('#lost-password, #login-throttle-reset').attr('aria-expanded', 'true');
+		// Der Schritt nennt sich auch im Fenstertitel (WCAG 2.4.2); closeForm()
+		// stellt den Titel der Anmeldung wieder her.
+		if (OC.Lostpassword.loginTitle === undefined) {
+			OC.Lostpassword.loginTitle = document.title;
+		}
+		if (OC.theme.title) {
+			document.title = t('core', 'Reset password') + ' - ' + OC.theme.title;
+		}
+		feld.focus();
+	},
+
+	closeForm : function(event){
+		if (event) {
+			event.preventDefault();
+		}
+		OC.Lostpassword.getForm().attr('hidden', 'hidden');
+		$('form[name="login"], #alternative-logins').removeAttr('hidden');
+		if (OC.Lostpassword.loginTitle !== undefined) {
+			document.title = OC.Lostpassword.loginTitle;
+		}
+		OC.Lostpassword.resetForm();
+		$('#lost-password, #login-throttle-reset')
+			.attr('aria-expanded', 'false')
+			.focus();
+	},
+
+	/**
+	 * Setzt den Bereich in den Ausgangszustand. Ohne das blieben nach einem
+	 * erfolgreichen Versand Feld, Knopf und Einleitung dauerhaft ausgeblendet -
+	 * beim naechsten Oeffnen stuende nur noch "Schliessen" da.
+	 */
+	resetForm : function(){
+		$('#lost-password-user, #lost-password-submit').removeAttr('hidden');
+		$('#lost-password-form label, .lost-password-intro').removeAttr('hidden');
+		$('#lost-password-user').removeAttr('aria-invalid');
+		OC.Lostpassword.setStatus('', null);
+	},
+
+	/**
+	 * Rueckmeldung im Zuruecksetzen-Bereich. art: 'update' fuer Erfolg,
+	 * 'warning' fuer Fehler, null blendet sie aus.
+	 */
+	setStatus : function(html, art){
+		var node = $('#lost-password-status');
+		if (!node.length) {
+			return;
+		}
+		node.removeClass('update warning');
+		if (!html) {
+			node.attr('hidden', 'hidden').empty();
+			return;
+		}
+		if (art) {
+			node.addClass(art);
+		}
+		node.removeAttr('hidden').html(html);
+	},
+
+	sendFromForm : function(event){
+		if (event) {
+			event.preventDefault();
+		}
+		var feld = $('#lost-password-user');
+		var user = $.trim(feld.val());
+		if (!user.length) {
+			// Die Meldung haengt am Feld (WCAG 3.3.1)
+			feld.attr({'aria-invalid': 'true', 'aria-describedby': 'lost-password-status'}).focus();
+			OC.Lostpassword.setStatus(
+				t('core', 'Please enter your username or email address.'),
+				'warning'
+			);
+			return;
+		}
+		feld.removeAttr('aria-invalid aria-describedby');
+		$('#lost-password-submit').prop('disabled', true);
+		// Alte Meldung weg, damit kein falscher Zustand stehen bleibt.
+		OC.Lostpassword.setStatus('', null);
+		$.post(
+			OC.generateUrl('/lostpassword/email'),
+			{
+				user : user
+			},
+			OC.Lostpassword.sendFromFormDone
+		).fail(function(){
+			OC.Lostpassword.setStatus(OC.Lostpassword.sendErrorMsg, 'warning');
+		}).always(function(){
+			$('#lost-password-submit').prop('disabled', false);
+		});
+	},
+
+	sendFromFormDone : function(result){
+		if (result && result.status === 'success') {
+			// Nach dem Versand gibt es hier nichts mehr einzugeben.
+			$('#lost-password-user, #lost-password-submit').attr('hidden', 'hidden');
+			$('#lost-password-form label, .lost-password-intro').attr('hidden', 'hidden');
+			OC.Lostpassword.setStatus(OC.Lostpassword.sendSuccessMsg, 'update');
+			// Das ausgeblendete Feld hatte den Fokus: er geht auf „Zurück zur Anmeldung“.
+			$('#lost-password-cancel').focus();
+			return;
+		}
+		OC.Lostpassword.setStatus(
+			(result && result.msg) ? result.msg : OC.Lostpassword.sendErrorMsg,
+			'warning'
+		);
 	},
 
 	sendLinkDone : function(result){
@@ -68,14 +215,6 @@ OC.Lostpassword = {
 				sendErrorMsg = OC.Lostpassword.sendErrorMsg;
 			}
 			OC.Lostpassword.sendLinkError(sendErrorMsg);
-		}
-	},
-
-	reportEmptyUser : function(){
-		var user = $('#user').get(0);
-		user.focus();
-		if (typeof user.reportValidity === 'function') {
-			user.reportValidity();
 		}
 	},
 
@@ -207,14 +346,7 @@ OC.Lostpassword = {
 	resetDone : function(result){
 		var resetErrorMsg;
 		if (result && result.status === 'success'){
-			$.post(
-					OC.webroot + '/',
-					{
-						user : window.location.href.split('/').pop(),
-						password : $('#password').val()
-					},
-					OC.Lostpassword.redirect
-			);
+			OC.Lostpassword.redirect(decodeURIComponent(window.location.pathname.split('/').pop()));
 		} else {
 			$('#reset-password #submit').removeClass('icon-loading-small');
 
@@ -229,12 +361,18 @@ OC.Lostpassword = {
 		}
 	},
 
-	redirect : function(msg){
-		if(OC.webroot !== '') {
-			window.location = OC.webroot;
-		} else {
-			window.location = '/';
+	/**
+	 * Nach dem Speichern zur Anmeldung, Konto vorbelegt. Den Hinweis
+	 * „Passwort gespeichert“ zeigt login.js einmal (Merker in sessionStorage,
+	 * nicht in der Adresse: dort ließe er sich fälschen).
+	 */
+	redirect : function(uid){
+		try {
+			sessionStorage.setItem('oco.passwordSaved', '1');
+		} catch (e) {
+			// ohne Speicher nur ohne Hinweis
 		}
+		window.location = OC.generateUrl('/login') + (uid ? '?user=' + encodeURIComponent(uid) : '');
 	},
 
 	resetError : function(msg){

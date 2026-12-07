@@ -53,7 +53,6 @@ OC.L10N.register(
     "sharing is disabled" : "deljenje je onemogućeno",
     "For more info, please ask the person who sent this link." : "Za više informacija, molimo Vas da se obratite osobi koja je poslala prečicu.",
     "Download" : "Preuzmi",
-    "Download %s" : "Preuzmi %s",
     "Direct link" : "Direktna prečica"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

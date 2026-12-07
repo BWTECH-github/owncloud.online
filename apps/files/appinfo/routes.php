@@ -60,8 +60,20 @@ $application->registerRoutes(
 				'verb' => 'POST'
 			],
 			[
+				'name' => 'API#pinDetails',
+				'url' => '/api/v1/detailspinned',
+				'verb' => 'POST'
+			],
+			[
 				'name' => 'view#index',
 				'url' => '/',
+				'verb' => 'GET',
+			],
+			[
+				// Markup EINER Ansicht. Die Seite bringt nur die aufgerufene
+				// Ansicht mit, jede weitere holt der Browser beim Wechsel hier.
+				'name' => 'view#viewContent',
+				'url' => '/views/{view}',
 				'verb' => 'GET',
 			],
 

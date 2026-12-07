@@ -4,7 +4,8 @@ if (!OC.Encryption) {
 
 OC.Encryption.msg = {
 	start: function (selector, msg) {
-		var spinner = '<img src="' + OC.imagePath('core', 'loading-small.gif') + '">';
+		// Reines Schmuckbild neben dem Meldungstext.
+		var spinner = '<img alt="" src="' + OC.imagePath('core', 'loading-small.gif') + '">';
 		$(selector)
 			.html(msg + ' ' + spinner)
 			.removeClass('success')

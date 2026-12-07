@@ -27,7 +27,9 @@ describe('Mail panel tests', function() {
 	beforeEach(function() {
 		$('#testArea').append('<div id="sendtestmail"></div>');
 		notificationStub = sinon.stub(OC.Notification, 'showTemporary');
-		postStub = sinon.stub($, "post");
+		// Der Versand hängt .done/.fail an die Anfrage (91894ed4ab) - der Stub liefert
+		// deshalb ein offenes Versprechen wie $.post.
+		postStub = sinon.stub($, "post").returns($.Deferred().promise());
 	});
 
 	afterEach(function (){

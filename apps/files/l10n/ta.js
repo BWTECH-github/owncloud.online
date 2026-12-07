@@ -29,6 +29,13 @@ OC.L10N.register(
     "Settings" : "அமைப்புகள்",
     "Upload too large" : "பதிவேற்றல் மிகப்பெரியது",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "நீங்கள் பதிவேற்ற முயற்சிக்கும் கோப்புகளானது இந்த சேவையகத்தில் கோப்பு பதிவேற்றக்கூடிய ஆகக்கூடிய அளவிலும் கூடியது.",
-    "Text file" : "கோப்பு உரை"
+    "Text file" : "கோப்பு உரை",
+    "_%n byte_::_%n bytes_" : ["%n பைட்", "%n பைட்டுகள்"],
+    "_%n file_::_%n files_" : ["%n கோப்பு", "%n கோப்புகள்"],
+    "_%n folder_::_%n folders_" : ["%n கோப்புறை", "%n கோப்புறைகள்"],
+    "_Uploading %n file_::_Uploading %n files_" : ["%n கோப்பு பதிவேற்றப்படுகிறது", "%n கோப்புகள் பதிவேற்றப்படுகின்றன"],
+    "_including %n hidden_::_including %n hidden_" : ["%n மறைந்தவை உட்பட", "%n மறைந்தவை உட்பட"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}' உடன் பொருந்துகிறது", "'{filter}' உடன் பொருந்துகின்றன"],
+    "This folder is still empty" : "இந்தக் கோப்புறை இன்னும் காலியாக உள்ளது"
 },
 "nplurals=2; plural=(n != 1);");

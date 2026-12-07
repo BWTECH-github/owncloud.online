@@ -105,7 +105,11 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "不明な点は、こちらのリンクの提供者に確認をお願いします。",
     "%s is publicly shared" : "%s は公開共有されています",
     "Download" : "ダウンロード",
-    "Download %s" : "%s をダウンロード",
-    "Direct link" : "リンク"
+    "Direct link" : "リンク",
+    "Rights" : "権限",
+    "Can edit" : "編集可",
+    "Can view" : "閲覧可",
+    "Active public links" : "有効な公開リンク",
+    "Revoke" : "取り消す"
 },
 "nplurals=1; plural=0;");

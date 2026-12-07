@@ -1,0 +1,266 @@
+{
+  "language": "es",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "los autores originales",
+    "modifiedBy": "%1$s, modificado por %2$s",
+    "basedOn": "%1$s, basado en el trabajo de %2$s"
+  },
+  "apps": {
+    "activity": {
+      "name": "Actividad",
+      "summary": "Sigue los eventos con el flujo de actividad y las notificaciones por correo electrónico",
+      "description": "Muestra en un único flujo lo que ocurre con archivos y carpetas: archivos nuevos, modificados, eliminados y restaurados, recursos compartidos, comentarios, etiquetas y descargas mediante enlaces públicos. Cada usuario decide en su configuración personal qué eventos aparecen en el flujo y cuáles se envían además por correo electrónico: cada hora, a diario o cada semana. Los filtros y una vista limitada a favoritos mantienen el flujo manejable."
+    },
+    "announcementcenter": {
+      "name": "Avisos",
+      "summary": "Enviar notificaciones a todos los usuarios",
+      "description": "Los administradores envían avisos a todos los usuarios, por ejemplo sobre mantenimientos planificados o funciones modificadas. Los usuarios los ven bajo la campana en la interfaz web y en las aplicaciones de escritorio y móviles; los correos de actividad también los incluyen."
+    },
+    "audit_log": {
+      "name": "Registro de auditoría",
+      "summary": "Registrar las acciones de usuarios y administradores para auditorías",
+      "description": "Registra las acciones de usuarios y administradores: inicios y cierres de sesión, operaciones con archivos, recursos compartidos, gestión de usuarios y grupos, etiquetas, comentarios, gestión de aplicaciones y llamadas de línea de comandos. El registro se escribe en JSON y puede evaluarse con Splunk, ELK y otras herramientas SIEM. Las contraseñas y los secretos de los comandos registrados se enmascaran."
+    },
+    "brute_force_protection": {
+      "name": "Protección contra Fuerza Bruta",
+      "summary": "Impedir que los atacantes adivinen las contraseñas de los usuarios",
+      "description": "Dificulta mucho adivinar contraseñas. Tras un número configurable de inicios de sesión fallidos en una cuenta desde la misma dirección IP, los siguientes intentos desde esa dirección se bloquean durante un tiempo configurable. Las cuentas quedan aún mejor protegidas junto con contraseñas seguras (Normas de la contraseña) y un segundo factor (Autenticación de dos factores)."
+    },
+    "calendar": {
+      "name": "Calendario",
+      "summary": "Aplicación de calendario con sincronización CalDAV para owncloud.online",
+      "description": "La interfaz web del servidor CalDAV integrado en owncloud.online. Vista de mes, semana y día con arrastrar y soltar, asistentes y recordatorios. Los calendarios pueden compartirse con usuarios y grupos y publicarse mediante un enlace público o un código para incrustar, y es posible suscribirse a calendarios externos (WebCal). Los eventos se sincronizan con tus propios dispositivos mediante CalDAV.\n\nBasado en la aplicación Calendar de Georg Ehrke, Raghu Nayyar, Bernhard Fröhler, Julian Müller y otros (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Informe de configuración de administración",
+      "summary": "Generar un informe de configuración",
+      "description": "Genera con solo pulsar un botón una instantánea de este sistema: versión, aplicaciones activas con sus versiones, tipo de base de datos y tamaño de las tablas, versión de PHP y extensiones, almacenamientos externos montados, totales de recursos compartidos y de almacenamiento, y el contenido de config.php. Pensado para casos de soporte: en lugar de una docena de preguntas y respuestas, un solo archivo las responde.\n\nSe eliminan las contraseñas y los secretos: `passwordsalt`, `secret`, `dbpassword` y las credenciales de los almacenamientos externos se sustituyen por un marcador antes de escribir el informe. Aun así, léelo antes de enviarlo: las rutas, los nombres de host y los nombres de cuenta permanecen en él.\n\nHay dos maneras de obtenerlo: en la configuración de administración, en General, o en la línea de comandos con `occ configreport:generate`. La línea de comandos es la más fiable, porque sigue funcionando cuando la interfaz web no lo hace. A diferencia de la aplicación original, esta versión nunca envía datos a ningún servidor por sí sola; el informe solo sale del sistema cuando tú lo envías."
+    },
+    "customgroups": {
+      "name": "Grupos Personalizados",
+      "summary": "Mejorar la colaboración con grupos para compartir definidos por el usuario",
+      "description": "Los usuarios crean sus propios grupos para compartir sin pedírselo a un administrador, en la configuración, en Grupos personalizados. Los miembros comparten con el grupo, ven quién pertenece a él y pueden abandonarlo; los administradores del grupo también pueden añadir y quitar miembros, cambiar el nombre del grupo o eliminarlo y asignar roles. Un grupo personalizado solo es visible para sus miembros; los administradores ven y modifican todos. Compartir con estos grupos funciona en la interfaz web y en las aplicaciones de escritorio y móviles."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "Carpetas y recursos compartidos con cifrado de extremo a extremo",
+      "description": "Cifrado en el dispositivo para carpetas y recursos compartidos: los archivos se cifran en el dispositivo del usuario y se almacenan en el servidor solo como texto cifrado. Compatible con el formato de archivo E2EE v1 (complemento de Outlook, E2eeReader, servidor de claves)."
+    },
+    "encryption": {
+      "name": "Módulo de cifrado por defecto",
+      "summary": "Almacenar los archivos cifrados en el servidor",
+      "description": "El cifrado en el servidor almacena los archivos como texto cifrado en el almacenamiento. Cualquiera que pueda leer el almacenamiento (un proveedor de alojamiento, un disco robado, una cinta de copia de seguridad, un bucket de S3) ve texto cifrado con AES-256 en lugar de tus documentos. No protege frente a un atacante que controle el servidor en ejecución, porque la clave se guarda allí.\n\nLos archivos se cifran al escribir y se descifran al leer. Los recursos compartidos, las versiones, los archivos eliminados y las aplicaciones de escritorio y móviles siguen funcionando; los usuarios no notan nada. Hay dos modos disponibles: una clave maestra para todo el sistema (recomendado, sin interacción del usuario) o claves por cuenta, derivadas de la contraseña de inicio de sesión.\n\nActivarlo es prácticamente definitivo. `occ encryption:decrypt-all` informa de éxito pero deja cifradas las versiones de archivos y los archivos eliminados, y `occ encryption:disable` se niega mientras quede algún archivo cifrado. Volver atrás implica, por tanto, eliminar primero todas las versiones de archivos y vaciar todas las papeleras. Decide antes de activarlo, no después.\n\nLos archivos existentes no se cifran automáticamente: para eso use `occ encryption:encrypt-all`. Haz una copia de seguridad del almacén de claves (`data/files_encryption`): sin él, los archivos cifrados se pierden para siempre."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Control de acceso a archivos basado en reglas",
+      "description": "Permite o deniega operaciones con archivos según reglas. Condiciones posibles: grupo de usuarios, tamaño de subida, dispositivo cliente, dirección IP, hora del día, tipo de archivo (tipo MIME), etiquetas del sistema, enlaces públicos, tipo de solicitud y dirección de solicitud, y expresiones regulares. Las reglas se gestionan en la configuración de administración, con comandos occ o mediante la API REST. Desarrollado por BW-Tech GmbH para owncloud.online."
+    },
+    "files_antivirus": {
+      "name": "Antivirus",
+      "summary": "Proteger a los usuarios de virus y otro software malicioso",
+      "description": "Analiza los archivos en busca de virus y otro software malicioso cuando se suben, antes de almacenarlos. Los archivos infectados pueden registrarse y rechazarse. Funciona con ClamAV y con cualquier analizador compatible con ICAP, por lo que el análisis puede ejecutarse en un servidor aparte. En el modo avanzado, unas reglas deciden cómo se tratan los resultados del análisis. Cada subida cuesta tiempo de procesamiento adicional, sobre todo cuando el analizador se ejecuta en el mismo servidor, y las definiciones de virus deben mantenerse actualizadas. La configuración está en la configuración de administración, en Seguridad."
+    },
+    "files_external_s3": {
+      "name": "Almacenamiento externo: S3",
+      "summary": "Integrar almacenamientos de objetos S3 como almacenamientos externos",
+      "description": "Monta un almacenamiento de objetos compatible con S3 (API HTTP de S3) como almacenamiento externo. Los administradores, y los usuarios si se les permite, lo configuran en la configuración, en Almacenamiento. El bucket aparece entonces como una carpeta, puede sincronizarse con la aplicación de escritorio y compartirse como cualquier otra carpeta; los archivos permanecen en el almacenamiento de objetos."
+    },
+    "files_mediaviewer": {
+      "name": "Visor de medios",
+      "summary": "Explora, muestra y comparte tus colecciones multimedia",
+      "description": "Abre imágenes y vídeos desde la lista de archivos y desde enlaces públicos en una vista de pantalla completa: zoom, presentación de diapositivas, rotación de imágenes, ordenación por nombre o fecha y descarga directa desde la vista. Admite muchos formatos de imagen y vídeo (según la configuración del servidor), SVG y dispositivos móviles."
+    },
+    "files_pdfviewer": {
+      "name": "Visor de PDF",
+      "summary": "Visor de archivos PDF",
+      "description": "Muestra archivos PDF directamente en el navegador sin descargarlos antes, también en enlaces públicos. Basado en PDF.js de Mozilla; requiere un navegador actual."
+    },
+    "files_primary_s3": {
+      "name": "Almacenamiento de objetos principal S3",
+      "summary": "Aprovechar el almacenamiento de objetos mediante S3 como almacenamiento principal",
+      "description": "Utiliza un almacenamiento de objetos compatible con S3 (por ejemplo, Ceph o Scality RING) como almacenamiento principal de owncloud.online en lugar del sistema de archivos local. El almacenamiento de objetos crece con la cantidad de datos y aporta replicación y alta disponibilidad. Admite subidas multiparte (archivos de más de 5 GB) y el control de versiones de S3.\n\nBifurcación (fork) de una aplicación de código abierto (GPL-2.0), adaptada para owncloud.online por BW-Tech GmbH."
+    },
+    "files_texteditor": {
+      "name": "Editor de texto",
+      "summary": "Edita archivos de texto sobre la marcha",
+      "description": "Abre y edita archivos de texto directamente en la lista de archivos: al hacer clic en un archivo de texto se abre en el editor, y los archivos de texto nuevos se crean desde el menú de archivos nuevos. Los archivos compartidos también pueden editarse si el recurso compartido lo permite."
+    },
+    "firstrunwizard": {
+      "name": "Asistente de ejecución inicial",
+      "summary": "Dar la bienvenida a los nuevos usuarios en su primer inicio de sesión",
+      "description": "Muestra una ventana de bienvenida en el primer inicio de sesión, con enlaces a las aplicaciones de escritorio y móviles y la dirección WebDAV. Los usuarios pueden volver a abrirla en cualquier momento desde su configuración personal."
+    },
+    "gallery": {
+      "name": "Galería",
+      "summary": "Explora, muestra y comparte tus colecciones de imágenes",
+      "description": "Muestra las imágenes de la lista de archivos y de enlaces públicos como un álbum con una cuadrícula de imágenes, además de una vista de pantalla completa y una presentación de diapositivas. Ordene por nombre o fecha, añada una descripción y una nota de derechos de autor por álbum, descargue imágenes directamente y cambie entre la galería y la lista de archivos. Las carpetas que contienen un archivo llamado «.nomedia» se omiten."
+    },
+    "guests": {
+      "name": "Invitados",
+      "summary": "Compartir fácilmente con externos mediante dirección de correo electrónico",
+      "description": "Compartir con personas ajenas a la organización: basta con su dirección de correo electrónico en el diálogo de compartir. Reciben un correo con un enlace de activación, eligen una contraseña e inician sesión con su dirección de correo, también en las aplicaciones de escritorio y móviles. Los invitados solo pueden usar las aplicaciones que permita un administrador (en Compartiendo, en la configuración de administración) y aparecen en un grupo propio en la gestión de usuarios. Por lo demás, son cuentas normales y reciben la cuota predeterminada del servidor."
+    },
+    "impersonate": {
+      "name": "Suplantar",
+      "summary": "Prestar ayuda iniciando sesión como otro usuario",
+      "description": "Los administradores y los administradores de grupo inician sesión como otro usuario para ayudar con problemas y ver exactamente lo que ve ese usuario. Esto se hace desde el menú del usuario en la gestión de usuarios; una barra muestra de quién es la cuenta en uso y permite volver a la propia en cualquier momento. Los grupos para los que se permite esto pueden restringirse en la configuración de administración, en Autentificación de Usuario."
+    },
+    "notifications": {
+      "name": "Notificaciones",
+      "summary": "Sistema de notificaciones para eventos internos",
+      "description": "Aporta notificaciones a owncloud.online: aplicaciones como Avisos o Grupos personalizados las envían, y aparecen bajo la campana en la cabecera de la interfaz web. Las aplicaciones de escritorio y móviles las leen a través de la API. Cada usuario configura las notificaciones por correo electrónico en su configuración personal, en Notificaciones."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "Interfaz de autorización basada en tokens OAuth2",
+      "description": "Conecta las aplicaciones de escritorio y móviles y aplicaciones de terceros mediante el estándar OAuth2 en lugar de la contraseña. Los usuarios inician sesión una vez en el navegador; la aplicación recibe su propio token de acceso y nunca ve la contraseña. Cada dispositivo y cada aplicación obtiene su propio token, que los usuarios pueden ver y eliminar en su configuración personal, por ejemplo cuando se pierde un dispositivo."
+    },
+    "oco_expire": {
+      "name": "Caducidad automática",
+      "summary": "Mover automáticamente los archivos antiguos a la papelera tras un número configurable de días",
+      "description": "Una vez al día, mueve a la papelera los archivos que se subieron y se modificaron por última vez hace más del número de días configurado; los usuarios aún pueden restaurarlos desde allí. El período de retención se establece en Workflows & Tags en la configuración de administración, y se pueden excluir grupos como los administradores. Las carpetas, los almacenamientos externos y los recursos compartidos recibidos nunca se tocan. Una ejecución de prueba enumera primero los archivos: `occ oco_expire:run --dry-run`. Si no se encuentra un grupo excluido, no se elimina nada."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Edita documentos, hojas de cálculo y presentaciones en el navegador con Collabora Online, con SecureView para recursos compartidos confidenciales",
+      "description": "Abre y edita documentos de texto, hojas de cálculo y presentaciones (formatos ODF y Microsoft Office) en el navegador con Collabora Online. Los documentos permanecen en su propio servidor; al guardar se crean versiones como de costumbre.\n\nSecureView para recursos compartidos con usuarios y grupos: los destinatarios solo ven el documento, con una marca de agua; la descarga, la sincronización y la copia están bloqueadas. La impresión, la copia de texto y la edición pueden permitirse por recurso compartido.\n\nConfiguración: introduce la dirección del servidor Collabora Online en Adicional, en la configuración de administración. Requiere Redis y un servidor Collabora Online; no ejecutes otra aplicación ofimática al mismo tiempo al usar SecureView."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Enlace al portal de autoservicio",
+      "description": "Añade un enlace al portal de autoservicio de owncloud.online."
+    },
+    "oco_webtools": {
+      "name": "Herramientas web",
+      "summary": "Vincula owncloud.online con herramientas web como Moodle y WebUntis",
+      "description": "Añade al menú de owncloud.online enlaces a herramientas web externas, cada una con su propio icono. Los administradores las configuran en la configuración de administración, en General; cada usuario con sesión iniciada las encuentra entonces en el menú y las abre en una pestaña nueva."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "Conector de ONLYOFFICE",
+      "description": "Conecta owncloud.online con un servidor ONLYOFFICE Docs: crea y edita documentos de texto, hojas de cálculo y presentaciones en el navegador, también en conjunto y en tiempo real, con control de cambios, historial de versiones y comentarios. Rellena formularios PDF, anota PDF y convierte formatos antiguos a DOCX, XLSX y PPTX; se admiten más de 50 formatos de archivo. La dirección del servidor se introduce en la configuración de administración."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Autenticación y SSO con OpenID Connect (OIDC)",
+      "description": "Los usuarios inician sesión a través de un proveedor de identidad externo compatible con OpenID Connect, como Keycloak, Microsoft Entra ID o ADFS. Esto aporta inicio de sesión único y las funciones de seguridad del proveedor, por ejemplo la autenticación multifactor, y gestiona los clientes de forma centralizada en el proveedor.\n\nBifurcación (fork) de la aplicación de código abierto openidconnect, adaptada para owncloud.online por BW-Tech GmbH."
+    },
+    "password_policy": {
+      "name": "Normas de la contraseña",
+      "summary": "Definir normas de contraseña para usuarios y contraseñas de enlaces públicos",
+      "description": "Establece reglas para las contraseñas de las cuentas de usuario y de los enlaces públicos: longitud mínima, dígitos, mayúsculas y minúsculas y caracteres especiales. También puede impedir la reutilización de contraseñas anteriores, exigir una contraseña nueva en el primer inicio de sesión, hacer que las contraseñas caduquen tras un período (con un aviso previo) y fijar una fecha máxima de caducidad para los enlaces públicos, según tengan o no contraseña. Se aplica a cuentas locales e invitados, no a cuentas de LDAP ni de otros directorios de usuarios. La configuración está en la configuración de administración, en Seguridad."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Edita documentos de ofimática directamente en su navegador.",
+      "description": "Abre y edita documentos de ofimática directamente en el navegador con un servidor Collabora Online; owncloud.online almacena los archivos (WOPI). Los documentos también pueden editarse sin conexión con la aplicación Collabora Office para Android e iOS."
+    },
+    "theme-owncloudonline": {
+      "name": "Tema de owncloud.online",
+      "summary": "El aspecto de owncloud.online",
+      "description": "Proporciona el aspecto de owncloud.online y el enlace al portal de autoservicio."
+    },
+    "twofactor_totp": {
+      "name": "Autenticación de dos factores",
+      "summary": "Aumenta la seguridad de acceso con 2FA/TOTP",
+      "description": "Añade un segundo factor al inicio de sesión: además de la contraseña, se introduce un código de seis dígitos de una aplicación de autenticación (TOTP), por ejemplo en un teléfono. Una contraseña robada por sí sola ya no basta. Los administradores pueden desactivar el segundo factor de usuarios concretos, por ejemplo cuando se pierde un teléfono."
+    },
+    "user_ldap": {
+      "name": "Integración LDAP",
+      "summary": "Integrar directorios de usuarios LDAP",
+      "description": "Conecta owncloud.online con uno o varios directorios LDAP o con Active Directory. Los usuarios inician sesión con su cuenta del directorio; las contraseñas permanecen en el directorio y no se almacenan. Los grupos y atributos como la dirección de correo electrónico, la cuota y la imagen de perfil pueden tomarse del directorio mediante filtros."
+    },
+    "user_shibboleth": {
+      "name": "Integración SAML/SSO",
+      "summary": "Inicio de sesión único con un proveedor de identidad SAML 2.0 mediante el proveedor de servicios Shibboleth",
+      "description": "Inicio de sesión a través del proveedor de identidad SAML 2.0 de tu organización. El proveedor de servicios Shibboleth del servidor web Apache comprueba quién es cada persona; la aplicación la asigna a una cuenta: una que crea en el primer inicio de sesión o una de otro directorio de usuarios, como LDAP. La página solicitada se conserva durante el inicio de sesión, el cierre de sesión también puede finalizar la sesión en el proveedor de servicios, y los comandos occ ayudan con el modo, la asignación y las comprobaciones. Funciona con PHP-FPM y mod_php."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "Integración de unidades de red de Windows SMB/CIFS",
+      "description": "Monta unidades de red de Windows (SMB/CIFS) como almacenamiento externo. Admite notificaciones de cambios, permisos de Windows (ACL) junto con LDAP, inicio de sesión mediante Kerberos, un modo colaborativo con ID de archivo compartidos y protección contra bloqueos de cuentas causados por contraseñas incorrectas. Los cambios aparecen en el flujo de actividad. Desarrollado por BW-Tech GmbH para owncloud.online."
+    },
+    "workflow": {
+      "name": "Flujo de trabajo",
+      "summary": "Operaciones de archivos automatizadas basadas en etiquetas colaborativas",
+      "description": "Automatiza el tratamiento de archivos con etiquetas. Etiquetado automático: los administradores definen condiciones, como el tamaño del archivo, el tipo de archivo o la pertenencia a un grupo, bajo las cuales los archivos subidos reciben una etiqueta automáticamente. Retención: cada etiqueta puede tener un plazo tras el cual una tarea en segundo plano elimina los archivos y carpetas que llevan la etiqueta ellos mismos o en una carpeta superior."
+    },
+    "comments": {
+      "name": "Comentarios",
+      "summary": "Comentar archivos",
+      "description": "Añade comentarios a archivos y carpetas. Aparecen en los detalles de un archivo en la lista de archivos y son visibles para todos los que tienen acceso al archivo."
+    },
+    "dashboard": {
+      "name": "Inicio",
+      "summary": "Página de inicio tras iniciar sesión",
+      "description": "La página de inicio tras iniciar sesión: archivos usados recientemente, carpetas fijadas, la lista de archivos y el flujo de actividad de un vistazo."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Acceso mediante WebDAV, CalDAV y CardDAV",
+      "description": "Proporciona la interfaz WebDAV de owncloud.online, que usan las aplicaciones de escritorio y móviles y otros programas WebDAV, así como CalDAV y CardDAV para calendarios y contactos."
+    },
+    "federatedfilesharing": {
+      "name": "Compartir archivos federado",
+      "summary": "Comparta archivos con usuarios de otros servidores",
+      "description": "Los usuarios comparten archivos y carpetas con usuarios de otros servidores mediante su ID de Nube Federada (usuario@servidor)."
+    },
+    "federation": {
+      "name": "Federación",
+      "summary": "Conectar servidores de confianza",
+      "description": "Conecta owncloud.online con otros servidores de confianza para intercambiar sus directorios de usuarios. Al compartir entre servidores, los usuarios pueden entonces encontrar a las personas de esos servidores por su nombre."
+    },
+    "files": {
+      "name": "Archivos",
+      "summary": "Gestión de archivos",
+      "description": "La gestión de archivos de owncloud.online: suba, organice y comparta archivos y carpetas en el navegador."
+    },
+    "files_external": {
+      "name": "Soporte de almacenamiento externo",
+      "summary": "Conectar almacenamiento externo como SMB, SFTP o WebDAV",
+      "description": "Los administradores conectan almacenamiento externo (por ejemplo, recursos compartidos de Windows (SMB/CIFS), SFTP, WebDAV u otros servidores owncloud.online) para usuarios concretos, grupos o todos; si se permite, los usuarios también pueden añadir el suyo. Cada almacenamiento aparece como una carpeta en la lista de archivos y puede compartirse como cualquier otra carpeta. Se configura en la configuración, en Almacenamiento, o en la línea de comandos."
+    },
+    "files_sharing": {
+      "name": "Compartir archivos",
+      "summary": "Comparta archivos y carpetas con usuarios, grupos y enlaces públicos",
+      "description": "Los usuarios comparten archivos y carpetas con otros usuarios y grupos y, si los administradores lo permiten, con cualquiera mediante un enlace público. Los administradores deciden qué grupos pueden compartir y pueden exigir una contraseña y una fecha de caducidad para los enlaces. Si se desactiva la aplicación, todos los recursos compartidos existentes desaparecen para todos los destinatarios."
+    },
+    "files_trashbin": {
+      "name": "Archivos eliminados",
+      "summary": "Restaurar archivos eliminados",
+      "description": "Los archivos eliminados van primero a la papelera. Allí pueden restaurarse junto con sus versiones o eliminarse definitivamente. Los archivos eliminados de un recurso compartido también pueden restaurarse, pero entonces ya no están compartidos. De forma predeterminada, los archivos permanecen 30 días en la papelera; esta nunca ocupa más de la mitad del almacenamiento libre de un usuario y, si no, se eliminan primero los archivos más antiguos."
+    },
+    "files_versions": {
+      "name": "Revisiones",
+      "summary": "Conservar versiones anteriores de los archivos modificados",
+      "description": "Conserva versiones anteriores de los archivos cuando se modifican. Los usuarios pueden restaurar una versión anterior en cualquier momento; el archivo sustituido se convierte a su vez en una versión. Las versiones antiguas se reducen automáticamente y nunca ocupan más de la mitad del almacenamiento libre de un usuario; en caso contrario, se eliminan primero las más antiguas."
+    },
+    "market": {
+      "name": "Mercado",
+      "summary": "Explora, instala y actualiza aplicaciones desde el mercado o un catálogo local dentro de owncloud.online",
+      "description": "Busca, instala y actualiza aplicaciones directamente en owncloud.online. Se conecta de forma predeterminada al mercado de owncloud.online; un catálogo local también funciona sin acceso a Internet. Se requieren derechos de administrador.\n\nBasado en código abierto de sus autores originales, adaptado por BW-Tech GmbH."
+    },
+    "oco_mcp": {
+      "name": "Conector MCP",
+      "summary": "Servidor Model Context Protocol: expone owncloud.online a asistentes de IA",
+      "description": "Convierte owncloud.online en un servidor Model Context Protocol (MCP). Los asistentes de IA pueden listar, leer, buscar, escribir, compartir y etiquetar archivos y, en el caso de los administradores, gestionar usuarios y grupos, siempre como el usuario con sesión iniciada y con los mismos permisos. Solo lectura de forma predeterminada; la escritura requiere los ajustes de la aplicación `enable_write` y `write_groups` (al menos un grupo). Inicio de sesión con una contraseña de aplicación; las sesiones del navegador se rechazan. El punto de acceso es `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "API de aprovisionamiento",
+      "summary": "Gestionar usuarios, grupos y aplicaciones mediante una API",
+      "description": "Sistemas externos gestionan owncloud.online a través de una interfaz HTTP: crear, modificar, eliminar y consultar usuarios, gestionar grupos y cuotas, consultar el almacenamiento usado y activar o desactivar aplicaciones. Los administradores de grupo pueden hacer lo mismo con los grupos que gestionan."
+    },
+    "systemtags": {
+      "name": "Etiquetas colaborativas",
+      "summary": "Etiqueta archivos junto con otros",
+      "description": "Los usuarios añaden etiquetas a archivos y carpetas. Las etiquetas se aplican a todos los usuarios, lo que resulta útil para equipos y para reglas de la aplicación Workflow. En sistemas compartidos por varias organizaciones es mejor desactivar esta aplicación, porque los nombres de las etiquetas son visibles para todos."
+    },
+    "updatenotification": {
+      "name": "Notificación de actualización",
+      "summary": "Informar a los administradores sobre actualizaciones",
+      "description": "Muestra a los administradores cuándo hay disponible una nueva versión de owncloud.online y gestiona el inicio de sesión del actualizador."
+    }
+  }
+}

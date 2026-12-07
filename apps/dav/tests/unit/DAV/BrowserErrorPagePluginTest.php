@@ -59,4 +59,33 @@ class BrowserErrorPagePluginTest extends \Test\TestCase {
 			[ 500, new \RuntimeException()],
 		];
 	}
+
+	/**
+	 * @dataProvider providesRequests
+	 * @param string $method
+	 * @param string $accept
+	 * @param bool $knownAgent
+	 * @param bool $expected
+	 */
+	public function testIsBrowserRequest($method, $accept, $knownAgent, $expected) {
+		$request = $this->createMock(\OCP\IRequest::class);
+		$request->method('getMethod')->willReturn($method);
+		$request->method('getHeader')->willReturnMap([['Accept', $accept]]);
+		$request->method('isUserAgent')->willReturn($knownAgent);
+		$this->assertSame($expected, BrowserErrorPagePlugin::isBrowserRequest($request));
+	}
+
+	public function providesRequests() {
+		$navigation = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+		return [
+			// Edge, Opera & Co.: Kennung unbekannt, Seitenaufruf mit HTML/XHTML
+			['GET', $navigation, false, true],
+			// bekannte Kennung ohne Accept bleibt Browser
+			['GET', '', true, true],
+			// Java-Vorgabe nennt text/html, aber kein XHTML: kein Browser
+			['GET', 'text/html, image/gif, image/jpeg, *; q=.2, */*; q=.2', false, false],
+			['GET', '*/*', false, false],
+			['PROPFIND', $navigation, true, false],
+		];
+	}
 }

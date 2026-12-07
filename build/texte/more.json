@@ -1,0 +1,30 @@
+{
+  "More": {
+    "ach": "Mapol", "ady": "НахьыбэжI", "af_ZA": "Meer", "ak": "Pii", "am_ET": "ተጨማሪ",
+    "ar": "المزيد", "ast": "Más", "az": "Daha çox", "be": "Больш", "bg_BG": "Още",
+    "bn_BD": "আরও", "bn_IN": "আরও", "bs": "Više", "ca": "Més", "cs_CZ": "Více",
+    "cy_GB": "Rhagor", "da": "Mere", "de": "Mehr", "de_AT": "Mehr", "de_CH": "Mehr",
+    "de_DE": "Mehr", "el": "Περισσότερα", "en_GB": "More", "en_US": "More",
+    "eo": "Pli", "es": "Más", "es_419": "Más", "es_AR": "Más", "es_CL": "Más",
+    "es_ES": "Más", "es_MX": "Más", "et_EE": "Rohkem", "eu": "Gehiago",
+    "fa": "بیشتر", "fi_FI": "Lisää", "fil": "Higit pa", "fr": "Plus",
+    "fy_NL": "Mear", "gl": "Máis", "gu": "વધુ", "he": "עוד", "hi": "अधिक",
+    "hr": "Više", "hu_HU": "Több", "hy": "Ավելին", "ia": "Plus", "id": "Lainnya",
+    "id_ID": "Lainnya", "io": "Plu", "is": "Meira", "it": "Altro", "ja": "その他",
+    "jv": "Liyane", "ka_GE": "მეტი", "km": "ច្រើនទៀត", "kn": "ಇನ್ನಷ್ಟು", "ko": "더 보기",
+    "ku_IQ": "زیاتر", "lb": "Méi", "lo": "ເພີ່ມເຕີມ", "lt_LT": "Daugiau",
+    "lv": "Vairāk", "mg": "Bebe kokoa", "mk": "Повеќе", "ml": "കൂടുതൽ",
+    "ml_IN": "കൂടുതൽ", "mn": "Илүү", "mr": "अधिक", "ms_MY": "Lagi",
+    "mt_MT": "Aktar", "my_MM": "နောက်ထပ်", "nb_NO": "Mer", "nds": "Mehr",
+    "nl": "Meer", "nn_NO": "Meir", "nqo": "ߛߌߦߊߡߊ߲", "oc": "Mai", "pa": "ਹੋਰ",
+    "pl": "Więcej", "pl_PL": "Więcej", "pt_BR": "Mais", "pt_PT": "Mais",
+    "ro": "Mai multe", "ru": "Ещё", "ru_RU": "Ещё", "si": "තව", "si_LK": "තව",
+    "sk_SK": "Viac", "sl": "Več", "sq": "Më tepër", "sr": "Више",
+    "sr@latin": "Više", "su": "Leuwih", "sv": "Mer", "sv_SE": "Mer",
+    "sw_KE": "Zaidi", "ta": "மேலும்", "ta_IN": "மேலும்", "ta_LK": "மேலும்",
+    "te": "మరిన్ని", "tg_TJ": "Бештар", "th_TH": "เพิ่มเติม", "tl_PH": "Higit pa",
+    "tr": "Daha fazla", "tr_TR": "Daha fazla", "tzm": "Ugar", "ug": "تېخىمۇ كۆپ",
+    "uk": "Більше", "ur_PK": "مزید", "uz": "Ko'proq", "vi": "Thêm",
+    "zh-Hans": "更多", "zh_CN": "更多", "zh_HK": "更多", "zh_TW": "更多"
+  }
+}

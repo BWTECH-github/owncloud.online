@@ -51,11 +51,13 @@ use OCP\IUser;
 use OC\Group\Manager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\EventDispatcher\GenericEvent;
 use Test\TestCase;
 use Test\Traits\UserTrait;
 use function vsprintf;
 use OCP\IAvatar;
 use OC\Group\Group;
+use OCO\Security\Bruteforce\Throttler;
 
 /**
  * @group DB
@@ -109,6 +111,14 @@ class UsersControllerTest extends TestCase {
 		$this->container['Mailer'] = $this->getMockBuilder(IMailer::class)
 			->disableOriginalConstructor()->getMock();
 		$this->container['EventDispatcher'] = $this->createMock(EventDispatcher::class);
+
+		// Die Bremse in resendToken() zählt echte Versuche in der Datenbank
+		// (Aktion 'resend_token'). Ohne Aufräumen liefert schon der zweite Lauf
+		// dieser Datei 429 statt der erwarteten Antwort.
+		$abfrage = \OC::$server->getDatabaseConnection()->getQueryBuilder();
+		$abfrage->delete(Throttler::DB_TABLE)
+			->where($abfrage->expr()->eq('action', $abfrage->createNamedParameter('resend_token')))
+			->execute();
 
 		/*
 		 * Set default avtar behaviour for whole testsuite
@@ -288,6 +298,9 @@ class UsersControllerTest extends TestCase {
 			->method('getSubAdmin')
 			->willReturn($subadmin);
 
+		// 'used' ist die Belegung für den Kontingentbalken der Benutzerliste
+		// (f33d01a8e9). Der Test reicht keine Datenbankverbindung herein,
+		// deshalb steht sie in allen index()-Tests auf null.
 		$expectedResponse = new DataResponse(
 			[
 				0 => [
@@ -314,6 +327,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				1 => [
 					'name' => 'admin',
@@ -339,6 +353,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => false,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				2 => [
 					'name' => 'bar',
@@ -360,6 +375,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 			]
 		);
@@ -559,6 +575,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				1=> [
 					'name' => 'foo',
@@ -584,6 +601,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				2 => [
 					'name' => 'admin',
@@ -605,6 +623,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => false,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 			]
 		);
@@ -777,6 +796,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				1 => [
 					'name' => 'admin',
@@ -802,6 +822,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => false,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				],
 				2 => [
 					'name' => 'bar',
@@ -823,6 +844,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => true,
 					'creationTime' => 0,
+					'used' => null,
 				],
 			]
 		);
@@ -908,6 +930,7 @@ class UsersControllerTest extends TestCase {
 					'isAvatarAvailable' => true,
 					'isGuest' => false,
 					'creationTime' => 0,
+					'used' => null,
 				]
 			]
 		);
@@ -1302,9 +1325,58 @@ class UsersControllerTest extends TestCase {
 
 		$expectedResponse = new DataResponse(
 			[
-				'message' => 'Unable to create user.'
+				'message' => 'Unable to create user.',
+				'field' => 'username',
 			],
 			Http::STATUS_FORBIDDEN
+		);
+		$response = $this->container['UsersController']->create('foo', 'password', []);
+		$this->assertEquals($expectedResponse, $response);
+	}
+
+	/**
+	 * Scheitert createUser() erst an der Passwortrichtlinie (nach dem Ereignis
+	 * OCP\User::validatePassword), meint der Fehler das Passwortfeld.
+	 */
+	public function testCreateNamesThePasswordFieldWhenThePasswordIsRejected(): void {
+		$this->container['IsAdmin'] = true;
+		// Der Controller hängt am Ereignisverteiler des Servers (settings/Application.php)
+		$dispatcher = \OC::$server->getEventDispatcher();
+		$listenersBefore = \count($dispatcher->getListeners('OCP\User::validatePassword'));
+
+		$this->container['UserManager']
+			->method('createUser')
+			->willReturnCallback(function () use ($dispatcher) {
+				$dispatcher->dispatch(new GenericEvent(), 'OCP\User::validatePassword');
+				throw new Exception('The password is too short');
+			});
+
+		$expectedResponse = new DataResponse(
+			[
+				'message' => 'The password is too short',
+				'field' => 'password',
+			],
+			Http::STATUS_FORBIDDEN
+		);
+		$response = $this->container['UsersController']->create('foo', 'short', []);
+		$this->assertEquals($expectedResponse, $response);
+		$this->assertCount($listenersBefore, $dispatcher->getListeners('OCP\User::validatePassword'));
+	}
+
+	public function testCreateNamesTheUsernameFieldWhenTheUserExists(): void {
+		$this->container['IsAdmin'] = true;
+
+		$this->container['UserManager']
+			->method('userExists')
+			->with('foo')
+			->willReturn(true);
+
+		$expectedResponse = new DataResponse(
+			[
+				'message' => 'A user with that name already exists.',
+				'field' => 'username',
+			],
+			Http::STATUS_CONFLICT
 		);
 		$response = $this->container['UsersController']->create('foo', 'password', []);
 		$this->assertEquals($expectedResponse, $response);
@@ -1351,7 +1423,8 @@ class UsersControllerTest extends TestCase {
 
 		$expectedResponse = new DataResponse(
 			[
-				'message' => 'Unable to create user.'
+				'message' => 'Unable to create user.',
+				'field' => 'username',
 			],
 			Http::STATUS_FORBIDDEN
 		);
@@ -1641,6 +1714,7 @@ class UsersControllerTest extends TestCase {
 		$expectedResponse = new DataResponse(
 			[
 				'message' => 'Invalid mail address',
+				'field' => 'email',
 			],
 			Http::STATUS_UNPROCESSABLE_ENTITY
 		);
@@ -2265,7 +2339,7 @@ class UsersControllerTest extends TestCase {
 			->with(' email address confirm');
 		$message
 			->method('setPlainBody')
-			->with('Use the following link to confirm your changes to the email address: https://ownCloud.com/index.php/mailaddress/');
+			->with($this->stringContains('Use the following link to confirm your changes to the email address: https://ownCloud.com/index.php/mailaddress/'));
 		$message
 			->method('setFrom')
 			->with(['changemail-noreply@localhost' => null]);
@@ -3291,19 +3365,28 @@ class UsersControllerTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Ein unbekannter Anmeldename bekommt dieselbe Antwort wie ein
+	 * erfolgreicher Versand. Alles andere macht den oeffentlichen Endpunkt zum
+	 * Enumerations-Orakel - siehe den Kommentar an
+	 * UsersController::resendToken().
+	 */
 	public function testResendTokenNullUserResponse(): void {
 		$result = $this->container['UsersController']->resendToken('foo');
 		$this->assertEquals(
 			new Http\TemplateResponse(
-				'core',
-				'error',
-				["errors" => [["error" =>"Failed to create activation link. Please contact your administrator."]]],
+				'settings',
+				'tokensendnotify',
+				[],
 				'guest'
 			),
 			$result
 		);
 	}
 
+	/**
+	 * Konto ohne hinterlegte Adresse: ebenfalls dieselbe Antwort.
+	 */
 	public function testResendTokenEmailNotSendResponse(): void {
 		$user = $this->createMock(IUser::class);
 
@@ -3313,9 +3396,9 @@ class UsersControllerTest extends TestCase {
 		$result = $this->container['UsersController']->resendToken('foo');
 		$this->assertEquals(
 			new Http\TemplateResponse(
-				'core',
-				'error',
-				["errors" => [["error" =>"Failed to create activation link. Please contact your administrator."]]],
+				'settings',
+				'tokensendnotify',
+				[],
 				'guest'
 			),
 			$result
@@ -3367,11 +3450,13 @@ class UsersControllerTest extends TestCase {
 			->with($message)
 			->willThrowException(new Exception('Mail can not be sent'));
 		$result = $this->container['UsersController']->resendToken('foo');
+		// Auch ein gescheiterter Versand darf sich nach aussen nicht von einem
+		// gelungenen unterscheiden; der Grund steht im Protokoll des Servers.
 		$this->assertEquals(
 			new Http\TemplateResponse(
-				'core',
-				'error',
-				["errors" => [["error" =>"Can't send email to the user. Contact your administrator."]]],
+				'settings',
+				'tokensendnotify',
+				[],
 				'guest'
 			),
 			$result

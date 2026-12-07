@@ -51,10 +51,14 @@ var MOUNT_OPTIONS_DROPDOWN_TEMPLATE =
  */
 function getSelection($row) {
 	var values = $row.find('.applicableUsers').select2('val');
-	if (!values || values.length === 0) {
-		values = [];
+	// Nur eine Liste aus Zeichenketten weitergeben: Ist die Zeile schon entfernt
+	// (z. B. eine neue Zeile per Papierkorb gelöscht, während ihr verzögertes
+	// Speichern noch ausstand), liefert select2('val') kein Array, und
+	// value.startsWith() brach mit einem TypeError ab.
+	if (!_.isArray(values)) {
+		return [];
 	}
-	return values;
+	return _.filter(values, _.isString);
 }
 
 function highlightBorder($element, highlight) {
@@ -94,7 +98,11 @@ function addSelect2 ($elements, userListLimit) {
 		return;
 	}
 	$elements.select2({
-		placeholder: t('files_external', 'All users. Type to select user or group.'),
+		// Kurz, damit er auch bei 320 px ganz im Feld steht (WCAG 1.4.10): der
+		// lange Satz („… Benutzer oder Gruppe zur Auswahl eingeben.“) brauchte
+		// 377 px und war abgeschnitten. Leer heißt „für alle“; die Beschriftung
+		// „Verfügbar für“ steht über dem Feld.
+		placeholder: t('files_external', 'All users'),
 		allowClear: true,
 		multiple: true,
 		//minimumInputLength: 1,
@@ -194,28 +202,27 @@ function addSelect2 ($elements, userListLimit) {
 				$div.html('<img width="32" height="32" src="'+url+'" alt="">');
 				$result.append('<span class="hidden-visually"> '+escapeHTML(t('files_external', '(group)'))+'</span>');
 			}
-			// Das jQuery-Objekt selbst, nicht sein outerHTML: select2 setzt den
-			// Rueckgabewert eines eigenen Formatierers roh in die Liste ein
-			// (CVE-2016-10744). Ueber das DOM gebaut ist er durch Konstruktion
-			// sicher - und es ist die Form, die Select2 4.x als einzige noch
-			// mit Markup annimmt.
+			// Der Baum selbst statt seines outerHTML: er ist per DOM gebaut und
+			// damit durch Konstruktion sicher, der Wächter
+			// (core/js/select2-guard.js) reicht ihn unverändert durch. select2
+			// setzt ihn mit .html() ein, und jQuery fällt dort für alles, was
+			// keine Zeichenkette ist, auf empty().append() zurück.
 			return $result;
 		},
 		formatSelection: function (element) {
-			// Name und Anzeigename gehen als Text in die Elemente, nicht in
-			// eine zusammengesetzte Zeichenkette. Damit entfaellt auch das
-			// eigene escapeMarkup, das hier nur die Doppelentschaerfung
-			// verhindert hat.
-			var isGroup = element.type === 'group',
-				label = isGroup
-					? element.displayname + ' ' + t('files_external', '(group)')
-					: element.displayname;
-
-			return $('<span></span>')
-				.attr('title', element.name)
-				.addClass(isGroup ? 'group' : 'user')
-				.text(label);
+			// Hier bleibt es eine Zeichenkette, markiert als geprüft: jede
+			// eingesetzte Fremdangabe läuft durch escapeHTML().
+			if (element.type === 'group') {
+				return OC.safeMarkup('<span title="'+escapeHTML(element.name)+'" class="group">'+escapeHTML(element.displayname+' '+t('files_external', '(group)'))+'</span>');
+			} else {
+				return OC.safeMarkup('<span title="'+escapeHTML(element.name)+'" class="user">'+escapeHTML(element.displayname)+'</span>');
+			}
 		}
+		// escapeMarkup stand hier mit dem Hinweis, das Markup werde in den
+		// Formatierern escapt. Das stimmt, half aber nichts: das Ergebnis
+		// eigener Formatierer läuft nie durch escapeMarkup. Unsicher wurden
+		// dadurch nur die Pfade, die select2 selbst formatiert; der Wächter
+		// setzt den strengen Standard wieder her.
 	}).on('select2-loaded', function() {
 		$.each($('.avatardiv'), function(i, div) {
 			var $div = $(div);
@@ -242,15 +249,22 @@ function addSelect2 ($elements, userListLimit) {
 	prepend(
 		'<ul class="select2-controls">' +
 		'	<li class="selectAllApplicableUsers">' +
+		// Ein echter Knopf: als blosses li mit Klick hatte der Eintrag weder
+		// Rolle noch Fokus und liess sich nicht per Enter/Leertaste auslösen.
+		// Das li bleibt für Gestaltung und Abnahmetests.
+		'		<button type="button" class="select2-controls-button">' +
 		// OC-WCAG-098: Das Symbol steht unmittelbar neben dem sichtbaren Text "All users"
 		//              und traegt keine eigene Information. alt="" nimmt es aus dem
 		//              Accessibility-Tree, statt den Dateinamen ansagen zu lassen.
-		'		<div class="avatardiv"><img width="32" height="32" src="'+OC.imagePath('core','places/contacts-dark')+'" alt=""></div>' +
-		'		<span>'+t('files_external', 'All users')+'</span>' +
+		'			<span class="avatardiv"><img width="32" height="32" src="'+OC.imagePath('core','places/contacts-dark')+'" alt=""></span>' +
+		'			<span>'+t('files_external', 'All users')+'</span>' +
+		'		</button>' +
 		'	</li>' +
 		'</ul>');
 
-	$selectAll.on('click', function (){
+	// Am Knopf: .prepend() liefert die Aufklappliste selbst, der Rückruf
+	// hing bisher an ihr als Ganzes.
+	$selectAll.find('.select2-controls-button').on('click', function (){
 		$($elements).val(null).trigger('change');
 	});
 }
@@ -575,6 +589,13 @@ MountOptionsDropdown.prototype = {
 
 		this.$el.appendTo($container);
 		MountOptionsDropdown._last = this;
+		// Ganz zu sehen, auch unter der festen Reiterleiste schmaler Fenster:
+		// Bei 390 px klappten Beschriftung, Auswahl und das letzte Kästchen
+		// verdeckt auf. Den Abstand zur Leiste hält scroll-margin-bottom
+		// (css/settings.css).
+		if (typeof this.$el[0].scrollIntoView === 'function') {
+			this.$el[0].scrollIntoView({block: 'nearest'});
+		}
 
 		this.$el.trigger('show');
 	},
@@ -783,15 +804,19 @@ MountConfigListView.prototype = _.extend({
 		this.$el.on('change', 'td input:checkbox', onChangeHandler);
 		this.$el.on('change', '.applicable', onChangeHandler);
 
-		this.$el.on('click', '.status>span', function() {
+		// Die Neuprüfung ist ein Knopf (newStorage): per Tab erreichbar, Enter
+		// und Leertaste lösen aus (WCAG 2.1.1). Vorher hing sie an einem
+		// span mit role=img ohne Tabhalt.
+		this.$el.on('click', 'td.status>button', function() {
 			self.recheckStorageConfig($(this).closest('tr'));
 		});
 
-		this.$el.on('click', 'td.remove>img', function() {
+		// Echte Knöpfe statt Bilder: Enter und Leertaste lösen „click“ aus (WCAG 2.1.1)
+		this.$el.on('click', 'td.remove>button', function() {
 			self.deleteStorageConfig($(this).closest('tr'));
 		});
 
-		this.$el.on('click', 'td.mountOptionsToggle>img', function() {
+		this.$el.on('click', 'td.mountOptionsToggle>button', function() {
 			self._showMountOptionsDropdown($(this).closest('tr'));
 		});
 
@@ -917,7 +942,8 @@ MountConfigListView.prototype = _.extend({
 
 		if (!backend) {
 			backend = {
-				name: 'Unknown backend: ' + storageConfig.backend,
+				// .text() und das Statusattribut maskieren selbst
+				name: t('files_external', 'Unknown backend: {backend}', {backend: storageConfig.backend}, undefined, {escape: false}),
 				invalid: true
 			};
 		}
@@ -939,6 +965,13 @@ MountConfigListView.prototype = _.extend({
 		$tr.find('td.mountOptionsToggle').removeClass('hidden');
 		$tr.find('td').last().removeAttr('style');
 		$tr.removeAttr('id');
+		// Der Statuspunkt einer angelegten Zeile ist der Knopf der Neuprüfung
+		// (Name in updateStatus). Die Zeile zum Hinzufügen hat nichts zu
+		// prüfen und deshalb keinen Knopf.
+		$tr.find('td.status').empty().append(
+			$('<button type="button"></button>').append('<span></span>')
+		);
+		this.updateStatus($tr, null);
 		addSelect2($tr.find('.applicableUsers'), this._userListLimit);
 
 		if (storageConfig.id) {
@@ -957,7 +990,12 @@ MountConfigListView.prototype = _.extend({
 			$tr.addClass('invalid');
 			$tr.find('[name=mountPoint]').prop('disabled', true);
 			$tr.find('.applicable,.mountOptionsToggle').empty();
-			this.updateStatus($tr, false, 'Unknown backend: ' + backend.name);
+			// Unbekanntes Backend: der Name trägt die Meldung schon (oben).
+			// Vorher stand hier "Unknown backend: Unknown backend: …" bzw. bei
+			// fehlender Anmeldeart "Unknown backend: <gültiges Backend>".
+			this.updateStatus($tr, false, isInvalidAuth
+				? t('files_external', 'Unknown auth backend "{b}"', {b: storageConfig.authMechanism}, undefined, {escape: false})
+				: backend.name);
 			if (isInvalidAuth) {
 				$tr.find('td.authentication').append('<span class="error-invalid">' +
 					t('files_external', 'Unknown auth backend "{b}"', {b: storageConfig.authMechanism}) +
@@ -1067,6 +1105,7 @@ MountConfigListView.prototype = _.extend({
 				data: {'testOnly' : true},
 				contentType: 'application/json',
 				success: function(result) {
+					self._removePlaceholders('userglobal');
 					var onCompletion = jQuery.Deferred();
 					$.each(result, function(i, storageParams) {
 						var storageConfig;
@@ -1092,13 +1131,18 @@ MountConfigListView.prototype = _.extend({
 						$tr.find('input:not(.user_provided), select:not(.user_provided)').attr('disabled', 'disabled');
 
 						if (isUserGlobal) {
-							$tr.find('.configuration').find(':not(.user_provided)').remove();
+							// Je Feld nur das Ganze: ein Feldpaar oder Kästchen mit einem
+							// Feld des Benutzers bleibt samt Beschriftung stehen
+							$tr.find('.configuration').children().not('.user_provided, :has(.user_provided)').remove();
 						} else {
 							// userglobal storages do not expose configuration data
 							$tr.find('.configuration').text(t('files_external', 'Admin defined'));
 						}
 					});
 					onCompletion.resolve();
+				},
+				complete: function() {
+					self._removePlaceholders('userglobal');
 				}
 			});
 			ajaxRequests.push(fixedStoragesRequest);
@@ -1111,6 +1155,7 @@ MountConfigListView.prototype = _.extend({
 			url: OC.generateUrl(url),
 			contentType: 'application/json',
 			success: function(result) {
+				self._removePlaceholders('changeable');
 				var onCompletion = jQuery.Deferred();
 				$.each(result, function(i, storageParams) {
 					storageParams.mountPoint = storageParams.mountPoint.substr(1); // trim leading slash
@@ -1120,6 +1165,9 @@ MountConfigListView.prototype = _.extend({
 					self.recheckStorageConfig($tr);
 				});
 				onCompletion.resolve();
+			},
+			complete: function() {
+				self._removePlaceholders('changeable');
 			}
 		});
 		ajaxRequests.push(changeableStoragesRequest);
@@ -1127,6 +1175,30 @@ MountConfigListView.prototype = _.extend({
 		this._executeCallbackWhenFinished(ajaxRequests, function() {
 			$('#body-settings').trigger('mountConfigLoaded');
 		});
+	},
+
+	/**
+	 * Entfernt die Platzhalterzeilen einer Anfrage (templates/settings.php).
+	 *
+	 * Im Erfolgsfall unmittelbar vor dem Anlegen der echten Zeilen, im selben
+	 * Schritt: Der Browser zeichnet dazwischen nicht, die Seite darunter
+	 * bleibt, wo sie war. Nach einem Fehler (complete) fallen sie weg.
+	 *
+	 * @param {string} source 'changeable' oder 'userglobal'
+	 */
+	_removePlaceholders: function(source) {
+		var $platzhalter = this.$el.find('tr.oco-speicher-platzhalter[data-source="' + source + '"]');
+		if (!$platzhalter.length) {
+			return;
+		}
+		$platzhalter.remove();
+		// newStorage macht aus der Zeile zum Hinzufügen die erste neue
+		// Speicherzeile. Sie stand unter den Platzhaltern, also weit unten;
+		// der Browser sah sie deshalb vom Tabellenende nach oben springen
+		// (Layout-Verschiebung 0,28 bei 1440 px). Neu eingesetzt zählt sie
+		// als neue Zeile. detach() behält Daten und Ereignisse.
+		var $add = this.$el.find('tr#addMountPoint');
+		$add.parent().append($add.detach());
 	},
 
 	/**
@@ -1140,7 +1212,12 @@ MountConfigListView.prototype = _.extend({
 		var hasFlag = function(flag) {
 			return (placeholder.flags & flag) === flag;
 		};
-		classes = $.isArray(classes) ? classes : [];
+		// Eine Kopie je Feld: configureAuthMechanism reicht allen Feldern der
+		// Anmeldeart dasselbe Feld ['auth-param'] (_.partial). Ohne Kopie
+		// sammelten sich die Klassen von Feld zu Feld an („auth-param added
+		// added optional …“), und ein Pflichtfeld nach einem freiwilligen galt
+		// als freiwillig (.optional, isInputValid).
+		classes = $.isArray(classes) ? classes.slice() : [];
 		classes.push('added');
 		if (hasFlag(MountConfigListView.ParameterFlags.OPTIONAL)) {
 			classes.push('optional');
@@ -1155,36 +1232,57 @@ MountConfigListView.prototype = _.extend({
 		}
 
 		var newElement;
+		var $cellElement;
+		var fieldId;
+		var labelText;
 
 		var trimmedPlaceholder = placeholder.value;
 		if (placeholder.type === MountConfigListView.ParameterTypes.PASSWORD) {
-			newElement = $('<input type="password" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" placeholder="'+ trimmedPlaceholder+'" autocomplete="off" />');
+			newElement = $('<input type="password" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" autocomplete="off" />');
 		} else if (placeholder.type === MountConfigListView.ParameterTypes.BOOLEAN) {
 			var checkboxId = _.uniqueId('checkbox_');
 			newElement = $('<div><label><input type="checkbox" id="'+checkboxId+'" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" />'+ trimmedPlaceholder+'</label></div>');
 		} else if (placeholder.type === MountConfigListView.ParameterTypes.HIDDEN) {
 			newElement = $('<input type="hidden" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" />');
 		} else {
-			newElement = $('<input type="text" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" placeholder="'+ trimmedPlaceholder+'" />');
+			newElement = $('<input type="text" class="'+classes.join(' ')+'" data-parameter="'+parameter+'" />');
 		}
-		// OC-WCAG: die Konfigurationsfelder (Host, Benutzername, Passwort, ...)
-		// entstehen erst zur Laufzeit und trugen bisher nur einen placeholder -
-		// der ist kein barrierefreier Name (SC 3.3.2 / 4.1.2) und verschwindet
-		// ausserdem, sobald etwas eingetragen ist. aria-label statt <label for>,
-		// weil es pro Speicherzeile einen eigenen Satz dieser Felder gibt und
-		// feste ids damit mehrfach im Dokument staenden. Der Text ist der bereits
-		// uebersetzte Parametername. Checkbox (eigenes umschliessendes Label) und
-		// verstecktes Feld (nicht bedienbar) brauchen ihn nicht.
-		// Wie highlightInput() am Elementtyp entlang, nicht am Parametertyp: der
-		// else-Zweig oben erzeugt auch fuer unbekannte Typen ein Textfeld.
+		$cellElement = newElement;
+		// Die Konfigurationsfelder (Host, Benutzername, Passwort, …) trugen nur
+		// einen Platzhalter: er verschwand beim Tippen und war keine Beschriftung
+		// (WCAG 3.3.2). Jetzt Feldpaar mit sichtbarer Beschriftung darüber
+		// (MASSSTAB 3.2), die id je Feld eindeutig - jede Speicherzeile hat ihren
+		// eigenen Satz Felder. Freiwillige Felder tragen „(optional)“, Pflichtfelder
+		// aria-required - wie im ganzen Kern sind unmarkierte Felder Pflicht.
+		// Kästchen (eigenes umschließendes Label) und verstecktes Feld brauchen das
+		// nicht. Am Elementtyp entlang wie highlightInput(): der else-Zweig oben
+		// erzeugt auch für unbekannte Typen ein Textfeld.
 		switch (newElement.attr('type')) {
 			case 'text':
 			case 'password':
-				newElement.attr('aria-label', trimmedPlaceholder);
+				fieldId = _.uniqueId('oco-storage-field-');
+				labelText = hasFlag(MountConfigListView.ParameterFlags.OPTIONAL)
+					? trimmedPlaceholder + ' ' + t('core', '(optional)')
+					: trimmedPlaceholder;
+				if (!hasFlag(MountConfigListView.ParameterFlags.OPTIONAL)) {
+					newElement.attr('aria-required', 'true');
+				}
+				newElement.attr('id', fieldId);
+				$cellElement = $('<div class="oco-feldpaar"></div>')
+					.append($('<label></label>').attr('for', fieldId).text(labelText))
+					.append(newElement);
+				// Die Spalten der Konfiguration (css/settings.css) sind mindestens
+				// 240 px breit, das trägt rund 36 Zeichen der Beschriftung (500 12).
+				// Längere, etwa „Berechtigungsmanager (nullPermissionManager oder
+				// ocLdapPermissionManager)“ der Windows-Netzlaufwerke, bekämen drei
+				// Zeilen; das Feldpaar nimmt dann die ganze Zeile.
+				if (String(labelText || '').length > 36) {
+					$cellElement.addClass('oco-field-wide');
+				}
 				break;
 		}
 		highlightInput(newElement);
-		$td.append(newElement);
+		$td.append($cellElement);
 		return newElement;
 	},
 
@@ -1358,6 +1456,11 @@ MountConfigListView.prototype = _.extend({
 	 */
 	recheckStorageConfig: function($tr) {
 		var self = this;
+		// Läuft schon eine Prüfung, keine zweite: bei Netzlaufwerken ist jede
+		// Prüfung eine Anmeldung und zählt bei einer Ablehnung mit.
+		if ($tr.find('td.status > button').attr('aria-disabled') === 'true') {
+			return false;
+		}
 		var storage = this.getStorageConfig($tr);
 
 		if (!storage.validate()) {
@@ -1408,25 +1511,59 @@ MountConfigListView.prototype = _.extend({
 	 * @param {string} message
 	 */
 	updateStatus: function($tr, status, message) {
-		var $statusSpan = $tr.find('.status span');
+		var $button = $tr.find('td.status > button');
+		var $statusSpan = $button.children('span');
 		$statusSpan.removeClass('loading-small success indeterminate error');
+		// Der Server schickt je Status einen festen Text
+		// (StoragesController::statusMessage), nie Netzdetails.
+		var meldung = (typeof message === 'string') ? message.trim() : '';
+		// Der Punkt trug den Zustand nur über Farbe und Zeichen (WCAG 1.4.1,
+		// 1.1.1). Jetzt nennt der Knopf den Zustand und was er tut; der Text
+		// steht auch als Kurzinfo da. Ohne Meldung des Servers (z. B. WebDAV
+		// 404) gilt der allgemeine Satz.
+		var text = '';
 		switch (status) {
 			case null:
 				// remove status
 				break;
 			case StorageConfig.Status.IN_PROGRESS:
 				$statusSpan.addClass('loading-small');
+				text = t('files_external', 'Checking connection …');
 				break;
 			case StorageConfig.Status.SUCCESS:
 				$statusSpan.addClass('success');
+				text = t('files_external', 'Connected');
 				break;
 			case StorageConfig.Status.INDETERMINATE:
 				$statusSpan.addClass('indeterminate');
+				// Der Server meldet hier selbst „Unzureichende Daten“; davor
+				// noch einmal derselbe Satz ergab „Unzureichende Daten:
+				// Unzureichende Daten“.
+				text = meldung || t('files_external', 'Insufficient data');
 				break;
 			default:
 				$statusSpan.addClass('error');
+				text = meldung
+					? t('core', 'Error') + ': ' + meldung
+					: t('files_external', 'Storage connection error. See server log for details.');
 		}
-		$statusSpan.attr('data-original-title', (typeof message === 'string') ? message : '');
+		if (status === StorageConfig.Status.IN_PROGRESS) {
+			// Läuft: der Knopf bleibt fokussierbar (disabled nähme ihm den
+			// Fokus), löst aber nichts aus (recheckStorageConfig).
+			$button.attr({'aria-label': text, title: text, 'aria-disabled': 'true'});
+		} else if (text) {
+			// Endet die Meldung mit einem Satzzeichen („… nicht erreichbar.“),
+			// kommt es vor dem Komma weg: sonst liest der Name „erreichbar.,
+			// erneut prüfen“.
+			var kurz = text.replace(/[\s.!?]+$/, '');
+			$button.attr({
+				'aria-label': t('files_external', '{status}, check again', {status: kurz}, undefined, {escape: false}),
+				title: text
+			}).removeAttr('aria-disabled');
+		} else {
+			$button.attr('aria-label', t('files_external', 'Check connection'))
+				.removeAttr('title aria-disabled');
+		}
 	},
 
 	/**
@@ -1476,6 +1613,13 @@ MountConfigListView.prototype = _.extend({
 		var self = this;
 		var storage = this.getStorageConfig($tr);
 		var $toggle = $tr.find('.mountOptionsToggle');
+		var $button = $toggle.children('button');
+		if (MountOptionsDropdown._last && $toggle.find('.mountOptionsDropdown').length) {
+			// Per Tastatur (Enter/Leertaste) kommt kein mouseup vorweg: der zweite
+			// Druck auf den Knopf schließt die offene Liste wieder.
+			MountOptionsDropdown._last.hide();
+			return;
+		}
 		var dropDown = new MountOptionsDropdown();
 		var visibleOptions = [
 			'read_only',
@@ -1510,9 +1654,32 @@ MountConfigListView.prototype = _.extend({
 		dropDown.$el.on('hide', function() {
 			var mountOptions = dropDown.getOptions();
 			$('body').off('mouseup.mountOptionsDropdown');
+			$toggle.off('focusout.mountOptionsDropdown');
+			$button.attr('aria-expanded', 'false');
 			$tr.find('input.mountOptions').val(JSON.stringify(mountOptions));
 			self.saveStorageConfig($tr);
 		});
+
+		// Tastatur: Fokus in die Liste, Escape schließt und gibt den Fokus an den
+		// Knopf zurück, Tab aus der Liste hinaus schließt sie ebenfalls.
+		$button.attr('aria-expanded', 'true');
+		dropDown.$el.on('keydown', function(event) {
+			if (event.key === 'Escape' || event.keyCode === 27) {
+				event.preventDefault();
+				event.stopPropagation();
+				dropDown.hide();
+				$button.trigger('focus');
+			}
+		});
+		$toggle.on('focusout.mountOptionsDropdown', function(event) {
+			var next = event.relatedTarget;
+			// Ohne Ziel (Klick auf eine Fläche ohne Fokus) entscheidet der mouseup-Weg
+			if (!next || $toggle[0].contains(next)) {
+				return;
+			}
+			dropDown.hide();
+		});
+		dropDown.$el.find('input:visible, select:visible').first().trigger('focus');
 	}
 }, OC.Backbone.Events);
 
@@ -1663,8 +1830,12 @@ OCA.External.Settings.OAuth2.getAuthUrl = function (backendUrl, data) {
 
 				OCA.External.Settings.mountConfig.saveStorageConfig($tr, function(status) {
 					if (!result.data.url) {
-						OC.dialogs.alert('Auth URL not set',
-							t('files_external', 'No URL provided by backend ' + data['backend_id'])
+						// Text und Titel übersetzt; vorher stand der Titel fest
+						// englisch im Textfeld und die angehängte Kennung verhinderte
+						// jede Übersetzung der Meldung.
+						OC.dialogs.alert(
+							t('files_external', 'No URL provided by backend {backend}', {backend: data['backend_id']}, undefined, {escape: false}),
+							t('files_external', 'Auth URL not set')
 						);
 						$tr.trigger('oauth_step1_finished', [{
 							success: false,
@@ -1682,7 +1853,7 @@ OCA.External.Settings.OAuth2.getAuthUrl = function (backendUrl, data) {
 				});
 			} else {
 				OC.dialogs.alert(result.data.message,
-					t('files_external', 'Error getting OAuth2 URL for ' + data['backend_id'])
+					t('files_external', 'Error getting OAuth2 URL for {backend}', {backend: data['backend_id']}, undefined, {escape: false})
 				);
 				$tr.trigger('oauth_step1_finished', [{
 					success: false,

@@ -57,6 +57,11 @@
     "Add storage" : "Afegeix emmagatzemament",
     "Advanced settings" : "Configuració avançada",
     "Delete" : "Esborra",
-    "Allow users to mount the following external storage" : "Permet als usuaris muntar els dispositius externs següents"
+    "Allow users to mount the following external storage" : "Permet als usuaris muntar els dispositius externs següents",
+    "Storage with id \"%d\" not found" : "No s'ha trobat l'emmagatzematge amb l'identificador \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "Voleu revisar la configuració del punt de muntatge a la configuració d'administració?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Voleu revisar la configuració del punt de muntatge a la vostra configuració personal?",
+    "Connected" : "Connectat",
+    "Checking connection …" : "S'està comprovant la connexió …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

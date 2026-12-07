@@ -13,6 +13,11 @@
     "External Storage" : "வெளி சேமிப்பு",
     "Folder name" : "கோப்புறை பெயர்",
     "Configuration" : "தகவமைப்பு",
-    "Delete" : "நீக்குக"
+    "Delete" : "நீக்குக",
+    "Storage with id \"%d\" not found" : "\"%d\" எனும் அடையாள எண் கொண்ட சேமிப்பகம் காணப்படவில்லை",
+    "Do you want to review the mount point configuration in the admin settings?" : "நிர்வாக அமைப்புகளில் ஏற்றப் புள்ளியின் உள்ளமைவைச் சரிபார்க்க விரும்புகிறீர்களா?",
+    "Do you want to review the mount point configuration in your personal settings?" : "உங்கள் தனிப்பட்ட அமைப்புகளில் ஏற்றப் புள்ளியின் உள்ளமைவைச் சரிபார்க்க விரும்புகிறீர்களா?",
+    "Connected" : "இணைக்கப்பட்டது",
+    "Checking connection …" : "இணைப்பு சரிபார்க்கப்படுகிறது …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

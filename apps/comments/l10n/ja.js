@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "コメント済",
     "%1$s commented" : "%1$s がコメントを追加",
     "You commented on %2$s" : "%2$s にコメント済",
-    "%1$s commented on %2$s" : "%2$s について、%1$s がコメントしました"
+    "%1$s commented on %2$s" : "%2$s について、%1$s がコメントしました",
+    "_%n unread comment_::_%n unread comments_" : ["未読コメント数 %n"]
 },
 "nplurals=1; plural=0;");

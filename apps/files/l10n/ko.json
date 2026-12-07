@@ -143,6 +143,11 @@
     "No favorites" : "즐겨찾는 항목 없음",
     "Files and folders you mark as favorite will show up here" : "즐겨찾기에 추가한 파일과 폴더가 여기에 나타납니다",
     "Text file" : "텍스트 파일",
-    "New text file.txt" : "새 텍스트 파일.txt"
+    "New text file.txt" : "새 텍스트 파일.txt",
+    "This folder is still empty" : "이 폴더는 아직 비어 있습니다",
+    "Open" : "열기",
+    "Folder \"{name}\" created" : "폴더 \"{name}\"을(를) 만들었습니다",
+    "\"{name}\" created in \"All files\"" : "\"모든 파일\"에 \"{name}\"을(를) 만들었습니다",
+    "Uploaded to \"All files\"" : "\"모든 파일\"에 업로드했습니다"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

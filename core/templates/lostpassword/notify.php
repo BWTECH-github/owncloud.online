@@ -1,32 +1,24 @@
-<table cellspacing="0" cellpadding="0" border="0" width="100%">
-	<tr><td>
-			<table cellspacing="0" cellpadding="0" border="0" width="600px">
-				<tr>
-					<td bgcolor="<?php p($theme->getMailHeaderColor());?>" width="20px">&nbsp;</td>
-					<td bgcolor="<?php p($theme->getMailHeaderColor());?>">
-						<img src="<?php p(\OC::$server->getURLGenerator()->getAbsoluteURL(image_path('', 'logo-mail.gif'))); ?>" alt="<?php p($theme->getName()); ?>"/>
-					</td>
-				</tr>
-				<tr><td colspan="2">&nbsp;</td></tr>
-				<tr>
-					<td width="20px">&nbsp;</td>
-					<td style="font-weight:normal; font-size:0.8em; line-height:1.2em; font-family:verdana,'arial',sans;">
-						<?php
-						p($l->t('Password changed successfully'));
-					?>
-					</td>
-				</tr>
-				<tr><td colspan="2">&nbsp;</td></tr>
-				<tr>
-					<td width="20px">&nbsp;</td>
-					<td style="font-weight:normal; font-size:0.8em; line-height:1.2em; font-family:verdana,'arial',sans;">
-						<?php print_unescaped($this->inc('html.mail.footer')); ?>
-					</td>
-				</tr>
-				<tr>
-					<td colspan="2">&nbsp;</td>
-				</tr>
-			</table>
-		</td></tr>
-</table>
+<?php
+/**
+ * Bestaetigung nach einer Passwortaenderung.
+ *
+ * Rahmen, Schrift und Farben stehen in html.mail.header.php und
+ * html.mail.end.php - hier steht nur der Text.
+ *
+ * Die Mail bestand aus einem einzigen Satz ohne Anrede. Sie meldet eine
+ * sicherheitsrelevante Aenderung; wer sie nicht selbst ausgeloest hat, muss
+ * aus ihr erfahren, was zu tun ist.
+ */
+print_unescaped($this->inc('html.mail.header'));
+?>
+<p style="margin:0 0 16px;"><?php p($l->t('Hello,')); ?></p>
 
+<p style="margin:0 0 16px;">
+	<?php p($l->t('the password of your account at %s has been changed.', [$theme->getName()])); ?>
+</p>
+
+<p style="margin:0;font-size:12px;color:#5b6675;">
+	<?php p($l->t('If it was not you, please contact your administrator right away.')); ?>
+</p>
+<?php
+print_unescaped($this->inc('html.mail.end'));

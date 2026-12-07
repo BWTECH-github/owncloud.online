@@ -6,6 +6,17 @@
 	white-space: nowrap;
 }
 
+/* Der Freigabedialog steht in einem Reiterbehälter, und core/css/apps.css
+   gibt jedem .tab 15 Pixel Polster ringsum. Seitlich soll hier keines sein -
+   die Karten darin bringen ihr eigenes mit. Früher stand das als
+   style-Attribut in der Vorlage (sharedialogview.js) und schlug damit auch
+   die Karten der Design-Ebene: die Überschrift und die Linkzeilen klebten
+   am Kartenrahmen. Als Regel lässt es sich überschreiben. */
+.shareTabView .tabsContainer > .tab {
+	padding-left: 0;
+	padding-right: 0;
+}
+
 .shareTabView .shareWithLoading {
 	padding-left: 10px;
 	right       : 30px;
@@ -83,11 +94,14 @@
 	margin: 0 0 0 5px;
 }
 
+/* Der Knopf saß per transform UEBER dem Datumsfeld - transform ändert das
+   Layout nicht, es verschiebt nur das Bild. Damit lag er auf dem Feld und auf
+   den Rechte-Kästchen daneben. Er steht jetzt da, wo er im Fluss steht.
+   text-indent ist mit der sichtbaren Beschriftung ebenfalls weggefallen: der
+   Knopf trägt seinen Namen jetzt in einem visuell versteckten span. */
 #shareWithList .removeExpiration {
-	text-indent: -9999px;
 	border: 0 none;
-	transform: translate(calc(-100% - 5px), -1px);
-	background-color: #F8F8F8;
+	background-color: transparent;
 	background-position: center;
 	background-repeat: no-repeat;
 	background-image: url('../../../core/img/actions/close.svg');
@@ -189,15 +203,6 @@
 	padding    : 0 5px 0 5px;
 	background : #f8f8f8;
 	border-bottom: 1px solid #aaa;
-}
-
-.link-entry .socialShareContainer {
-	position        : absolute;
-	right           : 0;
-	top             : -20px;
-	background-color: rgba(0, 0, 0, 0.5);
-	padding         : 0 2px 2px 5px;
-	border-radius   : 3px;
 }
 
 .link-entry--icon {
@@ -389,15 +394,37 @@
 	min-width: 175px;
 }
 
+/* Das Quellfeld hinter dem Kopierknopf einer Linkzeile.
+ *
+ * Es soll unsichtbar sein - aber es darf nicht ZUSAMMENFALLEN. clipboard.js
+ * markiert den Text darin und lässt document.execCommand('copy') laufen.
+ * In einem auf 1x1 geschrumpften, mit overflow:hidden beschnittenen Behälter
+ * setzt der Browser zwar selectionStart/selectionEnd (gemessen 0..40), legt
+ * aber keinen gezeichneten Textbereich an: getSelection() bleibt leer,
+ * execCommand meldet trotzdem 'true' - und kopiert nichts. Gemessen: Knopf
+ * gedrückt, Sprechblase "Kopiert!" blieb aus, Zwischenablage leer. Derselbe
+ * Klick mit einem nicht zusammengefalteten Behälter kopiert die Adresse
+ * (dreimal gegengeprüft: 1x1 leer, 200x30 sichtbar kopiert, außerhalb des
+ * Bildes kopiert).
+ *
+ * Deshalb: aus dem Bild schieben statt zusammenfalten. Gleiche
+ * Unsichtbarkeit, und der Text bleibt markierbar. Für eine Sprachausgabe ist
+ * das Feld erreichbar und benannt ("Link"), aber kein Tabhalt
+ * (tabindex="-1", sharedialoglinklistview.js) - die Adresse steht sonst
+ * nirgends zum Vorlesen, der Kopieren-Knopf legt sie nur in die
+ * Zwischenablage.
+ *
+ * Der Zusatz ".minify input { font-size: 1px }" ist mit dem 1x1-Kasten
+ * weggefallen: er hatte nur den Zweck, den Text in diesen Kasten zu quetschen.
+ */
 .minify {
-	width   : 1px;
-	height  : 1px;
-	overflow: hidden;
+	position: fixed;
+	top     : 0;
+	left    : -10000px;
+	width   : 300px;
+	height  : 30px;
+	overflow: visible;
 	opacity : 0;
-}
-
-.minify input {
-	font-size: 1px;
 }
 
 .shareDialogLinkExpirationView .error-message,

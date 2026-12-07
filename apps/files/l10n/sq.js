@@ -147,6 +147,7 @@ OC.L10N.register(
     "No favorites" : "Pa të parapëlqyera",
     "Files and folders you mark as favorite will show up here" : "Këtu do të duken kartelat dhe dosjet që i shënoni si të parapëlqyera",
     "Text file" : "Kartelë tekst",
-    "New text file.txt" : "Kartelë e re file.txt"
+    "New text file.txt" : "Kartelë e re file.txt",
+    "This folder is still empty" : "Kjo dosje është ende bosh"
 },
 "nplurals=2; plural=(n != 1);");

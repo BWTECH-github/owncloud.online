@@ -113,6 +113,11 @@ OC.L10N.register(
     "Delete" : "מחיקה",
     "Allow users to mount external storage" : "מאפשר למשתמשים לחבר אחסון חיצוני",
     "Allow users to mount the following external storage" : "מאפשר למשתמשים לחבר אחסון חיצוני הבא",
-    "Allow sharing on user-mounted external storages" : "הפעלת שיתוף של זיכרונות התקן-משתמש חיצוניים"
+    "Allow sharing on user-mounted external storages" : "הפעלת שיתוף של זיכרונות התקן-משתמש חיצוניים",
+    "Storage with id \"%d\" not found" : "אחסון עם המזהה \"%d\" לא נמצא",
+    "Do you want to review the mount point configuration in the admin settings?" : "האם לבדוק את הגדרות נקודת העיגון בהגדרות הניהול?",
+    "Do you want to review the mount point configuration in your personal settings?" : "האם לבדוק את הגדרות נקודת העיגון בהגדרות האישיות שלך?",
+    "Connected" : "מחובר",
+    "Checking connection …" : "החיבור נבדק …"
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

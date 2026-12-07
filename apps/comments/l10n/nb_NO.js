@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Du kommenterte",
     "%1$s commented" : "%1$s kommentert",
     "You commented on %2$s" : "Du kommenterte på %2$s",
-    "%1$s commented on %2$s" : "%1$s kommenterte %2$s"
+    "%1$s commented on %2$s" : "%1$s kommenterte %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n ulest kommentar","%n uleste kommentarer"]
 },
 "nplurals=2; plural=(n != 1);");

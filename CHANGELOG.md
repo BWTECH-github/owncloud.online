@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.1.1](#changelog-for-owncloudonline-1111-2026-12-07)
 * [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
 * [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
 * [Changelog for owncloud.online 11.0.32](#changelog-for-owncloudonline-11032-2026-12-02)
@@ -51,6 +52,1035 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.1.1] (2026-12-07)
+
+The following sections list the changes in owncloud.online 11.1.1 relevant to
+admins and users. 11.1.1 is the first release of the 11.1 line with the new
+user interface; it contains all fixes of 11.0.34. Updating from 11.0.x works
+with "occ upgrade"; a downgrade to 11.0.x is not possible, take a backup first.
+
+[11.1.1]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.1
+
+## Summary
+
+* Security - App descriptions are rendered with markdown-it instead of showdown
+* Security - appconfig keys public_ and remote_ can no longer include code
+* Security - Back-port the jQuery UI 1.13.0 XSS fixes to the bundled 1.10.0
+* Security - Bitmap previews no longer pass script content to ImageMagick
+* Security - Do not trust cached binary paths
+* Security - Give the password card a submit path
+* Security - MCP app follows the rules of the web interface for files and shares
+* Security - Password reset tokens are masked in the log
+* Security - Personal external storage mounts get a file cache of their own
+* Security - Prevent user enumeration via the login form
+* Security - Restrict AppConfigController read methods to full admins only
+* Security - symfony/mailer and symfony/routing updated to 7.4.24
+* Change - Calmer file list and details sidebar, the sidebar can be pinned
+* Change - Fetch the app info of all enabled apps with one cache request
+* Change - Five vendor scripts are delivered minified
+* Change - Honour the sub-admin switch when listing group administrators
+* Change - Move the CORS domain list back to the personal settings
+* Change - Neutral e-mail signature outside the SaaS service of BW-Tech GmbH
+* Change - Remember image paths within a request
+* Change - Remove the caching router
+* Change - Rotate owncloud.log at 100 MB by default
+* Change - Tell users about the brute-force wait instead of just being slow
+* Change - The browser icon shows the cloud of the login logo
+* Change - The interface language follows the browser unless a user chose one
+* Change - The notification bell now renders itself (notifications 1.0.0)
+* Change - Use configurable URL for internet connectivity check
+* Enhancement - The Market shows catalogue changes right away
+* Bugfix - A connection hiccup no longer reloads the page during an upload
+* Bugfix - A reused upload row shows the second run correctly
+* Bugfix - Accept a user home behind a symlinked data directory
+* Bugfix - add MIME types for OpenDocument formats
+* Bugfix - Add text alternatives to the avatar icons in the external storage picker
+* Bugfix - Answer unauthorised MCP requests with a challenge
+* Bugfix - Apps without a translation for the account language show English
+* Bugfix - Display fixes in the file list and the sidebar
+* Bugfix - Do not echo secrets when setting config values via occ
+* Bugfix - Eleven user interface texts are translated into German again
+* Bugfix - Enabling an outdated or previously removed app no longer breaks the instance
+* Bugfix - Every account can open apps from the sidebar again
+* Bugfix - Fewer false errors in owncloud.log and no error 500 on a missing file
+* Bugfix - Fix htaccess RewriteBase rules blocking API requests by file extension
+* Bugfix - Fix subadmin email change updating caller's address instead of target's
+* Bugfix - Hide navigation icon for apps not enabled for the user
+* Bugfix - Honor language on anonymous pages
+* Bugfix - Label the domain and group name input fields
+* Bugfix - Large web uploads survive a single failed chunk and name the cause
+* Bugfix - Last PHP 8 deprecation messages removed
+* Bugfix - Links to the desktop client and the mobile apps point to owncloud.online
+* Bugfix - Make the file list header keyboard operable and name its controls
+* Bugfix - Menus react to clicks in Safari again
+* Bugfix - Name the delete button of the group list
+* Bugfix - Name the deletion deadline of the trash bin, not the minimum age
+* Bugfix - Name the icon-only buttons in the CORS and group settings
+* Bugfix - Name the support key field and the log level selector
+* Bugfix - Name the upload cancel button
+* Bugfix - No PHP 8.2+ deprecation for every write of a user with a quota
+* Bugfix - No preview requests for shares without a preview
+* Bugfix - Pause also works when the same file is uploaded again
+* Bugfix - Prevent mounting local storage if not allowed.
+* Bugfix - Reject non-numeric avatar crop coordinates
+* Bugfix - Release the file handle when a bitmap preview cannot be decoded
+* Bugfix - Repair layout and title regressions of the reworked interface
+* Bugfix - Reuse app metadata within a request to reduce cache backend traffic
+* Bugfix - Run the PROPFIND share-read check before Sabre answers
+* Bugfix - Scripts are no longer loaded twice on one page
+* Bugfix - Settings pages follow the new design
+* Bugfix - Settings pages without empty panels, number preview follows the language
+* Bugfix - Stop the code integrity check from warning about an unsigned distribution
+* Bugfix - Stop the search from dropping result pages without saying so
+* Bugfix - The assembly of a large web upload no longer depends on the open connection
+* Bugfix - The web interface reports when the server stops assembling an upload
+* Bugfix - Turn the file list selection bar controls into buttons
+* Fix - Adjust code to avoid PHP8 messages
+* Fix - Prevent IDOR in WebDAV comments API
+* Fix - support federation between systems in subdirectories
+* Fix - Use the correct user ID when changing email via admin API
+
+## Details
+
+* Security - App descriptions are rendered with markdown-it instead of showdown
+
+   showdown 2.1.0 is the last version of the library and carries three advisories
+   without a fixed version (GHSA-22g5-r2x5-97cx, GHSA-cr32-g25g-vxjj,
+   GHSA-rmmh-p597-ppvv). The apps management and the market now render
+   descriptions and change lists with markdown-it 15.0.3 with raw HTML switched
+   off; the allow list for elements, attributes and link targets stays behind it
+   as a second layer. The market (1.2.0) runs on Vue 3, Vuex 4 and Vue Router 4;
+   "npm audit" reports no finding for its lockfile.
+
+* Security - appconfig keys public_ and remote_ can no longer include code
+
+   An admin could set a service key public_/remote_ of the app core through the
+   appconfig endpoints to a path outside the app folder, which public.php or
+   remote.php then included. The lock for core can no longer be bypassed with
+   spellings like "core " or "CORE", app IDs outside [a-zA-Z0-9_.-] are refused
+   when writing, and the whole core configuration can no longer be deleted. Only a
+   PHP file that really lies in the folder of the app is included.
+
+* Security - Back-port the jQuery UI 1.13.0 XSS fixes to the bundled 1.10.0
+
+   Three CVEs in the bundled jQuery UI all come down to the same thing: an option
+   that is meant as text or as a selector is built as markup instead.
+
+   CVE-2021-41182 (datepicker altField) and CVE-2021-41184 (position's `of`) both
+   went through `$(x)`, which treats a string starting with `<` as markup and
+   builds it. Both now go through `$(document).find(x)`, which always treats a
+   string as a selector - the same change upstream made for 1.13.0. A string that
+   is not a valid selector now throws there, which is the right answer: fail
+   loudly rather than quietly build an element. That is 1.13 behaviour too.
+
+   CVE-2021-41183 covers the datepicker's text options. The widget assembles its
+   markup as a string and inserted prevText, nextText, currentText, closeText,
+   weekHeader, appendText, buttonText, the day and month names, the year suffix and
+   whatever calculateWeek returns straight into it. All of them are escaped now,
+   the single quote included - the templates write their attributes with single
+   quotes (title='...'), so escaping only the double quote would miss them.
+
+   None of these options is set anywhere in the shipped code, so the exposure was
+   to third-party extensions. That was the reason the entry stayed open, and it is
+   what this closes.
+
+   The bundled jQuery UI locale files write prevText as `&#x3C;Zurück`, which would
+   show the entity literally once escaped. That does not bite here: those files are
+   never loaded (core/js/core.json lists only jquery-ui.custom.min.js) and the
+   month and day names come from owncloud.online's own translations as plain text.
+   Upstream switched the same locale files to plain characters for 1.13.
+
+   Verified in a real Chromium (`make test-js-browser`, 56 checks against both
+   shipped builds): a datepicker whose every text option is `<img src=x
+   onerror=...>` shows them as text, creates no element and runs nothing, and
+   altField and position({of}) with the same string are rejected. The
+   counter-check is what counts - against the unmodified library the payload
+   really does run, setting window.__xss and creating an img element, and all six
+   security checks fail.
+
+   The same run pins that the library otherwise behaves as before. The minified
+   bundle was regenerated with terser 5.49.1 and ships on every page, so the check
+   covers the datepicker with custom month and day names, position against a
+   selector, and tabs, button, buttonset, progressbar, autocomplete, draggable and
+   droppable - the widgets actually in use. Against the original minified bundle
+   those values are identical.
+
+   The version stays 1.10.0. Moving to 1.13 breaks button, buttonset (removed there
+   in favour of controlgroup) and tabs across 14 call sites; that remains a project
+   of its own.
+
+* Security - Bitmap previews no longer pass script content to ImageMagick
+
+   If the SVG sanitizer could not read a file, the bitmap previews (PDF, TIFF,
+   PSD, SGI, HEIC, fonts and others) passed the unchecked raw data to ImageMagick.
+   A prepared SVG or MVG file could read or write files as the web server user
+   while the preview was generated. Bitmap previews now refuse text, SVG, XML and
+   MVG content before ImageMagick sees it and fix the expected image format per
+   preview type instead of letting ImageMagick guess it. Files whose extension does
+   not match their content no longer get a preview.
+
+* Security - Do not trust cached binary paths
+
+   The paths of the helper binaries used to render previews - ffmpeg, avconv and
+   AtomicParsley - were cached in the distributed memory cache and used without
+   being checked, then interpolated unquoted into the shell commands built from
+   them. A cached path is now stored in the host local cache tier only, is
+   validated before it is used, and is quoted when the command line is assembled.
+
+   https://github.com/owncloud/core/pull/41732
+
+* Security - Give the password card a submit path
+
+   The form of the password card in the personal security settings carried no
+   method, and the panel loaded no script. A form without a method submits as GET:
+   pressing Enter would have written the new password into the address bar, and
+   from there into the browser history and into every access log - while changing
+   nothing at all. The handler for #passwordform lives in the script of the
+   profile panel, which the security page did not load.
+
+   The panel now loads the script it needs, and the form carries method="post" as
+   a parachute for the case that the script ever goes missing again.
+
+   Follow-up review 08/2026
+
+* Security - MCP app follows the rules of the web interface for files and shares
+
+   The MCP app (oco_mcp 1.0.4) now applies the same rules as the web interface
+   and the OCS API:
+
+   - files_move and files_copy refuse a target that already exists instead of
+     replacing it. Moving to another folder needs the delete permission on the
+     source, renaming needs the update permission.
+   - Items of a received share without download permission can neither be read,
+     copied nor moved out of the share.
+   - Public links only offer the roles of the web interface (view, upload only,
+     view and upload, edit, full), honour the password policy and the setting
+     "Public links only for certain groups"; user and group shares stay pending
+     when automatic acceptance is off.
+   - Limits per account: 10 messages per batch, 120 tool calls and 30 writing
+     calls per minute (HTTP 429 with Retry-After); search needs at least two
+     characters. Repeated failed logins get HTTP 429 instead of a delayed answer.
+   - Tool errors and writing calls go to owncloud.log, passwords and contents
+     replaced.
+   - An administrator can neither disable the own account nor leave the group
+     "admin", and the last administrator stays.
+
+* Security - Password reset tokens are masked in the log
+
+   The log replaces the token in the path of the password reset
+   (/lostpassword/reset/form/... and /lostpassword/set/...) with xxx.
+
+* Security - Personal external storage mounts get a file cache of their own
+
+   The storage ID of external storages (WebDAV, owncloud.online, SFTP, SMB,
+   Google Drive) only named the account at the remote service. Names, sizes and
+   times come from the file cache without asking the service: with a personal mount,
+   the account name of somebody else and a wrong password a user saw the file cache
+   of an admin mount or of another user's mount, and deleting the personal mount
+   removed it. Personal mounts now carry the ID of their owner in the storage ID;
+   admin mounts and mounts with login credentials stay unchanged. The existing file
+   cache of personal mounts is moved along during the upgrade (files_external
+   0.10.1).
+
+* Security - Prevent user enumeration via the login form
+
+   The login form derived the visibility of the "Reset it?" link from the user
+   backend's canChangePassword() capability, which made the response for an
+   existing account differ from the response for a non-existing one. The
+   capability check has been removed; the link is shown uniformly.
+
+   Unlike upstream, the submitted login name is echoed back verbatim and is
+   never resolved against the user backend, because resolving it would echo the
+   canonical spelling for existing accounts only and thereby reintroduce the
+   enumeration oracle on an unthrottled GET request.
+
+   https://github.com/owncloud/core/pull/41586
+
+* Security - Restrict AppConfigController read methods to full admins only
+
+   Subadmin users could read all oc_appconfig values including SMTP passwords,
+   LDAP bind credentials, and encryption master keys via the Settings API.
+   Removed @NoAdminRequired from getApps, getKeys, and getValue so that the
+   AdminMiddleware enforces full-admin-only access, consistent with the write
+   methods.
+
+   https://github.com/owncloud/core/pull/41550
+
+* Security - symfony/mailer and symfony/routing updated to 7.4.24
+
+   Both packages had open security advisories since 25.11.2026 (CVE-2026-133751,
+   CVE-2026-133755, CVE-2026-133746, CVE-2026-133754).
+
+* Change - Calmer file list and details sidebar, the sidebar can be pinned
+
+   A click on a row always registers, also on the free space of the name cell.
+   The clicked row no longer jumps when the details sidebar loads. Tab and the
+   arrow keys move from row to row. The details sidebar can be pinned per user and
+   sits edge to edge with the list.
+
+* Change - Fetch the app info of all enabled apps with one cache request
+
+   With Redis as local cache, every first access to the info of an app in a request
+   was its own network request, about 60 per request (one for the app id and one
+   for the path of info.xml per enabled app). They are now fetched together with
+   one MGET on the first access. The etag check of info.xml on every lookup stays
+   as it was; caches without multi-get and any error fall back to single reads.
+
+   Measured on a SaaS test instance (Redis requests per page, warm cache): login
+   page 301 before, 13 after; files page 653 / 37; PROPFIND 360 / 8; capabilities
+   400 / 10. Part of this comes from the request cache of #118.
+
+* Change - Five vendor scripts are delivered minified
+
+   bootstrap tooltip, bowser, davclient.js and two jQuery UI files that every page
+   loads are delivered as minified files.
+
+* Change - Honour the sub-admin switch when listing group administrators
+
+   With `allow_subadmins` turned off, sub-admins could no longer act, but
+   the group listings still reported who held the role: getSubAdminsGroups(),
+   getGroupsSubAdmins() and getAllSubAdmins() answered from the database regardless
+   of the setting. Administration pages built on them showed a group as "managed by"
+   people who had no such permission any more.
+
+   The three read paths now follow the same switch as the permission checks. A real
+   administrator keeps the full listing, so the existing behaviour of treating
+   administrators as sub-admins of every group is unaffected.
+
+* Change - Move the CORS domain list back to the personal settings
+
+   The list of allowed CORS domains was presented under Administration, which
+   promised a control the code does not implement. All three controller methods
+   carry @NoAdminRequired and read and write nothing but
+   getUserValue('core', 'domains') - the list of the account that is signed in. An
+   administrator opening that page edited their own domains, not the instance's.
+
+   The card now sits under Personal -> Security, where what it does and where it
+   stands agree. An instance-wide list already has a place that works: the system
+   value 'cors.allowed-domains' in config.php, which response.php checks before
+   the per-account domains.
+
+   Full review 08/2026, finding G1
+
+* Change - Neutral e-mail signature outside the SaaS service of BW-Tech GmbH
+
+   The address, phone numbers, managing directors, register and VAT ID of
+   BW-Tech GmbH were part of every notification e-mail of every installation,
+   including self-hosted, partner and MSP installations. They now appear only
+   in the SaaS build operated by BW-Tech GmbH ('bwtech.saas.enabled', a missing
+   entry counts as SaaS). All other installations send a neutral signature:
+   greeting, name and slogan of the instance or its own theme, and its address.
+   HTML and plain text mails behave the same.
+
+* Change - Remember image paths within a request
+
+   With Redis as local cache every imagePath() call, for example each icon in the
+   navigation and templates, was its own network request. Image paths found once
+   are now reused for the rest of the request.
+
+* Change - Remove the caching router
+
+   Generated urls are no longer stored in the memory cache. Measurement showed
+   generating a url to be faster than a cache round trip, so the cache only added
+   a place where urls could go stale or be tampered with.
+
+   https://github.com/owncloud/core/pull/41733
+
+* Change - Rotate owncloud.log at 100 MB by default
+
+   `log_rotate_size` came with the value `false`, so an installation that was never
+   explicitly configured for log rotation wrote a single owncloud.log that only the
+   disk could stop. In the field that produced log files well past 40 GB, on
+   machines where the first sign of trouble was a full partition.
+
+   The default is now 104857600 (100 MB). Rotation still happens in the cron job as
+   before: owncloud.log becomes owncloud.log.1 and an older owncloud.log.1 is
+   overwritten, so the log files together take at most twice that value.
+
+   Setting `log_rotate_size` to `false` or `0` still switches rotation off
+   completely - installations that hand their log files to logrotate or a
+   comparable tool keep working unchanged, and nothing about an existing explicit
+   setting is touched on upgrade.
+
+   Two values that used to behave oddly were tidied up on the way: `true` now means
+   "rotate at the default size" rather than "rotate on every single cron run", and a
+   size written as text in a hand-edited config.php ('100 MB') is parsed instead of
+   being compared as a string.
+
+* Change - Tell users about the brute-force wait instead of just being slow
+
+   Repeated failed logins are still rate-limited, but the login form now explains
+   the wait. Three things changed:
+
+   The first three failed attempts on an account no longer cost anything. People
+   mistype passwords, and charging for the very first try only teaches them to
+   distrust the form. Past that the cooldown climbs 5, 10, 20, 40, 80 seconds up to
+   two minutes, and a successful login clears the counter for that account.
+
+   Waiting now counts. The cooldown is the minimum spacing between attempts, so a
+   user who sits out the wait is let through instead of being charged the full delay
+   a second time. The attacker's maximum rate is unchanged - one attempt per
+   cooldown either way.
+
+   The web login refuses an attempt during the cooldown before checking the
+   credentials and shows how long is left, counting down live, with the sign-in
+   button disabled for exactly that long. Previously the request slept server-side
+   and the page simply appeared to hang, with nothing to tell the user why or for
+   how long. Not sleeping also means no web server process is held while an
+   attacker waits.
+
+   Password spraying and subnet-wide guessing are still detected, unchanged, and
+   there is still no permanent lockout: every cooldown expires by itself, so nobody
+   can lock a colleague out of their account.
+
+* Change - The browser icon shows the cloud of the login logo
+
+   Instead of the turquoise tile the browser tab shows the cloud from
+   core/img/logo.svg, as SVG and as ICO in 16, 32 and 48 pixels.
+
+* Change - The interface language follows the browser unless a user chose one
+
+   Without `default_language`, ownCloud stored the language of the first visit
+   permanently for every user. A later visit with a browser in another language
+   kept the old language, and a client without an Accept-Language header could
+   fix an account to English.
+
+   The browser language now applies on every visit. It is still remembered per
+   user for e-mails and background jobs, but marked as taken from the browser, so
+   the next visit with another browser language replaces it. A language chosen
+   under personal settings always wins, and so do all language settings that
+   existed before this change. German browser variants (de, de-AT, de-CH) get
+   formal German (de_DE), so the form of address no longer depends on the
+   browser. English remains the last resort.
+
+* Change - The notification bell now renders itself (notifications 1.0.0)
+
+   The core no longer carries special rules for the notifications app: the CSS
+   mask that recoloured the white bell image (it cut off the keyboard focus ring),
+   the script that inserted an empty-state text and the script that moved the bell
+   into the header actions are gone. notifications 1.0.0 places an inline icon in
+   #oco-header-actions and brings its own states. Core and app have to be rolled
+   out together: an older redesign core overlays the new bell, a newer core with
+   notifications 0.7.x shows the bell without empty state in the wrong place.
+
+   The shared mail header writes BCP 47 language tags (de-DE, sr-latin) the same
+   way the web layout does; "de_DE" and "sr@latin" are not valid values for lang.
+
+   files_sharing: the German activity text for "Shared with group %3$s by %2$s"
+   said the share had been removed, and "%2$s shared %1$s with %3$s" was
+   ungrammatical (de, de_CH, de_AT). de_AT was completed from de (24 -> 161
+   entries) and no longer keeps five outdated wordings, "Decline" reads
+   "Ablehnen", and the public link group setting says that only certain groups may
+   create links.
+
+   tests/visual/pruefe-glocke.js replaces pruefe-glocke-leer.js.
+
+   Redesign plugin round 09/2026
+
+* Change - Use configurable URL for internet connectivity check
+
+   Default URL is now configurable and the default is set to an independent
+   resource: https://detectportal.firefox.com/success.txt
+   This also provides an IPv6 compatible URL.
+
+   https://github.com/owncloud/core/pull/41506
+   https://github.com/owncloud/core/issues/41465
+
+* Enhancement - The Market shows catalogue changes right away
+
+   The bundled Market app is updated to 1.2.3. Before it reads its cached
+   catalogue, the Market asks the marketplace for the stamp of the catalogue and
+   fetches the catalogue again only if the stamp has changed. A new app or version
+   shows on the next page load instead of after up to 30 minutes, and an open
+   Market page picks it up by itself within 30 seconds. Administrators are told
+   about a new app version within about 15 minutes instead of up to a day. With a
+   marketplace that does not offer the stamp, without a cache or with the local
+   catalogue everything stays as before.
+
+* Bugfix - A connection hiccup no longer reloads the page during an upload
+
+   Any background request of the web interface that failed without a response
+   (status 0) - the notifications poll every 30 seconds, for example - made the
+   global error handler reload the page after five seconds. A running upload was
+   lost with it; for a file of several gigabytes that meant hours of uploading.
+   While an upload is in progress the page now stays: the upload resumes after
+   its own failures, and the background requests retry by themselves. Lost
+   sessions (401) and redirects still reload the page as before.
+
+   The protection also covers the phase after the last chunk, while the server
+   assembles the file ("Processing files"). Until now the upload no longer
+   counted as running there, so the message "Problem loading page, reloading in
+   5 seconds" appeared right at the end of a 17 GB upload and the page reload
+   aborted the assembly: the file never appeared.
+
+* Bugfix - A reused upload row shows the second run correctly
+
+   Uploading the same file again no longer leaves the row on "Done", and a
+   paused earlier run is no longer resumed in addition to the new one.
+
+* Bugfix - Accept a user home behind a symlinked data directory
+
+   verifyHomeLocation() compares the home path a user backend reports against the
+   configured datadirectory. It resolved the reported path with realpath(), which
+   returns false for a directory that does not exist yet - the normal case for a
+   user who has never logged in. The comparison then fell back to the unresolved
+   path, so an instance whose datadirectory is reached through a symlink (a common
+   layout when the data lives on a separate volume) rejected the home of every new
+   user with "Invalid home location".
+
+   The path is now also resolved through its nearest existing parent, so a home
+   below a symlinked data directory is recognised before the directory itself
+   exists. Homes outside the data directory are still rejected, which is what the
+   check is there for.
+
+* Bugfix - add MIME types for OpenDocument formats
+
+   Add MIME type mappings for additional OpenDocument formats for file types
+   odc, odi, odm, otc, otg, oth, oti, otp, ots and ott.
+
+   Add MIME type aliases for chart and image formats that were currently missing
+   in the default mimetypealiases.dist.json file.
+
+   Update mimetypelist.js using ./occ maintenance:mimetype:update-js
+
+   https://github.com/owncloud/core/pull/41648
+
+* Bugfix - Add text alternatives to the avatar icons in the external storage picker
+
+   The "Available for" picker of the external storage settings builds two images in
+   JavaScript that carried no alt attribute, so they entered the accessibility tree
+   unnamed and screen readers fell back to the file name of the icon.
+
+   The two images needed different treatment. The icon next to the "All users"
+   shortcut only repeats the adjacent visible text and is now marked decorative.
+   The icon on a group result carries real information: unlike formatSelection, the
+   result list does not append "(group)" to the name, so the icon was the only thing
+   telling a group apart from a user of the same name. That result now marks the
+   image decorative and appends the already translated "(group)" as visually hidden
+   text, giving the entry the same wording it gets once selected.
+
+   WCAG 2.1 AA, SC 1.1.1
+
+* Bugfix - Answer unauthorised MCP requests with a challenge
+
+   401 responses of the MCP connector carried no WWW-Authenticate header. Clients
+   that wait for a challenge before offering credentials never authenticated and
+   simply failed. The header is sent now.
+
+   The error message of the write lock named only half of its condition: since
+   write access was tightened, 'enable_write' on its own is not enough, membership
+   in one of the 'write_groups' is required as well. Message and docblock say so
+   now.
+
+   Full review 08/2026
+
+* Bugfix - Apps without a translation for the account language show English
+
+   If an app shipped neither a catalogue for the account language nor for its base
+   language, the server fell back to the default language: a Swedish account saw
+   such apps in German in the middle of a Swedish interface. These apps now show
+   their English source texts.
+
+* Bugfix - Display fixes in the file list and the sidebar
+
+   With a selection the table header stays in place and the dark selection bar
+   shows the actions; the checkbox of the header row is aligned with the rows.
+
+* Bugfix - Do not echo secrets when setting config values via occ
+
+   config:system:set and config:app:set printed the value that had just been
+   written back to stdout, so every secret configured through occ ended up in the
+   terminal scrollback, the container log or the CI log of whoever ran the command.
+   Deployments that configure API keys or JWT secrets from a startup hook leaked
+   them this way — the AI Documents install guide, for instance, sets three API
+   keys through config:app:set.
+
+   Both commands now print a placeholder instead of the value when the config key
+   holds a secret. Recognition reuses the existing list of sensitive keys in
+   OC\SystemConfig, which gained an accessor telling whether a key path is
+   sensitive, and falls back to matching the key name against the patterns
+   credential, key, passwd, password, pwd, salt, secret and token. That fallback
+   covers the keys of apps, which core does not know, such as wopi.token.key or
+   llm_api_key. Boolean values keep being shown, as they cannot hold a secret.
+   Only the confirmation output changed, the stored value is written as before.
+
+   Taken over from upstream owncloud/core.
+
+   https://github.com/owncloud/core/issues/41779
+   https://github.com/owncloud/core/pull/41780
+
+* Bugfix - Eleven user interface texts are translated into German again
+
+   Texts of the new settings pages that were missing in the German catalogues
+   (de, de_AT, de_CH, de_DE) are translated, among them the status messages of the
+   language switch.
+
+* Bugfix - Enabling an outdated or previously removed app no longer breaks the instance
+
+   Enabling a disabled app whose data was older than its code only set the app to
+   enabled. The instance then required an upgrade until an administrator ran
+   `occ upgrade`, and showed the maintenance page meanwhile. Enabling now runs the
+   app's migrations and repair steps first.
+
+   Installing an app over tables left behind by an earlier installation stopped
+   with "table already exists" for apps that use database.xml. The schema is now
+   updated instead. During `occ upgrade`, any error while installing a new shipped
+   app is logged and no longer aborts the upgrade.
+
+   An app update that only raises the patch version now runs migrations that are
+   still missing, instead of silently skipping them on existing instances.
+
+* Bugfix - Every account can open apps from the sidebar again
+
+   The apps group of the sidebar was only offered to accounts without
+   administration rights. It is now shown to all accounts: the apps are opened in
+   the sidebar and switched on or off in the administration.
+
+* Bugfix - Fewer false errors in owncloud.log and no error 500 on a missing file
+
+   Deleting a folder whose file was missing on disk failed with "fclose(): Argument
+   #1 must be of type resource, false given" and an error 500; the failed copy is
+   now handled. Web uploads with OC-LazyOps no longer log "headers already sent"
+   for the mtime header after the early response. Calls of deleted share links,
+   previews of images beyond the ImageMagick limits and a null path in the
+   forbidden-file check no longer write error lines.
+
+* Bugfix - Fix htaccess RewriteBase rules blocking API requests by file extension
+
+   Files whose names end in extensions like .jpg, .png, .svg, .json and others
+   could not be marked as favorites or have their tags updated via the files API
+   when htaccess.RewriteBase was configured. The .htaccess rules generated by
+   `occ maintenance:update:htaccess` used a URI extension check to skip routing
+   through index.php, which inadvertently blocked API requests to paths like
+   `/apps/files/api/v1/files/photo.jpg`, returning 405 Method Not Allowed.
+
+   The fix replaces the extension-based condition with `RewriteCond
+   %{REQUEST_FILENAME} !-f`, which correctly routes virtual API paths through
+   index.php while still serving actual static files directly.
+
+   https://github.com/owncloud/core/issues/41418
+
+* Bugfix - Fix subadmin email change updating caller's address instead of target's
+
+   The verification token and confirmation link in the subadmin path of
+   setMailAddress were associated with the caller's account instead of the
+   target user's account. Clicking the confirmation link changed the
+   subadmin's email rather than the intended target's email.
+
+   https://github.com/owncloud/core/pull/41574
+
+* Bugfix - Hide navigation icon for apps not enabled for the user
+
+   Apps that were enabled only for a specific group still showed their navigation
+   icon in the top-left app menu for every user, including users who were not in
+   that group. Clicking the icon then bounced the user back to the Files app. The
+   navigation manager now skips apps that are not enabled for the current user,
+   mirroring the per-user check already used for the web navigation entry.
+
+   https://github.com/owncloud/core/issues/41717
+
+* Bugfix - Honor language on anonymous pages
+
+   Anonymous pages (the login page and the password-protected public share page)
+   always rendered in English even when default_language was configured or the
+   browser sent a matching Accept-Language header, while authenticated pages were
+   translated correctly. The language factory cached the "en" last-resort fallback
+   as the per-request language, which then short-circuited every later lookup
+   before default_language or Accept-Language could be consulted. The fallback is
+   no longer cached, so anonymous pages honor default_language and Accept-Language.
+
+   https://github.com/owncloud/core/issues/41618
+
+* Bugfix - Label the domain and group name input fields
+
+   Two input fields of the settings UI had no label at all. Their only description
+   was a placeholder, which disappears with the first keystroke, is low contrast by
+   design and is not a persistent programmatic label. Anyone returning to a
+   partially filled field has no way left to tell what belongs in it.
+
+   Both fields now carry a visually hidden label, using the existing utility class
+   and the already translated strings. The placeholder is kept as an additional
+   hint.
+
+   WCAG 2.1 AA, SC 3.3.2
+
+* Bugfix - Large web uploads survive a single failed chunk and name the cause
+
+   A chunked upload in the web interface of a logged-in user was abandoned as a
+   whole as soon as one chunk request failed - a 44 GB file is about 4,400
+   chunks, so a single proxy timeout or PHP-FPM restart during hours of uploading
+   was enough. Transient failures (no response, 408, 429 and 5xx except 501/507)
+   now go through the same resume path as a stalled upload: the chunks already on
+   the server are listed and the upload continues from there, with pauses of
+   5, 10 and 15 seconds. Making progress since the last failure restores the full
+   number of retries.
+
+   The error message now names the HTTP status. Under HTTP/2 there is no status
+   text and jQuery only reports "error", which hid whether a proxy answered with
+   413, 502 or 504. Upload messages are no longer escaped twice, so quotes and
+   ampersands in file names show up as such instead of &quot; and &amp;.
+
+* Bugfix - Last PHP 8 deprecation messages removed
+
+   A PROPFIND on a comment with an unknown property, the PostgreSQL migrator with
+   a missing column default and the Google Drive storage with a missing change time
+   no longer write warnings or deprecation messages to the log.
+
+* Bugfix - Links to the desktop client and the mobile apps point to owncloud.online
+
+   The links in the personal settings and the welcome dialog lead to the desktop
+   client in the marketplace and to the iOS app "owncloud.online" in the App Store;
+   the Android link leads to the download page of the mobile apps in the
+   marketplace. Own links via customclient_desktop, customclient_android and
+   customclient_ios in config.php still take precedence.
+
+* Bugfix - Make the file list header keyboard operable and name its controls
+
+   The three sortable column headers of the file list were anchors without an href.
+   Such an anchor is not part of the tab order, so sorting by name, size or
+   modification date could not be reached with a keyboard at all, even though the
+   headers were fully operable with a mouse. They are now buttons, which are
+   focusable without a tabindex and respond to both Enter and Space.
+
+   The hidden file input that opens the upload dialog had no accessible name. Its
+   label is created lazily by the "New" menu, so a keyboard user tabbing through the
+   page - who cannot operate that menu, because its upload entry is a label - always
+   met an unnamed control. It now carries an aria-label using the same string as the
+   menu entry.
+
+   The two icon-only controls of the selection bar, which are the only download and
+   delete controls below 768px, received visually hidden text.
+
+   WCAG 2.1 AA, SC 2.1.1, SC 3.3.2, SC 4.1.2
+
+* Bugfix - Menus react to clicks in Safari again
+
+   In Safari on macOS and iOS the entries of the user menu, the notification bell
+   and the menus of the start page closed before the click arrived, because Safari
+   gives links and buttons no focus when clicked.
+
+* Bugfix - Name the delete button of the group list
+
+   Every group in the user management carried a delete control with no accessible
+   name, even though the markup looked like it had one: it used an original-title
+   attribute. That attribute is not standardised and nothing in the code base reads
+   it - the tooltip library looks at title and data-original-title only, and no
+   tooltip is initialised on the group list in the first place. So it provided
+   neither a name for assistive technology nor a tooltip for a mouse user.
+
+   The only other candidate was an img without an alt attribute, which cannot
+   supply a name either. The control is now named with aria-label and the image is
+   marked decorative.
+
+   A visually hidden span was deliberately not used here, although that is the
+   pattern elsewhere in this code base. The sort key of the group list is built
+   from every span inside every anchor of the row, so an extra span would end up in
+   it and could reorder the list - language dependently, because the added text is
+   the translated string.
+
+   The same markup is built a second time in JavaScript when a group is created
+   without a reload; both sites are fixed.
+
+   WCAG 2.1 AA, SC 4.1.2 and SC 1.1.1
+
+* Bugfix - Name the deletion deadline of the trash bin, not the minimum age
+
+   The trash bin banner and the delete dialog stated the wrong number of days.
+   What reached the interface was the minimum retention time, while the number
+   people act on is the one after which a file is actually removed. Configured as
+   "7, 30" the interface said "deleted after 7 days" although the trash bin keeps
+   files for 30 - and a single value was read the same way, even though the core
+   sets the deletion deadline to 30 days there and raises it only when the minimum
+   is larger.
+
+   The value handed to the interface now follows
+   OCA\Files_Trashbin\Expiration::parseRetentionObligation. With 'auto' the server
+   deliberately gives no deadline, and the interface no longer invents one.
+
+   Full review 08/2026
+
+* Bugfix - Name the icon-only buttons in the CORS and group settings
+
+   Three buttons of the settings UI carried their meaning in a CSS background image
+   alone. All three are input elements with an empty value attribute, and for that
+   element type value is the accessible name - an input has no element content that
+   could supply one instead. Screen readers announced an unnamed button and voice
+   control could not address them at all.
+
+   Filling value was not an option: it is also the visible label text, and both
+   buttons are constrained to fixed edge lengths of 25 by 30 and 32 by 32 pixels,
+   so a text value would overflow or be clipped. They now carry an aria-label with
+   the already translated function name, which leaves the rendering untouched.
+
+   The minified sibling of the CORS panel script is updated along with the source,
+   because that is the file served in production.
+
+   WCAG 2.1 AA, SC 4.1.2
+
+* Bugfix - Name the support key field and the log level selector
+
+   The support key input in the enterprise support key panel and the log level
+   selector in the log panel had no accessible name. In both cases the visible
+   caption existed but was only a bare text node next to the control, so it never
+   became a programmatic label. Screen readers announced an unnamed text box and
+   an unnamed combo box, voice control could not address either element, and
+   clicking the caption did not focus the control.
+
+   Both captions are now wrapped in a label element that references the existing
+   id. No new translation string is required and the rendered layout is unchanged.
+
+   WCAG 2.1 AA, SC 3.3.2, SC 4.1.2, SC 1.3.1
+
+* Bugfix - Name the upload cancel button
+
+   The button that aborts a running upload is an icon-only input of type button with
+   an empty value. For that element type the value attribute is the accessible name,
+   so the control was announced as an unnamed button while being visible, focusable
+   and operable during every upload. It now carries an aria-label, at both places
+   where the markup exists: the logged-in file list and the public upload view.
+
+   WCAG 2.1 AA, SC 4.1.2
+
+* Bugfix - No PHP 8.2+ deprecation for every write of a user with a quota
+
+   The quota and close stream wrappers did not declare the $context property
+   that PHP sets when a wrapper is opened. PHP created it dynamically, which is
+   deprecated since PHP 8.2 and put an entry into the log for every write of a
+   user with a quota (and for object store writes through the close wrapper).
+
+* Bugfix - No preview requests for shares without a preview
+
+   The views "Shared with you", "Shared with others" and "Shared by link" no
+   longer request previews for rows that only show the type icon; pending and
+   declined shares request no preview.
+
+* Bugfix - Pause also works when the same file is uploaded again
+
+   An upload of the same file shortly after the first one still carried the
+   done mark of the first run, so pause did not stop it.
+
+* Bugfix - Prevent mounting local storage if not allowed.
+
+   Mounting a local storage was possible if the internal class name was used as
+   backend, despite local storage not allowed to be mounted. This problem is
+   fixed and the local storage can't be mounted if it was explicitly disallowed in
+   the configuration.
+
+   https://github.com/owncloud/core/pull/41538
+
+* Bugfix - Reject non-numeric avatar crop coordinates
+
+   Submitting a profile picture crop with empty or non-numeric coordinates hit the
+   image cropping code with invalid values. On PHP 8 this raised a TypeError from
+   round() and returned an HTTP 500; on PHP 7 it silently produced a broken crop.
+   The client sends empty coordinates (crop[x]=&crop[y]=...) whenever the cropper
+   failed to produce a selection. postCroppedAvatar now validates that all four
+   coordinates are numeric and returns a clean HTTP 400 otherwise, instead of
+   crashing.
+
+   https://github.com/owncloud/core/issues/41723
+   https://github.com/owncloud/core/pull/41725
+
+* Bugfix - Release the file handle when a bitmap preview cannot be decoded
+
+   Bitmap previews closed the file they had opened only when decoding succeeded, so
+   every file that could not be decoded leaked a file handle for the lifetime of
+   the process. Generating previews for a directory of files that ImageMagick has
+   no decoder for could therefore exhaust the available file handles.
+
+   Bitmap previews for a file that cannot be opened at all now report no preview
+   instead of failing the whole request.
+
+   Taken over from upstream owncloud/core.
+
+   https://github.com/owncloud/core/pull/41835
+
+* Bugfix - Repair layout and title regressions of the reworked interface
+
+   A comment block without an opener swallowed the rule behind it, so the back
+   arrow of the details panel stood visible on wide windows. On phones the app
+   navigation, once relocated into the sidebar, stayed absolutely positioned and
+   250 pixels wide and laid an invisible box over brand, app list and storage
+   meter: everything underneath was visible but could not be hit.
+
+   A 'top: auto !important' fought a rule the product no longer loads and
+   destroyed the overlay details panel between 768 and 1279 pixels; it is gone.
+   The button rule of the settings pages applied to every button of the page
+   instead of the content only, so burger, close cross and row menu lost their
+   appearance.
+
+   The sidebar observer watched class and style while writing both itself, which
+   became an endless loop every 80 milliseconds whenever the details panel was
+   open. It now detaches for the duration of its own writes.
+
+   The page title finally read the counter badge as part of the view name and said
+   "Shared with you66 entries". The name is now taken without the counter element.
+
+   Full review 08/2026, findings G2 and G4 to G8
+
+* Bugfix - Reuse app metadata within a request to reduce cache backend traffic
+
+   Repeated app-info lookups reuse their cache entries within the request instead
+   of fetching them from Redis or APCu each time. Every lookup still checks the
+   info.xml etag, and clearing the app cache also clears the request entries.
+
+* Bugfix - Run the PROPFIND share-read check before Sabre answers
+
+   FilesPlugin registered checkPropFind() for method:PROPFIND without a priority,
+   so it sat at Sabre's default of 100 - the same priority as Sabre's own
+   httpPropFind handler. Sabre registers that handler while the server is
+   constructed, i.e. before this plugin is initialized, so at an equal priority it
+   wins on insertion order, answers the request and stops propagation. The check
+   never ran.
+
+   What the check does is reject a PROPFIND on a share whose permissions do not
+   include read: that is what keeps an upload-only ("file drop") share from being
+   listed by the person uploading into it. With the handler unreachable, the
+   contents of such a share were listable over WebDAV.
+
+   It is now registered at priority 99, as upstream does. A regression test pins
+   the priority, because nothing else in the plugin's tests would notice its loss.
+
+   Taken over from upstream owncloud/core.
+
+   https://github.com/owncloud/core/pull/41676
+
+* Bugfix - Scripts are no longer loaded twice on one page
+
+   The settings pages loaded select2 twice and the apps management loaded
+   handlebars twice, each with a request of its own.
+
+* Bugfix - Settings pages follow the new design
+
+   The card grid of the settings pages no longer stretches its rows, panels no
+   longer stack in one grid cell, and select fields, column layout and the app rows
+   match the design.
+
+* Bugfix - Settings pages without empty panels, number preview follows the language
+
+   Panels without output are no longer delivered and leave no gap in the card
+   grid. The number format preview follows the active language.
+
+* Bugfix - Stop the code integrity check from warning about an unsigned distribution
+
+   A fresh installation from a release archive showed "There were problems with the
+   code integrity check" and listed core plus every shipped app with
+   MissingSignatureException, "Signature data not found." Nothing an administrator
+   could do made it go away.
+
+   ownCloud.online does not sign its releases: there is no signature package and no
+   private key for the certificate the check verifies against, so the check could
+   never pass. The code already accounts for that - version.php declares the
+   unsigned channel 'bwtech', which turns the check off. The release build then
+   rewrote version.php to 'stable' and turned it back on, for exactly the artefacts
+   that ship to customers. The build now keeps the declared channel.
+
+   The update channel selector in the admin panel offered only ownCloud's channels,
+   so switching once armed the check permanently with no way back through the user
+   interface. 'bwtech' is now part of that list.
+
+   An instance that already carries the warning can clear it with
+   `occ config:app:delete core OC_Channel` (removes a channel override in the
+   database) or, if the channel has to stay on an ownCloud one, with
+   'integrity.check.disabled' => true in config.php.
+
+   https://github.com/BWTECH-github/owncloud.online/issues
+
+* Bugfix - Stop the search from dropping result pages without saying so
+
+   Loading a further page of search results aborted the request of the previous
+   page as well, so its hits disappeared without a trace. Only a replacing search
+   aborts now, and a flag keeps two follow-up pages from competing.
+
+   The error path was not handled at all: a failed request left the spinner
+   turning and blocked that exact search for good. A failure is now reported and
+   reset, without devaluing the hits already drawn, and it gives up after three
+   attempts instead of retrying forever. Giving up stops the list from growing -
+   previously the backstop skipped the failed page, the next scroll asked for the
+   page after it, and the result list quietly gained a hole nobody would notice.
+
+   On the server, 'page' is clamped to at least 1. A '?page=0' produced a negative
+   array_slice offset and returned hits from the end of the list instead of an
+   empty page.
+
+   Full review 08/2026, finding G3 and the follow-up reviews
+
+* Bugfix - The assembly of a large web upload no longer depends on the open connection
+
+   After the last chunk the web interface sends one MOVE request that makes the
+   server assemble the file. That request stayed open until the assembly was
+   done - minutes for a few gigabytes, hours with a slow virus scanner - and
+   every proxy timeout, PHP-FPM reload or page reload in between killed the
+   assembly and left a stale .part file behind.
+
+   The asynchronous MOVE (OC-LazyOps) is now always available for requests that
+   ask for it; `dav.enable.async` still only controls the capability announced
+   to sync clients. The server answers with 202 at once (Content-Length 0, and
+   `fastcgi_finish_request()` under PHP-FPM so nginx releases the connection),
+   assembles the file after the response and records the job status, which the
+   web interface polls until it is finished. The poll accepts the initial status
+   `init`, and a PHP error during the assembly is recorded as job error instead
+   of leaving the status at `started`. The assembly stream no longer triggers
+   the PHP 8.4 deprecation for `fopen()` with a null third argument.
+
+* Bugfix - The web interface reports when the server stops assembling an upload
+
+   The detached assembly of a large web upload (asynchronous MOVE) now writes
+   its progress and a timestamp into the job status every ten seconds. The web
+   interface shows the percentage while "Processing files" and, when the server
+   has not reported anything for five minutes - for example because a PHP-FPM
+   reload killed the worker - says so instead of waiting silently. It keeps
+   checking, removes the notice when the server reports again and gives up with
+   a clear message after an hour without any report. An error of the assembly
+   is shown once, with the reason reported by the server and its status code
+   (507 still cancels the remaining uploads), instead of a second, generic
+   "status code 202" message.
+
+* Bugfix - Turn the file list selection bar controls into buttons
+
+   The download and delete controls of the selection bar were anchors with an empty
+   href. They performed an action instead of navigating, so screen readers announced
+   a link that does not link, and without JavaScript the empty href reloaded the page
+   and moved focus to the top.
+
+   They are now buttons. The icon rules of the selection bar were qualified on the
+   anchor element, so the icons would have rendered zero pixels wide inside a button;
+   those rules now cover buttons as well, which also keeps the download spinner
+   working.
+
+   WCAG 2.1 AA, SC 2.4.4, SC 4.1.2
+
+* Fix - Adjust code to avoid PHP8 messages
+
+   Avoid trying to access array offset on false in the encryption storage wrapper.
+
+   Handle passing null to normalizeUrl in the federation DbHandler.
+
+   https://github.com/owncloud/core/pull/41597
+
+* Fix - Prevent IDOR in WebDAV comments API
+
+   Authenticated users could read, edit, or delete comments on files they have no access to by supplying an arbitrary comment ID in the WebDAV comments endpoint. The fix verifies that a requested comment belongs to the file in the URL before returning it.
+
+   https://github.com/owncloud/core/pull/41558
+
+* Fix - support federation between systems in subdirectories
+
+   If a federated server was installed in a subdirectory like:
+
+   mydomain.com/cloud
+
+   Then checks to see that the server is up and responding would fail.
+   This problem has been corrected.
+
+   https://github.com/owncloud/core/pull/41599
+
+* Fix - Use the correct user ID when changing email via admin API
+
+   The admin API endpoint for changing a user's email address was incorrectly using the requesting admin's user ID instead of the target user's ID, causing the admin's email to be updated rather than the intended user's.
+
+   https://github.com/owncloud/core/pull/41539
+
 # Changelog for owncloud.online [11.0.34] (2026-12-03)
 
 The following sections list the changes in owncloud.online 11.0.34 relevant to

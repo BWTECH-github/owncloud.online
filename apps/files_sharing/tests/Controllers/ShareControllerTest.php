@@ -323,6 +323,41 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->assertEquals(false, $afterLinkAuthCalled);
 	}
 
+	/**
+	 * Sperrt eine Richtlinie weitere Versuche (LoginException aus
+	 * share.beforepasswordcheck), bleibt es bei der Passwortseite - mit
+	 * Sperrhinweis und 429 statt einer nackten Fehlerseite.
+	 */
+	public function testAuthenticateThrottled() {
+		$share = \OC::$server->getShareManager()->newShare();
+		$share->setNodeId(100)
+			->setNodeType('file')
+			->setToken('token')
+			->setSharedBy('initiator')
+			->setId(42);
+
+		$this->shareManager
+			->expects($this->once())
+			->method('getShareByToken')
+			->with('token')
+			->willReturn($share);
+
+		$this->shareManager
+			->expects($this->once())
+			->method('checkPassword')
+			->with($share, 'anypassword')
+			->willThrowException(new \OC\User\LoginException('Too many failed attempts. Try again in 5 minutes.'));
+
+		$this->session
+			->expects($this->never())
+			->method('set');
+
+		$response = $this->shareController->authenticate('token', 'anypassword');
+		$expectedResponse = new TemplateResponse($this->appName, 'authenticate', ['throttled' => 'Too many failed attempts. Try again in 5 minutes.'], 'guest');
+		$expectedResponse->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
+		$this->assertEquals($expectedResponse, $response);
+	}
+
 	public function testShowShareInvalidToken() {
 		$this->shareManager
 			->expects($this->once())
@@ -422,7 +457,9 @@ class ShareControllerTest extends \Test\TestCase {
 			'fileSize' => '33 B',
 			'nonHumanFileSize' => 33,
 			'maxSizeAnimateGif' => 10,
-			'previewSupported' => true,
+			// text/plain: seit dem 31.08.2026 gibt es für Textdateien auf der
+			// Linkseite keine Vorschau mehr - auch nicht als og:image.
+			'previewSupported' => false,
 			'previewEnabled' => true,
 			'previewMaxX' => 1024,
 			'previewMaxY' => 1024,

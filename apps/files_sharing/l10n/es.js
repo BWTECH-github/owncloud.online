@@ -147,12 +147,16 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "Para mayor información, contacte a la persona que le envió el enlace.",
     "%s is publicly shared" : "%s esta compartido publicamente",
     "Download" : "Descargar",
-    "Download %s" : "Descargar %s",
     "Direct link" : "Enlace directo",
     "Nothing to configure." : "Nada que configurar",
     "Group Sharing Blacklist" : "Lista negra Grupo compartidos",
     "Exclude groups from receiving shares" : "Excluir grupos de recibir compartidos",
     "These groups will not be available to share with. Members of the group are not restricted in initiating shares and receiving personal shares/invitations. Furthermore they can receive shares addressed to other groups they are members of as usual." : "Estos grupos no estarán disponibles para compartición. Miembros del grupo no están restringidos a crear y recibir comparticiones de otros usuarios o invitaciones. Además, podrán recibir comparticiones de otros grupos de los que sean miembros como habitualmente.",
-    "Only certain groups are allowed to create public links" : "Solo ciertos grupos están autorizados para crear enlaces públicos"
+    "Only certain groups are allowed to create public links" : "Solo ciertos grupos están autorizados para crear enlaces públicos",
+    "Rights" : "Permisos",
+    "Can edit" : "Puede editar",
+    "Can view" : "Puede ver",
+    "Active public links" : "Enlaces públicos activos",
+    "Revoke" : "Revocar"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

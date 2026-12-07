@@ -1,0 +1,266 @@
+{
+  "language": "tr",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "orijinal yazarlar",
+    "modifiedBy": "%1$s, %2$s tarafından değiştirildi",
+    "basedOn": "%1$s (%2$s çalışmasına dayanarak)"
+  },
+  "apps": {
+    "activity": {
+      "name": "Etkinlik",
+      "summary": "Olayları etkinlik akışı ve e-posta bildirimleriyle takip edin",
+      "description": "Dosya ve klasörlere olanları tek bir akışta gösterir: yeni, değiştirilen, silinen ve geri yüklenen dosyalar, paylaşımlar, yorumlar, etiketler ve herkese açık bağlantılar üzerinden yapılan indirmeler. Her kullanıcı kişisel ayarlarında hangi olayların akışta görüneceğine ve hangilerinin ayrıca e-posta ile gönderileceğine (saatlik, günlük veya haftalık) kendisi karar verir. Süzgeçler ve yalnızca sık kullanılanlarla sınırlı görünüm akışı yönetilebilir tutar."
+    },
+    "announcementcenter": {
+      "name": "Duyurular",
+      "summary": "Tüm kullanıcılara bildirim gönderin",
+      "description": "Yöneticiler tüm kullanıcılara, örneğin planlı bakım veya değişen özellikler hakkında duyurular gönderir. Kullanıcılar bunları web arayüzünde zil simgesinin altında ve masaüstü ile mobil uygulamalarda görür; etkinlik e-postalarında da yer alırlar."
+    },
+    "audit_log": {
+      "name": "Denetim günlüğü",
+      "summary": "Denetimler için kullanıcı ve yönetici eylemlerini kaydedin",
+      "description": "Kullanıcıların ve yöneticilerin eylemlerini kaydeder: oturum açma ve kapatma, dosya işlemleri, paylaşım, kullanıcı ve grup yönetimi, etiketler, yorumlar, uygulama yönetimi ve komut satırı çağrıları. Günlük JSON olarak yazılır ve Splunk, ELK ile diğer SIEM araçlarıyla değerlendirilebilir. Kaydedilen komutlardaki parolalar ve gizli bilgiler maskelenir."
+    },
+    "brute_force_protection": {
+      "name": "Kaba Kuvvet Koruması",
+      "summary": "Saldırganların kullanıcı parolalarını tahmin etmesini önleyin",
+      "description": "Parola tahminini çok daha zorlaştırır. Aynı IP adresinden bir hesaba ayarlanabilir sayıda başarısız oturum açma denemesinden sonra, bu adresten yapılan diğer oturum açma denemeleri ayarlanabilir bir süre boyunca engellenir. Hesaplar, güçlü parolalar (Parola İlkesi) ve ikinci bir etmenle (İki Aşamalı Kimlik Doğrulama) birlikte daha da iyi korunur."
+    },
+    "calendar": {
+      "name": "Takvim",
+      "summary": "owncloud.online için CalDAV eşitlemeli takvim uygulaması",
+      "description": "owncloud.online içine yerleşik CalDAV sunucusunun web arayüzü. Sürükle bırak destekli ay, hafta ve gün görünümü, katılımcılar ve hatırlatıcılar. Takvimler kullanıcılar ve gruplarla paylaşılabilir, herkese açık bağlantı veya gömme koduyla yayınlanabilir ve harici takvimlere abone olunabilir (WebCal). Etkinlikler kendi aygıtlarınızla CalDAV üzerinden eşitlenir.\n\nGeorg Ehrke, Raghu Nayyar, Bernhard Fröhler, Julian Müller ve diğerlerinin Takvim uygulamasına dayanır (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Yönetici yapılandırma raporu",
+      "summary": "Yapılandırma raporu oluşturun",
+      "description": "Bu sistemin anlık görüntüsünü tek tıkla oluşturur: sürüm, sürümleriyle etkin uygulamalar, veri tabanı türü ve tablo boyutları, PHP sürümü ve uzantıları, bağlı harici depolamalar, paylaşım ve depolama toplamları ve config.php içeriği. Destek talepleri için tasarlanmıştır: bir düzine karşılıklı soru yerine tek bir dosya hepsini yanıtlar.\n\nParolalar ve gizli bilgiler kaldırılır: `passwordsalt`, `secret`, `dbpassword` ve harici depolamaların kimlik bilgileri, rapor yazılmadan önce bir yer tutucuyla değiştirilir. Yine de başkasına vermeden önce raporu okuyun: yollar, ana bilgisayar adları ve hesap adları raporda kalır.\n\nRaporu almanın iki yolu vardır: yönetici ayarlarında Genel bölümünde veya komut satırında `occ configreport:generate` ile. Web arayüzü çalışmadığında da çalıştığı için komut satırı daha güvenilirdir. Özgün uygulamadan farklı olarak bu sürüm hiçbir zaman kendiliğinden bir sunucuya veri göndermez; rapor, yalnızca siz ilettiğinizde sistemden çıkar."
+    },
+    "customgroups": {
+      "name": "Özel Gruplar",
+      "summary": "Kullanıcı tanımlı paylaşım gruplarıyla işbirliğini geliştirin",
+      "description": "Kullanıcılar, yöneticiden istemeden kendi paylaşım gruplarını oluşturur – ayarlarda Özel Gruplar bölümünde. Üyeler grupla paylaşım yapar, kimlerin üye olduğunu görür ve gruptan ayrılabilir; grup yöneticileri ayrıca üye ekleyip çıkarabilir, grubu yeniden adlandırabilir veya silebilir ve roller atayabilir. Özel grup yalnızca üyelerine görünür; yöneticiler hepsini görür ve değiştirir. Bu gruplarla paylaşım web arayüzünde ve masaüstü ile mobil uygulamalarda çalışır."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "Uçtan uca şifreli klasörler ve paylaşımlar",
+      "description": "Klasörler ve paylaşımlar için aygıtta şifreleme: dosyalar kullanıcının aygıtında şifrelenir ve sunucuda yalnızca şifreli metin olarak saklanır. E2EE dosya biçimi v1 ile uyumludur (Outlook eklentisi, E2eeReader, anahtar sunucusu)."
+    },
+    "encryption": {
+      "name": "Öntanımlı şifreleme modülü",
+      "summary": "Dosyaları sunucuda şifreli olarak saklayın",
+      "description": "Sunucu tarafı şifreleme dosyaları depolamada şifreli metin olarak saklar. Depolamayı okuyabilen herkes – bir barındırma sağlayıcısı, çalınmış bir disk, bir yedekleme bandı, bir S3 kovası – belgeleriniz yerine AES-256 şifreli metni görür. Çalışan sunucuyu denetleyen bir saldırgana karşı korumaz, çünkü anahtar orada tutulur.\n\nDosyalar yazılırken şifrelenir, okunurken çözülür. Paylaşım, sürümler, silinmiş dosyalar ve masaüstü ile mobil uygulamalar çalışmaya devam eder; kullanıcılar hiçbir şey fark etmez. İki kip vardır: tüm sistem için tek bir ana anahtar (önerilir, kullanıcı etkileşimi gerektirmez) veya oturum açma parolasından türetilen, hesap başına anahtarlar.\n\nBunu açmak pratikte geri alınamaz. `occ encryption:decrypt-all` başarı bildirir ama dosya sürümlerini ve silinmiş dosyaları şifreli bırakır; `occ encryption:disable` ise şifreli tek bir dosya bile kaldığı sürece reddeder. Bu nedenle geri dönmek, önce tüm dosya sürümlerini silmek ve tüm çöp kutularını boşaltmak demektir. Açmadan önce karar verin, sonra değil.\n\nMevcut dosyalar otomatik olarak şifrelenmez – bunun için `occ encryption:encrypt-all` kullanın. Anahtar depolamasını (`data/files_encryption`) yedekleyin: o olmadan şifreli dosyalar sonsuza dek kaybolur."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Kural tabanlı dosya erişim denetimi",
+      "description": "Dosya işlemlerine kurallara göre izin verir veya engeller. Olası koşullar: kullanıcı grubu, yükleme boyutu, istemci aygıtı, IP adresi, günün saati, dosya türü (MIME türü), sistem etiketleri, herkese açık bağlantılar, istek türü ve istek adresi ile düzenli ifadeler. Kurallar yönetici ayarlarında, occ komutlarıyla veya REST API üzerinden yönetilir. BW-Tech GmbH tarafından owncloud.online için geliştirilmiştir."
+    },
+    "files_antivirus": {
+      "name": "Antivirüs",
+      "summary": "Kullanıcıları virüslerden ve diğer zararlı yazılımlardan koruyun",
+      "description": "Dosyaları yüklenirken, depolanmadan önce virüsler ve diğer kötü amaçlı yazılımlar için denetler. Enfekte dosyalar günlüğe kaydedilebilir ve reddedilebilir. ClamAV ile ve ICAP destekleyen herhangi bir tarayıcıyla çalışır, böylece denetim ayrı bir sunucuda yürütülebilir. Gelişmiş kipte kurallar, tarama sonuçlarının nasıl ele alınacağını belirler. Her yükleme ek işlem süresi gerektirir, özellikle tarayıcı aynı sunucuda çalışıyorsa, ve virüs tanımları güncel tutulmalıdır. Ayarlar yönetici ayarlarında Güvenlik bölümündedir."
+    },
+    "files_external_s3": {
+      "name": "Harici depolama: S3",
+      "summary": "S3 nesne depolamalarını harici depolama olarak bütünleştirin",
+      "description": "S3 uyumlu nesne depolamayı (S3 HTTP API) harici depolama olarak bağlar. Yöneticiler – izin verilmişse kullanıcılar da – bunu ayarlarda Depolama bölümünde kurar. Kova daha sonra bir klasör olarak görünür, masaüstü uygulamasıyla eşitlenebilir ve diğer klasörler gibi paylaşılabilir; dosyalar nesne depolamada kalır."
+    },
+    "files_mediaviewer": {
+      "name": "Medya görüntüleyici",
+      "summary": "Medya koleksiyonlarınızı keşfedin, gösterin ve paylaşın",
+      "description": "Dosya listesindeki ve herkese açık bağlantılardaki görselleri ve videoları tam ekran görünümde açar: yakınlaştırma, slayt gösterisi, görselleri döndürme, ada veya tarihe göre sıralama ve doğrudan görünümden indirme. Birçok görsel ve video biçimini (sunucu kurulumuna bağlı olarak), SVG'yi ve mobil aygıtları destekler."
+    },
+    "files_pdfviewer": {
+      "name": "PDF görüntüleyici",
+      "summary": "PDF dosyaları için görüntüleyici",
+      "description": "PDF dosyalarını önce indirmeden doğrudan tarayıcıda gösterir – herkese açık bağlantılarda da. Mozilla'nın PDF.js'ine dayanır; güncel bir tarayıcı gerektirir."
+    },
+    "files_primary_s3": {
+      "name": "S3 birincil nesne depolama",
+      "summary": "S3 üzerinden nesne depolamayı birincil depolama olarak kullanın",
+      "description": "S3 uyumlu nesne depolamayı (örneğin Ceph veya Scality RING) yerel dosya sistemi yerine owncloud.online'ın birincil depolaması olarak kullanır. Nesne depolama veri miktarıyla birlikte büyür ve çoğaltma ile yüksek erişilebilirlik sağlar. Çok parçalı yüklemeleri (5 GB'tan büyük dosyalar) ve S3 sürümlemesini destekler.\n\nAçık kaynaklı bir uygulamanın (GPL-2.0) çatalıdır, BW-Tech GmbH tarafından owncloud.online için uyarlanmıştır."
+    },
+    "files_texteditor": {
+      "name": "Metin düzenleyici",
+      "summary": "Metin dosyalarını anında düzenleyin",
+      "description": "Metin dosyalarını doğrudan dosya listesinde açar ve düzenler: bir metin dosyasına tıklamak onu düzenleyicide açar, yeni metin dosyaları ise yeni dosyalar menüsünden oluşturulur. Paylaşım izin veriyorsa paylaşılan dosyalar da düzenlenebilir."
+    },
+    "firstrunwizard": {
+      "name": "İlk Çalıştırma Sihirbazı",
+      "summary": "Yeni kullanıcıları ilk oturum açışlarında karşılayın",
+      "description": "İlk oturum açışta masaüstü ve mobil uygulamalara bağlantılar ile WebDAV adresini içeren bir karşılama penceresi gösterir. Kullanıcılar bunu kişisel ayarlarından istedikleri zaman yeniden açabilir."
+    },
+    "gallery": {
+      "name": "Galeri",
+      "summary": "Görsel koleksiyonlarınızı keşfedin, gösterin ve paylaşın",
+      "description": "Dosya listesindeki ve herkese açık bağlantılardaki görselleri bir resim ızgarası içeren albüm olarak, ayrıca tam ekran görünüm ve slayt gösterisiyle sunar. Ada veya tarihe göre sıralama, albüm başına açıklama ve telif hakkı notu ekleme, görselleri doğrudan indirme ve galeri ile dosya listesi arasında geçiş yapma. “.nomedia” adlı bir dosya içeren klasörler atlanır."
+    },
+    "guests": {
+      "name": "Misafirler",
+      "summary": "E-posta adresiyle dış kişilerle kolayca paylaşın",
+      "description": "Kuruluş dışındaki kişilerle paylaşım: paylaşım iletişim kutusuna e-posta adreslerini yazmak yeterlidir. Bir etkinleştirme bağlantısı içeren bir e-posta alırlar, bir parola seçerler ve e-posta adresleriyle oturum açarlar – masaüstü ve mobil uygulamalarda da. Misafirler yalnızca yöneticinin izin verdiği uygulamaları kullanabilir (yönetici ayarlarında Paylaşım bölümünde) ve kullanıcı yönetiminde kendi gruplarında listelenir. Bunun dışında normal hesaplardır ve sunucunun öntanımlı kotasını alırlar."
+    },
+    "impersonate": {
+      "name": "Kimliğe Bürünme",
+      "summary": "Başka bir kullanıcı olarak oturum açarak yardım sağlayın",
+      "description": "Yöneticiler ve grup yöneticileri, sorunlara yardımcı olmak ve o kullanıcının tam olarak ne gördüğünü görmek için başka bir kullanıcı olarak oturum açar. Bu, kullanıcı yönetimindeki kullanıcı menüsünden yapılır; bir çubuk hangi hesabın kullanıldığını gösterir ve istenildiği an kendi hesabınıza geri götürür. Bunun hangi gruplar için izinli olduğu, yönetici ayarlarında Kullanıcı Kimlik Doğrulaması bölümünde kısıtlanabilir."
+    },
+    "notifications": {
+      "name": "Bildirimler",
+      "summary": "Dahili olaylar için bildirim sistemi",
+      "description": "owncloud.online'a bildirimler getirir: Duyurular veya Özel Gruplar gibi uygulamalar bunları gönderir ve web arayüzünün üst bilgisindeki zil simgesinin altında görünür. Masaüstü ve mobil uygulamalar bunları API üzerinden okur. Her kullanıcı e-posta bildirimlerini kişisel ayarlarında Bildirimler bölümünde ayarlar."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "OAuth2 belirteç tabanlı yetkilendirme arayüzü",
+      "description": "Masaüstü ve mobil uygulamaları ile üçüncü taraf uygulamaları parola yerine OAuth2 standardıyla bağlar. Kullanıcılar tarayıcıda bir kez oturum açar; uygulama kendi erişim belirtecini alır ve parolayı asla görmez. Her aygıt ve her uygulama, kullanıcıların kişisel ayarlarında görebileceği ve silebileceği kendi belirtecini alır – örneğin bir aygıt kaybolduğunda."
+    },
+    "oco_expire": {
+      "name": "Otomatik Süre Sonu",
+      "summary": "Ayarlanabilir gün sayısından sonra eski dosyaları otomatik olarak çöp kutusuna taşıyın",
+      "description": "Günde bir kez, yapılandırılmış gün sayısından daha önce yüklenmiş ve en son değiştirilmiş dosyaları çöp kutusuna taşır; kullanıcılar bunları oradan yine geri yükleyebilir. Saklama süresi yönetici ayarlarında İş Akışları & Etiketler bölümünde belirlenir ve yöneticiler gibi gruplar hariç tutulabilir. Klasörlere, harici depolamalara ve alınan paylaşımlara asla dokunulmaz. Bir deneme çalıştırması önce dosyaları listeler: `occ oco_expire:run --dry-run`. Hariç tutulan bir grup bulunamazsa hiçbir şey silinmez."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Collabora Online ile belgeleri, e-tabloları ve sunumları tarayıcıda düzenleyin – gizli paylaşımlar için SecureView ile",
+      "description": "Metin belgelerini, e-tabloları ve sunumları (ODF ve Microsoft Office biçimleri) Collabora Online ile tarayıcıda açar ve düzenler. Belgeler kendi sunucunuzda kalır; kaydetme her zamanki gibi sürümler oluşturur.\n\nKullanıcılar ve gruplarla paylaşımlar için SecureView: alıcılar belgeyi yalnızca filigranla görüntüler; indirme, eşitleme ve kopyalama engellenir. Yazdırma, metin kopyalama ve düzenleme paylaşım başına etkinleştirilebilir.\n\nKurulum: Collabora Online sunucusunun adresini yönetici ayarlarında Diğer bölümüne girin. Redis ve bir Collabora Online sunucusu gerektirir; SecureView kullanırken aynı anda başka bir ofis uygulaması çalıştırmayın."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Self servis portalına bağlantı",
+      "description": "owncloud.online self servis portalına bir bağlantı ekler."
+    },
+    "oco_webtools": {
+      "name": "Web araçları",
+      "summary": "owncloud.online'ı Moodle ve WebUntis gibi web araçlarıyla bağlar",
+      "description": "owncloud.online menüsüne, her biri kendi simgesine sahip harici web araçlarına bağlantılar ekler. Yöneticiler bunları yönetici ayarlarında Genel bölümünde kurar; oturum açmış her kullanıcı bunları menüde bulur ve yeni bir sekmede açar."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "ONLYOFFICE bağlayıcısı",
+      "description": "owncloud.online'ı bir ONLYOFFICE Docs sunucusuyla bağlar: metin belgelerini, e-tabloları ve sunumları tarayıcıda oluşturun ve düzenleyin – gerçek zamanlı birlikte çalışma, değişiklik izleme, sürüm geçmişi ve yorumlarla. PDF formlarını doldurun, PDF'lere not ekleyin ve eski biçimleri DOCX, XLSX ve PPTX'e dönüştürün; 50'den fazla dosya biçimi desteklenir. Sunucu adresi yönetici ayarlarında girilir."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "OpenID Connect (OIDC) ile kimlik doğrulama ve SSO",
+      "description": "Kullanıcılar, Keycloak, Microsoft Entra ID veya ADFS gibi OpenID Connect destekleyen harici bir kimlik sağlayıcı üzerinden oturum açar. Bu, çoklu oturum açma ile sağlayıcının güvenlik özelliklerini (örneğin çok etmenli kimlik doğrulama) sağlar ve istemcileri sağlayıcıda merkezi olarak yönetir.\n\nAçık kaynaklı openidconnect uygulamasının çatalıdır, BW-Tech GmbH tarafından owncloud.online için uyarlanmıştır."
+    },
+    "password_policy": {
+      "name": "Parola İlkesi",
+      "summary": "Kullanıcı ve herkese açık bağlantı parolaları için parola ilkeleri belirleyin",
+      "description": "Kullanıcı hesaplarının ve herkese açık bağlantıların parolaları için kurallar koyar: en düşük uzunluk, rakamlar, büyük ve küçük harfler ile özel karakterler. Ayrıca önceki parolaların yeniden kullanımını engelleyebilir, ilk oturum açışta yeni parola isteyebilir, parolaların belirli bir süre sonra geçersiz olmasını sağlayabilir (öncesinde hatırlatmayla) ve herkese açık bağlantılar için, parolalı olup olmamalarına bağlı olarak en geç sona erme tarihi belirleyebilir. Yerel hesaplara ve misafirlere uygulanır; LDAP veya diğer kullanıcı dizinlerindeki hesaplara uygulanmaz. Ayarlar yönetici ayarlarında Güvenlik bölümündedir."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Ofis belgelerini doğrudan tarayıcınızda düzenleyin.",
+      "description": "Ofis belgelerini bir Collabora Online sunucusuyla doğrudan tarayıcıda açar ve düzenler; dosyaları owncloud.online saklar (WOPI). Belgeler Android ve iOS için Collabora Office uygulamasıyla çevrimdışı da düzenlenebilir."
+    },
+    "theme-owncloudonline": {
+      "name": "owncloud.online Teması",
+      "summary": "owncloud.online görünümü",
+      "description": "owncloud.online görünümünü ve self servis portalına bağlantıyı sağlar."
+    },
+    "twofactor_totp": {
+      "name": "İki Aşamalı Kimlik Doğrulama",
+      "summary": "2FA/TOTP ile erişim güvenliğini artırın",
+      "description": "Oturum açmaya ikinci bir etmen ekler: parolaya ek olarak, örneğin telefondaki bir kimlik doğrulayıcı uygulamasından (TOTP) altı haneli bir kod girilir. Çalınmış tek bir parola artık yeterli olmaz. Yöneticiler, örneğin bir telefon kaybolduğunda, tek tek kullanıcıların ikinci etmenini kapatabilir."
+    },
+    "user_ldap": {
+      "name": "LDAP Entegrasyonu",
+      "summary": "LDAP kullanıcı dizinlerini bütünleştirin",
+      "description": "owncloud.online'ı bir veya daha fazla LDAP dizinine ya da Active Directory'ye bağlar. Kullanıcılar dizin hesaplarıyla oturum açar; parolalar dizinde kalır ve saklanmaz. Gruplar ile e-posta adresi, kota ve profil resmi gibi öznitelikler süzgeçlerle dizinden alınabilir."
+    },
+    "user_shibboleth": {
+      "name": "SAML/SSO Entegrasyonu",
+      "summary": "Shibboleth hizmet sağlayıcısı üzerinden SAML 2.0 kimlik sağlayıcısı ile çoklu oturum açma",
+      "description": "Kuruluşunuzun SAML 2.0 kimlik sağlayıcısı üzerinden oturum açma. Apache web sunucusundaki Shibboleth hizmet sağlayıcısı kişinin kim olduğunu denetler; uygulama onu bir hesapla eşleştirir – ilk oturum açışta oluşturduğu bir hesapla veya LDAP gibi başka bir kullanıcı dizinindeki bir hesapla. İstenen sayfa oturum açma sırasında korunur, oturum kapatma hizmet sağlayıcıdaki oturumu da sonlandırabilir ve occ komutları kip, eşleme ve denetimlerde yardımcı olur. PHP-FPM ve mod_php ile çalışır."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "SMB/CIFS Windows Ağ Sürücüsü entegrasyonu",
+      "description": "Windows ağ sürücülerini (SMB/CIFS) harici depolama olarak bağlar. Değişiklik bildirimlerini, LDAP ile birlikte Windows izinlerini (ACL), Kerberos ile oturum açmayı, paylaşılan dosya kimlikleriyle bir işbirliği kipini ve yanlış parolalar nedeniyle hesapların kilitlenmesine karşı korumayı destekler. Değişiklikler etkinlik akışında görünür. BW-Tech GmbH tarafından owncloud.online için geliştirilmiştir."
+    },
+    "workflow": {
+      "name": "İş akışı",
+      "summary": "İşbirlikçi etiketlere dayalı otomatik dosya işlemleri",
+      "description": "Dosyaların etiketlerle işlenmesini otomatikleştirir. Otomatik etiketleme: yöneticiler, yüklenen dosyaların otomatik olarak etiket alacağı koşulları (dosya boyutu, dosya türü veya grup üyeliği gibi) tanımlar. Saklama: her etiket için bir süre belirlenebilir; bu sürenin sonunda bir arka plan işi, etiketi kendisi veya üst klasörü taşıyan dosya ve klasörleri siler."
+    },
+    "comments": {
+      "name": "Yorumlar",
+      "summary": "Dosyalara yorum yapın",
+      "description": "Dosya ve klasörlere yorum ekler. Yorumlar dosya listesinde dosyanın ayrıntılarında görünür ve dosyaya erişimi olan herkes tarafından görülebilir."
+    },
+    "dashboard": {
+      "name": "Başlangıç",
+      "summary": "Oturum açtıktan sonraki başlangıç sayfası",
+      "description": "Oturum açtıktan sonraki başlangıç sayfası: son kullanılan dosyalar, sabitlenmiş klasörler, dosya listesi ve etkinlik akışı tek bakışta."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "WebDAV, CalDAV ve CardDAV ile erişim",
+      "description": "Masaüstü ve mobil uygulamaların ve diğer WebDAV programlarının kullandığı owncloud.online WebDAV arayüzünü, ayrıca takvimler ve kişiler için CalDAV ve CardDAV'ı sağlar."
+    },
+    "federatedfilesharing": {
+      "name": "Birleşmiş Bulut Paylaşımı",
+      "summary": "Dosyaları diğer sunuculardaki kullanıcılarla paylaşın",
+      "description": "Kullanıcılar, dosya ve klasörleri diğer sunuculardaki kullanıcılarla Birleşmiş Bulut Kimlikleri (kullanıcı@sunucu) üzerinden paylaşır."
+    },
+    "federation": {
+      "name": "Birleşim",
+      "summary": "Güvenilir sunucuları bağlayın",
+      "description": "owncloud.online'ı kullanıcı dizinlerini değiştirmek üzere diğer güvenilir sunucularla bağlar. Sunucular arası paylaşımda kullanıcılar, bu sunuculardaki kişileri adlarıyla bulabilir."
+    },
+    "files": {
+      "name": "Dosyalar",
+      "summary": "Dosya yönetimi",
+      "description": "owncloud.online dosya yönetimi: tarayıcıda dosya ve klasörleri yükleyin, düzenleyin ve paylaşın."
+    },
+    "files_external": {
+      "name": "Harici depolama",
+      "summary": "SMB, SFTP veya WebDAV gibi harici depolamaları bağlayın",
+      "description": "Yöneticiler harici depolamaları – örneğin Windows paylaşımlarını (SMB/CIFS), SFTP'yi, WebDAV'ı veya diğer owncloud.online sunucularını – tek tek kullanıcılar, gruplar veya herkes için bağlar; izin verilmişse kullanıcılar kendi depolamalarını da ekleyebilir. Her depolama dosya listesinde bir klasör olarak görünür ve diğer klasörler gibi paylaşılabilir. Ayarlarda Depolama bölümünde veya komut satırında kurulur."
+    },
+    "files_sharing": {
+      "name": "Paylaşım",
+      "summary": "Dosya ve klasörleri kullanıcılar, gruplar ve herkese açık bağlantılarla paylaşın",
+      "description": "Kullanıcılar dosya ve klasörleri diğer kullanıcılar ve gruplarla, yöneticiler izin verirse herkese açık bağlantı üzerinden herkesle paylaşır. Yöneticiler hangi grupların paylaşım yapabileceğine karar verir ve bağlantılar için parola ve son kullanma tarihi zorunlu tutabilir. Uygulama kapatılırsa mevcut tüm paylaşımlar tüm alıcılar için kaybolur."
+    },
+    "files_trashbin": {
+      "name": "Silinmiş dosyalar",
+      "summary": "Silinmiş dosyaları geri yükleyin",
+      "description": "Silinen dosyalar önce çöp kutusuna gider. Orada sürümleriyle birlikte geri yüklenebilir veya kalıcı olarak silinebilir. Bir paylaşımdan silinen dosyalar da geri yüklenebilir, ancak artık paylaşılmaz. Öntanımlı olarak dosyalar çöp kutusunda 30 gün kalır; çöp kutusu hiçbir zaman bir kullanıcının boş depolama alanının yarısından fazlasını kaplamaz, aksi halde önce en eski dosyalar kaldırılır."
+    },
+    "files_versions": {
+      "name": "Sürümler",
+      "summary": "Değiştirilen dosyaların eski sürümlerini saklayın",
+      "description": "Dosyalar değiştirildiğinde eski sürümlerini saklar. Kullanıcılar istedikleri zaman önceki bir sürümü geri yükleyebilir; yerine konulan dosyanın kendisi de bir sürüm olur. Eski sürümler otomatik olarak seyreltilir ve hiçbir zaman bir kullanıcının boş depolama alanının yarısından fazlasını kaplamaz – aksi halde önce en eskiler kaldırılır."
+    },
+    "market": {
+      "name": "Market",
+      "summary": "owncloud.online içinde pazar yerinden veya yerel bir katalogdan uygulamalara göz atın, yükleyin ve güncelleyin",
+      "description": "Uygulamaları doğrudan owncloud.online içinde bulun, yükleyin ve güncelleyin. Öntanımlı olarak owncloud.online pazar yerine bağlanır; yerel bir katalog internet erişimi olmadan da çalışır. Yönetici hakları gerekir.\n\nÖzgün yazarlarının açık kaynak koduna dayanır, BW-Tech GmbH tarafından uyarlanmıştır."
+    },
+    "oco_mcp": {
+      "name": "MCP Connector",
+      "summary": "Model Context Protocol sunucusu – owncloud.online'ı yapay zekâ asistanlarına açar",
+      "description": "owncloud.online'ı bir Model Context Protocol (MCP) sunucusuna dönüştürür. Yapay zekâ asistanları dosyaları listeleyebilir, okuyabilir, arayabilir, yazabilir, paylaşabilir ve etiketleyebilir, yöneticiler için ise kullanıcıları ve grupları yönetebilir; her zaman oturum açmış kullanıcı olarak ve aynı izinlerle. Öntanımlı olarak salt okunurdur; yazma için `enable_write` ve `write_groups` uygulama ayarları (en az bir grup) gerekir. Uygulama parolasıyla oturum açılır; tarayıcı oturumları reddedilir. Uç nokta `/apps/oco_mcp/mcp` adresidir."
+    },
+    "provisioning_api": {
+      "name": "Provisioning API",
+      "summary": "Kullanıcıları, grupları ve uygulamaları bir API ile yönetin",
+      "description": "Harici sistemler owncloud.online'ı bir HTTP arayüzüyle yönetir: kullanıcıları oluşturur, değiştirir, siler ve sorgular, grupları ve kotaları yönetir, kullanılan depolamayı sorgular ve uygulamaları açar veya kapatır. Grup yöneticileri, yönettikleri gruplar için aynısını yapabilir."
+    },
+    "systemtags": {
+      "name": "Ortak etiketler",
+      "summary": "Dosyaları başkalarıyla birlikte etiketleyin",
+      "description": "Kullanıcılar dosya ve klasörlere etiket ekler. Etiketler tüm kullanıcılar için geçerlidir – ekipler ve İş akışı uygulamasındaki kurallar için kullanışlıdır. Birkaç kuruluşun paylaştığı sistemlerde, etiket adları herkese görünür olduğundan bu uygulamayı kapatmak daha iyidir."
+    },
+    "updatenotification": {
+      "name": "Güncelleme bildirimi",
+      "summary": "Yöneticileri güncellemeler hakkında bilgilendirin",
+      "description": "Yöneticilere owncloud.online'ın yeni bir sürümünün ne zaman çıktığını gösterir ve güncelleyici için oturum açmayı yönetir."
+    }
+  }
+}

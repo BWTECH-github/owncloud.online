@@ -38,7 +38,9 @@ class PersonalGeneralSettingsPage extends OwncloudPage {
 	 * @var string $path
 	 */
 	protected $path = '/index.php/settings/personal?sectionid=general';
-	protected $languageSelectId = "languageinput";
+	// Redesign: die Sprachauswahl heisst #oco-language und liegt im Abschnitt
+	// "Sprache und Region" (?sectionid=locale), nicht mehr unter General.
+	protected $languageSelectId = "oco-language";
 	protected $personalProfilePanelXpath = "//div[@id='OC\\Settings\\Panels\\Personal\\Profile']";
 	protected $oldPasswordInputID = "pass1";
 	protected $newPasswordInputID = "pass2";
@@ -73,6 +75,25 @@ class PersonalGeneralSettingsPage extends OwncloudPage {
 	 * @throws \Behat\Mink\Exception\ElementNotFoundException
 	 */
 	public function changeLanguage(string $language): void {
+		// Erst in den Abschnitt wechseln, in dem die Auswahl seit dem
+		// Redesign steht - auf der General-Seite gibt es sie nicht mehr.
+		// Abgeleitet aus der aktuellen Adresse statt aus base_url: die kennt
+		// das Seitenobjekt hier nicht.
+		$driver = $this->getDriver();
+		$aktuell = $driver->getCurrentUrl();
+		if (\strpos($aktuell, 'sectionid=') !== false) {
+			$ziel = \preg_replace('/sectionid=[a-z]+/', 'sectionid=locale', $aktuell);
+		} else {
+			$ziel = \strtok($aktuell, '#')
+				. (\strpos($aktuell, '?') === false ? '?' : '&') . 'sectionid=locale';
+		}
+		if ($ziel !== $aktuell) {
+			$driver->visit($ziel);
+			// Nicht waitTillPageIsLoaded(): das wartet auf das Profil-Panel,
+			// und das gibt es im Locale-Abschnitt nicht. Gewartet wird auf
+			// das Feld, das gleich bedient werden soll.
+			$this->waitTillXpathIsVisible("//select[@id='" . $this->languageSelectId . "']");
+		}
 		$this->selectFieldOption($this->languageSelectId, $language);
 	}
 

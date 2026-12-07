@@ -110,6 +110,11 @@ OC.L10N.register(
     "No favorites" : "Ingen foretrukne",
     "Files and folders you mark as favorite will show up here" : "Filer og mapper som du har markeret som foretrukne, vil blive vist her",
     "Text file" : "Tekstfil",
-    "New text file.txt" : "Ny tekst file.txt"
+    "New text file.txt" : "Ny tekst file.txt",
+    "This folder is still empty" : "Denne mappe er stadig tom",
+    "Open" : "Åbn",
+    "Folder \"{name}\" created" : "Mappen \"{name}\" er oprettet",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" er oprettet i \"Alle filer\"",
+    "Uploaded to \"All files\"" : "Uploadet til \"Alle filer\""
 },
 "nplurals=2; plural=(n != 1);");

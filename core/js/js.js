@@ -548,6 +548,29 @@ var OC = {
 	 * @param {string} queryString query string in the format param1=1234&param2=abcde&param3=xyz
 	 * @return {Object.<string, string>} map containing key/values matching the URL parameters
 	 */
+	/**
+	 * decodeURIComponent, das an einer kaputten Prozentfolge nicht abbricht.
+	 *
+	 * Eine Adresse wie ".../apps/files/#oco-search=%" bringt
+	 * decodeURIComponent mit einem URIError zu Fall. Der flog aus
+	 * parseQueryString heraus bis in OCA.Files.App.initialize und riss die
+	 * gesamte Dateianwendung mit: gemessen null Zeilen, kein fileList, kein
+	 * Neu-Menue. Ein Selbstblockade ueber einen Link, ohne jedes Zutun des
+	 * Servers.
+	 *
+	 * Der Rohtext ist als Wert allemal besser als eine Ausnahme.
+	 *
+	 * @param {string} text moeglicherweise kodierter Text
+	 * @returns {string} dekodierter Text, im Fehlerfall der Rohtext
+	 */
+	_decodeOrRaw: function (text) {
+		try {
+			return decodeURIComponent(text);
+		} catch (e) {
+			return text;
+		}
+	},
+
 	parseQueryString: function (queryString) {
 		var parts,
 			pos,
@@ -580,13 +603,13 @@ var OC = {
 			if (!components.length) {
 				continue;
 			}
-			key = decodeURIComponent(components[0]);
+			key = OC._decodeOrRaw(components[0]);
 			if (!key) {
 				continue;
 			}
 			// if equal sign was there, return string
 			if (components.length > 1) {
-				result[key] = decodeURIComponent(components[1]);
+				result[key] = OC._decodeOrRaw(components[1]);
 			}
 			// no equal sign => null value
 			else {
@@ -713,6 +736,12 @@ var OC = {
 
 		$menuEl.add($toggle).on('keydown.menu', function (event) {
 			if (event.keyCode === 27) {
+				// Nur ein offenes Menü verbraucht Escape. Am Umschalter eines
+				// geschlossenen Menüs gehört die Taste dem Umfeld - etwa der
+				// Schublade, in der das Kontomenü steht.
+				if (!$menuEl.is(':visible')) {
+					return;
+				}
 				event.preventDefault();
 				self.hideMenus();
 				return;
@@ -762,7 +791,8 @@ var OC = {
 		// noetig, weil document.activeElement waehrend focusout noch das alte
 		// Element ist; event.relatedTarget taugt nicht als Ersatz, es bleibt
 		// beim Wechsel in einen anderen Bereich des Browsers leer.
-		$menuEl.add($toggle).on('focusout.menu', function () {
+		$menuEl.add($toggle).on('focusout.menu', function (event) {
+			var verloren = event.target;
 			window.setTimeout(function () {
 				if (!$menuEl.is(OC._currentMenu)) {
 					// in der Zwischenzeit anderweitig geschlossen
@@ -775,6 +805,20 @@ var OC = {
 				if ($menuEl[0].contains(document.activeElement) ||
 					$toggle[0] === document.activeElement) {
 					// Fokus blieb innerhalb von Umschalter und Menue
+					return;
+				}
+				// Der fokussierte Eintrag ist aus dem Menue entfernt worden -
+				// etwa beim Neuaufbau einer Liste, die im Hintergrund
+				// nachlaedt. Dann hat niemand das Menue verlassen, der Fokus
+				// ist nur auf <body> gefallen: Das Menue bleibt offen, und der
+				// Fokus geht an seinen Anfang.
+				var aktiv = document.activeElement;
+				if (verloren && !document.contains(verloren)
+					&& (!aktiv || aktiv === document.body)
+					&& document.contains($menuEl[0])) {
+					var erstes = $menuEl.find('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+						.filter(':visible').get(0);
+					(erstes || $toggle[0]).focus();
 					return;
 				}
 				// beforeHide sieht den Fokus jetzt ausserhalb und holt ihn
@@ -856,6 +900,12 @@ var OC = {
 		this.hideMenus();
 		OC._currentMenu = $menuEl;
 		OC._currentMenuToggle = $toggle;
+		// Wer das Menue geoeffnet hat - auch bei Menues ohne gemeldeten
+		// Umschalter (showMenu(null, ...), etwa „Neu“). Ein Dialog, der aus
+		// einem Eintrag heraus oeffnet, gibt den Fokus beim Schliessen dorthin
+		// zurueck, weil der Eintrag dann verborgen ist (jquery.ocdialog.js).
+		OC._ocoMenuOeffner = ($toggle && $toggle.length) ? $toggle.get(0) : document.activeElement;
+		OC._ocoMenuZuletzt = $menuEl.get(0);
 		$menuEl.trigger(new $.Event('beforeShow'));
 		$menuEl.show();
 		$menuEl.trigger(new $.Event('afterShow'));
@@ -882,10 +932,20 @@ var OC = {
 	/**
 	 * Returns the user's locale
 	 *
+	 * Der Katalogname (de_DE, sr@latin), nicht das BCP-47-Kennzeichen aus
+	 * lang (de-DE): OC.L10N.load baut daraus <sprache>.json, der Markt wählt
+	 * damit seinen vue-gettext-Katalog. Mit lang="de-DE" lud beides nichts und
+	 * zeigte Englisch (gemessen 07.10.2026). Wer ein BCP-47-Kennzeichen
+	 * braucht (toLocaleString), ersetzt '_' durch '-'.
+	 *
 	 * @return {String} locale string
 	 */
 	getLocale: function () {
-		return $('html').prop('lang');
+		var catalog = document.documentElement.getAttribute('data-locale');
+		if (catalog) {
+			return catalog;
+		}
+		return String($('html').prop('lang') || '').replace('-', '_');
 	},
 
 	/**
@@ -944,15 +1004,31 @@ var OC = {
 			return;
 		}
 
+		// Kein zeitgesteuerter Seitenwechsel (WCAG 2.2.1): vorher lud die Seite
+		// fünf Sekunden nach der Meldung von selbst neu, Eingaben und Ort waren
+		// weg. Ist die Sitzung abgelaufen, geht es sofort zur Anmeldung (der
+		// Server leitet mit Rücksprung weiter); bei einem Verbindungsproblem
+		// entscheidet der Nutzer über „Seite neu laden“.
 		if (_.contains([0, 302, 303, 307, 401], xhr.status)) {
-			// sometimes "beforeunload" happens later, so need to defer the reload a bit
+			// sometimes "beforeunload" happens later, so need to defer a bit
 			setTimeout(function () {
-				if (!self._userIsNavigatingAway && !self._reloadCalled) {
-					OC.Notification.show(t('core', 'Problem loading page, reloading in 5 seconds'));
-					setTimeout(OC.reload, 5000);
-					// only call reload once
-					self._reloadCalled = true;
+				if (self._userIsNavigatingAway || self._reloadCalled) {
+					return;
 				}
+				// only once
+				self._reloadCalled = true;
+				if (xhr.status !== 0) {
+					OC.reload();
+					return;
+				}
+				// Inline, damit das Fehlersymbol der Zeile davor stehen bleibt.
+				var $zeile = $('<span/>');
+				$('<span/>').text(t('core', 'Problem loading page') + ' ').appendTo($zeile);
+				$('<button type="button" class="oco-neu-laden"/>')
+					.text(t('core', 'Reload page'))
+					.on('click', function () { OC.reload(); })
+					.appendTo($zeile);
+				OC.Notification.showHtml($zeile, { type: 'error' });
 			}, 100);
 		}
 	},
@@ -1146,7 +1222,13 @@ OC.msg = {
 	 * @param {string} message    Plain text message to display (no HTML allowed)
 	 */
 	startAction: function (selector, message) {
-		$(selector).text(message)
+		var $ziel = $(selector);
+		// Rueckfall fuer dynamisch erzeugte Meldungsfelder: die Vorlagen tragen die
+		// Live-Region statisch, weil Sprachausgaben sie beim Einfuegen registrieren.
+		if (!$ziel.attr('aria-live')) {
+			$ziel.attr({ role: 'status', 'aria-live': 'polite' });
+		}
+		$ziel.text(message)
 			.removeClass('success')
 			.removeClass('error')
 			.stop(true, true)
@@ -1229,6 +1311,11 @@ OC.Notification = {
 	notificationTimers: [],
 
 	/**
+	 * @type {Element|null} wo der Fokus vor dem Wechsel in die Meldungen stand
+	 */
+	_fokusHerkunft: null,
+
+	/**
 	 * @param callback
 	 * @todo Write documentation
 	 */
@@ -1261,6 +1348,17 @@ OC.Notification = {
 			$row = $notification.find('.row:first');
 		}
 
+		// Schon fort - geschlossen oder ersetzt: Ein später Aufruf (der
+		// Zeitgeber einer Meldung mit timeout, die vorher jemand geschlossen
+		// hat) blendete sonst den ganzen Bereich aus, samt einer Meldung, die
+		// inzwischen erschienen ist (WCAG 4.1.3).
+		if ($row.length && $notification.length && !$.contains($notification.get(0), $row.get(0))) {
+			if (callback) {
+				callback.call();
+			}
+			return;
+		}
+
 		if ($row && $notification.find('.row').length > 1) {
 			// remove the row directly
 			$row.remove();
@@ -1271,20 +1369,26 @@ OC.Notification = {
 		}
 
 		_.defer(function () {
-			// fade out is supposed to only fade when there is a single row
-			// however, some code might call hide() and show() directly after,
-			// which results in more than one element
-			// in this case, simply delete that one element that was supposed to
-			// fade out
-			//
-			// FIXME: remove once all callers are adjusted to only hide their own notifications
-			if ($notification.find('.row').length > 1) {
+			// Ausgeblendet wird nur, wenn diese Zeile die letzte ist. Steht bis
+			// hierher eine andere Meldung im Bereich, geht nur diese Zeile - auch
+			// wenn sie schon fort ist: settings/js/users/users.js zeigt den neuen
+			// Fehler und entfernt den alten selbst, oder hide() kam ohne Zeile.
+			// Vorher zählte hier nur die Zahl der Zeilen; die neue Meldung galt
+			// dann als letzte und verschwand mit dem Bereich (WCAG 4.1.3).
+			if ($notification.find('.row').not($row).length) {
 				$row.remove();
+				if (callback) {
+					callback.call();
+				}
 				return;
 			}
 
-			// else, fade out whatever was present
+			// Die letzte Zeile: der Bereich blendet als Ganzes aus, entfernt wird
+			// danach nur diese Zeile. Vorher leerte das Ende des Ausblendens den
+			// ganzen Bereich - samt einer Meldung, die in diesen 400 ms erschien
+			// (WCAG 4.1.3). Eine neue Meldung bricht das Ausblenden ab, siehe showHtml().
 			$notification.fadeOut('400', function () {
+				$row.remove();
 				if (self.isHidden()) {
 					if (self.getDefaultNotificationFunction) {
 						self.getDefaultNotificationFunction.call();
@@ -1293,9 +1397,27 @@ OC.Notification = {
 				if (callback) {
 					callback.call();
 				}
-				$notification.empty();
 			});
 		});
+	},
+
+	/**
+	 * Wird eine Meldung mit dem Fokus darin geschlossen, fiele er mit ihr auf
+	 * <body>, und der nächste Tab begänne am Seitenanfang (WCAG 2.4.3). Er geht
+	 * an die nächste schließbare Meldung, sonst dorthin, woher er kam.
+	 *
+	 * @param {jQuery} $row die geschlossene Meldung
+	 */
+	_fokusNachSchliessen: function ($row) {
+		var $naechste = $('#notification .row').not($row).find('.close').first();
+		if ($naechste.length) {
+			$naechste.focus();
+			return;
+		}
+		var herkunft = this._fokusHerkunft;
+		if (herkunft && herkunft !== document.body && $.contains(document.documentElement, herkunft)) {
+			herkunft.focus();
+		}
 	},
 
 	/**
@@ -1317,20 +1439,46 @@ OC.Notification = {
 
 		var self = this;
 		var $notification = $('#notification');
+		// Blendet der Bereich gerade aus (die letzte Meldung wurde geschlossen),
+		// wird das zu Ende gebracht: die geschlossene Zeile ist dann weg, und der
+		// Bereich blendet für die neue Meldung wieder ein. Sonst landete sie im
+		// ausblendenden Bereich und verschwand mit ihm. finish() statt stop():
+		// auch ein noch wartendes Ausblenden (Meldung beim Einblenden geschlossen)
+		// läuft samt Rückruf zu Ende, die geschlossene Zeile bleibt nicht stehen.
+		$notification.finish();
 		if (this.isHidden()) {
 			$notification.fadeIn().css('display', 'inline-block');
 		}
+		// Woher der Fokus in die Meldungen kommt: dorthin kehrt er zurück, wenn
+		// die Meldung mit ihm geschlossen wird (_fokusNachSchliessen).
+		if (!$notification.data('ocoFokusHerkunft')) {
+			$notification.data('ocoFokusHerkunft', true);
+			$notification.on('focusin', function (e) {
+				if (e.relatedTarget && !$.contains(this, e.relatedTarget)) {
+					self._fokusHerkunft = e.relatedTarget;
+				}
+			});
+		}
 		var $row = $('<div class="row"></div>');
+		// #notification ist statisch aria-live=polite; eine Fehlerzeile wird als
+		// role=alert assertiv gelesen, eine Hinweiszeile hoeflich.
+		$row.attr('role', options.type === 'error' ? 'alert' : 'status');
 		if (options.type) {
 			$row.addClass('type-' + options.type);
 		}
 		if (options.type === 'error') {
 			// add a close button
-			var $closeButton = $('<a class="action close icon-close" href="#"></a>');
-			$closeButton.attr('alt', t('core', 'Dismiss'));
+			// Knopf statt Anker: ein Anker ohne Ziel ist kein Bedienelement, und
+			// alt benennt nur Bilder -- der Name kommt aus aria-label.
+			var $closeButton = $('<button type="button" class="action close icon-close"></button>');
+			$closeButton.attr('aria-label', t('core', 'Dismiss'));
 			$row.append($closeButton);
 			$closeButton.one('click', function () {
+				var mitFokus = $.contains($row.get(0), document.activeElement);
 				self.hide($row);
+				if (mitFokus) {
+					self._fokusNachSchliessen($row);
+				}
 				return false;
 			});
 			$row.addClass('closeable');
@@ -1440,6 +1588,8 @@ OC.Breadcrumb = {
 
 			var crumbImg = $('<img/>');
 			crumbImg.attr('src', OC.imagePath('core', 'places/home'));
+			// Der Link enthaelt nur das Bild -- der alt-Text IST sein Name.
+			crumbImg.attr('alt', t('core', 'Home'));
 			crumbLink.append(crumbImg);
 			crumb.append(crumbLink);
 			container.prepend(crumb);
@@ -1655,12 +1805,11 @@ function initCore() {
 		$('html').addClass('edge');
 	}
 
-	// pagehide instead of unload: Chrome no longer allows unload handlers
-	// ("Permissions policy violation: unload is not allowed in this document"),
-	// so this handler never ran there. pagehide fires at the same moment when
-	// the page is left. With persisted the page only moves into the
-	// back/forward cache and may come back - that is not leaving, otherwise
-	// errors would stay silent afterwards (_processAjaxError).
+	// pagehide statt unload: Chrome lässt unload nicht mehr zu („Permissions
+	// policy violation: unload is not allowed“), der Zuhörer lief nie. pagehide
+	// kommt beim Verlassen der Seite an derselben Stelle. Mit persisted wandert
+	// die Seite nur in den Vor-/Zurück-Speicher und kann zurückkehren – das ist
+	// kein Verlassen, sonst blieben Fehler danach stumm (_processAjaxError).
 	$(window).on('pagehide.main', function (e) {
 		if (!(e.originalEvent && e.originalEvent.persisted)) {
 			OC._unloadCalled = true;
@@ -1860,19 +2009,21 @@ function initCore() {
 	 */
 	function setupMainMenu() {
 		// toggle the navigation
-		// OC-WCAG-284: Umschalter ist der <button> im Container, nicht der
-		// Container selbst. Stuende der alte Selektor hier, landeten der
-		// Klick-Handler und die von registerMenu gesetzten aria-haspopup,
-		// aria-expanded und aria-controls auf dem <div> statt auf dem
-		// Bedienelement.
-		var $toggle = $('#header .app-menu-toggle');
+		var $toggle = $('#header .header-appname-container');
 		var $navigation = $('#navigation');
 
-		// init the menu
-		// oldhref und attr(href) entfallen: der Umschalter ist kein Link mehr,
-		// und oldhref wurde im gesamten Baum nirgends gelesen.
-		OC.registerMenu($toggle, $navigation);
-		$navigation.hide();
+		// Klappmenue nur mit Umschalter. Die Redesign-Schale hat keinen
+		// (#header .header-appname-container fehlt), #navigation steht dort
+		// dauerhaft offen in der Seitenleiste. Ohne Umschalter finge
+		// registerMenu Shift+Tabulator am ersten Eintrag ab und schickte den
+		// Fokus ins Leere - er bliebe stehen (SC 2.1.1, 2.4.3) -, und Escape
+		// wuerde geschluckt.
+		if ($toggle.length) {
+			OC.registerMenu($toggle, $navigation);
+			$toggle.data('oldhref', $toggle.attr('href'));
+			$toggle.attr('href', '#');
+			$navigation.hide();
+		}
 
 		// show loading feedback
 		$navigation.delegate('a', 'click', function (event) {
@@ -1908,23 +2059,38 @@ function initCore() {
 	setupUserMenu();
 
 	// just add snapper for logged in users
-	if ($('#app-navigation').length && !$('html').hasClass('lte9')) {
+	//
+	// Der Schieber braucht BEIDES: die Navigation, die er hereinzieht, und den
+	// Inhalt, den er dafuer zur Seite schiebt. Bisher wurde nur das erste
+	// geprueft. Seit die Unternavigation der Einstellungen auch auf der
+	// Marktseite steht, gibt es eine Seite mit #app-navigation, aber ohne
+	// #app-content - Snap bekam null und warf beim ersten Zugriff auf .style;
+	// der Fehler riss den Rest von initCore mit (Symbole und Seitenleiste
+	// blieben unfertig).
+	var inhaltFuerSchieber = document.getElementById('app-content');
+	if ($('#app-navigation').length && inhaltFuerSchieber && !$('html').hasClass('lte9')) {
 
 		// App sidebar on mobile
 		var snapper = new Snap({
-			element: document.getElementById('app-content'),
+			element: inhaltFuerSchieber,
 			disable: 'right',
 			maxPosition: 250,
 			minDragDistance: 100
 		});
-		$('#app-content').prepend('<div id="app-navigation-toggle" class="icon-menu" style="display:none;"></div>');
-		$('#app-navigation-toggle').click(function () {
-			if (snapper.state().state == 'left') {
-				snapper.close();
-			} else {
-				snapper.open('left');
-			}
-		});
+		// Der Umschalter der App-Navigation entsteht nur ausserhalb der neuen
+		// Ebene. In der Schale steht die App-Navigation in der Seitenleiste,
+		// die der Burger der Kopfleiste auf- und zuklappt - ein zweiter
+		// Umschalter im Inhalt haette dort nichts zu schalten.
+		if (!document.body.classList.contains('oco-shell')) {
+			$('#app-content').prepend('<div id="app-navigation-toggle" class="icon-menu" style="display:none;"></div>');
+			$('#app-navigation-toggle').click(function () {
+				if (snapper.state().state === 'left') {
+					snapper.close();
+				} else {
+					snapper.open('left');
+				}
+			});
+		}
 		// close sidebar when switching navigation entry
 		var $appNavigation = $('#app-navigation');
 		$appNavigation.delegate('a, :button', 'click', function (event) {
@@ -2051,7 +2217,32 @@ function humanFileSize(size, skipSmallSizes) {
 	else if (relativeSize.substr(relativeSize.length - 2, 2) === '.0') {
 		relativeSize = relativeSize.substr(0, relativeSize.length - 2);
 	}
-	return relativeSize + ' ' + readableFormat;
+	// Dezimaltrenner der Oberflächensprache: deutsch „1,5 MB“, nicht
+	// „1.5 MB“. Nur zur Anzeige - OC.Util.computerFileSize liest Punkte,
+	// deshalb geht keine dieser Angaben zurück in ein Eingabefeld.
+	return relativeSize.replace('.', humanFileSize._decimalSeparator()) + ' ' + readableFormat;
+}
+
+/**
+ * Dezimaltrenner der Oberflächensprache (einmal je Seite ermittelt).
+ * @return {string}
+ */
+humanFileSize._decimalSeparator = function() {
+	if (humanFileSize._separator === undefined) {
+		humanFileSize._separator = '.';
+		try {
+			var locale = (window.OC && OC.getLocale && OC.getLocale()) || 'en';
+			// Nur Komma oder Punkt: Arabisch und Persisch liefern „٫“, das
+			// neben den lateinischen Ziffern hier fremd wirkte.
+			var separator = (1.5).toLocaleString(String(locale).replace('_', '-').replace(/@.*$/, '')).charAt(1);
+			if (separator === ',') {
+				humanFileSize._separator = separator;
+			}
+		} catch (e) {
+			// unbekannte Sprachkennung: beim Punkt bleiben
+		}
+	}
+	return humanFileSize._separator;
 }
 
 /**
@@ -2087,6 +2278,30 @@ function relative_modified_date(timestamp) {
 	 */
 	return OC.Util.relativeModifiedDate(timestamp * 1000);
 }
+
+/**
+ * Markiert eine Zeichenkette als geprüftes Markup.
+ *
+ * Gemeint sind die Formatierer von Select2: deren Rückgabewert landet roh in
+ * der Auswahlliste, und core/js/select2-guard.js entschärft deshalb jede
+ * Zeichenkette, die nicht ausdrücklich markiert ist (CVE-2016-10744; die
+ * Abwägung steht in docs/administration/entscheidung-select2-cve-2016-10744.md).
+ *
+ * Wer hier markiert, sagt zu: in dieser Zeichenkette steckt kein ungeprüftes
+ * Fremdmaterial. Wer das nicht zusagen kann, gibt die Zeichenkette schlicht
+ * zurück - sie wird dann als Text angezeigt - oder baut das Ergebnis per DOM.
+ *
+ * Diese Fassung reicht den Wert unverändert durch. Sie gilt dort, wo der
+ * Wächter nicht geladen ist (Karma, eine Seite ohne Select2); dort gibt es
+ * auch nichts, das entschärfen würde, das Verhalten bleibt also wie bisher.
+ * Ist der Wächter da, ersetzt er sie durch die Fassung, die wirklich markiert.
+ *
+ * @param {string} markup
+ * @return {string|Object}
+ */
+OC.safeMarkup = function (markup) {
+	return markup;
+};
 
 /**
  * Utility functions
@@ -2210,6 +2425,87 @@ OC.Util = {
 	 * @param {Object} $el image element
 	 */
 	scaleFixForIE8: function ($el) {
+	},
+
+	/**
+	 * Beschreibt ein Element so, dass es nach dem Neuzeichnen wiedergefunden
+	 * wird: id, erste Klasse und data-id der umgebenden Zeile. Ein Vorfahr
+	 * mit data-focus-fallback="<Selektor>" nennt den Ersatz, wenn es das
+	 * Element nicht mehr gibt (etwa der entfernte letzte Link).
+	 *
+	 * @param {Element} el
+	 * @return {Object|null}
+	 */
+	focusTrace: function (el) {
+		if (!el || el === document.body || !el.getAttribute) {
+			return null;
+		}
+		var row = el.closest('[data-id]');
+		var haven = el.closest('[data-focus-fallback]');
+		return {
+			haven: haven,
+			id: el.id || '',
+			cls: (el.getAttribute('class') || '').split(/\s+/)[0],
+			rowId: row ? row.getAttribute('data-id') : null
+		};
+	},
+
+	/**
+	 * Sucht das mit focusTrace beschriebene Element in einem Bereich neu.
+	 * Ohne Treffer in der eigenen Zeile nimmt es das erste mit gleicher
+	 * Klasse (etwa den Knopf des naechsten Links), dann den Ersatz.
+	 *
+	 * @param {Object|null} trace
+	 * @param {Element} root
+	 * @param {string} [fallback] Selektor fuer den Ersatz
+	 * @return {Element|null}
+	 */
+	focusFind: function (trace, root, fallback) {
+		var $root = $(root);
+		var $target = $();
+		if (trace && trace.id) {
+			$target = $root.find('[id="' + trace.id + '"]');
+		}
+		if (!$target.length && trace && trace.cls) {
+			var $row = trace.rowId ? $root.find('[data-id="' + trace.rowId + '"]') : $();
+			$target = ($row.length ? $row : $root).find('.' + trace.cls).filter(':visible').first();
+		}
+		if (!$target.length && trace && trace.haven && document.body.contains(trace.haven)) {
+			$target = $(trace.haven).find(trace.haven.getAttribute('data-focus-fallback')).filter(':visible').first();
+		}
+		if (!$target.length && fallback) {
+			$target = $root.find(fallback).filter(':visible').first();
+		}
+		return $target.length ? $target[0] : null;
+	},
+
+	/**
+	 * Merkt den Fokus innerhalb eines Containers vor dem Neuzeichnen und gibt
+	 * eine Funktion zurueck, die ihn danach wiederherstellt (sonst faellt er
+	 * auf <body>).
+	 *
+	 * @param {Element|jQuery} container Bereich, der neu gezeichnet wird
+	 * @param {string} [fallback] Selektor im Container, falls das Element weg ist
+	 * @return {function} Wiederherstellung, nach dem Neuzeichnen aufrufen
+	 */
+	holdFocus: function (container, fallback) {
+		var root = container && container.jquery ? container[0] : container;
+		var active = document.activeElement;
+		if (!root || !active || active === document.body || !root.contains(active)) {
+			return function () {};
+		}
+		var trace = OC.Util.focusTrace(active);
+		var restore = function () {
+			var now = document.activeElement;
+			if (now && now !== document.body && document.body.contains(now)) {
+				return;
+			}
+			var target = OC.Util.focusFind(trace, root, fallback);
+			if (target) {
+				target.focus();
+			}
+		};
+		return restore;
 	},
 
 	/**
@@ -2451,7 +2747,20 @@ OC.Util.History = {
 			strParams = OC.buildQueryString(params);
 		}
 		if (window.history.pushState) {
-			var url = location.pathname + '?' + strParams;
+			// Der Teil hinter der Raute bleibt stehen.
+			//
+			// Hier wurde die Adresse bisher aus Pfad und Abfrage neu
+			// zusammengesetzt - und damit das Fragment stillschweigend
+			// weggeworfen. Das traf die Uebergabe der Kopfsuche: wer in einer
+			// fremden App etwas eintippte und Eingabe drueckte, landete auf
+			// /apps/files/#oco-search=<begriff>, und die Dateien-App loeschte
+			// die Marke mit ihrem ersten _pushState (Wechsel ins Verzeichnis),
+			// bevor die Schale sie lesen konnte. Der Suchbegriff war weg, ohne
+			// dass irgendetwas passiert waere.
+			//
+			// _pushState soll die ABFRAGE austauschen. Das Fragment gehoert
+			// ihm nicht - es wird durchgereicht.
+			var url = location.pathname + '?' + strParams + location.hash;
 			if (replace) {
 				window.history.replaceState(params, '', url);
 			} else {
@@ -3094,7 +3403,7 @@ $.datepicker._attachments = function (input, inst) {
 		}
 	};
 	// CVE-2021-41183: Diese Überschreibung ersetzt zur Laufzeit die Fassung
-	// aus core/vendor/jquery-ui - der Backport dort wirkt für
+	// aus core/vendor/jquery-ui - der Backport dort (a2a3093dc1) wirkt für
 	// _generateHTML also NICHT. weekHeader, Tagesnamen und -kürzel und die
 	// Rückgabe von calculateWeek standen hier weiter roh im Markup
 	// (Gegen-Review 23.09.2026). Sie gehen jetzt über dieselbe Entschärfung

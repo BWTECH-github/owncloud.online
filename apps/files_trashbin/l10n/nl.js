@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "Niets gevonden in deze map",
     "Select all" : "Alles selecteren",
     "Name" : "Naam",
-    "Deleted" : "Verwijderd"
+    "Deleted" : "Verwijderd",
+    "Original location" : "Oorspronkelijke locatie",
+    "Deleted in" : "Verwijderd over",
+    "Empty trash" : "Prullenbak legen",
+    "Delete all files in the trash permanently?" : "Alle bestanden in de prullenbak definitief verwijderen?"
 },
 "nplurals=2; plural=(n != 1);");

@@ -36,20 +36,20 @@ This is a community fork maintained by **BW-Tech GmbH** for
 
 ## Requirements
 
-- owncloud.online Server **11**
+- owncloud.online Server **11.1** or newer within 11.x (redesign line; the `main` branch serves 11.0)
 - **PHP 8.4** or newer
 - Composer 2.x (only for development / building the dist artifact)
-- Node.js 22 (only for building the JS bundle)
+- Node.js 22 (only for building the JS bundle: `npm ci`, then `npx webpack --mode=production`)
 
 ## Installation
 
 ```bash
-cd /var/www/owncloud/apps
+cd /var/www/owncloud.online/apps
 git clone https://github.com/BWTECH-github/market.git
 cd market
 composer install --no-dev
 sudo chown -R www-data:www-data .
-sudo -u www-data php /var/www/owncloud/occ app:enable market
+sudo -u www-data php /var/www/owncloud.online/occ app:enable market
 ```
 
 If you prefer the prebuilt artifact, download the latest release archive from
@@ -135,6 +135,19 @@ whether the contract is active, until when it is valid, how many systems
 use it and whether this system is allowed. If it does not unlock anything,
 the reason is shown there and on the page of a locked app.
 
+When the contract ends, installed apps keep running in their version. They
+receive no more updates, and they cannot be installed again or on another
+system until the contract is renewed; the key stays the same.
+
+New versions of these apps are released for one release line of
+owncloud.online, for example 11.1 with all of its updates (`max-version` in
+the app's `appinfo/info.xml`). Updating owncloud.online to the next line needs
+a new version of the app. With a running contract the upgrade fetches it from
+the marketplace. Without one, `occ upgrade` stops with "Upgrade is not
+possible" until the app is disabled (`occ app:disable <id>`); the data of the
+app stays. The marketplace explains this to customers on its page "How the
+support contract works" (`/support-contract`).
+
 Marketplaces that do not send these fields work as before.
 
 ### Adding your own app to the local catalog
@@ -209,7 +222,8 @@ nothing to toggle for dark mode.
 | "Installing apps is not supported" notice                    | Apps directory is not writable by the web user                     | `chown -R www-data:www-data apps/` or fix the cluster's shared-storage mount.                  |
 | App appears in catalog but **Install** fails with 404        | `download` URL is wrong                                            | Open the URL in a browser; if it's a private GitHub release, attach the CDN-style download URL. |
 | Categories are empty                                         | `marketplace/categories.json` not loaded yet (cache)               | Click **Clear cache** in the sidebar.                                                          |
-| App stays locked although a key is saved                     | Contract expired, this system not allowed yet, or the app is not part of the contract | **Support contract → Check status** names the reason; send it to the support.                  |
+| App stays locked although a key is saved                     | Contract expired or this system not allowed yet                    | **Support contract → Check status** names the reason; send it to the support.                  |
+| `occ upgrade` stops with "Upgrade is not possible" and names an app with a support contract | The installed version is not released for the new release line, and the marketplace hands out the new one only with a running contract | Renew the contract and run the upgrade again, or disable the app with `occ app:disable <id>` (its data stays). |
 | Dark mode looks broken on light background                   | Browser does not honour `prefers-color-scheme`                     | Force it with `<html data-theme="dark">` via a userstyle / extension.                          |
 | `composer install` fails with "requires php >=8.4"           | Older PHP                                                          | Install PHP 8.4 (`apt install php8.4 php8.4-cli php8.4-curl`) or change interpreter.            |
 | Update notifications never arrive                            | Background job hasn't run                                          | `occ background:cron` or check that cron / system-cron is configured.                          |

@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Σχολιάσατε",
     "%1$s commented" : "%1$s σχολίασε",
     "You commented on %2$s" : "Σχολιάσατε στο %2$s",
-    "%1$s commented on %2$s" : "%1$s σχολίασε στο %2$s"
+    "%1$s commented on %2$s" : "%1$s σχολίασε στο %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n μη αναγνωσμένο σχόλιο","%n μη αναγνωσμένα σχόλια"]
 },
 "nplurals=2; plural=(n != 1);");

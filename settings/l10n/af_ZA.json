@@ -230,6 +230,18 @@
     "change full name" : "verander volle naam",
     "set new password" : "stel nuwe wagwoord",
     "change email address" : "verander e-posadres",
-    "Default" : "Verstek"
+    "Default" : "Verstek",
+    "Rating: {score}/5" : "Gradering: {score}/5",
+    "Full" : "Vol",
+    "No entries" : "Geen inskrywings",
+    "More" : "Meer",
+    "Profile" : "Profiel",
+    "Notifications" : "Kennisgewings",
+    "Language and region" : "Taal en streek",
+    "Change picture" : "Verander prent",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s addisioneel in die asblik, tel nie by u kwota nie",
+    "Active" : "Aktief",
+    "Inactive" : "Onaktief",
+    "This session" : "Hierdie sessie"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

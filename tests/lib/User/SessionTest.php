@@ -39,6 +39,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
 use OCP\Session\Exceptions\SessionNotAvailableException;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\GenericEvent;
 use Test\TestCase;
@@ -1214,6 +1215,72 @@ class SessionTest extends TestCase {
 		$this->assertEquals(1000, $token->getLastCheck());
 	}
 
+	public function providesThrottledTokenPasswordChecks() {
+		return [
+			'Kennwort geändert' => [false],
+			'Kennwort gilt weiter' => [true],
+		];
+	}
+
+	/**
+	 * Greift die Anmeldebremse, während das hinterlegte Kennwort eines Tokens
+	 * fällig ist, wird es trotzdem geprüft – ohne Bremse. Sonst hielte, wer eine
+	 * Sitzung hält, den Rauswurf nach einem Kennwortwechsel mit ein paar
+	 * Fehlanmeldungen beliebig auf.
+	 *
+	 * @dataProvider providesThrottledTokenPasswordChecks
+	 * @param bool $passwordValid
+	 */
+	public function testValidateSessionChecksStoredPasswordDespiteBruteForceCooldown($passwordValid) {
+		$userManager = $this->createMock(Manager::class);
+		$session = $this->createMock(ISession::class);
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$tokenProvider = $this->createMock(IProvider::class);
+		/** @var Session | \PHPUnit\Framework\MockObject\MockObject $userSession */
+		$userSession = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$userManager, $session, $timeFactory, $tokenProvider, $this->config, $this->logger, $this->serviceLoader, $this->userSyncService, $this->eventDispatcher])
+			->setMethods(['logout'])
+			->getMock();
+
+		/** @var IUser | \PHPUnit\Framework\MockObject\MockObject $user */
+		$user = $this->createMock(IUser::class);
+		$user->method('isEnabled')->willReturn(true);
+		$user->method('getBackendClassName')->willReturn('Database');
+		$token = new DefaultToken();
+		$token->setLoginName('susan');
+		$token->setLastCheck(20);
+
+		$session->method('get')->with('app_password')->willReturn('APP-PASSWORD');
+		$tokenProvider->method('getToken')->with('APP-PASSWORD')->willReturn($token);
+		$timeFactory->method('getTime')->willReturn(1000); // more than 5min since last check
+		$tokenProvider->expects($this->once())
+			->method('getPassword')
+			->with($token, 'APP-PASSWORD')
+			->willReturn('altes-kennwort');
+		$userManager->method('get')->willReturn($user);
+		$userManager->expects($this->once())
+			->method('checkPassword')
+			->with('susan', 'altes-kennwort')
+			->willThrowException(new TooManyAttemptsException('login', 120));
+		$userManager->expects($this->once())
+			->method('checkStoredPassword')
+			->with('susan', 'altes-kennwort')
+			->willReturn($passwordValid ? $user : false);
+		$tokenProvider->expects($passwordValid ? $this->never() : $this->once())
+			->method('invalidateToken')
+			->with('APP-PASSWORD');
+		$tokenProvider->expects($passwordValid ? $this->once() : $this->never())
+			->method('updateToken')
+			->with($token);
+		$userSession->expects($passwordValid ? $this->never() : $this->once())
+			->method('logout');
+
+		$userSession->setUser($user);
+		$userSession->validateSession();
+
+		$this->assertEquals($passwordValid ? 1000 : 20, $token->getLastCheck());
+	}
+
 	public function testUpdateSessionTokenPassword() {
 		/** @var IUserManager | \PHPUnit\Framework\MockObject\MockObject $userManager */
 		$userManager = $this->createMock(IUserManager::class);
@@ -1527,6 +1594,25 @@ class SessionTest extends TestCase {
 		$this->assertEquals('user.afterlogout', $calledAfterLogout[0]);
 	}
 
+	/**
+	 * occ upgrade meldet in der Kommandozeile ab; die Memory-Sitzung hat keine
+	 * Kennung. Das stand bisher als Fehler (Stufe 3) in owncloud.log.
+	 */
+	public function testLogoutWithoutSessionIdLogsNoError() {
+		$session = $this->createMock(Memory::class);
+		$session->method('getId')->willThrowException(new SessionNotAvailableException('Memory session does not have an ID'));
+		$manager = $this->createMock(Manager::class);
+		$this->logger->expects($this->never())->method('logException');
+		$this->tokenProvider->expects($this->never())->method('invalidateToken');
+
+		$userSession = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->logger, $this->serviceLoader, $this->userSyncService, $this->eventDispatcher])
+			->setMethods(['getAuthModules', 'unsetMagicInCookie'])
+			->getMock();
+
+		$this->assertTrue($userSession->logout());
+	}
+
 	public function testApacheLogin() {
 		/** @var IUserManager | \PHPUnit\Framework\MockObject\MockObject $userManager */
 		$userManager = $this->createMock(IUserManager::class);
@@ -1780,6 +1866,78 @@ class SessionTest extends TestCase {
 			->with($this->equalTo($failedEvent), $this->equalTo('user.loginfailed'));
 
 		self::invokePrivate($userSession, 'loginWithToken', ['token']);
+	}
+
+	/**
+	 * Das Sitzungstoken einer Anmeldung, deren zweiter Faktor noch fehlt, öffnet
+	 * keinen Zugang: weder als Kennwort (Basic/WebDAV) noch als „Authorization:
+	 * token“.
+	 */
+	public function testLoginWithTokenRefusedWhileSecondFactorPending() {
+		$userManager = $this->createMock(Manager::class);
+		$session = $this->createMock(ISession::class);
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$tokenProvider = $this->createMock(IProvider::class);
+		$eventDispatcher = $this->createMock(EventDispatcher::class);
+		$config = $this->createMock(IConfig::class);
+		$userSession = new Session(
+			$userManager,
+			$session,
+			$timeFactory,
+			$tokenProvider,
+			$config,
+			$this->logger,
+			$this->serviceLoader,
+			$this->userSyncService,
+			$eventDispatcher
+		);
+
+		$iToken = $this->createMock(IToken::class);
+		$iToken->method('getUID')->willReturn('foo');
+		$iToken->method('getId')->willReturn(17);
+		$tokenProvider->method('getToken')->willReturn($iToken);
+		$config->method('getUserValue')->willReturnMap([
+			['foo', 'login_token_2fa', '17', null, '10000'],
+		]);
+		$tokenProvider->expects($this->never())->method('getPassword');
+		$userManager->expects($this->never())->method('get');
+		$session->expects($this->never())->method('set');
+
+		$this->assertFalse(self::invokePrivate($userSession, 'loginWithToken', ['token']));
+	}
+
+	public function testTryTokenLoginRefusedWhileSecondFactorPending() {
+		$userManager = $this->createMock(Manager::class);
+		$session = $this->createMock(ISession::class);
+		$tokenProvider = $this->createMock(IProvider::class);
+		$config = $this->createMock(IConfig::class);
+		$userSession = new Session(
+			$userManager,
+			$session,
+			$this->timeFactory,
+			$tokenProvider,
+			$config,
+			$this->logger,
+			$this->serviceLoader,
+			$this->userSyncService,
+			$this->eventDispatcher
+		);
+
+		$iToken = $this->createMock(IToken::class);
+		$iToken->method('getUID')->willReturn('foo');
+		$iToken->method('getLoginName')->willReturn('foo');
+		$iToken->method('getId')->willReturn(17);
+		$iToken->method('getLastCheck')->willReturn(10000);
+		$tokenProvider->method('getToken')->with('sitzungstoken')->willReturn($iToken);
+		$config->method('getUserValue')->willReturnMap([
+			['foo', 'login_token_2fa', '17', null, '10000'],
+		]);
+		$config->method('getAppValue')->willReturnArgument(2);
+		$request = $this->createMock(IRequest::class);
+		$request->method('getHeader')->with('Authorization')->willReturn('token sitzungstoken');
+		$userManager->expects($this->never())->method('get');
+
+		$this->assertFalse($userSession->tryTokenLogin($request));
 	}
 
 	public function testLoginWithToken() {
@@ -2344,6 +2502,65 @@ class SessionTest extends TestCase {
 
 		$userSession->validateDavSession($this->createDavRequest());
 		$this->assertSame(10000, $appPasswordToken->getLastCheck());
+	}
+
+	public function providesThrottledStoredPasswordChecks() {
+		return [
+			'App-Passwort, Kennwort gilt' => [true, true],
+			'App-Passwort, Kennwort geändert' => [true, false],
+			'Kennwort-Sitzung, Kennwort gilt' => [false, true],
+			'Kennwort-Sitzung, Kennwort geändert' => [false, false],
+		];
+	}
+
+	/**
+	 * Läuft die Anmeldebremse für IP und Login, weist checkPassword() ab. Daran
+	 * darf die fällige Prüfung nicht scheitern, sonst schöbe, wer die Sitzung
+	 * hält, den Rauswurf nach einem Kennwortwechsel mit ein paar Fehlanmeldungen
+	 * beliebig auf. Das hinterlegte Kennwort wird dann ohne Bremse geprüft, die
+	 * Bremse nicht als Fehler mit Stacktrace protokolliert.
+	 *
+	 * @dataProvider providesThrottledStoredPasswordChecks
+	 * @param bool $appPassword
+	 * @param bool $passwordValid
+	 */
+	public function testValidateDavSessionChecksStoredPasswordDespiteBruteForceCooldown($appPassword, $passwordValid) {
+		$token = $this->createDavToken('user1', 10000 - 301);
+		if ($appPassword) {
+			[$userSession, , $manager] = $this->createDavSession(['app_password' => 'APPPW', 'session_token_created' => true]);
+			$this->withTokens(['APPPW' => $token, 'sessionid' => $this->createDavToken('user1')]);
+			$tokenId = 'APPPW';
+			$reason = 'password of the app password changed';
+		} else {
+			[$userSession, , $manager] = $this->createDavSession(['session_token_created' => true]);
+			$this->withTokens(['sessionid' => $token]);
+			$tokenId = 'sessionid';
+			$reason = 'password changed';
+		}
+		$this->tokenProvider->expects($this->once())->method('claimCredentialCheck')
+			->willReturnCallback(function (DefaultToken $dbToken, $now) {
+				$dbToken->setLastCheck($now);
+				return true;
+			});
+		$this->tokenProvider->method('getPassword')->with($token, $tokenId)->willReturn('altes-kennwort');
+		$manager->expects($this->once())->method('checkPassword')
+			->with('User1', 'altes-kennwort')
+			->willThrowException(new TooManyAttemptsException('login', 120));
+		$manager->expects($this->once())->method('checkStoredPassword')
+			->with('User1', 'altes-kennwort')
+			->willReturn($passwordValid ? $this->createMock(IUser::class) : false);
+		$this->logger->expects($this->never())->method('logException');
+		$this->tokenProvider->expects($appPassword && !$passwordValid ? $this->once() : $this->never())
+			->method('invalidateToken')->with('APPPW');
+		$userSession->expects($passwordValid ? $this->never() : $this->once())->method('logout');
+		if (!$passwordValid) {
+			$this->logger->expects($this->once())->method('info')
+				->with($this->stringContains('ended'), $this->callback(function ($context) use ($reason) {
+					return $context['reason'] === $reason;
+				}));
+		}
+
+		$userSession->validateDavSession($this->createDavRequest());
 	}
 
 	/**

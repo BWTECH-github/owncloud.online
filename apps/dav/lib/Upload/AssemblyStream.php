@@ -276,6 +276,8 @@ class AssemblyStream implements \Icewind\Streams\File {
 		]);
 		\stream_wrapper_register('assembly', '\OCA\DAV\Upload\AssemblyStream');
 		try {
+			// false statt null: PHP 8.4 meldet null für $use_include_path als
+			// Deprecation bei jedem zusammengesetzten Chunk-Upload
 			$wrapped = \fopen('assembly://', 'r', false, $context);
 		} catch (\BadMethodCallException $e) {
 			\stream_wrapper_unregister('assembly');

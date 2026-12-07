@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Šajā mapē nekas nav atrasts",
     "Select all" : "Atzīmēt visu",
     "Name" : "Nosaukums",
-    "Deleted" : "Dzēsts"
+    "Deleted" : "Dzēsts",
+    "Original location" : "Sākotnējā atrašanās vieta",
+    "Deleted in" : "Tiks dzēsts pēc",
+    "Empty trash" : "Iztukšot miskasti"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

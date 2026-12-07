@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<info>
+	<id>dashboard</id>
+	<name>Start</name>
+	<!-- Die Grundfassung ist ENGLISCH. Sie stand hier auf Deutsch und war
+	     damit die einzige deutsche Beschreibung im ganzen Baum: in der
+	     Apps-Verwaltung erschien genau eine deutsche Zeile zwischen 32
+	     englischen (gemessen am 01.09.), und auf einer englisch
+	     eingestellten Instanz stand dort Deutsch.
+	     Eine zweite Fassung mit lang="de" darf hier NICHT stehen, solange
+	     die Auswahl nach Sprache fehlt: InfoParser macht aus zwei
+	     <description>-Elementen ein Feld, und OC_App::parseAppInfo setzt
+	     eine nicht-zeichenkettige Beschreibung auf den leeren Text - die
+	     Beschreibung verschwände dann ganz. -->
+	<description>Landing page after sign-in: recently used files, pinned folders, the file list and the activity stream at a glance.</description>
+	<licence>AGPL</licence>
+	<author>BW-Tech GmbH</author>
+	<default_enable/>
+	<version>1.0.0</version>
+	<namespace>Dashboard</namespace>
+	<types>
+		<filesystem/>
+	</types>
+	<dependencies>
+		<owncloud min-version="10" max-version="11" />
+		<php min-version="8.4" />
+	</dependencies>
+	<website>https://bw.tech</website>
+	<bugs>https://github.com/BWTECH-github/owncloud.online/issues</bugs>
+	<repository>https://github.com/BWTECH-github/owncloud.online.git</repository>
+
+	<navigation>
+		<!-- Der Name des Eintrags steht hier, nicht oben: NavigationManager
+		     liest <navigation><name>, sonst nimmt er den App-Namen in
+		     Grossschreibung. -->
+		<name>Start</name>
+		<route>dashboard.page.index</route>
+		<icon>app.svg</icon>
+		<order>-10</order>
+	</navigation>
+</info>

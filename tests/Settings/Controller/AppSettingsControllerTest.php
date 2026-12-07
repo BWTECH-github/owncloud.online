@@ -21,6 +21,7 @@
 
 namespace Tests\Settings\Controller;
 
+use OC\App\AppTextCatalog;
 use OC\Settings\Controller\AppSettingsController;
 use OCP\App\IAppManager;
 use OCP\IConfig;
@@ -76,5 +77,39 @@ class AppSettingsControllerTest extends TestCase {
 		$apps = $this->appSettingsController->listApps('disabled');
 		$this->assertArrayHasKey('apps', $apps);
 		$this->assertArrayHasKey('status', $apps);
+	}
+
+	/**
+	 * Die Liste zeigt die Texte des Katalogs in der Sprache der Seite und ist
+	 * nach den angezeigten Namen sortiert, nicht nach denen der info.xml.
+	 */
+	public function testListAppsShowsCatalogTextsSortedByShownName() {
+		$this->l10n->method('getLanguageCode')->willReturn('de_DE');
+		$appTexts = $this->createMock(AppTextCatalog::class);
+		$appTexts->expects($this->atLeastOnce())
+			->method('localize')
+			->with($this->isType('array'), 'de_DE')
+			->willReturnCallback(function (array $app) {
+				$app['name'] = 'Katalog ' . \strrev($app['id']);
+				return $app;
+			});
+		$controller = new AppSettingsController(
+			'settings',
+			$this->request,
+			$this->l10n,
+			$this->config,
+			$this->appManager,
+			$appTexts
+		);
+
+		$names = \array_column($controller->listApps('all')['apps'], 'name');
+
+		$this->assertNotEmpty($names);
+		foreach ($names as $name) {
+			$this->assertStringStartsWith('Katalog ', $name);
+		}
+		$sorted = $names;
+		\usort($sorted, 'strcmp');
+		$this->assertSame($sorted, $names);
 	}
 }

@@ -116,6 +116,11 @@
     "Delete" : "Excluir",
     "Allow users to mount external storage" : "Permitir que usuários montem armazenamento externo",
     "Allow users to mount the following external storage" : "Permitir que usuários montem o seguinte armazenamento externo",
-    "Allow sharing on user-mounted external storages" : "Permitir o compartilhamento em armazenamentos externos montados pelo usuário"
+    "Allow sharing on user-mounted external storages" : "Permitir o compartilhamento em armazenamentos externos montados pelo usuário",
+    "Storage with id \"%d\" not found" : "Armazenamento com o id \"%d\" não encontrado",
+    "Do you want to review the mount point configuration in the admin settings?" : "Deseja revisar a configuração do ponto de montagem nas configurações de administração?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Deseja revisar a configuração do ponto de montagem nas suas configurações pessoais?",
+    "Connected" : "Conectado",
+    "Checking connection …" : "Verificando a conexão …"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

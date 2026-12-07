@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Niciun element găsit în acest director",
     "Select all" : "Selectează tot",
     "Name" : "Nume",
-    "Deleted" : "A fost șters."
+    "Deleted" : "A fost șters.",
+    "Original location" : "Locația originală",
+    "Deleted in" : "Se șterge în",
+    "Empty trash" : "Golește coșul"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

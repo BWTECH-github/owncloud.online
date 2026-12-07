@@ -263,6 +263,14 @@
 		 * @return {Array.<FileInfo>} array of file info
 		 */
 		_parseFileInfo: function(response) {
+			// Ein leerer Eintrag im Multistatus ist kein Grund, den ganzen
+			// Aufruf abzubrechen. Gemessen im Funktionstest: beim Loeschen,
+			// waehrend die Liste neu laedt, warf die naechste Zeile
+			// "Cannot read properties of undefined (reading 'href')" - und die
+			// uebrigen Eintraege derselben Antwort blieben unverarbeitet.
+			if (!response || !response.href) {
+				return null;
+			}
 			var path = this._extractPath(response.href);
 			// invalid subpath
 			if (path === null) {

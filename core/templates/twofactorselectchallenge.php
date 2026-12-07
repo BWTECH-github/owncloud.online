@@ -1,3 +1,7 @@
+<?php
+// Fenstertitel „Bestätigung in zwei Schritten - owncloud.online“ (WCAG 2.4.2)
+$this->assign('pageTitle', $l->t('Two-step verification'));
+?>
 <fieldset class="warning">
 		<legend><strong><?php p($l->t('Two-step verification')) ?></strong></legend>
 		<p><?php p($l->t('Enhanced security has been enabled for your account. Please authenticate using a second factor.')) ?></p>

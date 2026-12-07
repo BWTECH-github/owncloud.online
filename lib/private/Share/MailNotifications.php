@@ -173,13 +173,10 @@ class MailNotifications {
 
 			$defaultLang = $this->config->getSystemValue('default_language', 'en');
 			$recipientLanguageCode = $this->config->getUserValue($recipient->getUID(), 'core', 'lang', $defaultLang);
-			$recipientL10N = \OC::$server->getL10N('lib');
-			if ($this->l->getLanguageCode() !== $recipientLanguageCode) {
-				$recipientL10N = \OC::$server->getL10N('lib', $recipientLanguageCode);
-				$subject = (string)$recipientL10N->t('%s shared »%s« with you', [$filter->getSenderDisplayName(), $unescapedFilename]);
-			} else {
-				$subject = (string)$this->l->t('%s shared »%s« with you', [$filter->getSenderDisplayName(), $unescapedFilename]);
-			}
+			// Betreff und Rumpf aus demselben Katalog („lib“) in der Sprache des Empfängers:
+			// $this->l ist das IL10N von files_sharing, dort fehlt der Betreff - er kam englisch.
+			$recipientL10N = \OC::$server->getL10N('lib', $recipientLanguageCode);
+			$subject = (string)$recipientL10N->t('%s shared »%s« with you', [$filter->getSenderDisplayName(), $unescapedFilename]);
 
 			list($htmlBody, $textBody) = $this->createMailBody(
 				$unescapedFilename,
@@ -213,18 +210,41 @@ class MailNotifications {
 	}
 
 	/**
+	 * Ob der Mailversand für öffentliche Links zur Verfügung steht.
+	 *
+	 * Zwei Bedingungen: der Administrator erlaubt ihn (Teilen-Einstellungen),
+	 * UND ein Mailserver ist eingerichtet - Sendemodus SMTP oder Sendmail,
+	 * nicht das unkonfigurierte PHP-mail() der Auslieferung. Ohne Server
+	 * erschiene sonst ein Mailfeld, dessen Versand ins Leere liefe. Eine
+	 * Stelle für die Dateien-App, die Capabilities und den Versand selbst.
+	 */
+	public static function isPublicLinkMailAvailable(IConfig $config): bool {
+		if ($config->getAppValue('core', 'shareapi_allow_public_notification', 'no') !== 'yes') {
+			return false;
+		}
+		return $config->getSystemValue('mail_smtpmode', 'php') !== 'php';
+	}
+
+	/**
 	 *
 	 * @param IUser $sender
 	 * @param string[] $recipients recipient email addresses
 	 * @param string $link the share link
 	 * @param string $personalNote sender note
+	 * @param string|null $password Klartextpasswort des Links für die Mail;
+	 *                              nur der Dialog kennt es, hier wird es weder
+	 *                              protokolliert noch in Ereignisse gereicht
 	 * @throws GenericShareException
 	 * @throws NotFoundException
 	 * @return string[] $result of failed recipients
 	 */
-	public function sendLinkShareMail($sender, $recipients, $link, $personalNote = null) {
+	public function sendLinkShareMail($sender, $recipients, $link, $personalNote = null, $password = null) {
 		if ($this->config->getAppValue('core', 'shareapi_allow_public_notification', 'no') !== 'yes') {
 			$message_t = $this->l->t('Public link mail notification is not allowed');
+			throw new GenericShareException($message_t, $message_t, 403);
+		}
+		if ($this->config->getSystemValue('mail_smtpmode', 'php') === 'php') {
+			$message_t = $this->l->t('No mail server is configured');
 			throw new GenericShareException($message_t, $message_t, 403);
 		}
 		$recipientsAsString = \implode(', ', $recipients);
@@ -258,14 +278,22 @@ class MailNotifications {
 			'senderDisplayName' => $sender->getDisplayName()
 		]);
 		$subject = (string)$l10n->t('%s shared »%s« with you', [$filter->getSenderDisplayName(), $filter->getFile(true)]);
+		// Bewusst der Rohwert: Maskiert wird jetzt in createMailBody, und zwar
+		// nur fuer die HTML-Fassung. Wuerde hier der bereits durch den Filter
+		// maskierte Name uebergeben, stuende in der HTML-Mail "&amp;lt;" und in
+		// der Textmail "&lt;" - doppelt maskiert das eine, falsch das andere.
+		// Das Passwort geht NICHT durch den Filter (StripTags zerlegte ein
+		// Passwort mit '<'), nicht in das Ereignis share.sendmail und nicht
+		// in die Aktivität - nur in den Mailtext.
 		list($htmlBody, $textBody) = $this->createMailBody(
-			$filter->getFile(),
+			$filter->getFile(true),
 			$filter->getLink(),
 			$filter->getExpirationDate(),
 			$filter->getSenderDisplayName(),
 			$filter->getPersonalNote(),
 			'',
-			$l10n
+			$l10n,
+			$password
 		);
 		$from = $this->getFrom($l10n, $filter->getSenderDisplayName());
 		$replyTo = $this->getReplyTo($sender->getEMailAddress());
@@ -344,6 +372,25 @@ class MailNotifications {
 	 * @param string $prefix prefix of mail template files
 	 * @param IL10N|null $overrideL10n
 	 *
+	 * DER ANGRIFF: Die Vorlagen core/templates/mail.php und internalmail.php
+	 * setzen ihre Werte mit print_unescaped in einen uebersetzten Satz ein, der
+	 * selbst Auszeichnung traegt ("... shared <strong>%s</strong> with you").
+	 * OC_L10N_String::__toString() macht dabei nur ein vsprintf und maskiert
+	 * nichts. Wer eine Datei mit Markup im Namen teilt - anlegbar, per WebDAV am
+	 * laufenden System belegt - oder seinen Anzeigenamen setzt, bestimmt damit
+	 * HTML im Rumpf einer Mail, die der Server unter der Marke der Instanz an
+	 * eine frei waehlbare Adresse verschickt: eingeschmuggelte Verweise auf eine
+	 * nachgebaute Anmeldemaske, Bild-Beacons zur Lesebestaetigung, Verfaelschung
+	 * des Absendertextes. Skripte fuehrt kaum ein Mailprogramm aus, Verweise und
+	 * Bilder laedt fast jedes.
+	 *
+	 * DER FIX: Maskiert wird hier, an der Uebergabe an die HTML-Vorlage - an
+	 * genau einer Stelle, unabhaengig davon, welcher Aufrufer kommt. Die
+	 * Textfassung (altmail/internalaltmail) bekommt weiterhin die Rohwerte,
+	 * sonst staenden Entitaeten in der reinen Textmail. Bei der Notiz ist die
+	 * Reihenfolge der ganze Trick, wie schon bei SEC-32: erst maskieren, dann
+	 * die gewollten <br> setzen - andersherum wuerden sie selbst zu Text.
+	 *
 	 * @return array an array of the html mail body and the plain text mail body
 	 */
 	protected function createMailBody(
@@ -353,10 +400,14 @@ class MailNotifications {
 		$senderDisplayName,
 		$personalNote = null,
 		$prefix = '',
-		$overrideL10n = null
+		$overrideL10n = null,
+		$password = null
 	) {
 		$l10n = $overrideL10n === null ? $this->l : $overrideL10n;
 		$formattedDate = $expiration ?  $l10n->l('date', $expiration) : null;
+		// Roh in beide Vorlagen: die HTML-Fassung maskiert per p(), die
+		// Textfassung braucht das Zeichen, wie es ist.
+		$passwordForMail = ($password !== null && $password !== '') ? $password : null;
 
 		$html = new \OC_Template(
 			'core',
@@ -365,12 +416,15 @@ class MailNotifications {
 			true,
 			$l10n->getLanguageCode()
 		);
-		$html->assign('link', $link);
-		$html->assign('user_displayname', $senderDisplayName);
-		$html->assign('filename', $filename);
+		$html->assign('link', Util::sanitizeHTML($link));
+		$html->assign('user_displayname', Util::sanitizeHTML($senderDisplayName));
+		$html->assign('filename', Util::sanitizeHTML($filename));
 		$html->assign('expiration', $formattedDate);
 		if ($personalNote !== null && $personalNote !== '') {
-			$html->assign('personal_note', \nl2br($personalNote));
+			$html->assign('personal_note', \nl2br(Util::sanitizeHTML($personalNote)));
+		}
+		if ($passwordForMail !== null) {
+			$html->assign('password', $passwordForMail);
 		}
 		$htmlMail = $html->fetchPage();
 
@@ -387,6 +441,9 @@ class MailNotifications {
 		$plainText->assign('expiration', $formattedDate);
 		if ($personalNote !== null && $personalNote !== '') {
 			$plainText->assign('personal_note', $personalNote);
+		}
+		if ($passwordForMail !== null) {
+			$plainText->assign('password', $passwordForMail);
 		}
 		$plainTextMail = $plainText->fetchPage();
 

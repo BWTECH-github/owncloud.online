@@ -167,4 +167,18 @@ class AppTest extends \Test\TestCase {
 			->method('callback');
 		App::main($this->controllerName, $this->controllerMethod, $this->container, []);
 	}
+	/**
+	 * Cookies ohne Ablauf (z. B. die Fehlermeldung der Galerie) gingen mit null als
+	 * Ablauf und Domäne an setcookie(); PHP 8.4 schrieb dafür zwei Fehler ins Protokoll.
+	 */
+	public function testCookieWithoutExpiryIsSetWithoutNull() {
+		$cookies = ['galleryErrorMessage' => ['value' => 'x', 'expireDate' => null]];
+		$this->dispatcher->expects($this->once())
+			->method('dispatch')
+			->will($this->returnValue([null, [], $cookies, null, new Response()]));
+		$this->io->expects($this->once())
+			->method('setCookie')
+			->with('galleryErrorMessage', 'x', $this->identicalTo(0), $this->anything(), $this->identicalTo(''), $this->anything(), true);
+		App::main($this->controllerName, $this->controllerMethod, $this->container, []);
+	}
 }

@@ -54,6 +54,11 @@
     "Add storage" : "Додати сховище",
     "Advanced settings" : "Розширені налаштування",
     "Delete" : "Видалити",
-    "Allow users to mount the following external storage" : "Дозволити користувачам монтувати наступні зовнішні сховища"
+    "Allow users to mount the following external storage" : "Дозволити користувачам монтувати наступні зовнішні сховища",
+    "Storage with id \"%d\" not found" : "Сховище з ідентифікатором \"%d\" не знайдено",
+    "Do you want to review the mount point configuration in the admin settings?" : "Переглянути налаштування точки монтування в налаштуваннях адміністратора?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Переглянути налаштування точки монтування у ваших особистих налаштуваннях?",
+    "Connected" : "Підключено",
+    "Checking connection …" : "Перевірка з'єднання …"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);"
 }

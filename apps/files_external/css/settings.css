@@ -1,107 +1,654 @@
-#externalStorage td.status {
-	/* overwrite conflicting core styles */
-	display: table-cell;
-	vertical-align: middle;
+/* ==========================================================================
+ * Die Einhängetabelle als Raster
+ *
+ * Nutzerbefund 01.10.2026: „Speicher hinzufügen" abgeschnitten, obwohl viel
+ * Platz ist. Gemessen mit tests/visual/pruefe-externer-speicher.js:
+ *   - der Auswähler stand auf festen 150 px (#selectBackend); sein Text
+ *     braucht mit dem Polster des Redesigns (14/40 px) 178 px,
+ *   - jedes Feld stand auf den 130 px aus core/css/inputs.css, „Entfernter
+ *     Unterordner" braucht 167,
+ *   - die Anmeldeauswahl ist ohne Breitenangabe so breit wie ihre längste
+ *     Zeile: 419 px für „Fest in der Konfigurationsdatei hinterlegte
+ *     Anmeldedaten", die jede Speicherart mit Passwort-Anmeldung anbietet,
+ *   - „Verfügbar für" stand auf 20em und table { white-space: nowrap }
+ *     verbot jeden Umbruch.
+ * Mit einer angelegten Zeile brauchte die Tabelle so 1285 px; die Karte ist
+ * bei 1280/1440/1600 px Fensterbreite 778/938/1098 px breit. Alles rechts
+ * von „Authentifizierung" lag außerhalb der Karte.
+ *
+ * Eine Tabellenzeile kann nicht umbrechen, und sieben Spalten passen bei
+ * 1280 px nicht ohne Abschneiden nebeneinander. Deshalb ist jede
+ * Speicherzeile ein Raster, das nach der Breite der KARTE ein bis fünf Reihen
+ * bildet - Container-Abfrage statt Fensterbreite, weil Seitenleiste und
+ * Unternavigation von der Fensterbreite abgehen. Jedes Feld trägt seine
+ * Beschriftung über sich (data-label aus templates/settings.php). Die
+ * Spaltenköpfe bleiben im thead für Screenreader; sichtbar stünden sie über
+ * einem mehrreihigen Raster an der falschen Stelle.
+ *
+ *   breit, Karte ab 1100 px:
+ *     Status | Ordnername | Speicherart | Authentifizierung | Optionen | Löschen
+ *            | Konfiguration ...       | Verfügbar für
+ *   mittel, 600 bis 1099 px:
+ *     Status | Ordnername | Speicherart | Optionen | Löschen
+ *            | Authentifizierung, Konfiguration, Verfügbar für je eine Reihe
+ *   schmal (Telefon): eine Spalte, Optionen und Löschen neben der Speicherart.
+ *
+ * Die Reihen folgen der Reihenfolge der Zellen im Dokument (Ordnername,
+ * Speicherart, Authentifizierung, Konfiguration, Verfügbar für). So läuft
+ * die Tabulatortaste sichtbar von oben nach unten und von links nach
+ * rechts und springt nie zurück (WCAG 2.4.3).
+ *
+ * Auf der persönlichen Seite (data-admin="false") gibt es keine Spalte
+ * „Verfügbar für"; dort rückt die Authentifizierung nach.
+ * ========================================================================== */
+#files_external_settings {
+	container: oco-speicher / inline-size;
 }
 
-#externalStorage td.status > span {
-	cursor: pointer;
-	display: inline-block;
-	height: 16px;
-	width: 16px;
-	vertical-align: text-bottom;
+#externalStorage,
+#externalStorage > thead,
+#externalStorage > tbody {
+	display: block;
+	width: 100%;
 }
 
-td.mountPoint, td.backend { width:160px; }
-#externalStorage td>img { padding-top:7px; opacity: 0.5; }
-#externalStorage td>img:hover { padding-top:7px; cursor:pointer; opacity: 1; }
-#addMountPoint>td { border:none; }
-#addMountPoint>td.applicable { visibility:hidden; }
-#addMountPoint>td.hidden { visibility:hidden; }
-
-#externalStorage .icon-settings {
-	padding: 11px 20px;
-	vertical-align: text-bottom;
-}
-
-#selectBackend {
-	margin-left: -10px;
-	width: 150px;
-}
-
-#externalStorage td.configuration,
-#externalStorage td.backend {
+#externalStorage {
+	position: relative;
 	white-space: normal;
 }
-#externalStorage td.configuration > * {
+
+/* Nicht display:none - sonst verlöre jede Zelle ihren Spaltenkopf in der
+   Tabellennavigation eines Screenreaders. */
+#externalStorage > thead {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 	white-space: nowrap;
 }
 
-#externalStorage td.configuration input.added  {
-	margin-right: 6px;
+/* Schmal: links bleibt die Statusspalte als Rand der ganzen Zeile, der
+   Ordnername bekommt den Rest der ersten Reihe - vorgeschlagene Namen wie
+   „Windows-Netzlaufwerk(Kollaborativ)" brauchen 255 px. Zahnrad und
+   Papierkorb stehen in jeder Breite in der LETZTEN Reihe rechts: Seit sie
+   echte Knöpfe sind, folgt der Tab ihnen nach dem letzten Feld der Zeile
+   (Reihenfolge im DOM und der Tabellenköpfe). Oben neben der Speicherart
+   sprang der Fokus vom Feld „Verfügbar für" wieder nach oben (WCAG 2.4.3).
+
+   Jede Zeilenregel steht doppelt, mit „> tbody > tr" und „> tr": auf der
+   persönlichen Seite hängt js/settings.js (loadStorages) die vom Admin
+   vorgegebenen Speicher mit $el.prepend() direkt an die <table>, vor das
+   thead - nicht ins tbody. */
+#externalStorage > tbody > tr,
+#externalStorage > tr {
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr) 40px 40px;
+	grid-template-areas:
+		"status mount mount mount"
+		". backend backend backend"
+		". auth auth auth"
+		". config config config"
+		". applicable applicable applicable"
+		". . options remove";
+	gap: var(--oco-space-3);
+	align-items: start;
+	padding: var(--oco-space-4) 0;
+	border-bottom: 1px solid var(--oco-border-inner);
+}
+
+/* Die Zeile zum Hinzufügen zeigt nur Ordnername und Auswahl. Ihre übrigen
+   Zellen sind die Vorlage, aus der js/settings.js jede neue Speicherzeile
+   klont; leer würden sie im Raster nur Lücken reißen. */
+#externalStorage > tbody > tr#addMountPoint {
+	grid-template-areas:
+		"status mount mount mount"
+		". backend backend backend";
+	border-bottom: 0;
+}
+
+#externalStorage > tbody > tr#addMountPoint > td.authentication,
+#externalStorage > tbody > tr#addMountPoint > td.configuration,
+#externalStorage > tbody > tr#addMountPoint > td.applicable {
+	display: none;
+}
+
+#externalStorage[data-admin='false'] > tbody > tr:not(#addMountPoint),
+#externalStorage[data-admin='false'] > tr:not(#addMountPoint) {
+	grid-template-areas:
+		"status mount mount mount"
+		". backend backend backend"
+		". auth auth auth"
+		". config config config"
+		". . options remove";
+}
+
+#externalStorage > tbody > tr > td,
+#externalStorage > tr > td {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+}
+
+#externalStorage td.status { grid-area: status; }
+#externalStorage td.mountPoint { grid-area: mount; }
+#externalStorage td.backend { grid-area: backend; }
+#externalStorage td.applicable { grid-area: applicable; }
+#externalStorage td.authentication { grid-area: auth; }
+#externalStorage td.remove { grid-area: remove; }
+
+/* Ausgeleerte Zellen (unbekannte Speicherart: settings.js leert
+   „Verfügbar für" und die Optionen) zeigen keine Beschriftung ohne Inhalt.
+   Die Zelle selbst bleibt: fiele sie mit display: none aus dem
+   Barrierefreiheitsbaum, rückten die folgenden Zellen für einen
+   Screenreader unter den falschen Spaltenkopf. */
+#externalStorage > tbody > tr:not(#addMountPoint) > td[data-label]:empty::before,
+#externalStorage > tr:not(#addMountPoint) > td[data-label]:empty::before {
+	content: none;
+}
+
+/* Die Regeln oben setzen display auf Zellen mit Kennung - .hidden aus dem
+   Kern (0,1,0) wäre dagegen wirkungslos. Die Optionen und das Löschen der
+   Zeile zum Hinzufügen tragen .hidden, bis settings.js die Zeile anlegt. */
+#externalStorage > tbody > tr > td.hidden,
+#externalStorage > tr > td.hidden {
+	display: none;
+}
+
+/* Die Zeile zum Hinzufügen zeigt nur Ordnername und Speicherart; beide
+   tragen ihre Beschriftung wie in jeder angelegten Zeile. Vorher war dort
+   der Platzhalter „Ordnername“ die einzige Beschriftung (WCAG 3.3.2). */
+#externalStorage > tbody > tr:not(#addMountPoint) > td[data-label]::before,
+#externalStorage > tr:not(#addMountPoint) > td[data-label]::before,
+#externalStorage > tbody > tr#addMountPoint > td.mountPoint::before,
+#externalStorage > tbody > tr#addMountPoint > td.backend::before {
+	content: attr(data-label);
+	/* Leerer Alternativtext: der Name kommt aus Spaltenkopf und aria-label,
+	   ein Screenreader soll die Beschriftung nicht ein zweites Mal lesen.
+	   Wer die Schreibweise mit „/" nicht kennt, verwirft nur diese Zeile
+	   und nimmt die darüber. */
+	content: attr(data-label) / "";
+	display: block;
+	margin-bottom: var(--oco-space-1);
+	color: var(--oco-text-muted);
+	font: 600 12px/16px var(--oco-font-text);
+}
+
+/* Der Name der Speicherart ist Text, kein Feld: er steht auf der Höhe der
+   Felder daneben, nicht an deren Oberkante. Die zweite Spalte nimmt, was
+   eine Speicherart neben ihren Namen hängt - js/gdrive.js den Link zur
+   App-Konfiguration bei Google (a.icon-settings); ohne eigene Spalte stand
+   er in einer dritten Reihe und schob die Knöpfe der Zeile nach unten. */
+#externalStorage > tbody > tr:not(#addMountPoint) > td.backend,
+#externalStorage > tr:not(#addMountPoint) > td.backend {
+	display: grid;
+	grid-template-columns: minmax(0, max-content) auto;
+	grid-template-rows: auto minmax(40px, auto);
+	justify-content: start;
+	align-items: center;
+	column-gap: var(--oco-space-1);
+	color: var(--oco-text-primary);
+	font: 400 13px/1.35 var(--oco-font-text);
+}
+
+#externalStorage > tbody > tr:not(#addMountPoint) > td.backend::before,
+#externalStorage > tr:not(#addMountPoint) > td.backend::before {
+	grid-column: 1 / -1;
+	align-self: start;
+}
+
+#externalStorage td.mountPoint > label {
+	width: 100%;
+}
+
+/* Nur die Felder der Zeile selbst - die Auswahl im Menü „Erweiterte
+   Einstellungen" (in td.mountOptionsToggle) behält ihre eigene Breite. */
+#externalStorage td input[type='text'],
+#externalStorage td input[type='password'],
+#externalStorage td.backend select,
+#externalStorage td.authentication select {
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+}
+
+/* Die Konfiguration: Feldpaare (Beschriftung über dem Feld) in gleich
+   breiten Spalten, so viele, wie die Zeile fasst. 240 px tragen
+   Beschriftungen bis rund 36 Zeichen; längere markiert js/settings.js
+   (writeParameterInput) mit .oco-field-wide, sie nehmen die ganze Zeile.
+   min() lässt auf dem Telefon eine Spalte zu, ohne dass das Feld aus der
+   Karte ragt. Ausgerichtet an der Unterkante: Felder, Kästchen und Knöpfe
+   einer Reihe stehen auf einer Linie, auch wenn eine Beschriftung umbricht. */
+#externalStorage td.configuration {
+	grid-area: config;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+	gap: var(--oco-space-3);
+	align-items: end;
+}
+
+/* Den Abstand zwischen Feldpaaren gibt hier das Raster. Der Rand der
+   allgemeinen Feldpaar-Regel (core/css/owncloud-online-screens.css,
+   .oco-feldpaar + .oco-feldpaar) setzte jedes Feld nach dem ersten einer
+   Reihe 12 px tiefer. */
+#body-settings.oco-shell #app-content #externalStorage td.configuration > .oco-feldpaar {
+	margin-top: 0;
+}
+
+#externalStorage td.configuration::before,
+#externalStorage td.configuration > .error-invalid,
+#externalStorage td.configuration > .oco-field-wide {
+	grid-column: 1 / -1;
+}
+
+#externalStorage td.configuration > div {
+	min-width: 0;
+}
+
+/* Kästchen samt Beschriftung: die Beschriftung darf umbrechen statt aus
+   ihrer Spalte zu laufen. */
+#externalStorage td.configuration label {
+	white-space: normal;
+}
+
+#externalStorage td.configuration > button,
+#externalStorage td.configuration > input[type='button'] {
+	justify-self: start;
+	width: auto;
 }
 
 #externalStorage label > input[type="checkbox"] {
 	margin-right: 3px;
 }
 
-#externalStorage td.configuration label {
-	min-width: 144px; /* 130px plus 2x7px padding */
-	display: inline-block;
-	margin-right: 6px;
-}
-
 #externalStorage td.configuration input.disabled-success {
 	background-color: rgba(134, 255, 110, 0.9);
 }
 
-
-#externalStorage td.applicable div.chzn-container {
-	position: relative;
-	top: 3px;
+/* Status und die beiden Knöpfe stehen auf der Höhe der Felder: unten in
+   der ersten Reihe, 40 px hoch wie ein Feld. */
+#externalStorage td.status,
+#externalStorage td.mountOptionsToggle,
+#externalStorage td.remove {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	align-self: end;
+	height: 40px;
 }
 
-#externalStorage td.status .success {
+#externalStorage td.mountOptionsToggle {
+	grid-area: options;
+	position: relative;
+}
+
+/* Der Punkt sitzt in einem Knopf: ein Klick oder Enter prüft die
+   Verbindung erneut (js/settings.js, updateStatus nennt ihn). 24 px
+   Trefferfläche (WCAG 2.5.8), sonst nur der Punkt. Drei Kennungen gegen die
+   allgemeine Knopfregel der Einstellungen (2,7,1), die Rahmen, Polster und
+   Pillenform aufzwänge - wie beim Zahnrad unten. */
+#body-settings #app-content #externalStorage td.status > button {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	min-width: 24px;
+	height: 24px;
+	min-height: 24px;
+	margin: 0;
+	padding: 0;
+	border: 0;
 	border-radius: 50%;
+	background-color: transparent;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+#body-settings #app-content #externalStorage td.status > button:hover {
+	background-color: var(--oco-surface-hover);
+}
+
+#body-settings #app-content #externalStorage td.status > button[aria-disabled='true'] {
+	cursor: progress;
+}
+
+/* Der Status als Punkt mit Zeichen - Farbe allein reicht nicht (WCAG
+   1.4.1). background-color statt background: .loading-small aus dem Kern
+   bringt den Lade-Kreisel als Hintergrundbild. */
+#externalStorage td.status > button > span {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background-color: transparent;
+	color: #fff;
+	font: 700 11px/1 var(--oco-font-text);
+}
+
+#externalStorage td.status > button > span.success {
+	background-color: var(--oco-success-ink);
+}
+
+/* Die Redesign-Regel für Fehlermeldungen
+   body.oco-shell .error:not(#body-login .error) wiegt (1,3,1) - :not()
+   zählt mit seinem stärksten Argument #body-login .error. Sie gab dem
+   Punkt mit der Klasse .error Rahmen, 10/14 px Polster und blassrosa
+   Grund: aus dem 16-px-Punkt wurde eine 30 x 38 px große, kaum sichtbare
+   Fläche. Zwei Kennungen (2,2,2) setzen den Punkt dagegen durch. */
+#body-settings #externalStorage td.status > button > span.error {
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background-color: var(--oco-danger-ink);
+	color: #fff;
+}
+
+#externalStorage td.status > button > span.indeterminate {
+	background-color: var(--oco-warn-ink);
+}
+
+/* Leerer Alternativtext: das Zeichen ist Form, kein Wort. */
+#externalStorage td.status > button > span.success::after {
+	content: "\2713";
+	content: "\2713" / "";
+}
+
+#externalStorage td.status > button > span.error::after {
+	content: "!";
+	content: "!" / "";
+}
+
+#externalStorage td.status > button > span.indeterminate::after {
+	content: "?";
+	content: "?" / "";
+}
+
+/* Zahnrad und Papierkorb sind echte Knöpfe (WCAG 2.1.1): 40 px Trefferfläche,
+   runde Fläche beim Zeigen, sichtbarer Fokusring. Die Varianten mit drei
+   Kennungen sind nötig, weil die allgemeine Knopfregel der Einstellungen
+   (#body-settings.oco-shell #app-content button:not(…), Gewicht 2,7,1) sonst
+   Rahmen, Polster und Pillenform aufzwingt. Das Zahnrad ist im SVG schon halb
+   durchsichtig; mit opacity: 0.5 obendrauf stünde es bei 25 % Schwarz
+   (1,8:1, WCAG 1.4.11 verlangt 3:1) - deshalb nur der Papierkorb mit 50 %
+   (3,95:1). */
+#externalStorage td.mountOptionsToggle > button,
+#externalStorage td.remove > button,
+#body-settings #app-content #externalStorage td.mountOptionsToggle > button,
+#body-settings #app-content #externalStorage td.remove > button {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 40px;
+	min-width: 40px;
+	height: 40px;
+	min-height: 40px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background-color: transparent;
+	cursor: pointer;
+}
+
+/* settings/css/settings.css setzt td.remove { width: 25px } (Benutzerliste).
+   Hier füllt die Zelle ihre 40-px-Spalte - sonst drückte sie den Knopf auf
+   25 px zusammen (das frühere Bild ragte mit seinem Polster einfach heraus). */
+#externalStorage td.remove {
+	width: auto;
+}
+
+#externalStorage td.mountOptionsToggle > button > img,
+#externalStorage td.remove > button > img {
+	width: 16px;
+	height: 16px;
+}
+
+#externalStorage td.remove > button > img {
+	opacity: 0.5;
+}
+
+#externalStorage td.mountOptionsToggle > button:hover,
+#externalStorage td.remove > button:hover,
+#externalStorage td.mountOptionsToggle > button[aria-expanded="true"],
+#body-settings #app-content #externalStorage td.mountOptionsToggle > button:hover,
+#body-settings #app-content #externalStorage td.remove > button:hover,
+#body-settings #app-content #externalStorage td.mountOptionsToggle > button[aria-expanded="true"] {
+	background-color: var(--oco-surface-hover);
+}
+
+#externalStorage td.remove > button:hover > img,
+#externalStorage td.remove > button:focus-visible > img {
+	opacity: 1;
+}
+
+#externalStorage .icon-settings {
+	padding: 11px 20px;
+	vertical-align: text-bottom;
+}
+
+/* Sehr schmal (Karte unter 270 px, Fenster um 320 px): Die Felder unter dem
+   Ordnernamen nehmen auch die Spalte des Status-Rands ein. Mit 24 px weniger
+   wurde in der Auswahl der Anmeldeart „Benutzername und Passwort" unter dem
+   Pfeil abgeschnitten (gemessen 24 px bei 320 px Fensterbreite). */
+@container oco-speicher (max-width: 270px) {
+	#externalStorage > tbody > tr,
+	#externalStorage > tr {
+		grid-template-areas:
+			"status mount mount mount"
+			"backend backend backend backend"
+			"auth auth auth auth"
+			"config config config config"
+			"applicable applicable applicable applicable"
+			". . options remove";
+	}
+
+	#externalStorage > tbody > tr#addMountPoint {
+		grid-template-areas:
+			"status mount mount mount"
+			"backend backend backend backend";
+	}
+
+	#externalStorage[data-admin='false'] > tbody > tr:not(#addMountPoint),
+	#externalStorage[data-admin='false'] > tr:not(#addMountPoint) {
+		grid-template-areas:
+			"status mount mount mount"
+			"backend backend backend backend"
+			"auth auth auth auth"
+			"config config config config"
+			". . options remove";
+	}
+}
+
+@container oco-speicher (min-width: 600px) {
+	#externalStorage > tbody > tr,
+	#externalStorage > tr {
+		grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 40px 40px;
+		grid-template-areas:
+			"status mount backend backend backend"
+			". auth auth auth auth"
+			". config config config config"
+			". applicable applicable applicable applicable"
+			". . . options remove";
+	}
+
+	#externalStorage > tbody > tr#addMountPoint {
+		grid-template-areas: "status mount backend options remove";
+	}
+
+	#externalStorage[data-admin='false'] > tbody > tr:not(#addMountPoint),
+	#externalStorage[data-admin='false'] > tr:not(#addMountPoint) {
+		grid-template-areas:
+			"status mount backend backend backend"
+			". auth auth auth auth"
+			". config config config config"
+			". . . options remove";
+	}
+}
+
+@container oco-speicher (min-width: 1100px) {
+	#externalStorage > tbody > tr,
+	#externalStorage > tr {
+		grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 40px 40px;
+		grid-template-areas:
+			"status mount backend auth auth auth"
+			". config config applicable applicable applicable"
+			". . . . options remove";
+	}
+
+	#externalStorage > tbody > tr#addMountPoint {
+		grid-template-areas: "status mount backend auth options remove";
+	}
+
+	#externalStorage[data-admin='false'] > tbody > tr:not(#addMountPoint),
+	#externalStorage[data-admin='false'] > tr:not(#addMountPoint) {
+		grid-template-areas:
+			"status mount backend auth auth auth"
+			". config config config config config"
+			". . . . options remove";
+	}
+}
+
+/* Platzhalter bis die Speicher da sind (templates/settings.php): Sie halten
+   mit denselben Zellen, Feldern und Beschriftungen den Platz der echten
+   Zeilen, damit nichts darunter springt. Zu sehen ist nur der Ladekreisel
+   in der Statusspalte; visibility statt display, sonst fiele die Höhe weg. */
+#externalStorage > tbody > tr.oco-speicher-platzhalter > td:not(.status) {
+	visibility: hidden;
+}
+
+#externalStorage > tbody > tr.oco-speicher-platzhalter > td.status > span {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
 }
 
 #userMountingBackends {
 	padding-left: 25px;
 }
 
-#body-settings .select2-results .select2-result-label {
-	height: 32px;
-	padding: 3px;
+/* --- Die Zeile der Aufklappliste (Benutzer/Gruppen mit Avatar) -----------
+
+   ENTFALLEN ist hier die Regel
+       #body-settings .select2-results .select2-result-label
+           { height: 32px; padding: 3px }
+   Sie war auf den 32px-Avatar gemünzt, den formatResult in die Zeile hängt.
+   Ihr Kennungsgewicht (1,2,0) schlug den zentralen Block (0,4,1) in
+   core/css/owncloud-online-screens.css, Abschnitt 12. Weil dieses Blatt auf
+   JEDER Verwaltungsseite mitgeladen wird — der Abschnitt „Externer Speicher"
+   sitzt in Allgemein —, maß dieselbe Aufklappliste hier 42px mit 3px Polster
+   und überall sonst 36px mit 0/12px. Das war die einzige Stelle, an der das
+   Aufklappfeld vom Entwurf abwich. Den zentralen Block noch schwerer zu
+   machen hätte den Wettlauf nur fortgesetzt; die alte Regel ist der
+   Überrest, also fällt sie. Die Höhe kommt jetzt von dort: min-height 36px,
+   display:flex mit align-items:center, 12px Seitenpolster.
+
+   NEU GEBAUT ist die Zeile selbst: Avatar links, Name daneben, beides im
+   Fluss. Vorher stand der Name mit position:absolute neben einem Avatar im
+   inline-block, und der Gruppenname begrenzte sich mit max-width: 80%. Das
+   ging auf, solange das .select2-result-label ein Block war und der äußere
+   <span> die volle Zeilenbreite hatte. Seit der zentrale Block das Etikett
+   zum Flex-Behälter macht, schrumpft dieser <span> auf die Breite seines
+   einzigen im Fluss stehenden Kindes — des 32px-Avatars. Die 80% rechneten
+   damit gegen 32 statt gegen 400 Pixel: aus „admin (group)" wurde „a…" (am
+   01.09.2026 in der laufenden Liste gemessen und im Bild belegt).
+
+   Gekürzt wird jetzt erst, wenn der Name die Zeile wirklich füllt.
+   min-width: 0 ist dafür Pflicht — ein Flex-Kind schrumpft sonst nie unter
+   seine Inhaltsbreite und schöbe die Zeile nach rechts auf.
+
+   :not(.select2-match) nimmt den einen anderen <span> aus, der als direktes
+   Kind eines Zeilenetiketts vorkommt: damit hebt select2 den Treffer im
+   Suchtext hervor, in jeder anderen Aufklappliste der Seiten, die dieses
+   Blatt mitladen. Die früheren Regeln hatten diese Eingrenzung nicht und
+   machten ihn zum Block. :not ist bewusst gewählt und nicht :has — fiele
+   :has in einem Browser aus, griffe die ganze Regel nicht und der Name
+   stünde in einem 32 Pixel breiten Kasten; :not gibt es seit CSS 3.
+
+   Der Zusatz „(group)" hängt als .hidden-visually daneben; er steht
+   position:absolute und ist deshalb kein Flex-Kind — gap und Kürzung
+   berühren ihn nicht. */
+.select2-results .select2-result-label > span:not(.select2-match) {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
 }
-.select2-results .select2-result-label > span {
-	display: block;
-	position: relative;
-}
+
+/* display: flex nimmt dem Bild darin seine Grundlinie. Beim Gruppensymbol
+   steht ein <img> im Kasten; als Inline-Kasten zog es vier Pixel Unterlänge
+   nach und machte den 32px-Avatar 36 Pixel hoch — der Avatar saß dadurch am
+   oberen Rand statt mittig. Beim Benutzeravatar entsteht das Bild als
+   Hintergrund, dort gibt es die Unterlänge nicht; die Regel schadet ihm
+   auch nicht. */
 .select2-results .select2-result-label .avatardiv {
-	display:inline-block;
+	display: flex;
+	flex: 0 0 auto;
+	/* Mit display: flex wirkt text-align nicht mehr: der Buchstabe des
+	   Avatars sass rund 10 px links der Kreismitte. */
+	align-items: center;
+	justify-content: center;
 }
+
 .select2-results .select2-result-label .avatardiv + span {
-	position: absolute;
-	top: 5px;
-	margin-left: 10px;
-}
-.select2-results .select2-result-label .avatardiv[data-type="group"] + span {
-	vertical-align: top;
-	top: 6px;
-	position: absolute;
-	max-width: 80%;
-	left: 30px;
+	min-width: 0;
+	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	overflow: hidden;
 }
 
-#externalStorage .mountOptionsToggle .dropdown {
-	width: auto;
+/* Das Menü „Erweiterte Einstellungen" hängt js/settings.js in die Zelle
+   des Zahnrads; sie ist sein Bezugsrahmen (position: relative oben). Es
+   klappt rechtsbündig unter dem Zahnrad auf. width: max-content statt der
+   früheren width: auto - die schrumpfte das Menü auf die 40 px der Zelle
+   (gemessen 133 px, Auswahl „Einmal be…"). Höchstens 360 px, auf schmalen
+   Karten nie breiter als die Tabelle links vom Zahnrad: rechts davon
+   stehen nur noch Löschen (40 px) und eine Lücke (12 px). Mit 12 px
+   Seitenpolster passt „Einmal bei jedem Direktzugriff" (239 px) auch auf
+   einem 390 px breiten Telefon. */
+#externalStorage td.mountOptionsToggle > .mountOptionsDropdown {
+	top: calc(100% + var(--oco-space-1));
+	right: 0;
+	z-index: 600;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: min(360px, calc(100cqw - 52px));
+	margin: 0;
+	padding: var(--oco-space-2) var(--oco-space-3);
+	border: 1px solid var(--oco-border);
+	border-radius: var(--oco-radius-card);
+	background: var(--oco-surface);
+	box-shadow: var(--oco-shadow-float);
+	white-space: normal;
+	/* settings.js rollt das Menü beim Öffnen ins Bild (scrollIntoView);
+	   so bleibt es auch über der festen Reiterleiste schmaler Fenster. */
+	scroll-margin-bottom: calc(var(--oco-tabbar-space, 0px) + var(--oco-space-2, 8px));
 }
 
-#externalStorage .mountOptionsDropdown {
-	margin-right: 40px;
+/* Kästchen und Beschriftung nebeneinander; die Zeile mit der Auswahl
+   bricht um, wenn Beschriftung und Auswahl nicht nebeneinander passen.
+   Ausgeblendete Optionen trägt settings.js als display:none im
+   style-Attribut - das schlägt diese Regel. */
+#externalStorage .mountOptionsDropdown .optionRow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--oco-space-1) var(--oco-space-2);
+	padding: var(--oco-space-1) 0;
+}
+
+#externalStorage .mountOptionsDropdown select {
+	max-width: 100%;
+	margin: 0;
 }
 
 #externalStorage td.configuration .error-invalid,
@@ -114,31 +661,56 @@ td.mountPoint, td.backend { width:160px; }
 	background-color: #F2DEDE;
 }
 
-.selectAllApplicableUsers {
-	background-color: #F2DEDE;
+/* „Alle Benutzer“ (js/settings.js) ist ein Knopf über den Einträgen und
+   sieht aus wie sie: gleiche Höhe, gleicher Einzug, Avatar und Text in
+   derselben Flucht. Vorher stand er auf #F2DEDE - dem Fehler-Rot der
+   Speicherzeilen -, und sein Text war absolut gesetzt: 9 px über der Mitte
+   und 18 px links der Einträge. */
+.select2-controls {
+	margin: 0;
+	padding: 0;
 }
 
-.selectAllApplicableUsers .avatardiv{
-	display: inline-block;
+.select2-controls li.selectAllApplicableUsers {
+	margin: 0;
+	padding: 0;
+	background-color: transparent;
 }
 
-.selectAllApplicableUsers span{
-	vertical-align: top;
-	top: 6px;
-	position: absolute;
-	max-width: 80%;
-	left: 30px;
+.selectAllApplicableUsers .select2-controls-button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 36px;
+	margin: 0;
+	padding: 0 var(--oco-space-3, 12px);
+	border: 0;
+	border-radius: var(--oco-radius-sm, 6px);
+	background: transparent;
+	box-shadow: none;
+	color: var(--oco-text-primary, #172033);
+	font: 400 13px/1.3 var(--oco-font-text, inherit);
+	text-align: left;
+	cursor: pointer;
+}
+
+.selectAllApplicableUsers .select2-controls-button:hover,
+.selectAllApplicableUsers .select2-controls-button:focus-visible {
+	background-color: var(--oco-teal-surface, #EAFBF6);
+}
+
+.selectAllApplicableUsers .avatardiv {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+}
+
+.selectAllApplicableUsers .avatardiv + span {
+	min-width: 0;
+	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	overflow: hidden;
-	margin-left: 10px;
-}
-
-.select2-controls{
-	padding-left: 4px;
-	padding-right: 4px;
-}
-
-.select2-controls li{
-	padding: 3px;
 }

@@ -16,6 +16,11 @@ OC.L10N.register(
     "External Storage" : "Externt Lager",
     "Folder name" : "Dossiers Numm:",
     "Advanced settings" : "Erweidert Astellungen",
-    "Delete" : "Läschen"
+    "Delete" : "Läschen",
+    "Storage with id \"%d\" not found" : "Späicher mat der ID \"%d\" net fonnt",
+    "Do you want to review the mount point configuration in the admin settings?" : "Wëlls du d'Konfiguratioun vum Montagepunkt an den Administratiouns-Astellunge kontrolléieren?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Wëlls du d'Konfiguratioun vum Montagepunkt an dengen perséinlechen Astellunge kontrolléieren?",
+    "Connected" : "Verbonnen",
+    "Checking connection …" : "Verbindung gëtt gepréift …"
 },
 "nplurals=2; plural=(n != 1);");

@@ -166,6 +166,19 @@ OC.L10N.register(
     "change full name" : "ŝanĝi plenan nomon",
     "set new password" : "agordi novan pasvorton",
     "change email address" : "ŝanĝi retpoŝtadreson",
-    "Default" : "Defaŭlta"
+    "Default" : "Defaŭlta",
+    "Rating: {score}/5" : "Takso: {score}/5",
+    "Full" : "Plena",
+    "No entries" : "Neniuj enskriboj",
+    "More" : "Pli",
+    "Profile" : "Profilo",
+    "Notifications" : "Sciigoj",
+    "Language and region" : "Lingvo kaj regiono",
+    "Change picture" : "Ŝanĝi bildon",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s aldone en la rubujo, ne kalkulata en via kvoto",
+    "Active" : "Aktiva",
+    "Inactive" : "Neaktiva",
+    "This session" : "Ĉi tiu seanco",
+    "Disconnect" : "Malkonekti"
 },
 "nplurals=2; plural=(n != 1);");

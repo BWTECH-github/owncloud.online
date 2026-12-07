@@ -169,6 +169,20 @@ OC.L10N.register(
     "Last Login" : "Zadnja prijava",
     "change full name" : "promijenite puno ime",
     "set new password" : "postavite novu lozinku",
-    "Default" : "Zadano"
+    "Default" : "Zadano",
+    "Rating: {score}/5" : "Ocjena: {score}/5",
+    "Full" : "Puno",
+    "No entries" : "Nema unosa",
+    "More" : "Više",
+    "Profile" : "Profil",
+    "Notifications" : "Obavijesti",
+    "Language and region" : "Jezik i regija",
+    "Change picture" : "Promijeni sliku",
+    "Upgrade storage" : "Proširi pohranu",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s dodatno u smeću, ne računa se u vašu kvotu",
+    "Active" : "Aktivna",
+    "Inactive" : "Neaktivna",
+    "This session" : "Ova sesija",
+    "Disconnect" : "Prekini vezu"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

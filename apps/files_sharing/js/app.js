@@ -34,7 +34,6 @@ OCA.Sharing.App = {
 			$el,
 			{
 				id: 'shares.self',
-				scrollContainer: $('#app-content'),
 				scrollTo: urlParams.scrollto,
 				sharedWithUser: true,
 				fileActions: fileActions,
@@ -63,7 +62,6 @@ OCA.Sharing.App = {
 			$el,
 			{
 				id: 'shares.others',
-				scrollContainer: $('#app-content'),
 				sharedWithUser: false,
 				fileActions: fileActions,
 				config: OCA.Files.App.getFilesConfig()
@@ -90,7 +88,6 @@ OCA.Sharing.App = {
 			$el,
 			{
 				id: 'shares.link',
-				scrollContainer: $('#app-content'),
 				linksOnly: true,
 				fileActions: fileActions,
 				config: OCA.Files.App.getFilesConfig()
@@ -179,8 +176,12 @@ OCA.Sharing.App = {
 		// when the user clicks on a folder, redirect to the corresponding
 		// folder in the files app instead of opening it directly
 		fileActions.register('dir', 'Open', OC.PERMISSION_READ, '', function (filename, context) {
-			OCA.Files.App.setActiveView('files', {silent: true});
-			OCA.Files.App.fileList.changeDirectory(OC.joinPaths(context.$file.attr('data-path'), filename), true, true);
+			// Der Wechsel baut die Zielansicht erst auf - ihre Dateiliste
+			// gibt es also erst, wenn das Versprechen eingeloest ist.
+			var pfad = OC.joinPaths(context.$file.attr('data-path'), filename);
+			OCA.Files.App.setActiveView('files', {silent: true}).then(function() {
+				OCA.Files.App.fileList.changeDirectory(pfad, true, true);
+			});
 		});
 		fileActions.setDefault('dir', 'Open');
 
@@ -242,7 +243,19 @@ OCA.Sharing.App = {
 			if (status === 'success') {
 				var meta = response.ocs.meta;
 				if (meta.status === 'ok') {
-					context.fileList.reload();
+					// Liste wird neu aufgebaut: Fokus danach in dieselbe Zeile
+					var trace = OC.Util.focusTrace(document.activeElement);
+					var fileList = context.fileList;
+					$.when(fileList.reload()).always(function() {
+						var now = document.activeElement;
+						if (now && now !== document.body && document.body.contains(now)) {
+							return;
+						}
+						var target = OC.Util.focusFind(trace, fileList.$el[0] || document.body, 'tr[data-file] .action-share, tr[data-file] a.name');
+						if (target) {
+							target.focus();
+						}
+					});
 				} else {
 					OC.Notification.show(
 						t('files_sharing', 'An error occurred while updating share state: {message}',
@@ -266,6 +279,8 @@ OCA.Sharing.App = {
 			name: 'Accept',
 			type: OCA.Files.FileActions.TYPE_INLINE,
 			displayName: t('files_sharing', 'Accept Share'),
+			// im Zeilenmenü vor „Ablehnen“ statt alphabetisch dahinter
+			order: -1,
 			mime: 'all',
 			iconClass: 'icon-checkmark',
 			permissions: OC.PERMISSION_READ,
@@ -292,6 +307,13 @@ OCA.Sharing.App = {
 				return actions;
 			}
 
+			// Bis 480 px stehen Annehmen und Ablehnen im Zeilenmenü: Mit drei
+			// Symbolen blieb dem Namen zu wenig Platz, „Ausstehend“ brach
+			// mitten im Wort um. Die Aktionen sind gemeinsame Objekte aller
+			// Zeilen, darum setzt jede Zeile ihre Art selbst.
+			var schmal = !!(window.matchMedia && window.matchMedia('(max-width: 480px)').matches);
+			var art = schmal ? OCA.Files.FileActions.TYPE_DROPDOWN : OCA.Files.FileActions.TYPE_INLINE;
+
 			var targetFileData = context.fileList.elementToFile(context.$file);
 			if (targetFileData.shareLocationType === 'remote') {
 				// accept and reject will be removed for remote shares
@@ -300,6 +322,10 @@ OCA.Sharing.App = {
 					delete(actions.Details);
 					delete(actions.Delete);
 					delete(actions.Unshare);
+					if (actions.Accept && actions.Reject) {
+						actions.Accept.type = art;
+						actions.Reject.type = art;
+					}
 				} else {
 					delete(actions.Accept);
 					delete(actions.Reject);
@@ -322,10 +348,11 @@ OCA.Sharing.App = {
 			}
 			if (actions.Accept && actions.Reject) {
 				if (shareState === OC.Share.STATE_PENDING || shareState === OC.Share.STATE_REJECTED) {
+					actions.Accept.type = art;
 					newActions.push(actions.Accept);
 				}
 				if (shareState === OC.Share.STATE_PENDING) {
-					actions.Reject.type = OCA.Files.FileActions.TYPE_INLINE;
+					actions.Reject.type = art;
 					newActions.push(actions.Reject);
 				}
 			}
@@ -348,24 +375,18 @@ OCA.Sharing.App = {
 };
 
 $(document).ready(function() {
-	$('#app-content-sharingin').on('show', function(e) {
-		OCA.Sharing.App.initSharingIn($(e.target));
-	});
-	$('#app-content-sharingin').on('hide', function() {
-		OCA.Sharing.App.removeSharingIn();
-	});
-	$('#app-content-sharingout').on('show', function(e) {
-		OCA.Sharing.App.initSharingOut($(e.target));
-	});
-	$('#app-content-sharingout').on('hide', function() {
-		OCA.Sharing.App.removeSharingOut();
-	});
-	$('#app-content-sharinglinks').on('show', function(e) {
-		OCA.Sharing.App.initSharingLinks($(e.target));
-	});
-	$('#app-content-sharinglinks').on('hide', function() {
-		OCA.Sharing.App.removeSharingLinks();
-	});
+	OCA.Files.registerView('sharingin', {
+		show: function($el) { OCA.Sharing.App.initSharingIn($el); },
+		hide: function() { OCA.Sharing.App.removeSharingIn(); }
+	}, '.app-sharing');
+	OCA.Files.registerView('sharingout', {
+		show: function($el) { OCA.Sharing.App.initSharingOut($el); },
+		hide: function() { OCA.Sharing.App.removeSharingOut(); }
+	}, '.app-sharing');
+	OCA.Files.registerView('sharinglinks', {
+		show: function($el) { OCA.Sharing.App.initSharingLinks($el); },
+		hide: function() { OCA.Sharing.App.removeSharingLinks(); }
+	}, '.app-sharing');
 	OCA.Sharing.App.registerNotificationHandler();
 });
 

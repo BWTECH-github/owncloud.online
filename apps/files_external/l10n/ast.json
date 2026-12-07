@@ -94,6 +94,11 @@
     "Advanced settings" : "Axustes avanzaos",
     "Delete" : "Desaniciar",
     "Allow users to mount external storage" : "Permitir usuarios pa cargar almacenamientu esternu",
-    "Allow users to mount the following external storage" : "Permitir a los usuarios montar el siguiente almacenamientu esternu"
+    "Allow users to mount the following external storage" : "Permitir a los usuarios montar el siguiente almacenamientu esternu",
+    "Storage with id \"%d\" not found" : "Nun s'atopó l'almacenamientu col id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "¿Quies revisar la configuración del puntu de montaxe nos axustes d'alministración?",
+    "Do you want to review the mount point configuration in your personal settings?" : "¿Quies revisar la configuración del puntu de montaxe nos tos axustes personales?",
+    "Connected" : "Coneutáu",
+    "Checking connection …" : "Comprobando la conexón …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

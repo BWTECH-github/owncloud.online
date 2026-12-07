@@ -103,6 +103,11 @@ OC.L10N.register(
     "Advanced settings" : "Avancerede indstillinger",
     "Delete" : "Slet",
     "Allow users to mount external storage" : "Tillad brugere at montere ekstern lagring",
-    "Allow users to mount the following external storage" : "Tillad brugere at montere følgende som eksternt lager"
+    "Allow users to mount the following external storage" : "Tillad brugere at montere følgende som eksternt lager",
+    "Storage with id \"%d\" not found" : "Lager med id \"%d\" blev ikke fundet",
+    "Do you want to review the mount point configuration in the admin settings?" : "Vil du gennemgå monteringspunktets konfiguration i administratorindstillingerne?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Vil du gennemgå monteringspunktets konfiguration i dine personlige indstillinger?",
+    "Connected" : "Forbundet",
+    "Checking connection …" : "Kontrollerer forbindelsen …"
 },
 "nplurals=2; plural=(n != 1);");

@@ -42,20 +42,47 @@ if ($targetUserObject !== null && $currentUserObject !== null) {
 if (($username === '' && !OC_User::isAdminUser(OC_User::getUser()))
 	|| (!OC_User::isAdminUser(OC_User::getUser())
 		&& !$isUserAccessible)) {
-	$l = \OC::$server->getL10N('core');
+	$l = \OC::$server->getL10N('settings');
 	OC_JSON::error(['data' => ['message' => $l->t('Authentication error')]]);
 	exit();
 }
 
-//make sure the quota is in the expected format
-$quota= (string)$_POST["quota"];
+$l = \OC::$server->getL10N('settings');
+
+/*
+ * Der Wert kam bisher ungeprueft durch.
+ *
+ * OC_Helper::computerFileSize liefert bei Unsinn false, und
+ * OC_Helper::humanFileSize(false) ergibt " B" - genau das wurde gespeichert.
+ * Ein Konto mit " B" hat null Byte und kann nichts mehr hochladen, waehrend
+ * die Oberflaeche Erfolg meldete. Am 01.09.2026 gemessen: "abc", "<b>x</b>"
+ * und eine leere Eingabe ergaben " B", "-5" ergab "?" - jedes Mal mit status
+ * "success". ("0" bleibt zulaessig: null Byte ist ein gewolltes Kontingent
+ * und wird als "0 B" angezeigt.)
+ *
+ * Getrimmt wird ausdruecklich hier: computerFileSize trimmt NICHT. "1 GB "
+ * mit einem Leerzeichen am Ende kam durch die Pruefung der Oberflaeche (die
+ * trimmt) und wurde auf dem Server zu " B". Diese Luecke schliesst erst das
+ * Trimmen an derselben Stelle, an der auch geprueft wird.
+ */
+$quota = (string)$_POST["quota"];
 if ($quota !== 'none' and $quota !== 'default') {
-	$quota= OC_Helper::computerFileSize($quota);
-	$quota=OC_Helper::humanFileSize($quota);
+	$bytes = OC_Helper::computerFileSize(\trim($quota));
+	if ($bytes === false || $bytes < 0) {
+		OC_JSON::error(['data' => ['message' => $l->t('Invalid quota value "%s"', [$quota])]]);
+		exit();
+	}
+	$quota = OC_Helper::humanFileSize($bytes);
 }
 
 // Return Success story
 if ($username) {
+	// Ohne diese Pruefung erzeugte ein unbekannter Benutzername einen
+	// Aufruf auf null - also HTTP 500 statt einer Meldung.
+	if ($targetUserObject === null) {
+		OC_JSON::error(['data' => ['message' => $l->t('User does not exist')]]);
+		exit();
+	}
 	$targetUserObject->setQuota($quota);
 } else {//set the default quota when no username is specified
 	if ($quota === 'default') {//'default' as default quota makes no sense

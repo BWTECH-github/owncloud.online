@@ -21,15 +21,14 @@
 
 namespace OC\Settings\Controller;
 
+use OC\Settings\SettingsManager;
 use OCP\Settings\ISettings;
 use OCP\Settings\ISettingsManager;
 use OCP\AppFramework\Controller;
 use OCP\IURLGenerator;
 use OCP\IRequest;
-use OCP\Template;
+use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
-use OCP\IGroupManager;
-use OCP\IUserSession;
 
 /**
  * @package OC\Settings\Controller
@@ -39,32 +38,22 @@ class SettingsPageController extends Controller {
 	protected $settingsManager;
 	/** @var IURLGenerator */
 	protected $urlGenerator;
-	/** @var IGroupManager */
-	protected $groupManager;
-	/** @var IUserSession */
-	protected $userSession;
 
 	/**
 	 * @param string $appName
 	 * @param IRequest $request
 	 * @param ISettingsManager $settingsManager
 	 * @param IURLGenerator $urlGenerator
-	 * @param IGroupManager $groupManager
-	 * @param IUserSession $userSession
 	 */
 	public function __construct(
 		$appName,
 		IRequest $request,
 		ISettingsManager $settingsManager,
-		IURLGenerator $urlGenerator,
-		IGroupManager $groupManager,
-		IUserSession $userSession
+		IURLGenerator $urlGenerator
 	) {
 		parent::__construct($appName, $request);
 		$this->settingsManager = $settingsManager;
 		$this->urlGenerator = $urlGenerator;
-		$this->groupManager = $groupManager;
-		$this->userSession = $userSession;
 	}
 
 	/**
@@ -75,14 +64,24 @@ class SettingsPageController extends Controller {
 	 * @return \OCP\AppFramework\Http\TemplateResponse
 	 */
 	public function getPersonal($sectionid='general') {
-		$admin = $this->groupManager->isAdmin($this->userSession->getUser()->getUID());
-		$personalSections = $this->settingsManager->getPersonalSections();
-		$adminSections = $admin ? $this->settingsManager->getAdminSections() : [];
+		// Verweist eine App auf eine Sektion, die mit einer anderen
+		// zusammengelegt wurde, landet der Aufruf sonst auf einer leeren
+		// Kategorie samt Platzhaltertext - so geschehen beim Eintrag
+		// „Gruppen" der App customgroups (?sectionid=customgroups).
+		$ziel = $this->umgelenkt('personal', $sectionid);
+		if ($ziel !== null) {
+			return $ziel;
+		}
 		$panels = $this->settingsManager->getPersonalPanels($sectionid);
 		$params = [];
 		$params['type'] = 'personal';
-		$params['personalNav'] = $this->getNavigation($personalSections, $sectionid, 'personal');
-		$params['adminNav'] = $admin ? $this->getNavigation($adminSections, '', 'admin') : [];
+		// Das Blatt braucht den Bereich, um die Karten je nach Seite ein- oder
+		// zweispaltig zu setzen (Entwurf, Screens 8 bis 8g).
+		// 'type' und 'sectionid' sagen der Teilvorlage settingsNavigation.php
+		// ausserdem, welcher Eintrag hervorzuheben ist - die Navigationsdaten
+		// selbst holt sie sich beim NavigationBuilder, damit die Marktseite
+		// dieselbe Spalte zeigen kann.
+		$params['sectionid'] = $sectionid;
 		$params['panels'] = $this->getPanelsData($panels);
 		$response = new TemplateResponse($this->appName, 'settingsPage', $params);
 		return $response;
@@ -95,66 +94,17 @@ class SettingsPageController extends Controller {
 	 * @return \OCP\AppFramework\Http\TemplateResponse
 	 */
 	public function getAdmin($sectionid='general') {
-		$personalSections = $this->settingsManager->getPersonalSections();
-		$adminSections = $this->settingsManager->getAdminSections();
+		$ziel = $this->umgelenkt('admin', $sectionid);
+		if ($ziel !== null) {
+			return $ziel;
+		}
 		$panels = $this->settingsManager->getAdminPanels($sectionid);
 		$params = [];
 		$params['type'] = 'admin';
-		$params['personalNav'] = $this->getNavigation($personalSections, '', 'personal');
-		$params['adminNav'] = $this->getNavigation($adminSections, $sectionid, 'admin');
+		$params['sectionid'] = $sectionid;
 		$params['panels'] = $this->getPanelsData($panels);
 		$response = new TemplateResponse($this->appName, 'settingsPage', $params);
 		return $response;
-	}
-
-	/**
-	 * Gets the icon for the settings panel. The idea is
-	 * to get either URL or the icon name ( for backward
-	 * compatibility ). The icons returned will be svg
-	 * format and no other formats are supported.
-	 *
-	 * @param \OCP\Settings\ISection $section
-	 * @return string
-	 */
-
-	protected function getIconForSettingsPanel($section) {
-		$icon = $section->getIconName() . '.svg';
-		$appPath = \OC_App::getAppPath($section->getID());
-
-		if ($appPath !== false && \file_exists($appPath . '/img/' . $icon)) {
-			$icon = $this->urlGenerator->imagePath($section->getID(), $icon);
-		} else {
-			$icon = $section->getIconName();
-		}
-
-		return $icon;
-	}
-
-	/**
-	 * Gets an array used to generate the navigation in the UI
-	 * @param array $sections array of ISections
-	 * @param string $currentSectionID
-	 * @param string $type
-	 * @return array
-	 */
-	protected function getNavigation($sections, $currentSectionID, $type) {
-		$nav = [];
-		// Iterate through sections and get id, name and see if currently active
-		foreach ($sections as $section) {
-			$icon = $this->getIconForSettingsPanel($section);
-
-			$nav[] = [
-				'id' => $section->getID(),
-				'link' => $this->urlGenerator->linkToRoute(
-					'settings.SettingsPage.get'.\ucwords($type),
-					['sectionid' => $section->getID()]
-				),
-				'name' => \ucfirst($section->getName()),
-				'active' => $section->getID() === $currentSectionID,
-				'icon' => $icon
-			];
-		}
-		return $nav;
 	}
 
 	/**
@@ -165,14 +115,50 @@ class SettingsPageController extends Controller {
 	protected function getPanelsData($panels) {
 		$data = [];
 		foreach ($panels as $panel) {
-			$template = $panel->getPanel();
-			if ($template instanceof Template || $template instanceof TemplateResponse) {
-				$data[] = [
-					'id' => \get_class($panel),
-					'content' => ($template instanceof Template) ? $template->fetchPage() : $template->render()
-				];
+			// Panels ohne Ausgabe (z. B. Passwort bei !canChangePassword)
+			// gar nicht erst ausliefern: der Kartenraster-Wrapper im
+			// Template enthaelt sonst eine leere Zelle, und die
+			// :empty-Regel im CSS griff wegen der Whitespace-Textknoten
+			// des Templates nie. Dieselbe Regel entscheidet, ob ein Bereich
+			// im Menue steht (SettingsManager::sectionShowsContent()).
+			$content = SettingsManager::renderPanel($panel);
+			if ($content === null) {
+				continue;
 			}
+			$data[] = [
+				'id' => \get_class($panel),
+				'content' => $content
+			];
 		}
 		return $data;
+	}
+
+	/**
+	 * Weiterleitung, falls die angefragte Sektion zusammengelegt wurde.
+	 *
+	 * Gibt eine RedirectResponse zurueck oder null, wenn nichts zu tun ist.
+	 * Bewusst eine echte Weiterleitung und keine stille Ersetzung: so steht
+	 * hinterher die Adresse in der Leiste, unter der die Seite wirklich zu
+	 * finden ist, und ein Lesezeichen darauf bleibt gueltig.
+	 *
+	 * @param string $type 'personal' oder 'admin'
+	 * @param string $sectionid
+	 * @return RedirectResponse|null
+	 */
+	private function umgelenkt($type, $sectionid) {
+		// getMergedSection() hat nur der Kern-Verwalter, nicht ISettingsManager.
+		// instanceof statt method_exists(): gleiche Wirkung, aber die
+		// Typprüfung (phan) sieht die Methode.
+		if (!$this->settingsManager instanceof SettingsManager) {
+			return null;
+		}
+		$ziel = $this->settingsManager->getMergedSection($type, $sectionid);
+		if ($ziel === null || $ziel === $sectionid) {
+			return null;
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRoute(
+			$type === 'admin' ? 'settings.SettingsPage.getAdmin' : 'settings.SettingsPage.getPersonal',
+			['sectionid' => $ziel]
+		));
 	}
 }

@@ -8,7 +8,6 @@ OC.L10N.register(
     "Decline" : "Rad etish",
     "Password" : "Parol",
     "Name" : "Ism",
-    "Download" : "Yuklab olish",
-    "Download %s" : "Yuklab oling %s"
+    "Download" : "Yuklab olish"
 },
 "nplurals=1; plural=0;");

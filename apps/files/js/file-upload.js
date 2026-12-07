@@ -505,6 +505,10 @@ OC.FileUpload.prototype = {
 	 * Abort the upload
 	 */
 	abort: function() {
+		// Zuerst markieren: Ein nach einem Stillstand geplanter Wiederholversuch
+		// (fileuploadfail, setTimeout(retry)) prüft das Flag und setzt einen
+		// abgebrochenen Upload nicht wieder fort.
+		this.aborted = true;
 		if (this.data.isChunked) {
 			this._deleteChunkFolder();
 		}
@@ -655,6 +659,14 @@ OC.Uploader = function() {
 	this.init.apply(this, arguments);
 };
 
+/**
+ * Laufende Nummer für den Ereignis-Namensraum je Uploader-Instanz.
+ * Der Uploader bindet an gemeinsam genutzte Elemente ($(window), den
+ * Abbrechen-Knopf der Fortschrittsanzeige) — ohne eigenen Namensraum würde
+ * destroy() der einen Instanz die Handler einer zweiten mit abmelden.
+ */
+OC.Uploader._nextInstanceId = 1;
+
 OC.Uploader.prototype = _.extend({
 	/**
 	 * @type Array<OC.FileUpload>
@@ -697,6 +709,12 @@ OC.Uploader.prototype = _.extend({
 	 * @type int
 	 */
 	_uploadStallTimeout: 60,
+
+	/**
+	 * Ereignis-Namensraum dieser Instanz, mit führendem Punkt.
+	 * @type String
+	 */
+	_eventNamespace: null,
 	/**
 	 * Function that will allow us to know if Ajax uploads are supported
 	 * @link https://github.com/New-Bamboo/example-ajax-upload/blob/master/public/index.html
@@ -831,10 +849,31 @@ OC.Uploader.prototype = _.extend({
 			return;
 		}
 		// retrieve more info about this file
-		this.filesClient.getFileInfo(fileUpload.getFullPath()).then(function(status, fileInfo) {
+		//
+		// getFullPath() liefert nur den ZIELORDNER, nicht die Datei darin (der
+		// Name steckt in getFileName()). Abgefragt wurden damit die Angaben des
+		// Ordners: der Konflikt-Dialog nannte beim Ablegen auf einen Ordner
+		// dessen Namen, zeigte ein Ordnersymbol und dessen Groesse und Datum -
+		// der Nutzer waehlte also scheinbar zwischen seiner Datei und dem
+		// Zielordner. Gefragt wird jetzt nach der Datei, die tatsaechlich schon
+		// dort liegt.
+		var vorhandenerPfad = OC.joinPaths(fileUpload.getFullPath(), fileUpload.getFileName());
+		this.filesClient.getFileInfo(vorhandenerPfad).then(function(status, fileInfo) {
 			var original = fileInfo;
 			var replacement = file;
 			OC.dialogs.fileexists(fileUpload, original, replacement, self);
+		}, function(status) {
+			// Ohne Angaben zur vorhandenen Datei liesse sich der Dialog nur mit
+			// erfundenen Werten fuellen ("NaN B"). Der Upload wird deshalb als
+			// fehlgeschlagen gemeldet und abgebrochen - vorher fehlte hier jede
+			// Fehlerbehandlung und er blieb stumm im Wartezustand haengen.
+			// status ist die HTTP-Antwortnummer - als „Serverantwort 404“
+			// statt als nackte Zahl hinter dem Doppelpunkt.
+			OC.Notification.show(t('files', 'Failed to upload the file "{fileName}": {error}',
+				{fileName: fileUpload.getFileName(), error: status
+					? t('files', 'server response {status}', {status: status})
+					: t('files', 'no connection to the server')}, undefined, {escape: false}), {type: 'error'});
+			fileUpload.abort();
 		});
 	},
 	/**
@@ -938,9 +977,44 @@ OC.Uploader.prototype = _.extend({
 	},
 	/**
 	 * callback for the conflicts dialog
+	 *
+	 * Die Uploads im Konflikt sind nie abgeschickt worden. Sie stehen nicht
+	 * in _uploads, cancelUploads() erreicht sie also nicht - sie werden hier
+	 * eigens beendet.
+	 *
+	 * @param {OC.FileUpload} upload Upload, mit dem der Dialog geöffnet wurde
+	 * @param {jQuery} [conflicts] alle Konfliktzeilen des Dialogs
 	 */
-	onCancel:function() {
+	onCancel:function(upload, conflicts) {
+		var self = this;
+		var offen = conflicts
+			? _.map(conflicts, function(conflict) { return $(conflict).data('data'); })
+			: [upload];
+		_.each(_.compact(offen), function(konflikt) {
+			self._endUnsubmitted(konflikt, false);
+		});
 		this.cancelUploads();
+	},
+	/**
+	 * Beendet einen Upload, der nie abgeschickt wurde, so wie ein Abbruch
+	 * endet: blueimp meldet "fail" mit errorThrown "abort". Ohne dieses Ende
+	 * kam für ihn nie ein Ereignis an, und das Upload-Feld zeigte ihn
+	 * dauerhaft als "Wartet". textStatus "abort" führt ihn im Fehlerzweig
+	 * über den Abbruch statt über eine Fehlermeldung ("abort" als Text).
+	 *
+	 * @param {OC.FileUpload} upload
+	 * @param {bool} skipped true, wenn die vorhandene Datei bewusst behalten
+	 * wurde - dann ohne die Meldung "Upload abgebrochen."
+	 */
+	_endUnsubmitted: function(upload, skipped) {
+		if (upload.data.jqXHR) {
+			// abgeschickt: das Ende kommt von der Anfrage selbst
+			upload.deleteUpload();
+			return;
+		}
+		upload.data.textStatus = 'abort';
+		upload.data.skipped = skipped;
+		upload.abort();
 	},
 	/**
 	 * callback for the conflicts dialog
@@ -973,7 +1047,7 @@ OC.Uploader.prototype = _.extend({
 	 */
 	onSkip:function(upload) {
 		this.log('skip', null, upload);
-		upload.deleteUpload();
+		this._endUnsubmitted(upload, true);
 	},
 	/**
 	 * handle replacing a file on the server with an uploaded file
@@ -1093,7 +1167,13 @@ OC.Uploader.prototype = _.extend({
 		window.clearInterval(this._progressBarInterval);
 		$('#uploadprogresswrapper .stop').fadeOut();
 		this.$uploadprogressbar.fadeOut(function() {
-			self.$uploadEl.trigger(new $.Event('resized'));
+			// Der Rückruf läuft erst nach dem Ausblenden (~400 ms). Baut ein
+			// Ansichtswechsel den Uploader in dieser Zeit ab, steht in
+			// $uploadEl bereits null (destroy()) — der Griff liefe ins Leere.
+			// Gemessen als TypeError nach Upload plus zügigem Wechsel.
+			if (self.$uploadEl) {
+				self.$uploadEl.trigger(new $.Event('resized'));
+			}
 		});
 	},
 
@@ -1106,9 +1186,10 @@ OC.Uploader.prototype = _.extend({
 		this._progressBarInterval = window.setInterval(_.bind(this._updateProgressBar, this), 1000);
 		this._lastProgress = 0;
 		// Die Zeit des letzten Fortschritts stammt sonst aus der vorigen
-		// Übertragung. Meldet die neue ihr erstes Fortschrittsereignis mit
-		// 0 Bytes, bevor der erste Takt des Wächters läuft, sieht er
-		// "kein Fortschritt seit Minuten" und startet sie sofort neu.
+		// Uebertragung. Meldet die neue ihr erstes Fortschrittsereignis mit
+		// 0 Bytes, bevor der erste Takt des Waechters laeuft, sieht er
+		// "kein Fortschritt seit Minuten" und startet sie sofort neu - nach
+		// einer laengeren Pause traf das die fortgesetzte Uebertragung.
 		this._lastProgressTime = new Date().getTime();
 		this._assemblyPercent = null;
 	},
@@ -1167,15 +1248,63 @@ OC.Uploader.prototype = _.extend({
 	 * @return {bool} true if the file is a shared file
 	 */
 	_isReceivedSharedFile: function(file) {
-		if (!window.FileList) {
+		// Die eigene Liste, nicht window.FileList: ausserhalb der Dateien
+		// (Start) ist das der FileList-Konstruktor des Browsers, und
+		// "findFileEl is not a function" brach jedes Hochladen ab.
+		if (!this.fileList) {
 			return false;
 		}
-		var $tr = window.FileList.findFileEl(file.name);
+		var $tr = this.fileList.findFileEl(file.name);
 		if (!$tr.length) {
 			return false;
 		}
 
 		return ($tr.attr('data-mounttype') === 'shared-root' && $tr.attr('data-mime') !== 'httpd/unix-directory');
+	},
+
+	/**
+	 * Baut den Uploader ab.
+	 *
+	 * Der Uploader gehört der Dateiliste, die ihn erzeugt hat. Wird sie
+	 * abgebaut, müssen auch seine Bindungen außerhalb des Upload-Feldes weg:
+	 * $(window) (beforeunload), der Abbrechen-Knopf der Fortschrittsanzeige
+	 * und der Intervall-Zähler der Fortschrittsanzeige.
+	 *
+	 * Laufende Uploads werden dabei abgebrochen: nach dem Abbau gibt es keine
+	 * Oberfläche mehr, über die man sie beobachten oder stoppen könnte.
+	 */
+	destroy: function() {
+		// Zuerst abbrechen, solange die Handler noch hängen — so blendet
+		// _hideProgressBar() die Fortschrittsanzeige noch ordentlich aus.
+		this.cancelUploads();
+
+		if (this.$uploadEl) {
+			this.$uploadEl.removeData('oc-uploader');
+		}
+
+		window.clearInterval(this._progressBarInterval);
+		this._progressBarInterval = null;
+
+		var ns = this._eventNamespace;
+		if (ns) {
+			$(window).off(ns);
+			$('#uploadprogresswrapper .stop').off(ns);
+			if (this.$uploadEl) {
+				this.$uploadEl.off(ns);
+			}
+			this._eventNamespace = null;
+		}
+
+		if (this.$uploadEl && this.$uploadEl.data('blueimp-fileupload')) {
+			this.$uploadEl.fileupload('destroy');
+		}
+
+		// Abonnenten dieses Uploaders (die Dateiliste) lösen
+		this.off();
+
+		this.fileList = null;
+		this.$uploadEl = null;
+		this.$uploadprogressbar = null;
 	},
 
 	/**
@@ -1191,6 +1320,9 @@ OC.Uploader.prototype = _.extend({
 	init: function($uploadEl, options) {
 		var self = this;
 		options = options || {};
+
+		// Eigener Ereignis-Namensraum, bevor die erste Bindung gesetzt wird
+		var ns = this._eventNamespace = '.ocuploader' + (OC.Uploader._nextInstanceId++);
 
 		this._uploads = {};
 		this._knownDirs = {};
@@ -1214,11 +1346,17 @@ OC.Uploader.prototype = _.extend({
 
 		$uploadEl = $($uploadEl);
 		this.$uploadEl = $uploadEl;
+		// Der Uploader ist ueber sein Eingabefeld auffindbar. Das Upload-Panel
+		// der Schale (core/js/owncloud-online-screens.js) kennt nur das Feld und
+		// die Ereignisdaten; um eine Uebertragung anzuhalten und fortzusetzen,
+		// braucht es das zugehoerige OC.FileUpload-Objekt - und das fuehrt nur
+		// dieser Uploader (getUpload).
+		$uploadEl.data('oc-uploader', this);
 
 		this.$uploadprogressbar = $('#uploadprogressbar');
 
 		if ($uploadEl.exists()) {
-			$('#uploadprogresswrapper .stop').on('click', function() {
+			$('#uploadprogresswrapper .stop').on('click' + ns, function() {
 				self.cancelUploads();
 			});
 
@@ -1440,10 +1578,18 @@ OC.Uploader.prototype = _.extend({
 							retries = upload.data.retries || 0,
 							retry = function () {
 								var uid = OC.getCurrentUser().uid;
+								// In der Wartepause abgebrochen: nicht fortsetzen.
+								if (upload.aborted) {
+									return;
+								}
 								upload.uploader.davClient.getFolderContents(
 									'uploads/' + uid + '/' + upload.getId()
 								)
 								.done(function (status, files) {
+									// Abbruch, während die Blöcke gelistet wurden.
+									if (upload.aborted) {
+										return;
+									}
 									data.uploadedBytes = 0;
 									_.each(files, function(file) {
 										// only count numeric file names to omit .file and .file.zsync
@@ -1464,6 +1610,9 @@ OC.Uploader.prototype = _.extend({
 									data.submit();
 								})
 								.fail(function (status, ex) {
+									if (upload.aborted) {
+										return;
+									}
 									self.log('failed to retry', status, ex);
 									fu._trigger('fail', e, data);
 								});
@@ -1519,7 +1668,9 @@ OC.Uploader.prototype = _.extend({
 					});
 
 					if (data.textStatus === 'abort') {
-						self.showUploadCancelMessage();
+						if (!data.skipped) {
+							self.showUploadCancelMessage();
+						}
 					} else if (status === 412) {
 						// file already exists
 						self.showConflict(upload);
@@ -1529,8 +1680,12 @@ OC.Uploader.prototype = _.extend({
 						message = response.message;
 						// If the message comes from a storage wrapper exception it should be already
 						// translated. Otherwise we have a default exception message and translate it here
-						if (message === '' || message === 'You don’t have permission to upload or create files here') {
+						if (!message || message === 'You don’t have permission to upload or create files here') {
 							message = t('files', 'You don’t have permission to upload or create files here');
+						} else if (OCA.Files && OCA.Files.Files) {
+							// bekannte englische DAV-Meldungen („Writing the file was
+							// not allowed“) übersetzt statt roh
+							message = OCA.Files.Files.translateServerMessage(message);
 						}
 						OC.Notification.show(message, {type: 'error'});
 					} else if (status === 404) {
@@ -1554,7 +1709,17 @@ OC.Uploader.prototype = _.extend({
 						var message = '';
 						if (upload) {
 							var response = upload.getResponse();
-							message = t('files', 'Failed to upload the file "{fileName}": {error}', {fileName: upload.getFileName(), error: response.message}, undefined, {escape: false});
+							// Servermeldung übersetzt; ohne Meldung der Status
+							// statt "undefined" oder des englischen Statustexts
+							var error = (OCA.Files && OCA.Files.Files)
+								? OCA.Files.Files.translateServerMessage(response.message)
+								: response.message;
+							if (!error) {
+								error = status
+									? t('files', 'server response {status}', {status: status})
+									: t('files', 'no connection to the server');
+							}
+							message = t('files', 'Failed to upload the file "{fileName}": {error}', {fileName: upload.getFileName(), error: error}, undefined, {escape: false});
 						}
 
 						OC.Notification.show(message || data.errorThrown, {type: 'error'});
@@ -1612,12 +1777,12 @@ OC.Uploader.prototype = _.extend({
 				}
 
 				// add progress handlers
-				fileupload.on('fileuploadadd', function(e, data) {
+				fileupload.on('fileuploadadd' + ns, function(e, data) {
 					self.log('progress handle fileuploadadd', e, data);
 					self.trigger('add', e, data);
 				});
 				// add progress handlers
-				fileupload.on('fileuploadstart', function(e, data) {
+				fileupload.on('fileuploadstart' + ns, function(e, data) {
 					self.log('progress handle fileuploadstart', e, data);
 					$('#uploadprogresswrapper .stop').show();
 					$('#uploadprogresswrapper .label').show();
@@ -1632,12 +1797,12 @@ OC.Uploader.prototype = _.extend({
 					self._showProgressBar();
 					self.trigger('start', e, data);
 				});
-				fileupload.on('fileuploadprogress', function(e, data) {
+				fileupload.on('fileuploadprogress' + ns, function(e, data) {
 					self.log('progress handle fileuploadprogress', e, data);
 					//TODO progressbar in row
 					self.trigger('progress', e, data);
 				});
-				fileupload.on('fileuploadprogressall', function(e, data) {
+				fileupload.on('fileuploadprogressall' + ns, function(e, data) {
 					self.log('progress handle fileuploadprogressall', e, data);
 					var progress = (data.loaded / data.total) * 100;
 					var remainingBits = (data.total - data.loaded) * 8;
@@ -1673,13 +1838,13 @@ OC.Uploader.prototype = _.extend({
 					self.$uploadprogressbar.progressbar('value', progress);
 					self.trigger('progressall', e, data);
 				});
-				fileupload.on('fileuploadstop', function(e, data) {
+				fileupload.on('fileuploadstop' + ns, function(e, data) {
 					self.log('progress handle fileuploadstop', e, data);
 
 					self.clear();
 					self.trigger('stop', e, data);
 				});
-				fileupload.on('fileuploadfail', function(e, data) {
+				fileupload.on('fileuploadfail' + ns, function(e, data) {
 					self.log('progress handle fileuploadfail', e, data);
 					//if user pressed cancel hide upload progress bar and cancel button
 					if (data.errorThrown === 'abort') {
@@ -1688,7 +1853,7 @@ OC.Uploader.prototype = _.extend({
 					self.trigger('fail', e, data);
 				});
 
-				fileupload.on('fileuploadchunksend', function(e, data) {
+				fileupload.on('fileuploadchunksend' + ns, function(e, data) {
 					// modify the request to adjust it to our own chunking
 					var upload = self.getUpload(data);
 					var range = data.contentRange.split(' ')[1];
@@ -1725,10 +1890,10 @@ OC.Uploader.prototype = _.extend({
 					// reset retries
 					upload.data.retries = 0;
 				});
-				fileupload.on('fileuploadchunkdone', function(e, data) {
+				fileupload.on('fileuploadchunkdone' + ns, function(e, data) {
 					$(data.xhr().upload).unbind('progress');
 				});
-				fileupload.on('fileuploaddone', function(e, data) {
+				fileupload.on('fileuploaddone' + ns, function(e, data) {
 					var upload = self.getUpload(data);
 					// Nach dem letzten Chunk setzt der Server die Datei zusammen
 					// (MOVE, bei großen Dateien Minuten); die Uploads gelten dann
@@ -1762,7 +1927,7 @@ OC.Uploader.prototype = _.extend({
 						self.trigger('fail', e, data);
 					});
 				});
-				fileupload.on('fileuploaddrop', function(e, data) {
+				fileupload.on('fileuploaddrop' + ns, function(e, data) {
 					self.trigger('drop', e, data);
 				});
 
@@ -1778,7 +1943,7 @@ OC.Uploader.prototype = _.extend({
 		}
 
 		// warn user not to leave the page while upload is in progress
-		$(window).on('beforeunload', function(e) {
+		$(window).on('beforeunload' + ns, function(e) {
 			if (self.isProcessing()) {
 				return t('files', 'File upload is in progress. Leaving the page now will cancel the upload.');
 			}

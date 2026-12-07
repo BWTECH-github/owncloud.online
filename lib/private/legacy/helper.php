@@ -44,8 +44,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-27.
+ * Modified by BW-Tech GmbH on 2026-10-07.
  * Changes:
+ *   - humanFileSizeForDisplay(): decimal separator of the user's language
  *   - do not trust cached binary paths from the distributed cache (#41732)
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -109,6 +110,36 @@ class OC_Helper {
 
 		$bytes = \round($bytes / 1024, 1);
 		return "$bytes PB";
+	}
+
+	/**
+	 * humanFileSize() zur Anzeige: mit dem Dezimaltrenner der Sprache
+	 * („1,5 MB“ statt „1.5 MB“ in deutscher Oberfläche).
+	 *
+	 * Nie speichern oder zurücklesen - computerFileSize() und die
+	 * Kontingente verstehen nur den Punkt. Darum bleibt humanFileSize()
+	 * selbst unverändert. Ohne die intl-Erweiterung bleibt es beim Punkt.
+	 *
+	 * @param int|float $bytes file size in bytes
+	 * @param string|null $language Sprache, sonst die der Anfrage
+	 * @return string
+	 */
+	public static function humanFileSizeForDisplay($bytes, $language = null) {
+		$text = self::humanFileSize($bytes);
+		if (\strpos($text, '.') === false || !\class_exists(\NumberFormatter::class)) {
+			return $text;
+		}
+		if ($language === null) {
+			$language = \OC::$server->getL10NFactory()->findLanguage();
+		}
+		$formatter = \NumberFormatter::create((string)$language, \NumberFormatter::DECIMAL);
+		$separator = $formatter ? $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL) : '.';
+		// Nur Komma oder Punkt - wie core/js/js.js (humanFileSize): „٫“ aus
+		// Arabisch/Persisch wirkte neben lateinischen Ziffern fremd.
+		if ($separator !== ',') {
+			return $text;
+		}
+		return \str_replace('.', ',', $text);
 	}
 
 	/**

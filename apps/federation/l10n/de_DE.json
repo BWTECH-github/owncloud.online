@@ -9,6 +9,10 @@
     "Trusted Servers" : "Vertrauenswürdige owncloud.online-Server",
     "+ Add server" : "+ owncloud.online-Server hinzufügen",
     "Server" : "owncloud.online-Server",
-    "Add" : "Hinzufügen"
+    "Add" : "Hinzufügen",
+    "Connected" : "Verbunden",
+    "Connection pending" : "Verbindung ausstehend",
+    "Access revoked" : "Zugriff entzogen",
+    "Connection failed" : "Verbindung fehlgeschlagen"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

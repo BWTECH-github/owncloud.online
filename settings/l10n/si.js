@@ -71,6 +71,7 @@ OC.L10N.register(
     "Settings" : "සිටුවම්",
     "Default Quota" : "සාමාන්‍ය සලාකය",
     "Other" : "වෙනත්",
-    "Quota" : "සලාකය"
+    "Quota" : "සලාකය",
+    "Rating: {score}/5" : "ශ්‍රේණිගත කිරීම: {score}/5"
 },
 "nplurals=2; plural=(n != 1);");

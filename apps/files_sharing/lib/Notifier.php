@@ -29,6 +29,9 @@ use OCP\Share\Exceptions\ShareNotFound;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Share\IShare;
 use OC\L10N\L10N;
 
 class Notifier implements INotifier {
@@ -50,6 +53,9 @@ class Notifier implements INotifier {
 	/** @var IConfig */
 	protected $config;
 
+	/** @var IDBConnection */
+	protected $connection;
+
 	/**
 	 * @param \OCP\L10N\IFactory $factory
 	 */
@@ -59,7 +65,8 @@ class Notifier implements INotifier {
 		IShareManager $shareManager,
 		IGroupManager $groupManager,
 		IUserManager $userManager,
-		IConfig $config
+		IConfig $config,
+		IDBConnection $connection
 	) {
 		$this->factory = $factory;
 		$this->notificationManager = $notificationManager;
@@ -67,6 +74,7 @@ class Notifier implements INotifier {
 		$this->groupManager = $groupManager;
 		$this->userManager = $userManager;
 		$this->config = $config;
+		$this->connection = $connection;
 	}
 
 	/**
@@ -97,11 +105,43 @@ class Notifier implements INotifier {
 					$this->notificationManager->markProcessed($notification);
 					throw new \InvalidArgumentException();
 				}
+				if ($this->isOutdated($notification, $share)) {
+					$this->notificationManager->markProcessed($notification);
+					throw new \InvalidArgumentException();
+				}
 				return $this->format($notification, $l);
 
 			default:
 				throw new \InvalidArgumentException();
 		}
+	}
+
+	/**
+	 * Führt die Benachrichtigung ins Leere? Die Freigabe bleibt in der Datenbank
+	 * stehen, wenn der Besitzer die Datei löscht (sie liegt dann in seinem
+	 * Papierkorb) oder der Empfänger sie bei sich entfernt - gemeldet wird beides
+	 * nirgends, deshalb fällt es hier beim Anzeigen auf.
+	 */
+	private function isOutdated(INotification $notification, IShare $share): bool {
+		if ($notification->getSubject() === 'local_share_accepted' && $share->getState() === \OCP\Share::STATE_REJECTED) {
+			return true;
+		}
+
+		$query = $this->connection->getQueryBuilder();
+		$query->select('f.path', 's.id')
+			->from('filecache', 'f')
+			->innerJoin('f', 'storages', 's', $query->expr()->eq('f.storage', 's.numeric_id'))
+			->where($query->expr()->eq('f.fileid', $query->createNamedParameter($share->getNodeId(), IQueryBuilder::PARAM_INT)));
+		$result = $query->execute();
+		$row = $result->fetchAssociative();
+		$result->free();
+		if ($row === false) {
+			return true;
+		}
+		// Dieselbe Regel wie DefaultShareProvider::isAccessibleResult: In einem
+		// Benutzerspeicher liegt alles Erreichbare unter files/
+		return \explode('/', (string)$row['path'], 2)[0] !== 'files'
+			&& \in_array(\explode(':', (string)$row['id'], 2)[0], ['home', 'object'], true);
 	}
 
 	private function format(INotification $notification, L10N $l) {
@@ -119,18 +159,21 @@ class Notifier implements INotifier {
 			);
 		}
 
-		$messageParams = $notification->getMessageParameters();
-		if ($messageParams[0] !== $messageParams[1] && $messageParams[1] !== null) {
-			$messageParams[0] = $this->getUserString($messageParams[0]);
-			$messageParams[1] = $this->getUserString($messageParams[1]);
-			$notification->setParsedMessage(
-				(string) $l->t('"%1$s" invited you to view "%3$s" (on behalf of "%2$s")', $messageParams)
-			);
-		} else {
-			$messageParams[0] = $this->getUserString($messageParams[0]);
-			$notification->setParsedMessage(
-				(string) $l->t('"%1$s" invited you to view "%3$s"', $messageParams)
-			);
+		// Der Hinweis auf eine sofort gültige Freigabe trägt nur die Betreffzeile
+		$messageParams = $notification->getMessage() !== '' ? $notification->getMessageParameters() : [];
+		if (\count($messageParams) >= 3) {
+			if ($messageParams[0] !== $messageParams[1] && $messageParams[1] !== null) {
+				$messageParams[0] = $this->getUserString($messageParams[0]);
+				$messageParams[1] = $this->getUserString($messageParams[1]);
+				$notification->setParsedMessage(
+					(string) $l->t('"%1$s" invited you to view "%3$s" (on behalf of "%2$s")', $messageParams)
+				);
+			} else {
+				$messageParams[0] = $this->getUserString($messageParams[0]);
+				$notification->setParsedMessage(
+					(string) $l->t('"%1$s" invited you to view "%3$s"', $messageParams)
+				);
+			}
 		}
 
 		foreach ($notification->getActions() as $action) {

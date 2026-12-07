@@ -19,9 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-11-09.
+ * Modified by BW-Tech GmbH on 2026-11-10.
  * Changes:
- *   - only store http/https imprint and privacy URLs
+ *   - check legal URLs with OC_Defaults::sanitizeLegalUrl (no control characters)
  */
 
 namespace OC\Settings\Controller;
@@ -70,7 +70,24 @@ class LegalSettingsController extends Controller {
 	 * @return array
 	 */
 	public function setImprintUrl($imprintUrl) {
-		return $this->storeLegalUrl('legal.imprint_url', $imprintUrl);
+		$fehler = $this->pruefeUrl($imprintUrl);
+		if ($fehler !== null) {
+			return $this->fehlerAntwort($fehler);
+		}
+
+		$this->config->setAppValue(
+			'core',
+			'legal.imprint_url',
+			\trim($imprintUrl)
+		);
+
+		return [
+			'data' =>
+				[
+					'message' => (string) $this->l10n->t('Saved')
+				],
+			'status' => 'success'
+		];
 	}
 
 	/**
@@ -81,33 +98,16 @@ class LegalSettingsController extends Controller {
 	 * @return array
 	 */
 	public function setPrivacyPolicyUrl($privacyPolicy) {
-		return $this->storeLegalUrl('legal.privacy_policy_url', $privacyPolicy);
-	}
-
-	/**
-	 * Speichert eine Impressums- oder Datenschutzadresse. Leer heißt „kein
-	 * Link“; alles andere muss eine http- oder https-Adresse sein. Die Adresse
-	 * landet als Link in der Fußzeile der Anmeldeseite - „javascript:“ oder ein
-	 * Anführungszeichen dort wäre Skript im Namen der Plattform.
-	 *
-	 * @param string $key
-	 * @param mixed $url
-	 * @return array
-	 */
-	private function storeLegalUrl($key, $url) {
-		$url = \is_string($url) ? \trim($url) : '';
-		if ($url !== '' && \OC_Defaults::sanitizeLegalUrl($url) === '') {
-			return [
-				'data' =>
-					[
-						// Vorhandener, schon übersetzter Text (wie CorsController).
-						'message' => (string) $this->l10n->t("Invalid url '%s'. Urls should be set up like 'http://www.example.com' or 'https://www.example.com'", [\strip_tags($url)])
-					],
-				'status' => 'error'
-			];
+		$fehler = $this->pruefeUrl($privacyPolicy);
+		if ($fehler !== null) {
+			return $this->fehlerAntwort($fehler);
 		}
 
-		$this->config->setAppValue('core', $key, $url);
+		$this->config->setAppValue(
+			'core',
+			'legal.privacy_policy_url',
+			\trim($privacyPolicy)
+		);
 
 		return [
 			'data' =>
@@ -115,6 +115,52 @@ class LegalSettingsController extends Controller {
 					'message' => (string) $this->l10n->t('Saved')
 				],
 			'status' => 'success'
+		];
+	}
+
+	/**
+	 * Prueft eine hinterlegte Rechts-URL.
+	 *
+	 * Bisher wanderte jeder Text ungeprueft in die Einstellung und die
+	 * Antwort meldete "Gespeichert". Der Wert wird auf der Anmeldeseite als
+	 * Ziel eines Verweises ausgegeben - aus "kein-link" wurde dort ein Link
+	 * ins Leere, und ein Wert wie "javascript:..." waere als Ziel sogar
+	 * ausfuehrbar gewesen. Erlaubt ist deshalb nur eine vollstaendige
+	 * http(s)-Adresse - oder der leere Wert, der den Verweis entfernt.
+	 *
+	 * @param string $url
+	 * @return string|null Fehlermeldung, oder null wenn der Wert brauchbar ist
+	 */
+	private function pruefeUrl($url) {
+		$url = \trim((string)$url);
+		if ($url === '') {
+			// Leeren heisst "kein Verweis" und ist ausdruecklich erlaubt.
+			return null;
+		}
+
+		// Dieselbe Prüfung wie bei der Ausgabe in OC_Defaults: vollständige
+		// http(s)-Adresse mit Host, ohne Steuer- oder Leerzeichen (Browser
+		// überspringen manche davon und lesen dann ein anderes Schema).
+		if (\OC_Defaults::sanitizeLegalUrl($url) === '') {
+			return (string)$this->l10n->t(
+				'Please enter a complete web address starting with http:// or https://'
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * Baut die Fehlerantwort in der Form, die OC.msg erwartet.
+	 *
+	 * @param string $meldung
+	 * @return array
+	 */
+	private function fehlerAntwort($meldung) {
+		return [
+			'data' => [
+				'message' => $meldung
+			],
+			'status' => 'error'
 		];
 	}
 }

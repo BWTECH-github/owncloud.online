@@ -47,6 +47,15 @@ class NotificationPublisherTest extends TestCase {
 	/** @var IURLGenerator */
 	private $urlGenerator;
 
+	/** @var \OCP\IConfig | \PHPUnit\Framework\MockObject\MockObject */
+	private $config;
+
+	/** @var array app values of files_sharing, by key */
+	private $appValues = [];
+
+	/** @var array users who switched off "automatically accept shares" */
+	private $manualAcceptUsers = [];
+
 	/** @var NotificationPublisher */
 	private $publisher;
 
@@ -55,12 +64,24 @@ class NotificationPublisherTest extends TestCase {
 		$this->userManager = $this->createMock('OCP\IUserManager');
 		$this->notificationManager = $this->createMock(\OCP\Notification\IManager::class);
 		$this->urlGenerator = $this->createMock('OCP\IURLGenerator');
+		$this->config = $this->createMock('OCP\IConfig');
+		$this->appValues = [];
+		$this->manualAcceptUsers = [];
+		$this->config->method('getAppValue')
+			->willReturnCallback(function ($app, $key, $default) {
+				return $this->appValues[$key] ?? $default;
+			});
+		$this->config->method('getUserValue')
+			->willReturnCallback(function ($uid, $app, $key, $default) {
+				return \in_array($uid, $this->manualAcceptUsers, true) ? 'no' : $default;
+			});
 
 		$this->publisher = new NotificationPublisher(
 			$this->notificationManager,
 			$this->userManager,
 			$this->groupManager,
-			$this->urlGenerator
+			$this->urlGenerator,
+			$this->config
 		);
 
 		$this->urlGenerator->expects($this->any())
@@ -128,22 +149,235 @@ class NotificationPublisherTest extends TestCase {
 		return $notification;
 	}
 
-	public function testDoNotNotifySingleUserAutoAccept() {
+	/**
+	 * A share that is valid right away: a plain hint with a link, nothing to accept
+	 */
+	private function createExpectedHint($userId, $shareId, $link) {
+		$notification = $this->createMock(INotification::class);
+		$notification->expects($this->once())
+			->method('setApp')
+			->with('files_sharing')
+			->will($this->returnSelf());
+		$notification->expects($this->once())
+			->method('setUser')
+			->with($userId)
+			->will($this->returnSelf());
+		$notification->expects($this->once())
+			->method('setLink')
+			->with($link)
+			->will($this->returnSelf());
+		$notification->expects($this->once())
+			->method('setDateTime')
+			->will($this->returnSelf());
+		$notification->expects($this->once())
+			->method('setObject')
+			->with('local_share', $shareId)
+			->will($this->returnSelf());
+		$notification->expects($this->once())
+			->method('setSubject')
+			->with('local_share_accepted', ['shareOwner', 'sharedBy', 'node-name'])
+			->will($this->returnSelf());
+		$notification->expects($this->never())
+			->method('setMessage');
+		$notification->expects($this->never())
+			->method('createAction');
+		$notification->expects($this->never())
+			->method('addAction');
+
+		return $notification;
+	}
+
+	private function expectActions($notification) {
+		$endpointUrl = 'ocs/v1.php/apps/files_sharing/api/v1/shares/pending/12300';
+
+		$action1 = $this->createMock(\OCP\Notification\IAction::class);
+		$action1->expects($this->once())
+			->method('setLabel')
+			->with('decline')
+			->will($this->returnSelf());
+		$action1->expects($this->once())
+			->method('setLink')
+			->with($endpointUrl, 'DELETE')
+			->will($this->returnSelf());
+		$action2 = $this->createMock(\OCP\Notification\IAction::class);
+		$action2->expects($this->once())
+			->method('setLabel')
+			->with('accept')
+			->will($this->returnSelf());
+		$action2->expects($this->once())
+			->method('setLink')
+			->with($endpointUrl, 'POST')
+			->will($this->returnSelf());
+
+		$notification->method('createAction')
+			->will($this->onConsecutiveCalls($action1, $action2));
+		$notification->expects($this->exactly(2))
+			->method('addAction')
+			->withConsecutive([$action1], [$action2]);
+	}
+
+	public function testNotifySingleUserAutoAccept() {
+		$notification = $this->createExpectedHint('shareRecipient', 'ocinternal:12300', '/owncloud/f/4000');
+		$this->notificationManager->expects($this->once())
+			->method('createNotification')
+			->willReturn($notification);
+		$this->notificationManager->expects($this->once())
+			->method('notify')
+			->with($notification);
+
+		$share = $this->createShare();
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_USER);
+		$share->method('getSharedWith')->willReturn('shareRecipient');
+		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+		$share->method('getFullId')->willReturn('ocinternal:12300');
+
+		$this->publisher->sendNotification($share);
+	}
+
+	public function testDoNotNotifyRejectedShare() {
 		$this->notificationManager->expects($this->never())
 			->method('createNotification');
-
 		$this->notificationManager->expects($this->never())
 			->method('notify');
 
 		$share = $this->createShare();
 		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_USER);
 		$share->method('getSharedWith')->willReturn('shareRecipient');
-		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+		$share->method('getState')->willReturn(\OCP\Share::STATE_REJECTED);
 
 		$this->publisher->sendNotification($share);
 	}
 
-	private function makeGroup($groupName, $members) {
+	/**
+	 * Members get the hint. A member who switched off "automatically accept shares" has to
+	 * accept the share and gets the request with both actions instead.
+	 */
+	public function testNotifyGroupAutoAccept() {
+		$this->manualAcceptUsers = ['groupMember2'];
+		$expectedNotifications = [
+			$this->createExpectedHint('groupMember1', 'ocinternal:12300', '/owncloud/f/4000'),
+			$this->createExpectedNotification(
+				'local_share',
+				['shareOwner', 'sharedBy', 'node-name'],
+				'groupMember2',
+				'ocinternal:12300',
+				'/owncloud/f/4000'
+			),
+			$this->createExpectedHint('groupMember3', 'ocinternal:12300', '/owncloud/f/4000'),
+		];
+		$this->expectActions($expectedNotifications[1]);
+
+		$this->notificationManager
+			->expects($this->exactly(3))
+			->method('createNotification')
+			->willReturnOnConsecutiveCalls(...$expectedNotifications);
+		$this->notificationManager
+			->expects($this->exactly(3))
+			->method('notify')
+			->withConsecutive([$expectedNotifications[0]], [$expectedNotifications[1]], [$expectedNotifications[2]]);
+
+		$share = $this->createShare();
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_GROUP);
+		$share->method('getSharedWith')->willReturn('group1');
+		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+		$share->method('getFullId')->willReturn('ocinternal:12300');
+
+		$this->makeGroup('group1', ['groupMember1', 'groupMember2', 'groupMember3', 'shareOwner', 'sharedBy'], 5);
+
+		$this->publisher->sendNotification($share);
+	}
+
+	public function providesLargeGroups() {
+		return [
+			// the group backend counts: the members are not even loaded
+			'counted' => [3, 4, false],
+			// the group backend cannot count: the loaded members are counted
+			'not counted' => [3, false, true],
+			// 0 switches the hint off for group shares
+			'switched off' => [0, 2, false],
+		];
+	}
+
+	/**
+	 * @dataProvider providesLargeGroups
+	 */
+	public function testDoNotNotifyLargeGroupAutoAccept($limit, $count, $loadsMembers) {
+		$this->appValues['share_notification_group_limit'] = (string)$limit;
+		$this->notificationManager->expects($this->never())
+			->method('createNotification');
+		$this->notificationManager->expects($this->never())
+			->method('notify');
+
+		$share = $this->createShare();
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_GROUP);
+		$share->method('getSharedWith')->willReturn('group1');
+		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+
+		$group = $this->createMock(IGroup::class);
+		$group->method('count')->willReturn($count);
+		$group->expects($loadsMembers ? $this->once() : $this->never())
+			->method('getUsers')
+			->willReturn(\array_map(function ($uid) {
+				$member = $this->createMock(IUser::class);
+				$member->method('getUID')->willReturn($uid);
+				return $member;
+			}, ['groupMember1', 'groupMember2', 'groupMember3', 'groupMember4']));
+		$this->groupManager->method('get')->with('group1')->willReturn($group);
+
+		$this->publisher->sendNotification($share);
+	}
+
+	/**
+	 * A pending group share asks every member, however large the group is
+	 */
+	public function testGroupLimitDoesNotApplyToPendingShares() {
+		$this->appValues['share_notification_group_limit'] = '1';
+		$expectedNotifications = [
+			$this->createExpectedNotification('local_share', ['shareOwner', 'sharedBy', 'node-name'], 'groupMember1', 'ocinternal:12300', '/owncloud/f/4000'),
+			$this->createExpectedNotification('local_share', ['shareOwner', 'sharedBy', 'node-name'], 'groupMember2', 'ocinternal:12300', '/owncloud/f/4000'),
+		];
+		$this->expectActions($expectedNotifications[0]);
+		$this->expectActions($expectedNotifications[1]);
+		$this->notificationManager
+			->expects($this->exactly(2))
+			->method('createNotification')
+			->willReturnOnConsecutiveCalls(...$expectedNotifications);
+		$this->notificationManager
+			->expects($this->exactly(2))
+			->method('notify');
+
+		$share = $this->createShare();
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_GROUP);
+		$share->method('getSharedWith')->willReturn('group1');
+		$share->method('getState')->willReturn(\OCP\Share::STATE_PENDING);
+		$share->method('getFullId')->willReturn('ocinternal:12300');
+
+		$this->makeGroup('group1', ['groupMember1', 'groupMember2']);
+
+		$this->publisher->sendNotification($share);
+	}
+
+	public function testMissingGroupIsSkipped() {
+		$this->notificationManager->expects($this->never())
+			->method('createNotification');
+		$this->groupManager->method('get')->with('gone')->willReturn(null);
+
+		$share = $this->createShare();
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_GROUP);
+		$share->method('getSharedWith')->willReturn('gone');
+		$share->method('getState')->willReturn(\OCP\Share::STATE_ACCEPTED);
+
+		$this->publisher->sendNotification($share);
+		$this->publisher->discardNotification($share);
+	}
+
+	/**
+	 * @param string $groupName
+	 * @param string[] $members
+	 * @param int|null $count what the group reports as its size; null: asked exactly as before,
+	 *  the group is fetched and its members are loaded once
+	 */
+	private function makeGroup($groupName, $members, $count = null) {
 		$memberObjects = \array_map(function ($memberName) {
 			$memberObject = $this->createMock(IUser::class);
 			$memberObject->method('getUID')->willReturn($memberName);
@@ -154,8 +388,11 @@ class NotificationPublisherTest extends TestCase {
 		$group->expects($this->once())
 			->method('getUsers')
 			->willReturn($memberObjects);
+		if ($count !== null) {
+			$group->method('count')->willReturn($count);
+		}
 
-		$this->groupManager->expects($this->once())
+		$this->groupManager->expects($count === null ? $this->once() : $this->atLeastOnce())
 			->method('get')
 			->with($groupName)
 			->willReturn($group);

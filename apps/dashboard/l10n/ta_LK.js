@@ -1,0 +1,25 @@
+OC.L10N.register(
+    "dashboard",
+    {
+    "Start" : "தொடக்கம்",
+    "Good morning" : "காலை வணக்கம்",
+    "Hello" : "வணக்கம்",
+    "Good evening" : "மாலை வணக்கம்",
+    "Recently used" : "சமீபத்தில் பயன்படுத்தியவை",
+    "Pinned" : "பொருத்தப்பட்டவை",
+    "Activity" : "செயல்பாடு",
+    "All files" : "அனைத்து கோப்புகள்",
+    "Name" : "பெயர்",
+    "Shared with" : "பகிரப்பட்டவர்",
+    "Size" : "அளவு",
+    "Modified" : "மாற்றப்பட்டது",
+    "Drag files here to upload" : "பதிவேற்ற கோப்புகளை இங்கே இழுக்கவும்",
+    "_%n entry_::_%n entries_" : ["%n உள்ளீடு","%n உள்ளீடுகள்"],
+    "Nothing here yet — files you work on show up here." : "இங்கே இன்னும் எதுவும் இல்லை — நீங்கள் பணியாற்றும் கோப்புகள் இங்கே தோன்றும்.",
+    "Mark a folder as a favourite and it appears here." : "ஒரு கோப்புறையை விருப்பமானதாகக் குறியிடுங்கள், அது இங்கே தோன்றும்.",
+    "Download" : "பதிவிறக்குக",
+    "Share" : "பகிர்வு",
+    "Actions" : "செயல்கள்",
+    "{selection} selected" : "{selection} தேர்ந்தெடுக்கப்பட்டது"
+},
+"nplurals=2; plural=(n != 1);");

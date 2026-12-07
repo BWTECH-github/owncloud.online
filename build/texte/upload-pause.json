@@ -1,0 +1,53 @@
+{
+  "Pause": {
+    "af_ZA": "Wag", "ar": "إيقاف مؤقت", "ast": "Posar", "az": "Fasilə",
+    "be": "Прыпыніць", "bg_BG": "Пауза", "bn_BD": "বিরতি", "bs": "Pauza",
+    "ca": "Pausa", "cs_CZ": "Pozastavit", "cy_GB": "Oedi", "da": "Pause",
+    "de": "Pause", "de_AT": "Pause", "de_CH": "Pause", "de_DE": "Pause",
+    "el": "Παύση", "en_GB": "Pause", "en_US": "Pause", "eo": "Paŭzo",
+    "es": "Pausar", "es_419": "Pausar", "es_AR": "Pausar", "es_CL": "Pausar",
+    "es_ES": "Pausar", "es_MX": "Pausar", "et_EE": "Peata", "eu": "Pausatu",
+    "fa": "توقف", "fi_FI": "Keskeytä", "fr": "Pause", "gl": "Pausar",
+    "he": "השהיה", "hi": "रोकें", "hr": "Pauza", "hu_HU": "Szünet",
+    "id": "Jeda", "is": "Gera hlé", "it": "Pausa", "ja": "一時停止",
+    "ka_GE": "პაუზა", "ko": "일시 중지", "lt_LT": "Pristabdyti", "lv": "Pauzēt",
+    "mk": "Пауза", "nb_NO": "Pause", "nl": "Pauzeren", "nn_NO": "Pause",
+    "pl": "Wstrzymaj", "pt_BR": "Pausar", "pt_PT": "Pausar", "ro": "Pauză",
+    "ru": "Пауза", "sk_SK": "Pozastaviť", "sl": "Premor", "sq": "Pauzë",
+    "sr": "Пауза", "sv": "Pausa", "th_TH": "หยุดชั่วคราว", "tr": "Duraklat",
+    "uk": "Пауза", "vi": "Tạm dừng", "zh_CN": "暂停", "zh_HK": "暫停",
+    "zh_TW": "暫停"
+  },
+  "Resume": {
+    "af_ZA": "Hervat", "ar": "استئناف", "ast": "Siguir", "az": "Davam et",
+    "be": "Працягнуць", "bg_BG": "Продължаване", "bn_BD": "আবার শুরু", "bs": "Nastavi",
+    "ca": "Reprèn", "cs_CZ": "Pokračovat", "cy_GB": "Ailddechrau", "da": "Genoptag",
+    "de": "Fortsetzen", "de_AT": "Fortsetzen", "de_CH": "Fortsetzen", "de_DE": "Fortsetzen",
+    "el": "Συνέχεια", "en_GB": "Resume", "en_US": "Resume", "eo": "Daŭrigi",
+    "es": "Reanudar", "es_419": "Reanudar", "es_AR": "Reanudar", "es_CL": "Reanudar",
+    "es_ES": "Reanudar", "es_MX": "Reanudar", "et_EE": "Jätka", "eu": "Berrekin",
+    "fa": "ادامه", "fi_FI": "Jatka", "fr": "Reprendre", "gl": "Retomar",
+    "he": "המשך", "hi": "जारी रखें", "hr": "Nastavi", "hu_HU": "Folytatás",
+    "id": "Lanjutkan", "is": "Halda áfram", "it": "Riprendi", "ja": "再開",
+    "ka_GE": "გაგრძელება", "ko": "다시 시작", "lt_LT": "Tęsti", "lv": "Turpināt",
+    "mk": "Продолжи", "nb_NO": "Fortsett", "nl": "Hervatten", "nn_NO": "Hald fram",
+    "pl": "Wznów", "pt_BR": "Retomar", "pt_PT": "Retomar", "ro": "Reia",
+    "ru": "Продолжить", "sk_SK": "Pokračovať", "sl": "Nadaljuj", "sq": "Vazhdo",
+    "sr": "Настави", "sv": "Återuppta", "th_TH": "ทำต่อ", "tr": "Sürdür",
+    "uk": "Продовжити", "vi": "Tiếp tục", "zh_CN": "继续", "zh_HK": "繼續",
+    "zh_TW": "繼續"
+  },
+  "{count} files · {size}": {
+    "de": "{count} Dateien · {size}", "de_AT": "{count} Dateien · {size}",
+    "de_CH": "{count} Dateien · {size}", "de_DE": "{count} Dateien · {size}",
+    "en_GB": "{count} files · {size}", "en_US": "{count} files · {size}",
+    "fr": "{count} fichiers · {size}", "es": "{count} archivos · {size}",
+    "it": "{count} file · {size}", "nl": "{count} bestanden · {size}",
+    "pt_BR": "{count} arquivos · {size}", "pl": "{count} plików · {size}",
+    "ru": "{count} файлов · {size}", "cs_CZ": "{count} souborů · {size}",
+    "da": "{count} filer · {size}", "sv": "{count} filer · {size}",
+    "nb_NO": "{count} filer · {size}", "fi_FI": "{count} tiedostoa · {size}",
+    "tr": "{count} dosya · {size}", "ja": "{count} 個のファイル · {size}",
+    "zh_CN": "{count} 个文件 · {size}", "ko": "파일 {count}개 · {size}"
+  }
+}

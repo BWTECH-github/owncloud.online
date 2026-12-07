@@ -302,6 +302,19 @@
     "change full name" : "ubah nama lengkap",
     "set new password" : "setel sandi baru",
     "change email address" : "ubah alamat email",
-    "Default" : "Default"
+    "Default" : "Default",
+    "Rating: {score}/5" : "Peringkat: {score}/5",
+    "Full" : "Penuh",
+    "No entries" : "Tidak ada entri",
+    "More" : "Lainnya",
+    "Profile" : "Profil",
+    "Notifications" : "Notifikasi",
+    "Language and region" : "Bahasa dan wilayah",
+    "Change picture" : "Ubah gambar",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s tambahan di tempat sampah, tidak dihitung dalam kuota Anda",
+    "Active" : "Aktif",
+    "Inactive" : "Tidak aktif",
+    "This session" : "Sesi ini",
+    "Disconnect" : "Putuskan"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

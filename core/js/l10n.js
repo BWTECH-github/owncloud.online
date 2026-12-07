@@ -89,8 +89,15 @@ OC.L10N = {
 				this._pluralFunctions[appName] = this._generatePluralFunction(pluralForm);
 			}
 		} else {
-			// Theme overwriting the default language
+			// Theme overwriting the default language - oder die Regionalvariante
+			// über ihrer Basissprache (de_AT über de, siehe OC_Util::addTranslations).
+			// Die zuletzt registrierte Datei gewinnt auch bei der Pluralregel.
 			_.extend(self._bundles[appName], bundle);
+			if (_.isFunction(pluralForm)) {
+				this._pluralFunctions[appName] = pluralForm;
+			} else if (pluralForm) {
+				this._pluralFunctions[appName] = this._generatePluralFunction(pluralForm);
+			}
 		}
 	},
 

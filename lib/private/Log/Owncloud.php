@@ -33,10 +33,6 @@
  *   - make request/DB metadata gathering non-fatal in bootstrap (OC-CI-01)
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
- *
- * Modified by BW-Tech GmbH on 2026-11-09.
- * Changes:
- *   - mask OC-Signature and the password reset token in logged URLs
  */
 
 namespace OC\Log;
@@ -79,18 +75,13 @@ class Owncloud {
 	}
 
 	/**
-	 * Geheimnisse aus der protokollierten Adresse entfernen: WOPI-Zugriffstoken
-	 * (Collabora hängt access_token an jede Anfrage), CSRF-Token und Kennwörter
-	 * stünden sonst im Klartext in jedem Protokolleintrag dieser Anfrage.
-	 *
-	 * Dazu kommen die Signatur signierter Adressen (OC-Signature) und das
-	 * Rücksetz-Token im Pfad von /lostpassword/reset/form/{token}/{userId} und
-	 * /lostpassword/set/{token}/{userId}: wer das Protokoll liest, könnte damit
-	 * sonst das Passwort des Kontos neu setzen, solange das Token gilt.
+	 * Adresse für das Protokoll maskieren (access_token, requesttoken, password, …).
+	 * Gleicher Name wie in owncloud.online DEV: Apps (z. B. oco_office) prüfen per
+	 * method_exists, ob der Kern Geheimnisse aus der Anfrageadresse maskiert, bevor sie
+	 * abgelehnte Aufrufe protokollieren. Die eigentliche Maskierung macht Redaction.
 	 */
 	public static function sanitizeUrl(string $url): string {
-		$url = (string)\preg_replace('/([?&](?:access_token|requesttoken|password|OC-Signature)=)[^&#]*/i', '$1***', $url);
-		return (string)\preg_replace('#(/lostpassword/(?:reset/form|set)/)[^/?&\#]+#i', '$1***', $url);
+		return Redaction::redactUri($url);
 	}
 
 	public static function writeExtra($app, $message, $level, $conditionalLogFile, $extraFields = []) {
@@ -111,7 +102,6 @@ class Owncloud {
 			// apply timezone if $time is created from UNIX timestamp
 			$time->setTimezone($timezone);
 		}
-		// remove username/passwords from URLs before writing the to the log file
 		$time = $time->format($format);
 		// OC-CI-01: gathering request/DB-derived metadata must never make logging fatal.
 		// During early bootstrap (e.g. logging a PHP 8.4 deprecation before the DB
@@ -121,7 +111,11 @@ class Owncloud {
 			$request = \OC::$server->getRequest();
 			$reqId = $request->getId();
 			$remoteAddr = $request->getRemoteAddress();
-			$url = ($request->getRequestUri() !== '') ? self::sanitizeUrl($request->getRequestUri()) : '--';
+			// Geheimnisse aus der Abfragezeichenkette maskieren, BEVOR die
+			// Adresse ins Protokoll geht: die OCS-Schnittstelle nimmt
+			// Kennwoerter als Abfrageparameter entgegen, und das Protokoll
+			// wird gesichert und weitergereicht. Siehe OC\Log\Redaction.
+			$url = Redaction::redactUri($request->getRequestUri());
 			$method = \is_string($request->getMethod()) ? $request->getMethod() : '--';
 			if (\OC::$server->getConfig()->getSystemValue('installed', false)) {
 				$user = (\OC_User::getUser()) ? \OC_User::getUser() : '--';

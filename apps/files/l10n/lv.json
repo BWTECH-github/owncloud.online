@@ -111,6 +111,7 @@
     "No favorites" : "Nav favorītu",
     "Files and folders you mark as favorite will show up here" : "Faili un mapes, ko atzīmēsit kā favorītus, tiks rādīti šeit",
     "Text file" : "Teksta datne",
-    "New text file.txt" : "Jauns teksta fails.txt"
+    "New text file.txt" : "Jauns teksta fails.txt",
+    "This folder is still empty" : "Šī mape vēl ir tukša"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);"
 }

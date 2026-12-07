@@ -480,6 +480,33 @@ class Setup {
 	}
 
 	/**
+	 * Vorlage der .htaccess, wie das Paket sie ausliefert. "make dist-dir"
+	 * legt sie als Kopie der .htaccess des Pakets an; im Git-Arbeitsbaum
+	 * fehlt sie.
+	 *
+	 * @return string Absolute path to the shipped .htaccess template
+	 */
+	public static function pathToShippedHtaccess(): string {
+		return \OC::$SERVERROOT . '/resources/config/htaccess.dist';
+	}
+
+	/**
+	 * Statischer Teil der mitgelieferten .htaccess (alles vor der Marke) oder
+	 * null, wenn das Paket keine brauchbare Vorlage mitbringt.
+	 */
+	private static function shippedHtaccessHead(string $marker): ?string {
+		$template = self::pathToShippedHtaccess();
+		if (!\is_file($template) || !\is_readable($template)) {
+			return null;
+		}
+		$templateContent = \file_get_contents($template);
+		if ($templateContent === false || \strpos($templateContent, $marker) === false) {
+			return null;
+		}
+		return \explode($marker, $templateContent, 2)[0];
+	}
+
+	/**
 	 * Append the correct ErrorDocument path for Apache hosts
 	 */
 	public static function updateHtaccess(\OCP\IConfig $config): void {
@@ -505,7 +532,17 @@ class Setup {
 		}
 		$htaccessContent = \file_get_contents($htaccessPath);
 		$content = "#### DO NOT CHANGE ANYTHING ABOVE THIS LINE ####\n";
-		$htaccessContent = \explode($content, $htaccessContent, 2)[0];
+		// Der statische Teil über der Marke kommt aus der Paketvorlage, sofern
+		// die vorhandene Datei die Marke trägt, also von uns erzeugt wurde.
+		// Ein Update, das die alte .htaccess des Mandanten zurücklegt, hielte
+		// sonst Kopfzeilen und Sperren der Vorgängerfassung für immer fest.
+		// Eine eigene .htaccess ohne Marke bleibt unangetastet.
+		$shippedHead = self::shippedHtaccessHead($content);
+		if ($shippedHead !== null && \strpos($htaccessContent, $content) !== false) {
+			$htaccessContent = $shippedHead;
+		} else {
+			$htaccessContent = \explode($content, $htaccessContent, 2)[0];
+		}
 
 		//custom 403 error page
 		$content.= "\nErrorDocument 403 ".$webRoot."/core/templates/403.php";

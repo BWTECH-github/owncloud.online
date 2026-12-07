@@ -55,6 +55,9 @@
     "Authentication error" : "Грешка во автентикација",
     "Token expired. Please reload page." : "Жетонот е истечен. Ве молам превчитајте ја страницата.",
     "Unknown user" : "Непознат корисник",
-    "Storage is temporarily not available" : "Складот е привремено недостапен"
+    "Storage is temporarily not available" : "Складот е привремено недостапен",
+    "Profile" : "Профил",
+    "Notifications" : "Известувања",
+    "Language and region" : "Јазик и регион"
 },"pluralForm" :"nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;"
 }

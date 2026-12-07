@@ -1,0 +1,1658 @@
+/**
+ * DIE ÖFFENTLICHE LINKSEITE
+ *
+ * Die Seite, die ein Empfänger ohne Anmeldung sieht:
+ * apps/files_sharing/templates/public.php, renderAs 'base',
+ * core/templates/layout.base.php, body#body-public.
+ *
+ * WAS DIE SEITE LÄDT (geprüft an der laufenden Instanz, Blattliste in
+ * Dokumentreihenfolge): tooltip, jquery-ui, mobile, multiselect, fixes,
+ * global, apps, fonts, icons, header, inputs, styles, owncloud-tokens,
+ * files_sharing/public, files_sharing/mobile, files/files, files/upload,
+ * owncloud-online-modern — und zuletzt dieses Blatt.
+ *
+ * WAS SIE NICHT LÄDT: owncloud-online-shell.css und -screens.css samt ihren
+ * Skripten. TemplateLayout::dropLegacyDesignLayer() und ::dropShellScripts()
+ * nehmen beide für jedes renderAs außer 'user' heraus, weil sie durchgehend
+ * an body.oco-shell hängen und diese Klasse allein layout.user.php setzt.
+ * Klassen wie .oco-card, .oco-btn-primary oder .oco-drop-overlay kommen hier
+ * also NICHT an — die Formensprache wird aus denselben Token neu gebaut.
+ * owncloud-tokens.css wird nicht gefiltert; alle --oco-* stehen bereit.
+ *
+ * WARUM EIN EIGENES BLATT statt weiterer Regeln in owncloud-online-modern.css:
+ * modern.css ist die Ebene der Gastseiten — Anmeldung, Installation,
+ * Fehlerseite (135 Vorkommen von #body-login). Stünden beide Generationen
+ * darin nebeneinander, müsste jede Löschung gegen das Login geprüft werden.
+ * Mit diesem Blatt ist der Schnitt sauber: alles Öffentliche steht hier,
+ * modern.css behält ausschließlich Gastseiten-Regeln. Ein Grep nach
+ * #body-public gegen modern.css liefert 0 Treffer.
+ * Ausgeliefert wird es nur an das Grundlayout (TemplateLayout, $grundlayout);
+ * einsortiert wird es als vierter Rang in designLayerLast(), sonst stünde es
+ * VOR modern.css und verlöre bei gleicher Spezifität.
+ *
+ * EINE BEWUSST HINGENOMMENE DOPPELUNG: die fünf Klassenregeln der Ziehfläche
+ * (.oco-drop-overlay, .oco-drop-tile, .oco-drop-tile img, .oco-drop-title,
+ * .oco-drop-sub) stehen auch in owncloud-online-screens.css. Es gibt kein
+ * Blatt, das beide Layouts lädt — die zwei Fassungen können sich also nie
+ * begegnen. Jeder Wert kommt aus einem Token; eine Designänderung ändert den
+ * Token, nicht zwei Regeln.
+ *
+ * KEIN roher Farbwert und kein --oc-* der alten Generation. Genau drei
+ * !important stehen darin, alle drei gegen einen INLINE-Stil an der Vorschau
+ * (siehe Abschnitt F) - gegen ein anderes Blatt kommt keine Regel hier mit
+ * !important an.
+ *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ * @license AGPL-3.0
+ */
+
+/* ==========================================================================
+ * A. Seite
+ * ========================================================================== */
+
+#body-public {
+    color: var(--oco-text-primary);
+    font-family: var(--oco-font-text);
+}
+
+/* Die Meldungsleiste ist position:absolute gegen den Ursprungsblock
+   (core/css/styles.css: top 0). Ohne positionierten Vorfahren läge sie am
+   Dokumentanfang und damit ÜBER der Kopfleiste — auch wenn die nicht mehr
+   fest verankert ist. Vorher stand hier 50px, die Leiste ist aber 64. */
+#body-public #notification-container {
+    top: var(--oco-topbar-height);
+}
+
+/* Fehlermeldungen (OC.Notification mit type: 'error') sahen aus wie jede
+   andere Meldung: gleiche Schrift- und Grundfarbe, kein Symbol - „Fehler beim
+   Verbinden“ war von „erfolgreich aktualisiert“ nicht zu unterscheiden.
+   Steht der Fehler neben anderen Meldungen, trägt seine Zeile Fehlerfarben
+   und ein Symbol (Farbe allein reicht nicht, WCAG 1.4.1); stehen nur Fehler
+   da, trägt die ganze Karte die Fehlerfarben. #b23b3b auf #FBEDED: 5,1:1.
+   Dieselben Regeln stehen für die angemeldeten Seiten in
+   owncloud-online-shell.css; die Schale lädt auf der Linkseite nicht. */
+#body-public #notification .row.type-error {
+    margin: 2px 0;
+    padding: 4px 8px;
+    border: 1px solid var(--oco-danger-border);
+    border-radius: var(--oco-radius-sm);
+    background: var(--oco-danger-bg);
+    color: var(--oco-danger-ink);
+}
+
+#body-public #notification .row.type-error.closeable {
+    padding-right: 32px;
+}
+
+#body-public #notification .row.type-error .close {
+    right: 4px;
+}
+
+#body-public #notification .row.type-error::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 8px;
+    vertical-align: -3px;
+    background-color: currentColor;
+    -webkit-mask: url('../img/actions/error.svg') no-repeat center / 16px 16px;
+    mask: url('../img/actions/error.svg') no-repeat center / 16px 16px;
+}
+
+#body-public #notification .row.type-error a {
+    color: inherit;
+}
+
+#body-public #notification:has(> .row.type-error):not(:has(> .row:not(.type-error))) {
+    border-color: var(--oco-danger-border);
+    background: var(--oco-danger-bg);
+    color: var(--oco-danger-ink);
+}
+
+#body-public #notification:not(:has(> .row:not(.type-error))) > .row.type-error {
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    border: 0;
+    background: none;
+}
+
+/* ==========================================================================
+ * B. Kopfleiste
+ * ========================================================================== */
+
+/* Nicht mehr fest verankert (core/css/header.css setzt position: fixed).
+   Eine feste Leiste braucht am Inhalt einen Vorlauf in genau ihrer Höhe;
+   dieser Vorlauf und die Leiste sind bei jeder Höhenänderung getrennt
+   nachzuführen und liefen zuletzt auseinander. Im Fluss entfällt die
+   Kopplung — dafür müssen #content-wrapper{padding-top}, #controls{top} und
+   #filestable.has-controls{top} mit umgestellt werden, siehe unten. */
+#body-public #header {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    height: var(--oco-topbar-height);
+    padding: 0 var(--oco-space-6);
+    background: var(--oco-surface);
+    border-bottom: 1px solid var(--oco-border);
+    box-shadow: none;
+    line-height: normal;
+    text-align: left;
+}
+
+/* Der Kern setzt den Markenanker absolut auf die Seitenmitte (left: 50 %)
+   und schiebt ihn mit translateX(-75px) zurück. Absolut Positioniertes nimmt
+   am Flex-Raster nicht teil — ohne diese Rücknahme stünde das Logo weiter
+   mittig, obwohl die Leiste längst zweigeteilt ist.
+   Schmal gibt zuerst das Logo Platz (Schrumpffaktor 3, das Theme begrenzt
+   den Logokasten auf max-width: 100 %), bis zur Trefferfläche von 44 px.
+   Starr stand ein Kundenlogo im Querformat 12:1 bei 390 px 218 px breit, und
+   „Zu meiner Cloud hinzufügen“ brach Buchstabe für Buchstabe um (374 px hoch). */
+#body-public #header a#owncloud-public {
+    position: static;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 3 auto;
+    min-width: 44px;
+    height: auto;
+    margin: 0 var(--oco-space-3) 0 0;
+    padding: 0;
+}
+
+/* Das Logo, links bündig und im richtigen Seitenverhältnis.
+ *
+ * Vorher: eine 150 x 38 Pixel breite Kiste mit background-position: center.
+ * core/img/logo.svg hat viewBox 0 0 151.6 98.6, also Verhältnis 1,537;
+ * `contain` malt darin 58,4 x 38 — links vom Logo standen gemessene 46 Pixel
+ * tote Fläche. Genau das war der "mittig gequetschte" Eindruck.
+ * Jetzt: 56 x 36 (36 x 151,6/98,6 = 55,3 aufgerundet) und left center.
+ *
+ * padding: 0 steht hier ausdrücklich, obwohl core/css/header.css der
+ * .logo-icon ein padding-left: 66px gibt: es ist der einzige Grund, warum
+ * dieser Vorlauf nicht wirkt (gemessen paddingLeft 0px). Ohne die Zeile
+ * käme er zurück und schöbe das Logo erneut ein. */
+#body-public #header .logo-icon {
+    display: inline-block;
+    box-sizing: content-box;
+    width: 56px;
+    height: 36px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: url('../img/logo.svg') left center / contain no-repeat;
+    font-size: 0;
+}
+
+/* ==========================================================================
+ * C. Kopfleiste rechts — Nebenhandlungen
+ * ========================================================================== */
+
+/* core/css/header.css stellt .header-right absolut auf right: 0. Gemessen
+   endete der Knopf darin exakt am Fensterrand (rect.right 1440 bei
+   clientWidth 1440) — das ist der fehlende Abstand zum Rand. Im Fluss hält
+   ihn der Innenabstand der Leiste. */
+#body-public #header .header-right {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: var(--oco-space-2);
+    height: auto;
+    max-width: none;
+    padding: 0;
+    color: var(--oco-text-heading);
+}
+
+#body-public #header #details {
+    display: flex;
+    align-items: center;
+    gap: var(--oco-space-2);
+}
+
+/* Der Sekundärknopf der Leiste.
+ *
+ * Zwei Kennungen sind Absicht: core/css/inputs.css setzt
+ * "#header .button { border: none; box-shadow: none }" mit einer Kennung und
+ * gewinnt sonst — daran lag es, dass die Knöpfe gar keine Begrenzung hatten.
+ * --oco-border-control trägt 3,26:1 auf Weiß (WCAG 1.4.11 verlangt 3:1). */
+#body-public #header .button,
+#body-public #header a.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--oco-space-2);
+    box-sizing: border-box;
+    min-height: var(--oco-btn-primary);
+    min-width: var(--oco-btn-primary);
+    padding: 0 18px;
+    margin: 0;
+    border: 1px solid var(--oco-border-control);
+    border-radius: var(--oco-radius-button);
+    background: var(--oco-surface);
+    background-image: none;
+    box-shadow: none;
+    color: var(--oco-text-heading);
+    font: 600 14px/1.25 var(--oco-font-ui);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+#body-public #header a.button:hover {
+    border-color: var(--oco-border-hover);
+    background: var(--oco-surface-hover);
+    color: var(--oco-text-heading);
+}
+
+/* "Alles herunterladen" gibt es nur noch auf einem Ordner-Link; dort ist er
+   die einzige Herunterladen-Handlung der Seite und trägt deshalb die
+   Hauptfarbe. Der Rand ist --oco-teal-deep, nicht die Füllfarbe: die
+   Türkisfläche allein trägt 1,64:1 gegen Weiß und wäre als Knopfgrenze
+   unsichtbar; --oco-teal-deep trägt 8,42:1 nach außen und 5,14:1 gegen die
+   Füllung. Auf einem Datei-Link steht dieser Knopf nicht mehr im Markup —
+   die Hauptaktion liegt dort in der Karte. */
+#body-public #header a#download {
+    border-color: var(--oco-teal-deep);
+    background: var(--oco-teal);
+    color: var(--oco-ink);
+}
+
+#body-public #header a#download:hover {
+    border-color: var(--oco-teal-deep);
+    background: var(--oco-teal-strong);
+    color: var(--oco-ink);
+}
+
+#body-public #header a#download img {
+    width: 16px;
+    height: 16px;
+}
+
+/* "Hinzufügen <Host>" und sein Aufklapp-Dreieck sind EIN Bedienelement: die
+   Naht dazwischen bleibt gerade, außen sind es Ecken wie am Nachbarknopf.
+   apps/files_sharing/css/public.css setzt dafür Radien auf 0. */
+#body-public #header #save {
+    display: inline-flex;
+    margin: 0;
+}
+
+#body-public #header #save #save-to-oc-button {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right-width: 0;
+}
+
+#body-public #header #save-to-oc-expand-container {
+    display: inline-flex;
+}
+
+#body-public #header #save #save-to-oc-button-expand {
+    min-width: var(--oco-btn-primary);
+    padding: 0 12px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+/* Waagerechtes Rollen bei 320 Pixeln.
+ *
+ * Gemessen im deutschen Katalog: 399 Pixel Inhalt in einem 320 Pixel breiten
+ * Fenster, der Ordner-Link rollte um 79 Pixel zur Seite. Der Grund war nicht
+ * die Breite an sich, sondern dass in dieser Leiste NICHTS schrumpfen durfte:
+ * .header-right, #details und #save sind Flex-Kinder und tragen die Vorgabe
+ * min-width: auto, die ein Kind nie unter seine Inhaltsbreite fallen laesst.
+ * Die Kette war damit starr, und das Ergebnis lief einfach aus dem Fenster.
+ *
+ * Hergeben kann nur EIN Teil: die Beschriftung des Verbund-Knopfes ("Zu
+ * meiner Cloud hinzufuegen", allein 231 Pixel). Alle uebrigen Teile sind
+ * 44-Pixel-Trefferflaechen (WCAG 2.5.5) und bleiben unangetastet - deshalb
+ * behaelt der Knopf min-width: var(--oco-btn-primary) aus der Regel oben.
+ * min-width: 0 gibt die Schrumpfkette frei, das Auslassungszeichen macht die
+ * Kuerzung lesbar statt sie hart abzuschneiden. Ab etwa 430 Pixeln steht der
+ * Text wieder vollstaendig da; die Leiste behaelt in jedem Fall ihre eine
+ * Reihe und damit ihre Hoehe, an der #notification-container (Zeile 62) und
+ * #content (Zeile 343) haengen. */
+#body-public #header .header-right,
+#body-public #header #details,
+#body-public #header #save {
+    min-width: 0;
+}
+
+/* Die Beschriftung bricht um, statt mit Auslassungspunkten gekürzt zu
+   werden („Zu meiner Cloud hinzuf…“ bei 320 bis 390 Pixeln). Der Knopf wird
+   dafür mehrzeilig; die Kopfleiste behält ihre Höhe (64 Pixel). */
+#body-public #header #save #save-to-oc-button-text {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Bei 320 Pixeln bleiben der Beschriftung rund 90 Pixel: sie bricht dreizeilig
+   um. Mit 14 Pixeln war der Knopf höher als vorgesehen, und bei knapper
+   Zeilenhöhe ragten die Oberlängen über die Zeilenkästen hinaus - der Knopf
+   (overflow: hidden aus der alten Knopfregel) schnitt sie oben um 2 Pixel ab.
+   12 Pixel bei Zeilenhöhe 1,35 (Plus Jakarta Sans braucht rund 1,32 em)
+   ergeben dreizeilig 49 Pixel; das passt in die 64 Pixel hohe Kopfleiste. */
+@media only screen and (max-width: 400px) {
+    #body-public #header #save #save-to-oc-button-text {
+        font-size: 12px;
+        line-height: 1.35;
+    }
+}
+
+/* Das Menü hinter dem Dreieck.
+ *
+ * In modern.css war es über acht Stellen verstreut und durchgehend mit
+ * !important geschrieben, weil es dort ungescopet gegen den Kern ankommen
+ * musste. Getroffen hat es immer nur diese Seite: die Anmelde-, Installations-
+ * und Fehlerseite haben kein #expanddiv, und die Produktoberfläche bekommt
+ * jenes Blatt nicht mehr. Hier steht es einmal, ohne ein einziges !important. */
+#body-public #header #expanddiv {
+    box-sizing: border-box;
+    padding: var(--oco-space-2);
+    overflow: hidden;
+    background: var(--oco-surface);
+    border: 1px solid var(--oco-border);
+    border-radius: var(--oco-radius-card);
+    box-shadow: var(--oco-shadow-float);
+}
+
+#body-public #header #expanddiv::after {
+    border-bottom-color: var(--oco-surface);
+}
+
+#body-public #header #expanddiv a {
+    display: flex;
+    align-items: center;
+    min-height: var(--oco-btn-small);
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: var(--oco-radius-sm);
+    color: var(--oco-text-primary);
+    font-weight: 500;
+    line-height: 1.2;
+    opacity: 1;
+}
+
+#body-public #header #expanddiv a:hover {
+    background: var(--oco-surface-hover);
+}
+
+/* Die Symbole des Menüs sind weiße SVG und wären auf weißer Fläche
+   unsichtbar. */
+#body-public #header #expanddiv a img,
+#body-public #header #expanddiv a .icon {
+    align-self: center;
+    margin-top: 0;
+    margin-bottom: 0;
+    filter: brightness(0);
+    opacity: .66;
+    visibility: visible;
+}
+
+/* Menü- und Blasenformen der Seite (Dateiaktionen der Liste, Neu-Menü).
+   In modern.css hingen sie an unbegrenzten Selektoren; hier sind sie auf die
+   Linkseite begrenzt. */
+#body-public .popovermenu,
+#body-public .bubble {
+    border-radius: var(--oco-radius-card);
+    border: 1px solid var(--oco-border);
+    background: var(--oco-surface);
+    box-shadow: var(--oco-shadow-float);
+}
+
+/* Alle Menüeinträge gleich breit: a.menuitem füllt die volle Behälterbreite,
+   sonst ist der Fokusrahmen schmaler als die Zeile. */
+#body-public .popovermenu ul,
+#body-public .fileActionsMenu ul {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+#body-public .popovermenu ul li,
+#body-public .fileActionsMenu ul li {
+    display: block;
+    width: 100%;
+    padding: 2px 3px;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+ * D. Inhalt — Arbeitsfläche
+ * ========================================================================== */
+
+/* Eine Spalte über die volle Höhe: die Fußzeile steht damit unter der Karte
+   und nicht am Fensterboden festgeklebt. Ersetzt das
+   min-height: calc(100vh - 140px) aus public.css, dessen 140 noch mit der
+   45 Pixel hohen Leiste rechneten. Kein padding-top mehr: die Kopfleiste
+   steht jetzt im Fluss, ein Vorlauf wäre doppelter Abstand. */
+/* position und height sind die Gegenstücke zur Kopfleiste im Fluss:
+   core/css/styles.css setzt hier "position: absolute; height: 100 %". Solange
+   die Kopfleiste fest verankert war, begann der absolut gesetzte Behälter an
+   der Fensteroberkante, und 100 % passten genau hinein. Seit die Leiste im
+   Fluss steht, ist seine statische Position um deren Höhe nach unten gerückt,
+   die 100 % beziehen sich aber weiter auf das Fenster: gemessen endete das
+   Dokument 64 Pixel unter dem Fensterboden, und JEDE öffentliche Seite trug
+   einen Rollbalken samt 64 Pixel leerer Fläche unter der Fußzeile - auch die
+   kurze Datei-Karte. Im Fluss und mit height: auto ergibt sich die Höhe aus
+   dem Inhalt; die Untergrenze steuert min-height. */
+#body-public #content-wrapper {
+    box-sizing: border-box;
+    position: static;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - var(--oco-topbar-height));
+    padding-top: 0;
+    background: var(--oco-canvas);
+}
+
+/* Auf Telefonen ist 100vh die Höhe bei eingeklappter Adressleiste: Jede
+   Linkseite war damit um die Adressleiste höher als sichtbar und rollte
+   (gemessen 56 bis 86 Pixel). 100dvh ist die sichtbare Höhe.
+   Eigener @supports-Block, weil die Angabe var() enthält: Sie gilt beim
+   Einlesen immer als gültig, ein Browser ohne dvh verwürfe sie nicht und
+   landete bei „unset“ statt beim Rückfall mit 100vh. */
+@supports (height: 100dvh) {
+    #body-public #content-wrapper {
+        min-height: calc(100dvh - var(--oco-topbar-height));
+    }
+}
+
+/* Der vom Nutzer verlangte "Platz zum Rand". 48 oben und unten ist der neue
+   --oco-space-12; die Abstandsleiter endete bei 32, und eine einzelne Karte
+   auf sonst leerer Fläche braucht eine Stufe mehr. */
+#body-public #content {
+    box-sizing: border-box;
+    flex: 1 0 auto;
+    height: auto;
+    min-height: 0;
+    padding: var(--oco-space-12) var(--oco-space-6);
+    background: var(--oco-canvas);
+}
+
+/* ==========================================================================
+ * E. Die Karte
+ * ========================================================================== */
+
+/* Dieselben vier Werte wie .oco-card der angemeldeten Oberfläche: weiße
+   Fläche, 1px --oco-border-control, --oco-radius-card-lg, --oco-shadow-card.
+   Der harte Rahmen statt --oco-border ist dort bewusst gewählt worden
+   (#e3e8ef trägt 1,15:1 und wäre unsichtbar); die Entscheidung wird hier
+   fortgeschrieben, nicht neu getroffen. --oco-border-control trägt 3,04:1
+   gegen die Arbeitsfläche.
+   KEIN overflow: hidden (anders als .oco-card): die Fokusringe der
+   Bedienelemente in der Karte liegen außen und dürfen nicht abgeschnitten
+   werden. */
+#body-public #preview {
+    box-sizing: border-box;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: var(--oco-space-8);
+    background: var(--oco-surface);
+    border: 1px solid var(--oco-border-control);
+    border-radius: var(--oco-radius-card-lg);
+    box-shadow: var(--oco-shadow-card);
+    overflow: visible;
+    position: relative;
+    text-align: initial;
+}
+
+/* Innere Achse der Datei-Variante: eine Spalte, mittig. */
+#body-public #content #preview:not(:has(#filestable)):not(:has(.uploadForm)) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--oco-space-5);
+}
+
+/* Ordner-Liste und Datei-Ablage brauchen mehr Breite und keinen
+   Innenabstand: den setzt dort der Kartenkopf beziehungsweise die Liste
+   selbst. Der Zwillingsselektor aus modern.css
+   (#header.share-folder ~ #content-wrapper #preview) war tot und immer:
+   #header steckt in <header>, #content-wrapper ist Geschwister von <header>,
+   nicht von #header — der Nachbarkombinator greift nie. */
+#body-public #content #preview:has(#filestable) {
+    max-width: 1120px;
+    padding: 0;
+}
+
+/* Die reine Dateiablage hat keine Tabelle, sondern eine Ablagefläche und eine
+   kurze Liste. Sie bleibt deshalb bei der schmalen Karte der Datei-Variante -
+   auf 1120 Pixel gestreckt sähe eine einzelne Zeile Text verloren aus. Den
+   Innenabstand bringt die Ansicht selbst mit (Abschnitt J). */
+#body-public #content #preview:has(.public-upload-view) {
+    max-width: 640px;
+    padding: 0;
+}
+
+/* ==========================================================================
+ * F. Datei-Variante
+ * ========================================================================== */
+
+/* Die Bühne hinter Vorschau oder Symbol.
+   Prozentmaße (public.css: width 80 %, height 75 %) sind der Grund, warum
+   die Vorschau in der Karte unvorhersehbar skalierte.
+   Die Mindesthöhe hält den Platz der Symbolkachel frei: public.js hängt
+   Symbol oder Vorschau erst nach dem Laden an, die leere Bühne war 40 hoch
+   und schob Titel, Herunterladen und Direktlink danach nach unten. */
+#body-public #imgframe {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: auto;
+    min-height: calc(88px + 2 * var(--oco-space-5));
+    margin: 0;
+    padding: var(--oco-space-5);
+    background: var(--oco-surface-muted);
+    border-radius: var(--oco-radius-card);
+}
+
+/* Die Vorschau traegt ihre Deckel als INLINE-Stil: apps/files_sharing/js/
+   public.js setzt max-width auf die Fensterbreite und max-height auf
+   Fensterhoehe minus 350, das Video bekommt seine aus preview_max_x/y in
+   public.php. Ein Inline-Stil schlaegt jede Blattregel ausser !important -
+   und ohne Deckel laeuft ein grosses Bild aus der 640 Pixel breiten Karte
+   heraus, was auf schmalen Fenstern genau das waagerechte Rollen ergibt, das
+   nicht sein soll. Das sind die einzigen drei !important dieses Blattes, und
+   sie richten sich gegen einen Inline-Stil, nicht gegen ein anderes Blatt. Die Hoehe des Videos bleibt bewusst beim Inline-Wert: sie kommt aus
+   preview_max_y und ist eine Wiedergabeeinstellung des Betreibers, keine
+   Gestaltung. Beim Bild wird auch sie gedeckelt: der Inline-Wert ist
+   Fensterhoehe minus 350 und liesse die Karte auf einem hohen Fenster ins
+   Endlose wachsen. */
+#body-public #imgframe img.publicpreview:not([width]),
+#body-public #imgframe video {
+    max-width: 100% !important;
+    height: auto;
+    object-fit: contain;
+}
+
+#body-public #imgframe img.publicpreview:not([width]) {
+    max-height: 360px !important;
+}
+
+/* Das MIME-Symbol der Variante ohne Vorschau steht in einer Kachel wie im
+   Leerzustand der angemeldeten Oberfläche — 88 x 88, --oco-radius-tile,
+   1px --oco-teal-border, --oco-shadow-teal-lg. AUSDRÜCKLICH OHNE deren
+   opacity: .55: dort ist das Symbol Dekoration, hier sagt es die Dateiart
+   und fiele gedämpft unter WCAG 1.4.3.
+
+   Erkannt wird es am width-ATTRIBUT: apps/files_sharing/js/public.js gibt
+   dem Symbol width="128", der echten Vorschau nicht. Die Klasse taugt dafür
+   NICHT — public.js hängt .publicpreview an BEIDE. Ein Attribut ist nur ein
+   Darstellungshinweis und wird von jeder Blattregel geschlagen. */
+#body-public #imgframe img[width] {
+    box-sizing: border-box;
+    width: 88px;
+    max-width: 88px;
+    height: 88px;
+    padding: 24px;
+    background: var(--oco-surface);
+    border: 1px solid var(--oco-teal-border);
+    border-radius: var(--oco-radius-tile);
+    box-shadow: var(--oco-shadow-teal-lg);
+}
+
+/* Die Gestaltung der Textvorschau ist ersatzlos entfallen: die Linkseite zeigt
+   keinen Dateiinhalt mehr (Meldung P5). Eine Textdatei bekommt jetzt dasselbe
+   Mimetyp-Symbol wie jede andere Datei ohne Bildvorschau. */
+
+/* Der Dateiname — bisher stand er NIRGENDS sichtbar, sondern nur eingebacken
+   im Knopftext "Download <Name> (Größe)". 16,54:1 auf Weiß.
+   overflow-wrap: anywhere statt Abschneiden: der Ellipsis-Notnagel aus
+   public.css:83-91 entfällt mit dem kurzen Knopftext. */
+#body-public .oco-public-title {
+    max-width: 100%;
+    margin: 0;
+    color: var(--oco-text-heading);
+    font: 700 22px/1.3 var(--oco-font-ui);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Die Größe als eigene Zeile. 5,83:1 auf Weiß. Hierarchie also über Größe
+   (22 gegen 14) und Gewicht (700 gegen 400), erst danach über Farbe. */
+#body-public .oco-public-meta {
+    margin: calc(var(--oco-space-5) * -1 + var(--oco-space-2)) 0 0;
+    color: var(--oco-text-secondary);
+    font: 400 14px/1.5 var(--oco-font-text);
+    text-align: center;
+}
+
+#body-public .directDownload,
+#body-public .directLink {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+}
+
+/* Der Hauptknopf der Seite. Eine Stufe größer als der Produktknopf (16 statt
+   14 Pixel), weil er hier die einzige Handlung ist.
+   --oco-ink auf --oco-teal sind 9,28:1. */
+#body-public .directDownload #downloadFile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--oco-space-2);
+    box-sizing: border-box;
+    min-height: var(--oco-btn-primary);
+    min-width: 220px;
+    max-width: 100%;
+    padding: 0 var(--oco-space-6);
+    margin: 0;
+    border: 1px solid var(--oco-teal-deep);
+    border-radius: var(--oco-radius-button);
+    background: var(--oco-teal);
+    background-image: none;
+    box-shadow: var(--oco-shadow-teal);
+    color: var(--oco-ink);
+    font: 700 16px/1.25 var(--oco-font-ui);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+#body-public .directDownload #downloadFile:hover {
+    border-color: var(--oco-teal-deep);
+    background: var(--oco-teal-strong);
+    box-shadow: var(--oco-shadow-teal-lg);
+}
+
+#body-public .directDownload #downloadFile:active {
+    background: var(--oco-teal-strong);
+    box-shadow: none;
+    transform: translateY(1px);
+}
+
+#body-public .directDownload #downloadFile img {
+    width: 18px;
+    height: 18px;
+}
+
+/* Trennlinie in der Karte. Rein dekorativ, 1,17:1 ist dafür zulässig. */
+#body-public .directLink {
+    padding-top: var(--oco-space-5);
+    border-top: 1px solid var(--oco-border-inner);
+    text-align: left;
+}
+
+/* Die Beschriftung stand auf opacity: .5 (public.css) — gerendert
+   rgb(143,147,153) auf Weiß = 3,09:1, unter den geforderten 4,5:1, und an
+   einer Deckkraft ist das im Blatt nicht zu sehen. 5,83:1. */
+#body-public .directLink label {
+    display: block;
+    margin: 0 0 var(--oco-space-2);
+    opacity: 1;
+    filter: none;
+    color: var(--oco-text-secondary);
+    font: 500 13px/1.25 var(--oco-font-ui);
+}
+
+/* Volle Kartenbreite statt der festen 500px aus public.css — die waren der
+   Grund, warum das Feld aus der Karte herauslief.
+   Das Feld ist mehrzeilig (apps/files_sharing/templates/public.php): die
+   Adresse bricht um, statt bei 320 bis 390 Pixeln rechts abgeschnitten zu
+   sein. field-sizing: content macht es so hoch wie die Adresse; ohne
+   Unterstützung zeigt es seine zwei Zeilen (rows) und rollt darüber. */
+#body-public #directLink {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--oco-input-height);
+    height: auto;
+    margin: 0;
+    padding: 10px var(--oco-space-3);
+    border: 1px solid var(--oco-border-control);
+    border-radius: var(--oco-radius-md);
+    background: var(--oco-surface);
+    color: var(--oco-text-primary);
+    font: 400 13px/1.4 var(--oco-font-mono);
+    overflow-wrap: anywhere;
+    resize: none;
+    field-sizing: content;
+}
+
+#body-public #directLink:focus {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color);
+    outline-offset: var(--oco-focus-offset-feld);
+}
+
+/* Ein sichtbarer Fokus an allem, was bedient wird. --oco-teal-deep trägt
+   8,42:1 auf Weiß und 7,84:1 auf der Arbeitsfläche.
+   !important aus demselben Grund wie in owncloud-online-shell.css: core/css/
+   styles.css zeichnet auf denselben Elementen einen Rahmen in #262B45 - MIT
+   !important. Ohne diesen Vorrang trug die Linkseite die Altfarbe, gemessen
+   an jedem Halt der Ordneransicht. */
+#body-public a:focus-visible,
+#body-public button:focus-visible,
+#body-public input:focus-visible,
+#body-public [tabindex]:focus-visible {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color) !important;
+    outline-offset: var(--oco-focus-offset) !important;
+}
+
+/* ==========================================================================
+ * G. Ordner-Variante — die Liste in derselben Karte
+ * ========================================================================== */
+
+/* #controls wird der KOPF der Karte: links die Brotkrume mit dem Namen der
+   Freigabe und dem Eintragszähler, rechts Hinweischip und Neu-Knopf.
+   Vorher war es eine feste Leiste bei top: 50px, während die Kopfleiste 64
+   hoch ist und mit z-index 2000 darüber liegt — die obersten 14 Pixel samt
+   Brotkrume verschwanden darunter. */
+#body-public #controls {
+    box-sizing: border-box;
+    position: static;
+    display: flex;
+    /* Reicht die Breite nicht, rutschen Zähler, Hinweis und Neu-Knopf in
+       eine zweite Zeile, statt sich über den Ordnernamen zu legen. */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--oco-space-3);
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 14px 18px;
+    margin: 0;
+    background: var(--oco-surface);
+    border-bottom: 1px solid var(--oco-border-inner);
+    border-top-left-radius: var(--oco-radius-card-lg);
+    border-top-right-radius: var(--oco-radius-card-lg);
+}
+
+#body-public #controls .breadcrumb {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+}
+
+/* height: auto hebt die feste Krumenhöhe des Kerns (44 Pixel,
+   core/css/styles.css) auf. Ein langer Ordnername bricht um; mit fester
+   Höhe lief er bei 200 % Zoom vierzeilig aus seiner Krume, „· 3 Einträge“
+   lag über ihm und die letzte Zeile unter dem Tabellenkopf. */
+#body-public #controls .breadcrumb .crumb {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: auto;
+    background: none;
+    padding: 0 var(--oco-space-2) 0 0;
+}
+
+/* Die Krume ist ein Verweis und damit ein Ziel: gemessen war sie 117 x 18
+   Pixel, WCAG 2.5.8 verlangt 24 x 24. Die Höhe kommt über min-height statt
+   über Innenabstand, damit die Grundlinie in der Kopfzeile stehen bleibt. */
+#body-public #controls .breadcrumb .crumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--oco-text-heading);
+    font: 600 14px/1.25 var(--oco-font-ui);
+    padding: 0;
+    opacity: 1;
+    overflow-wrap: anywhere;
+}
+
+#body-public #controls .breadcrumb .crumb:not(.last) a {
+    color: var(--oco-text-secondary);
+    font-weight: 500;
+}
+
+/* Trenner wie in der Kopfleiste der Schale (.oco-crumb-sep): ohne ihn las
+   sich der Pfad als ein Name („Kundenportal 2027  Entwürfe“). Der Ersatztext
+   hinter dem Schrägstrich hält ihn aus der Sprachausgabe heraus. */
+#body-public #controls .breadcrumb .crumb + .crumb::before {
+    content: "/";
+    content: "/" / "";
+    flex: 0 0 auto;
+    padding-right: var(--oco-space-2);
+    color: var(--oco-crumb-sep);
+    font: 400 14px/1.25 var(--oco-font-ui);
+}
+
+/* Der Zähler neben der Brotkrume, vom Skript nachgeführt. */
+#body-public .oco-card-count {
+    flex: 0 0 auto;
+    color: var(--oco-text-muted);
+    font: 400 12px/1.25 var(--oco-font-text);
+    white-space: nowrap;
+}
+
+/* Der Hinweischip. Dieselbe Form wie .oco-hint-chip der angemeldeten
+   Oberfläche. */
+#body-public .oco-hint-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    height: 28px;
+    margin-left: auto;
+    padding: 0 12px;
+    background: var(--oco-teal-surface);
+    border: 1px dashed var(--oco-teal-dash-sm);
+    border-radius: var(--oco-radius-pill);
+    color: var(--oco-teal-ink);
+    font: 600 11px/1.25 var(--oco-font-text);
+    white-space: nowrap;
+}
+
+/* apps/files/css/files.css stellt den Behälter auf position: relative und
+   z-index: -30 — der Knopf darin ist dann nicht klickbar, der Klick landet
+   im Element darunter. Zwei Kennungen (0,2,1) schlagen die eine Kennung aus
+   files.css (0,2,0) ohne ein einziges !important; modern.css brauchte dafür
+   vier. Wer auf #controls im Selektor verzichtet, verliert. */
+/* :not(.hidden) ist nicht Kosmetik, sondern die Bedingung, unter der diese
+   Regel ueberhaupt gelten darf. .hidden setzt der Kern selbst
+   (FileList.setDirectoryPermissions), sobald der Ordner kein CREATE-Recht
+   traegt - auf einem Nur-Lese-Freigabelink also immer. apps/files/css/
+   files.css sagt dazu ".actions.hidden { display: none }" mit zwei Klassen
+   (0,2,0); zwei Kennungen hier sind 0,2,1 und wuerden das schlagen. Der Knopf
+   stuende dann auf einem Nur-Lese-Link sichtbar da, das Menue boete
+   "Hochladen" und "Ordner" an, und beides liefe serverseitig in 403 - ein
+   Versprechen ohne Deckung. Genau diese Falle ist viermal wiedergekommen und
+   wird von tests/visual/pruefe-oeffentlicher-ordner.js bewacht. */
+#body-public #controls .actions.creatable:not(.hidden) {
+    position: static;
+    z-index: auto;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin: 0;
+    margin-left: auto;
+    padding: 0;
+}
+
+/* Steht ein Hinweischip davor, hat der schon das margin-left: auto. */
+/* Zwei Kennungen, damit die Regel darüber (ebenfalls #body-public #controls)
+   nicht gewinnt: ohne #controls im Selektor bliebe das margin-left: auto
+   stehen, und der freie Platz teilte sich zwischen Chip und Knopf auf statt
+   beide nach rechts zu schieben. */
+#body-public #controls .oco-hint-chip + .actions.creatable:not(.hidden) {
+    margin-left: 0;
+}
+
+/* Der Fortschrittsbalken des Uploads steckt im selben Behälter wie der Knopf
+   und reitet deshalb mit, statt im leeren Behälter zurückzubleiben. Er steht
+   LINKS vom Knopf (order), damit der Knopf beim Hochladen nicht wandert.
+
+   apps/files/css/upload.css gibt ihm feste 200 Pixel, und zwar immer - auch
+   wenn gar nichts läuft. Gemessen waren das 208 Pixel toter Raum zwischen
+   dem Neu-Knopf und der rechten Kartenkante. Die Breite bekommt er deshalb
+   erst, wenn er gebraucht wird: apps/files/js/file-upload.js ruft beim
+   Upload-Start .progressbar() auf, und jQuery UI hängt dabei die Klasse
+   .ui-progressbar an. Nach dem Upload blendet _hideProgressBar() den
+   Behälter ohnehin aus. Am Ablauf ändert das nichts - der Balken wird
+   weiterhin gefüllt und gezeigt. */
+#body-public #controls #uploadprogresswrapper {
+    display: inline-flex;
+    align-items: center;
+    order: -1;
+    margin-right: var(--oco-space-2);
+}
+
+#body-public #controls #uploadprogressbar:not(.ui-progressbar) {
+    width: 0;
+    margin: 0;
+}
+
+/* DER "NEU"-KNOPF.
+ *
+ * Er bleibt genau dort, wo apps/files/js/filelist.js ihn erzeugt
+ * (#controls .actions.creatable), und wird zum Pillenknopf im Kopf der
+ * Karte. Kein DOM-Umzug: FileList.setDirectoryPermissions schaltet weiter
+ * .hidden am selben Behälter (der Nur-Lese-Link bleibt knopflos),
+ * _renderNewButton findet sein #controls .actions unverändert, und der
+ * Fortschrittsbalken bleibt bei ihm.
+ *
+ * Aussehen ist die Formensprache von .oco-btn-pill (owncloud-online-shell.css)
+ * — erkennbar derselbe Knopf wie oben rechts in der angemeldeten Oberfläche,
+ * nur am richtigen Platz. Das Wort "Neu" wird NICHT mehr per CSS aus seiner
+ * hidden-visually-Spanne herausgezerrt (die Ausnahme in modern.css ist
+ * ersatzlos gelöscht); apps/files_sharing/js/public-design.js nimmt der
+ * Spanne die Klasse und gibt ihr .oco-btn-label. */
+#body-public #controls .actions.creatable:not(.hidden) .button.new {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-sizing: border-box;
+    height: var(--oco-btn-small);
+    min-height: var(--oco-btn-small);
+    padding: 0 15px;
+    margin: 0;
+    border: 1px solid var(--oco-border-control);
+    border-radius: var(--oco-radius-pill);
+    background: var(--oco-surface);
+    background-image: none;
+    box-shadow: none;
+    color: var(--oco-text-heading);
+    font: 600 13px/1.25 var(--oco-font-ui);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+#body-public #controls .actions.creatable:not(.hidden) .button.new:hover {
+    border-color: var(--oco-border-hover);
+    background: var(--oco-surface-hover);
+}
+
+#body-public #controls .actions.creatable:not(.hidden) .button.new .icon.icon-add {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    opacity: .85;
+}
+
+#body-public .oco-btn-label {
+    font: inherit;
+    white-space: nowrap;
+}
+
+/* Die Tabelle stand 44 Pixel tiefer, weil die Steuerleiste fest verankert
+   war und ihren Platz reservieren musste. Im Fluss ist das doppelter
+   Abstand. Ebenso #filestable.multiselect (top: 95px). */
+#body-public #filestable.has-controls,
+#body-public #filestable.multiselect {
+    top: auto;
+}
+
+#body-public #filestable {
+    margin: 0;
+}
+
+/* Die Kopfzeile der Mehrfachauswahl steht im Kern auf position: fixed,
+   top: 89px — 89 rechnete mit der 45er Kopfleiste plus der 44er
+   Steuerleiste der angemeldeten Ansicht. Gemessen sprang sie auf der
+   öffentlichen Seite nach y=89 ins Nichts, während die Tabelle bei y=132
+   beginnt. */
+#body-public table.multiselect thead {
+    position: static;
+    top: auto;
+    left: auto;
+    margin-right: 0;
+}
+
+#body-public #filestable td,
+#body-public #filestable th {
+    border-bottom: 1px solid var(--oco-border-inner);
+}
+
+#body-public #filestable tbody tr:hover {
+    background: var(--oco-surface-hover);
+}
+
+#body-public #filestable thead th {
+    background: var(--oco-surface);
+}
+
+/* Die öffentliche Ordnerseite rendert DIESELBE Vorlage wie die Dateiliste
+   (apps/files/templates/list.php, gebaut in ShareController::showShare), aber
+   unter #body-public - keine einzige Regel der angemeldeten Oberfläche greift
+   hier. Ohne diesen Block gilt das rohe apps/files/css/files.css: der Kopf ist
+   50 Pixel hoch und der Knopf spannt über die ganze Spalte, der Fokusrahmen
+   also auch - gemessen 808 Pixel Leerraum rechts neben dem Wort "Name". Das
+   ist der Fehler aus Meldung P1 in seiner stärksten Ausprägung.
+
+   Bewusst ohne die Maße der angemeldeten Oberfläche geschrieben: der Rahmen
+   hängt nur an der Beschriftung und sitzt deshalb auch am 50 Pixel hohen
+   Rohknopf richtig. !important, weil core/css/styles.css die alte dunkle
+   Outline mit !important zeichnet. */
+/* Die Knopfregel aus owncloud-online-modern.css (Rand, Radius, Schatten) gab
+   jedem Spaltenkopf das Aussehen einer eigenen Karte. */
+#body-public #filestable thead .columntitle {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#body-public #filestable thead .columntitle:focus-visible {
+    outline: none !important;
+}
+
+#body-public #filestable thead .columntitle:focus-visible > span:not(.sort-indicator) {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color) !important;
+    outline-offset: var(--oco-focus-offset-label) !important;
+    border-radius: var(--oco-radius-sm);
+}
+
+/* apps/files/css/files.css dämpft die Dateiendung auf .7: aus #757575
+   (4,61:1) wurden gerenderte 2,67:1. Die Endung sagt, um welche Art Datei es
+   geht — sie ist kein Schmuck (WCAG 1.4.3). */
+#body-public span.extension {
+    opacity: 1;
+    filter: none;
+}
+
+/* Die Symbolknöpfe der Liste tragen den Kernrahmen #d4dbe5 = 1,31:1 als
+   einzige Begrenzung. */
+#body-public .button,
+#body-public a.button,
+#body-public .selectedActions .button {
+    border-color: var(--oco-border-control);
+}
+
+/* Die letzte Zeile stößt sonst an die runde Kartenkante. */
+#body-public #preview:has(#filestable) #filestable tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ==========================================================================
+ * H. Das Neu-Menü
+ * ========================================================================== */
+
+#body-public .newFileMenu.bubble {
+    background: var(--oco-surface);
+    border: 1px solid var(--oco-border);
+    border-radius: var(--oco-radius-card);
+    box-shadow: var(--oco-shadow-float);
+}
+
+/* Der Blasenpfeil sitzt im Kern links (files.css: left 75px). Unter einem
+   rechtsbündig ausgerichteten Knopf gehört er an die rechte Seite —
+   wörtlich wie in owncloud-online-shell.css. */
+#body-public .newFileMenu.bubble::before,
+#body-public .newFileMenu.bubble::after {
+    left: auto;
+    right: 40px;
+}
+
+/* "Hochladen" ist als einziger Eintrag ein <button>
+   (apps/files/js/newfilemenu.js), alle anderen sind <a>. Damit greift auf
+   ihm core/css/inputs.css mit eigener Breite, Füllung und Schriftstärke:
+   gemessen 73 x 32 in einer 140 Pixel breiten Zeile, während der Geschwister
+   140 x 30 misst — der Fokusrahmen umschloss einen schmaleren Kasten als die
+   Zeile.
+   Die Schrift EINZELN, nicht als font-Kurzform: die Kurzform setzt
+   line-height auf normal zurück und macht die Zeile 23 statt 30 hoch. */
+#body-public .newFileMenu button.menuitem {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* ==========================================================================
+ * I. Ziehen und Hochladen
+ * ========================================================================== */
+
+/* core/css/styles.css gibt dem Leerzustand margin-top: 30vh — in einer Karte
+   ist das ein Loch — und dazu width: 100 %. Beides zusammen mit einem Rand
+   ergibt 100 % PLUS Rand: die gestrichelte Fläche stand gemessen 23 Pixel
+   über der rechten Kartenkante. width: auto lässt sie den Platz nehmen, der
+   nach den Rändern übrig ist. */
+#body-public #emptycontent {
+    box-sizing: border-box;
+    width: auto;
+    margin: 0;
+    padding: var(--oco-space-8) var(--oco-space-6);
+    position: static;
+}
+
+/* Die gestrichelte Ablagefläche NUR dort, wo angelegt werden darf. Auf einem
+   Nur-Lese-Link trägt .creatable die Klasse .hidden, und dann steht hier
+   schlicht ein Leerzustand ohne Rahmen — keine Einladung zu etwas, das
+   serverseitig in 403 liefe. */
+#body-public #content:has(#controls .actions.creatable:not(.hidden)) #emptycontent {
+    margin: var(--oco-space-6);
+    padding: var(--oco-space-8) var(--oco-space-6);
+    background: var(--oco-teal-soft);
+    border: 2px dashed var(--oco-teal-dash);
+    border-radius: var(--oco-radius-dropzone);
+}
+
+#body-public #emptycontent .icon-folder,
+#body-public #emptycontent [class^="icon-"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 88px;
+    height: 88px;
+    margin: 0 auto var(--oco-space-4);
+    background-color: var(--oco-surface);
+    background-size: 34px 34px;
+    background-position: center;
+    background-repeat: no-repeat;
+    border: 1px solid var(--oco-teal-border);
+    border-radius: var(--oco-radius-tile);
+    box-shadow: var(--oco-shadow-teal-lg);
+}
+
+#body-public #emptycontent h2 {
+    margin: 0 0 var(--oco-space-2);
+    color: var(--oco-text-heading);
+    font: 700 22px/1.2 var(--oco-font-ui);
+}
+
+#body-public #emptycontent p {
+    max-width: 46ch;
+    margin: 0 auto;
+    color: var(--oco-text-secondary);
+    font: 400 14px/1.5 var(--oco-font-text);
+    text-align: center;
+    text-wrap: pretty;
+}
+
+/* Ziehzustand der Liste. */
+#body-public #filestable.oco-dragover {
+    position: relative;
+    border: 2px dashed var(--oco-teal-strong);
+}
+
+#body-public #filestable.oco-dragover tbody tr {
+    opacity: .45;
+}
+
+/* Die Überlagerung während eines Zuges.
+   Diese fünf Regeln stehen auch in owncloud-online-screens.css — siehe die
+   Begründung im Kopfkommentar: die beiden Blätter werden nie zusammen
+   geladen, und jeder Wert kommt aus einem Token. */
+.oco-drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--oco-drag-overlay);
+    pointer-events: none;
+}
+
+.oco-drop-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--oco-radius-dropzone);
+    background: var(--oco-teal);
+    box-shadow: var(--oco-shadow-teal-lg);
+}
+
+.oco-drop-tile img {
+    width: 26px;
+    height: 26px;
+    filter: brightness(0);
+}
+
+.oco-drop-title {
+    font: 700 17px/1.25 var(--oco-font-ui);
+    color: var(--oco-teal-deep);
+}
+
+.oco-drop-sub {
+    font: 400 13px/1.25 var(--oco-font-text);
+    color: var(--oco-teal-ink);
+}
+
+/* ==========================================================================
+ * J. Reine Dateiablage (nur Hochladen)
+ * ========================================================================== */
+
+#body-public .public-upload-view {
+    margin: 0;
+    padding: var(--oco-space-8);
+}
+
+#body-public .public-upload-view > div > h2 {
+    margin: 0;
+    color: var(--oco-text-heading);
+    font: 700 18px/1.3 var(--oco-font-ui);
+    text-align: center;
+}
+
+/* Vorher: 3px gepunktet #888888 auf opacity .5 — gemessen 3,98:1 Text und
+   1,75:1 Rahmen, beides unter AA. Jetzt dieselbe Form wie die Ablagefläche
+   des leeren Schreib-Ordners.
+
+   EIN Unterschied, und zwar ein begründeter: der Rahmen ist hier
+   --oco-border-control (3,26:1) statt --oco-teal-dash (1,41:1). Diese Fläche
+   ist ein BEDIENELEMENT — apps/files_sharing/js/PublicUploadView.js legt sie
+   in ein <label> um das verborgene Dateifeld, ein Klick öffnet die
+   Dateiauswahl. Damit verlangt WCAG 1.4.11 für ihre Grenze 3:1, und die
+   gestrichelte Linie ist die einzige Grenze, die sie hat: die Füllung
+   --oco-teal-soft trägt gegen Weiß 1,02:1. Der Leerzustand eines Ordners ist
+   dagegen kein Bedienelement, sondern eine Ablagefläche für einen Zug — dort
+   bleibt --oco-teal-dash, identisch zur angemeldeten Oberfläche. */
+#body-public .public-upload-view--dropzone {
+    box-sizing: border-box;
+    margin: var(--oco-space-6) 0;
+    padding: var(--oco-space-12) var(--oco-space-6);
+    background: var(--oco-teal-soft);
+    border: 2px dashed var(--oco-border-control);
+    border-radius: var(--oco-radius-dropzone);
+    color: var(--oco-text-secondary);
+    font: 400 14px/1.5 var(--oco-font-text);
+    opacity: 1;
+    text-align: center;
+}
+
+#body-public .public-upload-view--dropzone:hover {
+    background: var(--oco-teal-surface);
+    border-color: var(--oco-teal-deep);
+    opacity: 1;
+}
+
+/* Fokus des verborgenen Dateifelds: der Ring sitzt auf der Ablagefläche. */
+#body-public .public-upload-view label:has(> #file_upload_start:focus-visible) .public-upload-view--dropzone {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color);
+    outline-offset: var(--oco-focus-offset);
+    border-color: var(--oco-teal-deep);
+}
+
+/* Das Symbol der Ablagefläche. */
+#body-public .public-upload-view--dropzone .icon {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    margin-right: var(--oco-space-2);
+    vertical-align: middle;
+}
+
+#body-public .public-upload-view--completed > h3 {
+    margin: 0 0 var(--oco-space-3);
+    color: var(--oco-text-heading);
+    font: 600 15px/1.3 var(--oco-font-ui);
+}
+
+#body-public .public-upload-view--completed > ul {
+    width: auto;
+    background: none;
+    padding: 0;
+}
+
+#body-public .public-upload-view--completed > ul > li {
+    padding: var(--oco-space-2) 0;
+    border-bottom: 1px solid var(--oco-border-inner);
+    color: var(--oco-text-primary);
+    font: 400 14px/1.5 var(--oco-font-text);
+}
+
+/* ==========================================================================
+ * K. Fußzeile
+ * ========================================================================== */
+
+#body-public footer {
+    flex: 0 0 auto;
+    padding: 0 var(--oco-space-6) var(--oco-space-8);
+}
+
+#body-public footer .info {
+    max-width: 640px;
+    margin: 0 auto;
+    color: var(--oco-text-secondary);
+    font: 400 12px/1.6 var(--oco-font-text);
+    text-align: center;
+}
+
+#body-public footer .info a {
+    color: var(--oco-teal-ink);
+}
+
+/* ==========================================================================
+ * L. Schmale Fenster
+ * ========================================================================== */
+
+@media only screen and (max-width: 767px) {
+    #body-public #header {
+        padding: 0 var(--oco-space-4);
+    }
+
+    #body-public #content {
+        padding: var(--oco-space-6) var(--oco-space-4);
+    }
+
+    #body-public #preview {
+        padding: var(--oco-space-6);
+    }
+
+    #body-public #controls {
+        padding: 12px 14px;
+    }
+
+    /* Lange Dateinamen: apps/files/css/mobile.css deckelt .innernametext
+       auf 100 Pixel. Der Name bricht stattdessen in seiner Zeile um (Regel
+       zum Namen am Ende dieses Blatts). */
+    #body-public #filestable td.filename .nametext .innernametext {
+        max-width: none;
+    }
+
+    /* apps/files_sharing/css/mobile.css nimmt die Beschriftung mit
+       display: none aus dem Baum — der Anker #download ist damit auf
+       schmalen Fenstern NAMENLOS (WCAG 4.1.2). Visuell versteckt statt
+       entfernt: Aussehen identisch, Name bleibt. */
+    #body-public #download-text {
+        display: inline-block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    #body-public #header a#download {
+        min-width: var(--oco-btn-primary);
+        padding: 0 12px;
+    }
+}
+
+/* Der Kartenkopf auf schmalen Fenstern.
+ *
+ * Gemessen bei 390 Pixeln: die Kopfzeile war 384 Pixel breit bei 356 Pixeln
+ * Platz. Der Neu-Knopf endete 27 Pixel hinter der Kartenkante und wurde vom
+ * overflow-x: hidden des Behälters abgeschnitten - unsichtbar, nicht
+ * scrollbar. Die Brotkrume war dabei auf 0 Pixel zusammengedrückt: der Name
+ * der Freigabe stand auf einem Telefon überhaupt nicht mehr da.
+ *
+ * Zwei Ursachen, zwei Gegenmaßnahmen:
+ *  - Der Hinweischip ("Dateien hierher ziehen zum Hochladen") ist 181 Pixel
+ *    breit, nicht umbrechbar, und meint eine Geste, die es auf einem
+ *    Berührbildschirm gar nicht gibt. Die angemeldete Oberfläche nimmt ihn
+ *    aus demselben Grund unter 600 Pixeln heraus
+ *    (owncloud-online-screens.css) - hier gilt dieselbe Grenze, damit beide
+ *    Ansichten dieselbe Antwort geben.
+ *  - Die Brotkrume konnte nicht schrumpfen. min-width: 0 hebt die
+ *    Vorgabe min-width: auto eines Flex-Kindes auf; erst damit greift das
+ *    Abschneiden mit Auslassungszeichen. */
+@media only screen and (max-width: 600px) {
+    #body-public .oco-hint-chip {
+        display: none;
+    }
+
+    /* Der Nachbarschaftsselektor oben nimmt dem Knopf sein margin-left: auto,
+       weil der Chip es trägt. Er greift auch dann noch, wenn der Chip nicht
+       mehr dargestellt wird - ohne diese Rücknahme rutschte der Neu-Knopf
+       genau hier an die Brotkrume statt an den rechten Kartenrand. */
+    #body-public #controls .oco-hint-chip + .actions.creatable:not(.hidden) {
+        margin-left: auto;
+    }
+
+    /* Der Ordnername bricht um, statt mit Auslassungspunkten gekürzt zu
+       werden (von „Gemeinsame Ablage Vertragsunterlagen …“ blieb nur der
+       Anfang). */
+    #body-public #controls .breadcrumb {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #body-public #controls .breadcrumb .crumb a {
+        display: block;
+        line-height: 24px;
+    }
+}
+
+@media only screen and (max-width: 480px) {
+    #body-public #preview {
+        padding: var(--oco-space-5);
+    }
+
+    #body-public .oco-public-title {
+        font-size: 18px;
+    }
+
+    /* Erkannt wird die Kachel am width-ATTRIBUT, nicht an der fehlenden
+       Klasse: apps/files_sharing/js/public.js haengt .publicpreview an BEIDE
+       Bilder - an die echte Vorschau und an das MIME-Symbol. Der Selektor
+       :not(.publicpreview) traf deshalb nie etwas, und die Kachel blieb auf
+       schmalen Fenstern bei 88 Pixeln. */
+    #body-public #imgframe img[width] {
+        width: 72px;
+        max-width: 72px;
+        height: 72px;
+        padding: 18px;
+    }
+
+    #body-public #imgframe {
+        min-height: calc(72px + 2 * var(--oco-space-5));
+    }
+
+    #body-public .directDownload #downloadFile {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #body-public #emptycontent .icon-folder,
+    #body-public #emptycontent [class^="icon-"] {
+        width: 72px;
+        height: 72px;
+    }
+
+    #body-public #emptycontent h2 {
+        font-size: 18px;
+    }
+
+    #body-public .public-upload-view--dropzone {
+        padding: var(--oco-space-8) var(--oco-space-4);
+    }
+}
+
+
+/* ==========================================================================
+ * H. Dateiliste der Ordner-Linkseite: Auswahlkaestchen und Namensrahmen
+ *
+ * Die Linkseite laedt owncloud-online-screens.css nicht (kein body.oco-shell),
+ * die dortigen Korrekturen greifen hier also nicht. Gemessen wurde:
+ *  - die gezeichnete Box der Zeile steht auf opacity 0 (apps/files/css/
+ *    files.css) und wird erst beim Zeigen sichtbar. Der Fokusrahmen haengt an
+ *    dieser Box und war damit fuer die Tastatur unsichtbar (WCAG 2.4.7);
+ *  - sie traegt das Kern-Bild checkbox.svg bei 70 Prozent Deckkraft: der
+ *    Rahmen erbte die Deckkraft und stand in der blauen Altfarbe;
+ *  - der Namensanker ist 894x50 gross (die ganze Zelle), sein Rahmen umschloss
+ *    die halbe Zeile statt des Namens.
+ * ========================================================================== */
+
+/* Die gezeichnete Box in derselben Bauart wie in der angemeldeten
+   Oberflaeche: 16 Pixel plus Rand, Radius 4, kein Kern-Bild, volle Farbe.
+   Ihre LAGE bleibt, wie apps/files/css/files.css sie stellt - hier wird nur
+   das Aussehen angeglichen, nicht die Zeile umgebaut. */
+#body-public #filestable input[type="checkbox"].checkbox + label::before {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1px solid var(--oco-border-control);
+    border-radius: var(--oco-radius-xs);
+    background-color: var(--oco-surface);
+    background-image: none;
+    background-position: center;
+    background-size: 14px 14px;
+    background-repeat: no-repeat;
+}
+
+/* files.css blendet die Box der Zeile aus (opacity 0) und zeigt sie erst
+   unter dem Zeiger. Fuer die Tastatur ist das kein Weg: der Rahmen haengt an
+   dieser Box und war damit unsichtbar (WCAG 2.4.7). Beim Fokus und im
+   angehakten Zustand steht sie deshalb da - unter dem Zeiger wie bisher. */
+#body-public #filestable input[type="checkbox"].checkbox:focus-visible + label::before,
+#body-public #filestable input[type="checkbox"].checkbox:checked + label::before {
+    opacity: 1;
+}
+
+/* Der Haken steht in --oco-teal-deep auf --oco-teal-strong (3,97:1, WCAG
+   1.4.11). In einer Bilddatei kann kein var() stehen - der Wert IST das
+   Token, bei einer Aenderung mitziehen. */
+#body-public #filestable input[type="checkbox"].checkbox:checked + label::before {
+    background-color: var(--oco-teal-strong);
+    border-color: var(--oco-teal-strong);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6' fill='none' stroke='%2300584a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+#body-public #filestable input[type="checkbox"].checkbox:focus-visible + label::before {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color);
+    outline-offset: var(--oco-focus-offset);
+}
+
+/* Der Name steht IN der Zeile, nicht absolut daneben.
+
+   apps/files/css/files.css legt die Spanne absolut auf left: 55px und lässt
+   sie bis 800 Pixel breit werden – unabhängig davon, wie breit die
+   Namensspalte ist. Bei 900 und 1024 Pixeln lag ein langer Name deshalb über
+   den Spalten Größe und Geändert (gemessen bis 93 Pixel Text auf Text). Die
+   angemeldete Oberfläche hebt das in owncloud-online-screens.css auf; für
+   #body-public fehlte die Entsprechung.
+
+   Jetzt ist der Anker eine Flex-Reihe: Name und Zeilenaktionen stehen
+   nebeneinander, der Name bricht um (files.css), und die Zeile wird so hoch,
+   wie er es braucht – mindestens die bisherigen 50 Pixel. Das Symbol bleibt
+   absolut, sitzt aber senkrecht mittig, auch in einer mehrzeiligen Zeile. Die
+   Spanne ist so hoch wie ihr Text: ein Rahmen darum liegt um den Namen, nicht
+   um die ganze Zeile. */
+#body-public #filestable td.filename a.name {
+    display: flex;
+    align-items: center;
+    height: auto;
+    min-height: 50px;
+    line-height: normal;
+    padding-left: 55px;
+}
+
+#body-public #filestable td.filename .thumbnail {
+    left: 0;
+    top: 50%;
+    margin-top: -16px;
+}
+
+#body-public #filestable td.filename .nametext {
+    position: static;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 6px 0;
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.3;
+}
+
+#body-public #filestable td.filename .fileactions {
+    position: static;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+/* Seit OC-WCAG-286 steht span.fileactions NEBEN a.name in td.filename statt
+   darin – keine Bedienelemente ineinander. Die Flex-Reihe, die bisher der
+   Anker für Name und Zeilenaktionen bot, gibt deshalb die Zelle; sonst fiele
+   die Leiste unter den Namen (im Kern dasselbe Problem, OP-270). Der Anker
+   wächst bis an die Leiste. */
+#body-public #filestable tbody td.filename {
+    display: flex;
+    align-items: center;
+    /* Als Flex-Kasten ist die Zelle keine Tabellenzelle mehr und dehnt sich
+       nicht auf die Zeilenhöhe: gemessen 51 statt 51,5 px, die Trennlinie
+       unter dem Namen lag einen halben Pixel über der der Nachbarzellen.
+       Mit der Mindesthöhe ist sie die höchste Zelle der Zeile, alle Linien
+       liegen wieder auf einer Höhe. */
+    box-sizing: border-box;
+    min-height: 52px;
+}
+
+#body-public #filestable td.filename a.name {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Der Rahmen liegt an der Beschriftung, nicht am Anker: der Anker ist ein
+   Block ueber die ganze Zelle (894x50), sein Rahmen umschloss die halbe
+   Zeile. Dieselbe Loesung wie in der angemeldeten Oberflaeche. */
+#body-public #filestable td.filename a.name:focus-visible {
+    outline: none !important;
+}
+
+#body-public #filestable td.filename a.name:focus-visible > .nametext {
+    outline: var(--oco-focus-width) solid var(--oco-focus-color);
+    outline-offset: var(--oco-focus-offset-label);
+    border-radius: var(--oco-radius-sm);
+}
+
+/* ==========================================================================
+ * Touch (schmales Fenster oder grober Zeiger - dieselbe Grenze wie in der
+ * angemeldeten Oberfläche): Ziele der Linkseite mit 44er-Fläche. Gemessen am
+ * 02.12.2026 auf Telefon (390) und Tablet (820): Logo 36 hoch, Krumen 24,
+ * „Neu“ 36, Zeilenmenü 34 × 34, Feld „Direkter Link“ 40, „Zu Ihrer
+ * owncloud.online hinzufügen“ in der Galerie 38.
+ * ========================================================================== */
+@media (max-width: 600px), (pointer: coarse) {
+    #body-public #header a#owncloud-public {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    /* Polster statt Flex: unter 600 Pixeln ist die Krume ein Block, damit
+       ihr Name umbrechen kann (siehe oben). 24 + 2 × 10 = 44. */
+    #body-public #controls .breadcrumb .crumb a {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+
+    #body-public #controls .actions.creatable:not(.hidden) .button.new {
+        min-height: 44px;
+    }
+
+    /* Zeilenmenü: die Zeichnung bleibt 34, das Trefferfeld wird 44 - so
+       bleibt die Zeile 52 hoch (mit einem 44er-Knopf wuchs sie auf 60). */
+    #body-public #filestable td.filename .fileactions a.action-menu {
+        position: relative;
+    }
+
+    #body-public #filestable td.filename .fileactions a.action-menu::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
+    }
+
+    #body-public #directLink {
+        min-height: 44px;
+    }
+
+    /* Der Knopf gehört der Kopfzeile der Linkseite; die Galerie gibt ihm
+       eine eigene Mindesthöhe (App gallery, public.css, vier Kennungen) -
+       das html davor wiegt mehr, gleich in welcher Reihenfolge geladen wird. */
+    html #body-public #header #save #save-button {
+        min-height: 44px;
+    }
+}
+
+/* Schmale Telefone, Ordner mit Schreibrecht: Krume, Zahl der Einträge, „Neu“
+   und der Knopf zur Galerie passen nicht in eine Zeile - der Galerie-Knopf
+   brach allein in eine zweite um (gemessen bei 390 Pixeln). Die Zahl steht
+   ohnehin noch einmal in der Summenzeile unter der Liste und weicht hier. */
+@media only screen and (max-width: 480px) {
+    #body-public #controls:has(.actions.creatable:not(.hidden)) .oco-card-count {
+        display: none;
+    }
+}

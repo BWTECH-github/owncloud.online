@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "此文件夹中无项目",
     "Select all" : "全部选择",
     "Name" : "名称",
-    "Deleted" : "已删除"
+    "Deleted" : "已删除",
+    "Original location" : "原始位置",
+    "Deleted in" : "将于此后删除",
+    "Empty trash" : "清空回收站",
+    "Delete all files in the trash permanently?" : "永久删除回收站中的所有文件？"
 },
 "nplurals=1; plural=0;");

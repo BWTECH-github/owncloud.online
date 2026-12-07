@@ -34,7 +34,7 @@ OC.L10N.register(
     "Add to another cloud" : "Add to another cloud",
     "Enter the server address to add the content to" : "Enter the server address to add the content to",
     "Add" : "Add",
-    "No compatible server installation found at {remote}" : "No owncloud.online installation (7 or higher) found at {remote}",
+    "No compatible server installation found at {remote}" : "No compatible server installation found at {remote}",
     "Invalid server url" : "Invalid owncloud.online URL",
     "Share" : "Share",
     "Create public link" : "Create public link",
@@ -147,12 +147,16 @@ OC.L10N.register(
     "For more info, please ask the person who sent this link." : "For more info, please ask the person who sent this link.",
     "%s is publicly shared" : "%s is publicly shared",
     "Download" : "Download",
-    "Download %s" : "Download %s",
     "Direct link" : "Direct link",
     "Nothing to configure." : "Nothing to configure.",
     "Group Sharing Blacklist" : "Group Sharing Blacklist",
     "Exclude groups from receiving shares" : "Exclude groups from receiving shares",
     "These groups will not be available to share with. Members of the group are not restricted in initiating shares and receiving personal shares/invitations. Furthermore they can receive shares addressed to other groups they are members of as usual." : "These groups will not be available to share with. Members of the group are not restricted in initiating shares and receiving personal shares/invitations. Furthermore they can receive shares addressed to other groups they are members of as usual.",
-    "Only certain groups are allowed to create public links" : "Only certain groups are allowed to create public links"
+    "Only certain groups are allowed to create public links" : "Only certain groups are allowed to create public links",
+    "Rights" : "Rights",
+    "Can edit" : "Can edit",
+    "Can view" : "Can view",
+    "Active public links" : "Active public links",
+    "Revoke" : "Revoke"
 },
 "nplurals=2; plural=(n != 1);");

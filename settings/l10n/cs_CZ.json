@@ -375,6 +375,21 @@
     "change full name" : "změnit celé jméno",
     "set new password" : "nastavit nové heslo",
     "change email address" : "změnit emailovou adresu",
-    "Default" : "Výchozí"
+    "Default" : "Výchozí",
+    "Rating: {score}/5" : "Hodnocení: {score}/5",
+    "Full" : "Plné",
+    "No entries" : "Žádné položky",
+    "More" : "Více",
+    "Profile" : "Profil",
+    "Notifications" : "Oznámení",
+    "Language and region" : "Jazyk a oblast",
+    "Change picture" : "Změnit obrázek",
+    "Upgrade storage" : "Rozšířit úložiště",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s navíc v koši, nezapočítává se do vaší kvóty",
+    "Active" : "Aktivní",
+    "Inactive" : "Neaktivní",
+    "This session" : "Tato relace",
+    "Access from other websites" : "Přístup z jiných webů",
+    "Quota of {uid} set to {quota}" : "Kvóta uživatele {uid} nastavena na {quota}"
 },"pluralForm" :"nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;"
 }

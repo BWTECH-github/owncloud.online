@@ -66,7 +66,7 @@ class IMipPluginTest extends TestCase {
 
 		$plugin->schedule($message);
 		$this->assertEquals('1.1', $message->getScheduleStatus());
-		$this->assertEquals('Fellowship meeting', $mailMessage->getSubject());
+		$this->assertEquals('Invitation: Fellowship meeting', $mailMessage->getSubject());
 		$this->assertEquals('frodo@hobb.it', $mailMessage->getTo()[0]->getAddress());
 		$this->assertEquals('gandalf@wiz.ard', $mailMessage->getReplyTo()[0]->getAddress());
 		$contentType = $mailMessage->getMessage()->getBody()->getPreparedHeaders()->get('Content-Type');
@@ -99,7 +99,7 @@ class IMipPluginTest extends TestCase {
 
 		$plugin->schedule($message);
 		$this->assertEquals('5.0', $message->getScheduleStatus());
-		$this->assertEquals('Fellowship meeting', $mailMessage->getSubject());
+		$this->assertEquals('Invitation: Fellowship meeting', $mailMessage->getSubject());
 		$this->assertEquals('frodo@hobb.it', $mailMessage->getTo()[0]->getAddress());
 		$this->assertEquals('gandalf@wiz.ard', $mailMessage->getReplyTo()[0]->getAddress());
 		$contentType = $mailMessage->getMessage()->getBody()->getPreparedHeaders()->get('Content-Type');
@@ -133,7 +133,7 @@ class IMipPluginTest extends TestCase {
 
 		$plugin->schedule($message);
 		$this->assertEquals('5.0', $message->getScheduleStatus());
-		$this->assertEquals('Fellowship meeting', $mailMessage->getSubject());
+		$this->assertEquals('Invitation: Fellowship meeting', $mailMessage->getSubject());
 		$this->assertEquals('frodo@hobb.it', $mailMessage->getTo()[0]->getAddress());
 		$this->assertEquals('gandalf@wiz.ard', $mailMessage->getReplyTo()[0]->getAddress());
 		$contentType = $mailMessage->getMessage()->getBody()->getPreparedHeaders()->get('Content-Type');

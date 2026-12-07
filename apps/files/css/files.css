@@ -2,11 +2,6 @@
  This file is licensed under the Affero General Public License version 3 or later.
  See the COPYING-README file. */
 
-/* SETTINGS */
-#files-setting-showhidden {
-	padding-bottom: 8px;
-}
-
 /* FILE MENU */
 .actions {
 	padding: 5px;
@@ -280,10 +275,6 @@ table th#headerName {
 	height: 50px;
 }
 
-.has-favorites #headerName-container {
-	padding-left: 50px;
-}
-
 table td.filesize,
 table th#headerSize {
 	text-align: right;
@@ -377,6 +368,12 @@ table td.filename .thumbnail {
 	float: left;
 	position: absolute;
 	z-index: 4;
+	/* Stand bisher als Inline-Stil in filelist.js. Im Blatt laesst er sich
+	   ueberschreiben - der Entwurf legt die Vorschau `contain` in eine
+	   quadratische Flaeche (owncloud-online-screens.css). */
+	background-size: 32px 32px;
+	background-repeat: no-repeat;
+	background-position: center;
 }
 
 table td.filename input.filename {
@@ -395,10 +392,6 @@ table td.filename input.filename {
 #filestable tr.share-state-rejected td.filename .innernametext,
 #filestable tr.share-state-rejected td.filename .thumbnail {
 	cursor: default;
-}
-
-.has-favorites table td.filename input.filename {
-	margin-left: 52px;
 }
 
 table td.create,
@@ -436,11 +429,9 @@ table td.filename .nametext {
 	overflow: hidden;
 	max-width: 800px;
 	height: 100%;
-}
-
-.has-favorites #fileList td.filename a.name {
-	left: 50px;
-	margin-right: 50px;
+	/* Der Name bricht um, siehe .innernametext weiter unten. */
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .hide-hidden-files #fileList tr.hidden-file,
@@ -459,68 +450,25 @@ table td.filename .nametext {
 	opacity: 0.2;
 }
 
+/* Der Name bricht um, statt gekürzt zu werden.
+
+   Vorher stand hier eine Flex-Reihe: der Name als einziges schrumpfendes
+   Kind mit Auslassungszeichen, Endung und „Geteilt“-Chip fest daneben. Wurde
+   die Spalte schmal (320–390 Pixel, oder 1280 mit offener Detailleiste),
+   nahmen Endung und Chip den ganzen Platz, und der Name schrumpfte auf
+   0 Pixel – zu sehen war nur noch „.pdf“ oder der Chip (gemessen auf 18140,
+   73 Fundstellen). Auf breiten Fenstern endete jeder lange Name in „…“.
+
+   Jetzt fließt der Name als Text: Name, Endung und Chip stehen in einer
+   Zeile, solange sie passen, und brechen sonst um – an Leerzeichen, und wo
+   ein Wort allein zu lang ist, mitten darin (overflow-wrap: anywhere). Die
+   Zeile wird dafür höher. pre-wrap statt pre: mehrfache Leerzeichen im
+   Namen bleiben sichtbar, wie bisher. */
 table td.filename .nametext .innernametext {
-	text-overflow: ellipsis;
-	overflow: hidden;
 	position: relative;
-	display: inline-block;
 	vertical-align: top;
-	white-space: pre;
-}
-
-@media only screen and (min-width: 1500px) {
-	table td.filename .nametext .innernametext {
-		max-width: 790px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 390px;
-	}
-}
-@media only screen and (min-width: 1366px) and (max-width: 1500px) {
-	table td.filename .nametext .innernametext {
-		max-width: 660px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 290px;
-	}
-}
-@media only screen and (min-width: 1200px) and (max-width: 1366px) {
-	table td.filename .nametext .innernametext {
-		max-width: 500px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 230px;
-	}
-}
-@media only screen and (min-width: 1100px) and (max-width: 1200px) {
-	table td.filename .nametext .innernametext {
-		max-width: 400px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 230px;
-	}
-}
-@media only screen and (min-width: 1000px) and (max-width: 1100px) {
-	table td.filename .nametext .innernametext {
-		max-width: 310px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 230px;
-	}
-}
-@media only screen and (min-width: 768px) and (max-width: 1000px) {
-	table td.filename .nametext .innernametext {
-		max-width: 240px;
-	}
-
-	.with-app-sidebar table td.filename .nametext .innernametext {
-		max-width: 230px;
-	}
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 /* for smaller resolutions - see mobile.css */
@@ -620,10 +568,6 @@ html.ie8 #fileList tr:hover td.filename > .selectCheckBox {
 	z-index: 10;
 }
 
-.has-favorites .select-all {
-	left: 68px;
-}
-
 #fileList tr td.filename {
 	position: relative;
 	width: 100%;
@@ -652,20 +596,6 @@ html.ie8 #fileList tr:hover td.filename > .selectCheckBox {
 	width: 30px;
 	line-height: 100%;
 	text-align: center;
-}
-
-/* Der Stern ist ein <button>: er schaltet einen Zustand um und navigiert nicht.
-   #fileList button.action weiter unten setzt fuer die Aktionen der Dateizeile
-   height: auto und padding: 0 8px, weil dort line-height: 50px die Hoehe traegt.
-   Am Stern gilt aber line-height: 100% aus der Regel darueber. Ohne die beiden
-   Deklarationen schrumpft sein Kasten von 46x50 auf 46x16 px, das Symbol rueckt
-   17 px nach oben an die Zeilenkante, und der Fokusrahmen umschliesst nur noch
-   diesen Streifen. Die Werte sind die des frueheren Ankers: height aus
-   tr .action (core/css/styles.css:961), padding aus #fileList a.action.
-   [OC-WCAG-287] */
-#fileList tr td.filename button.action-favorite {
-	height: 16px;
-	padding: 17px 8px;
 }
 
 #delete-confirm,
@@ -724,12 +654,6 @@ html.ie8 #fileList tr:hover td.filename > .selectCheckBox {
 }
 
 a.action > img {
-	height: 16px;
-	width: 16px;
-	vertical-align: text-bottom;
-}
-
-button.action > img {
 	height: 16px;
 	width: 16px;
 	vertical-align: text-bottom;
@@ -879,21 +803,21 @@ html.ie8 .column-mtime .selectedActions {
 	opacity: 0.7 !important;
 }
 /* always show actions on mobile, not only on hover */
+/* Ohne !important: die drei Werte gewannen sonst gegen JEDE Hover-Regel, der
+   Knopf konnte unter dem Zeiger nicht heller werden (Nutzerbefund). */
 #fileList a.action.action-menu.permanent {
-	filter: alpha(opacity=30) !important;
-	opacity: 0.3 !important;
-	display: inline !important;
+	filter: alpha(opacity=30);
+	opacity: 0.3;
+	display: inline;
 }
 
-/* properly display actions in the popover menu */
+/* Die Einträge des Zeilenmenüs stehen in voller Deckkraft. Gedämpft auf .5
+   kam ihr Text als #808080 auf Weiß heraus, 3,94:1 – zu wenig für Text
+   (WCAG 1.4.3). Die Rückmeldung unter Zeiger und Fokus trägt die Zeile
+   (core/css/apps.css, .popovermenu li:hover). !important bleibt: die Einträge
+   tragen .action.permanent, und die Regeln für die Zeilenaktionen darüber
+   setzen genau diese Klassen auf .3. */
 #fileList .popovermenu .action {
-	filter: alpha(opacity=50) !important;
-	opacity: 0.5 !important;
-}
-
-#fileList .popovermenu .action:focus,
-#fileList .popovermenu .action:hover {
-	filter: alpha(opacity=100) !important;
 	opacity: 1 !important;
 }
 
@@ -907,121 +831,67 @@ html.ie8 .column-mtime .selectedActions {
 	cursor: default;
 }
 
-/* Die Aktionssymbole der Dateizeile sind <button>: sie oeffnen ein Menue oder
-   einen Dialog und navigieren nicht. Als Formularelemente sammeln sie die
-   generischen Regeln aus core/css/inputs.css ein (width: 130px, margin, padding,
-   Rahmen, Fuellung, 13px) sowie box-sizing: border-box aus dem UA-Stylesheet.
-   Ohne die folgenden Deklarationen waere jedes Symbol ein 130 px breiter weisser
-   Kasten. Gleiche Neutralisierung wie bei #expand (OC-WCAG-282) und dem
-   App-Menue-Umschalter (OC-WCAG-284). cursor fuer die Kindelemente, weil die
-   Reset-Regel in styles.css jedem <span> cursor: default gibt, das Symbol aber
-   das Klickziel ist. Die uebrigen Regeln unten spiegeln die a.action-Selektoren
-   dieser Datei fuer Buttons, additiv und unveraendert in der Aussage - auch dort,
-   wo das Original eine tote Regel oder einen Tippfehler enthaelt (siehe Abschnitt 9
-   der Arbeitsanweisung). Zwei Abweichungen sind notwendig, nicht kosmetisch: der
-   vertikale Innenabstand entfaellt (an einem Button-Kasten, anders als am
-   inline-<a>, wirkt er auf die Zeilenbox - vgl. OC-WCAG-181..184), und
-   display: inline wird zu display: inline-block, damit padding und
-   background-size am Symbol greifen. Das Popover-Menue (files.css:948, :952)
-   ist nicht betroffen, es verwendet weiterhin <a>. [OC-WCAG-286] */
-#fileList button.action {
-	width: auto;
-	/* tr .action (core/css/styles.css:961) setzt width und height auf 16px. Am
-	   frueheren Inline-Anker war beides wirkungslos, am inline-block-Button
-	   greift es: der Kasten wird 16px hoch, die Zeilenbox bleibt bei 50px
-	   (line-height unten), und das Symbol landet 18px unter seinem eigenen
-	   Kasten - der Fokusrahmen folgt dem Kasten. width ist hier schon
-	   beantwortet, height ebenso. [OP-270] */
-	height: auto;
-	min-width: 0;
-	margin: 0;
-	padding: 0;
-	background: none;
-	border: 0;
-	border-radius: 0;
-	font: inherit;
-	color: inherit;
-	box-sizing: content-box;
-}
+/* Zurückhaltung gehört in die FARBE, nicht in die Deckkraft.
 
-#fileList button.action * {
-	cursor: pointer;
-}
+   Hier stand `opacity: 0.3` (mit dem IE-Zwilling `filter: alpha(opacity=30)`).
+   Deckkraft ist dafür das falsche Werkzeug: sie multipliziert sich auf ALLES
+   im Element - Schrift, Rahmen, Platzhalter - und sie lässt sich von innen
+   nicht zurücknehmen, denn ein Kind erbt keine Deckkraft, sondern liegt in
+   der bereits verrechneten Ebene seines Elternteils. Ein `opacity: 1` an der
+   Textzelle ergab deshalb 1 mal 0,3 und blieb wirkungslos.
 
-#fileList button.action {
-	display: inline-block;
-	padding: 0 8px;
-	line-height: 50px;
-	filter: alpha(opacity=0);
-	opacity: 0;
-	display: none;
-}
+   Gemessen trug der Satz "1 Ordner und 1 Datei" damit 1,48:1 gegen den
+   Kartengrund - WCAG 2.1 SC 1.4.3 verlangt 4,5:1 für Fließtext.
 
-#fileList button.action.action-share {
-	padding: 0 14px;
-}
+   --oco-text-secondary (#5b6675) trägt gedeckt:
+     auf --oco-surface  #ffffff (Kartengrund der angemeldeten Ansicht) 5,83:1
+     auf --oco-canvas   #F5F7FA (Grund der öffentlichen Linkseite)    5,43:1
+   Der Eindruck bleibt derselbe: gedämpfter Text unter der Liste.
 
-#fileList button.action.action-menu {
-	padding: 0 0 0 14px;
-}
+   Die Farbe steht an der TABELLE und nicht in der Entwurfsebene: dieselbe
+   Zeile läuft angemeldet mit ihr und auf jeder öffentlichen Linkseite ohne
+   sie, und sie soll in beiden gleich aussehen.
+   core/css/owncloud-online-screens.css führt deshalb keinen zweiten Farbwert
+   mehr.
 
-.ie8 #fileList button.action img, #fileList tr:hover button.action, #fileList button.action.permanent, #fileList tr:focus button.action, #fileList button.action.permanent, #fileList tr:hover button.action.no-permission:hover, #fileList tr:focus button.action.no-permission:focus,
-/*#fileList .name:focus .action,*/
-/* also enforce the low opacity for disabled links that are hovered/focused */
-#fileList .name:focus button.action.disabled:focus,
-#fileList button.action.disabled img,
-#fileList tr:focus button.action.disabled:focus,
-#fileList tr:hover button.action.disabled:hover,
-.ie8 #fileList button.action.disabled:hover img {
-	filter: alpha(opacity=30);
-	opacity: 0.3;
-	display: inline-block;
-}
-
-#fileList .name:focus button.action:focus,
-#fileList tr button.action.disabled.action-download,
-#fileList tr:focus button.action.disabled.action-download:focus,
-#fileList tr:focus button.action:focus,
-#fileList tr:hover button.action.disabled.action-download:hover,
-#fileList tr:hover button.action:hover,
-/* Analog zu a.action:focus-visible weiter oben in dieser Datei. [WCAG 2.4.7] */
-#fileList button.action:focus-visible,
-.ie8 #fileList button.action:hover img {
-	filter: alpha(opacity=70);
-	opacity: 7;
-	display: inline-block;
-}
-
-#fileList tr button.action.disabled {
-	background: none;
-}
-
-#fileList button.action.action-favorite.permanent,
-#fileList button.action.permanent.shared-style {
-	filter: alpha(opacity=70) !important;
-	opacity: 0.7 !important;
-}
-
-#fileList button.action.action-menu.permanent {
-	filter: alpha(opacity=30) !important;
-	opacity: 0.3 !important;
-	display: inline-block !important;
-}
-
-#fileList tr button.action.action-download.disabled {
-	color: #000000;
-}
-
-#fileList tr:hover button.action.disabled:hover * {
-	cursor: default;
-}
-
+   Bekannte Doppelung auf der Linkseite: die alte Design-Ebene
+   core/css/owncloud-online-modern.css setzt dort
+   `.summary { color: var(--oc-text-soft) !important }` und schlägt diese
+   Regel. Der Wert ist heute derselbe (#5b6675), das Bild stimmt also - aber
+   wer hier die Farbe ändert, ändert die Linkseite NICHT mit. Die Zeile gehört
+   dort gestrichen, sobald die alte Ebene angefasst werden darf. Die 0,3 war
+   auf der Linkseite trotzdem der ganze Verstoß: gemessen 1,53:1, allein aus
+   der Deckkraft. */
 .summary {
-	filter: alpha(opacity=30);
-	opacity: 0.3;
-	/* add whitespace to bottom of files list to correctly show dropdowns */
-	height: 300px;
+	color: var(--oco-text-secondary);
 }
+
+/* Hier stand `height: 300px`, begründet mit „add whitespace to bottom of files
+   list to correctly show dropdowns": ein dauerhafter Leerstreifen unter jeder
+   Liste, damit das Überlaufmenü der letzten Zeile Platz zum Aufklappen hat.
+
+   Der Streifen war überflüssig, und er kostete etwas. Das Zeilenmenü ist
+   absolut gestellt (`.bubble` in core/css/apps.css) und liegt damit gar nicht
+   im Fluss der Tabelle - es kann sich dort keinen Platz nehmen und braucht
+   dort auch keinen. Den Platz, den es wirklich braucht, gibt ihm der Browser
+   von selbst: der Rollbereich eines Kastens umfasst auch die Rahmenkästen
+   seiner absolut gestellten Nachfahren, solange deren Bezugselement in ihm
+   liegt (CSS Overflow 3, „scrollable overflow region"; Bezugselement ist hier
+   td.filename mit position: relative). Gemessen wuchs der Rollbereich der
+   Karte beim Aufklappen des letzten Zeilenmenüs von 3115 auf 3283 Pixel -
+   genau um die 168 Pixel, die das Menü unter die letzte Zeile ragt - und fiel
+   beim Schließen zurück. Der Platz entsteht also, wenn das Menü aufgeht, und
+   verschwindet mit ihm.
+
+   Was die feste Zahl dagegen kostete: 300 Pixel toter Rollraum unter JEDER
+   Liste, in jeder Ansicht, dauerhaft. In „Mit Dir geteilt" entstand der
+   Rollbalken ausschließlich dadurch - ohne die Zahl gibt es dort nichts zu
+   rollen. Ein Ersatz durch eine kleinere feste Zahl wäre derselbe Fehler:
+   die Höhe eines Menüs hängt davon ab, wie viele Aktionen eine Datei zulässt
+   (gemessen 50 bis 216 Pixel), und keine Zahl trifft alle Fälle.
+
+   Die Zeile behält ihre natürliche Höhe - sie trägt Text und ist damit selbst
+   Inhalt, kein Freiraum. */
 
 .summary,
 .summary:focus,
@@ -1036,12 +906,75 @@ table tr.summary td {
 	padding-top: 20px;
 }
 
-.summary .info {
-	margin-left: 40px;
+/* Die Namenszelle der Zusammenfassung ist eine REIHE - genau wie die
+   Namenszelle der Zeilen darüber: Stern, Kästchen, Symbol, dann der Text.
+   Die Platzhalter davor legt apps/files/js/filesummary.js an (_renderLead);
+   ihre Breite kommt aus denselben Regeln, die die Zeilen setzen. Der Einzug
+   entsteht damit aus dem Aufbau. Hier stand vorher eine Zahl (margin-left),
+   die immer nur zu einer Ansicht passte: mit Auswahlkästchen beginnt die
+   Zelle anders als ohne, mit Stern anders als ohne.
+
+   Die Reihe steht HIER und nicht in der Entwurfsebene. Dieselbe Tabelle
+   läuft auch ohne sie: jede öffentliche Linkseite rendert die Dateiliste
+   ohne body.oco-shell. Stünden die Regeln nur dort, hielten die Platzhalter
+   auf der Linkseite keinen Platz - das Symbol bliebe absolut gestellt (siehe
+   `table td.filename .thumbnail` weiter oben) und läge als 32 mal 32 Pixel
+   großer, unsichtbarer Streifen ÜBER dem Text der Zusammenfassung: gemessen
+   fingen zwei von sieben Punkten der Textzeile das Symbol statt der Schrift
+   ab, Klick und Textauswahl gingen dort ins Leere.
+
+   center und nicht flex-start: die Zeile ist nur noch so hoch wie ihr Inhalt.
+   Der höchste Inhalt ist der Platzhalter des Symbols (32 Pixel), der Text ist
+   niedriger - flex-start hängte ihn an dessen Oberkante und ließ ihn oberhalb
+   der Zeilenmitte stehen. Solange hier ein Leerstreifen von 300 Pixeln
+   angehängt war, war flex-start richtig: mittig hätte der Text damals in der
+   Mitte dieses Freiraums gestanden. Der Streifen ist weg (siehe die Notiz bei
+   `.summary` weiter oben), also gilt wieder die Mitte.
+
+   Das Zellenpolster ist Teil des Vorlaufs und bleibt deshalb ausdrücklich
+   stehen: 15 (`table td` weiter oben) + 8 (Abstand des Symbols) + 32 (seine
+   Breite) = 55 - genau die Stelle, auf die `table td.filename .nametext` den
+   Namen der Zeile absolut setzt. apps/files/css/mobile.css streicht unter
+   768 Pixeln das Polster ALLER Zellen; die 55 des Namens rechnen aber von
+   der Zellenkante und bleiben davon unberührt. Ohne diese Zeile stünde die
+   Zusammenfassung auf schmalen Schirmen 15 Pixel links vom Dateinamen. */
+#filestable .summary td.filename {
+	display: flex;
+	align-items: center;
+	padding-left: 15px;
 }
 
-.has-favorites .summary .info {
-	margin-left: 90px;
+/* Das Symbol im Fluss statt absolut: nur so hält sein Platzhalter den Platz,
+   für den er da ist. `table td.filename .thumbnail` (weiter oben) stellt das
+   Symbol jeder Zeile absolut und lässt es links schwimmen - in der Reihe wäre
+   es damit aus dem Fluss genommen, hielte nichts und läge über dem Text.
+   Breite (32) und Abstand (8) behält es: sie stehen in derselben Regel und
+   gelten für die Zeilen ebenso. Nur die Lage steht hier - Stern und Kästchen
+   sind schon im Fluss.
+
+   Dazu die Sperre gegen das Schrumpfen: ein Flex-Kind gibt seine Breite her,
+   sobald die Reihe eng wird, und ein LEERER Platzhalter gibt sie bis auf null
+   her. Genau dann hielte er nichts mehr, und der Text rutschte nach links -
+   auf einem schmalen Schirm mit langem Text. */
+#filestable .summary td.filename > .thumbnail {
+	position: static;
+	float: none;
+	flex: 0 0 auto;
+}
+
+/* Der Text füllt den Rest der Reihe. Kein Außenabstand: seinen Platz gibt
+   ihm die Reihe. Damit fällt auch der Einzug von 105 Pixeln weg, den
+   apps/files/css/mobile.css unter 768 Pixeln setzt - ein Rest der alten,
+   absolut gestellten Zeile. */
+#filestable .summary td.filename > .info {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	/* Die Tabelle steht auf nowrap (core/css/styles.css). Bei 320 Pixeln
+	   ragte „… stimmt mit 'prüf' überein“ deshalb über den Kartenrand und
+	   wurde abgeschnitten - der Text bricht jetzt um. */
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 table.dragshadow {
@@ -1189,51 +1122,52 @@ html.ie8 #controls .button.new {
 	margin-bottom: 2px;
 }
 
-#filestable tbody tr.canDrop,
-.canDrop {
-	background-color: rgba(255, 255, 140, 1);
+/* Ein Ansichtswechsel läuft: der Behälter zeigt noch die alte Ansicht, ihr
+   Ersatz ist unterwegs. Früher wurde hier sofort geleert - der Nutzer sah eine
+   leere Karte, solange der Serverweg dauerte. Jetzt bleibt die alte Ansicht
+   stehen und wird nur zurückgenommen.
+
+   Der Hinweis erscheint erst nach einer kurzen Frist: ein Wechsel, der in
+   Millisekunden fertig ist, soll gar nichts zeigen. Deshalb eine Animation mit
+   Verzögerung und nicht schlicht opacity - die griffe sofort und flackerte bei
+   jedem Klick.
+
+   Eine opacity unter 1 macht den Behälter zum Bezugsrahmen für fest
+   positionierte Nachfahren. Das ist hier unbedenklich, weil die Steuerleiste in
+   dieser Gestaltung static ist (body.oco-shell #controls in
+   core/css/owncloud-online-screens.css) und im Behälter sonst nichts fest
+   positioniert steht. Wer das ändert, muss hier nachsehen. */
+#app-content-view[data-view-loading] {
+	animation: oco-view-wechsel 150ms linear 250ms forwards;
+}
+
+@keyframes oco-view-wechsel {
+	to {
+		opacity: 0.45;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#app-content-view[data-view-loading] {
+		animation-duration: 1ms;
+	}
 }
 
 /* Default files-list incl. sharing */
 
-#app-content-files table td.filename .nametext,
-#app-content-sharingin table td.filename .nametext,
-#app-content-sharingout table td.filename .nametext {
+#app-content-view[data-view="files"] table td.filename .nametext,
+#app-content-view[data-view="sharingin"] table td.filename .nametext,
+#app-content-view[data-view="sharingout"] table td.filename .nametext {
 	position: static;
 	left: inherit;
 	min-width: 50px;
 }
 
-#app-content-files.has-favorites #fileList td.filename a.name,
-#app-content-sharingin.has-favorites #fileList td.filename a.name,
-#app-content-sharingout.has-favorites #fileList td.filename a.name {
-	display: flex;
-	justify-content: space-between;
-	left: 50px;
-	margin-right: 50px;
-}
-
-/* Nur im Freigabe-Eingang tragen die Aktionen Text (Annehmen, Ablehnen) und
-   werden rund 300px breit. Absolut positioniert liegen sie ueber dem
-   Dateinamen, sobald der lang genug ist. Die Zeile verteilt Name und
-   Aktionsblock deshalb eine Ebene hoeher - das ist die Entsprechung des
-   Flex-Verhaltens, das vor OP-214 innerhalb von a.name wirkte. Die uebrigen
-   Ansichten brauchen das nicht: dort ist der Aktionsblock schmal genug, und
-   die absolute Position deckt sich dort gemessen mit dem Stand vor OP-214.
-   [OP-270] */
-#app-content-sharingin #fileList td.filename {
-	display: flex;
-	align-items: center;
-}
-
-#app-content-sharingin #fileList td.filename a.name {
-	flex: 1 1 auto;
-	min-width: 0;
-}
-
-#app-content-sharingin .fileactions {
-	flex: 0 0 auto;
-	position: static;
+#app-content-view[data-view="files"] .fileactions,
+#app-content-view[data-view="sharingin"] .fileactions,
+#app-content-view[data-view="sharingout"] .fileactions {
+	position: inherit;
+	right: inherit;
 }
 
 .fileActionsApplicationSelectMenu.bubble{

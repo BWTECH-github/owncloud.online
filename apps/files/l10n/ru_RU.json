@@ -139,6 +139,13 @@
     "No favorites" : "Нет избранного",
     "Files and folders you mark as favorite will show up here" : "Здесь появятся файлы и каталоги, отмеченные как избранные",
     "Text file" : "Текстовый файл",
-    "New text file.txt" : "Новый текстовый документ.txt"
+    "New text file.txt" : "Новый текстовый документ.txt",
+    "_%n byte_::_%n bytes_" : ["%n байт", "%n байта", "%n байт", "%n байта"],
+    "_%n file_::_%n files_" : ["%n файл", "%n файла", "%n файлов", "%n файла"],
+    "_%n folder_::_%n folders_" : ["%n папка", "%n папки", "%n папок", "%n папки"],
+    "_Uploading %n file_::_Uploading %n files_" : ["Отправка %n файла", "Отправка %n файлов", "Отправка %n файлов", "Отправка %n файла"],
+    "_including %n hidden_::_including %n hidden_" : ["включая %n скрытый", "включая %n скрытых", "включая %n скрытых", "включая %n скрытых"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["соответствует '{filter}'", "соответствуют '{filter}'", "соответствуют '{filter}'", "соответствуют '{filter}'"],
+    "This folder is still empty" : "Эта папка пока пуста"
 },"pluralForm" :"nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
 }

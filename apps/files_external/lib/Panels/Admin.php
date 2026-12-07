@@ -63,7 +63,14 @@ class Admin implements ISettings {
 		$tmpl->assign('enableExternalStorage', $this->config->getAppValue('core', 'enable_external_storage', 'no') === 'yes');
 		$tmpl->assign('encryptionEnabled', $this->encManager->isEnabled());
 		$tmpl->assign('visibilityType', IStoragesBackendService::VISIBILITY_ADMIN);
-		$tmpl->assign('storages', $this->globalStoragesService->getStorages());
+		$storages = $this->globalStoragesService->getStorages();
+		$tmpl->assign('storages', $storages);
+		$tmpl->assign('placeholders', StoragePlaceholders::rows(
+			$storages,
+			StoragePlaceholders::SOURCE_CHANGEABLE,
+			false,
+			\OC::$server->getL10N('core')
+		));
 		$tmpl->assign('backends', $this->backendService->getAvailableBackends());
 		$tmpl->assign('authMechanisms', $this->backendService->getAuthMechanisms());
 		$tmpl->assign('dependencies', \OC_Mount_Config::dependencyMessage($this->backendService->getBackends()));

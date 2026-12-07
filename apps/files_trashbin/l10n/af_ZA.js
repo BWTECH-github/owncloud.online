@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Geen inskrywings in hierdie vouer gevind",
     "Select all" : "Kies alle",
     "Name" : "Naam",
-    "Deleted" : "Geskrap"
+    "Deleted" : "Geskrap",
+    "Original location" : "Oorspronklike ligging",
+    "Deleted in" : "Uitgevee oor",
+    "Empty trash" : "Maak asblik leeg"
 },
 "nplurals=2; plural=(n != 1);");

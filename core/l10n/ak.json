@@ -1,8 +1,26 @@
 { "translations": {
-    "Request again" : "Bisa bio",
-    "The update was unsuccessful. Please check the server log or contact your administrator." : "Nsakraeɛ no anyɛ yie. Mesrɛ wo, hwɛ server no nkyerɛwee anaa ka kyerɛ wo sohwɛfoɔ.",
     "_{count} file conflict_::_{count} file conflicts_" : ["",""],
     "_download %n file_::_download %n files_" : ["",""],
-    "_{count} search result in other places_::_{count} search results in other places_" : ["",""]
+    "_{count} search result in other places_::_{count} search results in other places_" : ["",""],
+    "A trademark of" : "Adwadie agyiraeɛ a ɛwɔ",
+    "Best regards," : "Nkyea pa,",
+    "Memcached is configured as distributed cache, but the wrong PHP module \"memcache\" is installed. \\\\OC\\\\Memcache\\\\Memcached only supports \"memcached\" and not \"memcache\". See the <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki about both modules</a>." : "Wɔahyehyɛ Memcached sɛ cache a wɔakyekyɛ mu, nanso PHP modul a ɛnteɛ \"memcache\" na wɔde asi so. \\\\OC\\\\Memcache\\\\Memcached gye \"memcached\" nko ara na ɛnyɛ \"memcache\". Hwɛ <a target=\"_blank\" rel=\"noreferrer\" href=\"{wikiLink}\">memcached wiki a ɛfa modul mmienu no ho</a>.",
+    "Personal note from the sender: \\n %s." : "Onipa a ɔsomaeɛ no ankorankoro asɛm: \\n %s.",
+    "Search files and folders" : "Hwehwɛ fael ne folda",
+    "Search files and folders …" : "Hwehwɛ fael ne folda …",
+    "Skip to content" : "Kɔ emu nsɛm no so",
+    "The update was unsuccessful. " : "Nsakraeɛ foforɔ no anyɛ yie. ",
+    "owncloud.online start page" : "owncloud.online ahyɛaseɛ krataafa",
+    "your %s Team" : "wo %s Kuo",
+    "_%n minute_::_%n minutes_" : ["simma %n", "simma %n"],
+    "_%n second_::_%n seconds_" : ["sɛkɛnd %n", "sɛkɛnd %n"],
+    "_Please enter at least {chars} character for suggestions_::_Please enter at least {chars} characters for suggestions_" : ["Mesrɛ wo hyɛ nkyerɛwde {chars} sɛ wopɛ nyansahyɛ a", "Mesrɛ wo hyɛ nkyerɛwde {chars} sɛ wopɛ nyansahyɛ a"],
+    "_{count} search result in another folder_::_{count} search results in other folders_" : ["nhwehwɛmu nsɛm {count} wɔ folda foforɔ mu", "nhwehwɛmu nsɛm {count} wɔ folda afoforɔ mu"],
+    "More" : "Pii",
+    "Back" : "San kɔ",
+    "Main navigation" : "Akwan titiriw",
+    "Move to the trash?" : "Fa kɔ bɔla mu?",
+    "This cannot be undone." : "Wontumi nsesa yei.",
+    "Request again" : "Bisa bio"
 },"pluralForm" :"nplurals=2; plural=n > 1;"
 }

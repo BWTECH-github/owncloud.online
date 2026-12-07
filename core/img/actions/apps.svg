@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Vier Felder als Sinnbild fuer eine Sammlung von Apps.
+     Gleiche Kantenlaenge und Strichfuehrung wie die uebrigen Symbole in
+     core/img/actions: 16 mal 16, einfarbig, keine Farbflaechen. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="16" width="16" version="1.0">
+ <path d="M2 2h5v5H2zm7 0h5v5H9zM2 9h5v5H2zm7 0h5v5H9z" fill="#000000"/>
+</svg>

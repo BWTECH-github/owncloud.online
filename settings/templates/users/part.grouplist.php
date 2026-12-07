@@ -16,10 +16,12 @@
 	</li>
 	<?php
 	} ?>
+	<?php /* Die Beschriftung steht sichtbar über dem Feld. Vorher trug es nur
+			 den Platzhalter „Gruppe...“, der beim Tippen verschwand (WCAG 3.3.2). */ ?>
 	<li id="newgroup-form" style="display: none">
 		<form>
-			<label for="newgroupname" class="hidden-visually"><?php p($l->t('Group')); ?></label>
-			<input type="text" id="newgroupname" placeholder="<?php p($l->t('Group')); ?>..." />
+			<label for="newgroupname"><?php p($l->t('Group')); ?></label>
+			<input type="text" id="newgroupname" />
 			<input type="submit" class="button icon-add" value="" aria-label="<?php p($l->t('Add Group')); ?>" />
 		</form>
 	</li>

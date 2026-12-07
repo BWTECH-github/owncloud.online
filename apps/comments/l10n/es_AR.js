@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Comentaste",
     "%1$s commented" : "%1$scomentarios",
     "You commented on %2$s" : "Comentaste en %2$s",
-    "%1$s commented on %2$s" : "%1$scomentó en %2$s"
+    "%1$s commented on %2$s" : "%1$scomentó en %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n comentario sin leer","%n de comentarios sin leer","%n comentarios sin leer"]
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

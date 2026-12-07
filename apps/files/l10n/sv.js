@@ -117,6 +117,11 @@ OC.L10N.register(
     "No favorites" : "Inga favoriter",
     "Files and folders you mark as favorite will show up here" : "Filer och mappar du markerat som favoriter kommer att visas här",
     "Text file" : "Textfil",
-    "New text file.txt" : "nytextfil.txt"
+    "New text file.txt" : "nytextfil.txt",
+    "This folder is still empty" : "Den här mappen är fortfarande tom",
+    "Open" : "Öppna",
+    "Folder \"{name}\" created" : "Mappen ”{name}” har skapats",
+    "\"{name}\" created in \"All files\"" : "”{name}” har skapats i ”Alla filer”",
+    "Uploaded to \"All files\"" : "Uppladdat till ”Alla filer”"
 },
 "nplurals=2; plural=(n != 1);");

@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "댓글 남김",
     "%1$s commented" : "%1$s 님의 댓글",
     "You commented on %2$s" : "%2$s에 댓글 남김",
-    "%1$s commented on %2$s" : "%2$s에 %1$s 님이 댓글 남김"
+    "%1$s commented on %2$s" : "%2$s에 %1$s 님이 댓글 남김",
+    "_%n unread comment_::_%n unread comments_" : ["읽지 않은 댓글 %n개"]
 },
 "nplurals=1; plural=0;");

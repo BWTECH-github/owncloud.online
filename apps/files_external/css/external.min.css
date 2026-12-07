@@ -1,1 +1,1 @@
-#filestable tbody tr.externalDisabledRow{background-color:#ccc}#filestable tbody tr.externalErroredRow{background-color:#f2dede}
+body.oco-shell #filestable tbody td.filename a.name>.oco-extstatus{flex:none;white-space:nowrap;cursor:inherit}body.oco-shell #filestable tbody td.filename a.name>.oco-extstatus--pruefung{background:var(--oco-neutral-bg);color:var(--oco-neutral-ink)}body.oco-shell #filestable tbody td.filename a.name>.oco-extstatus--fehler{background:var(--oco-danger-bg);color:var(--oco-danger-ink)}

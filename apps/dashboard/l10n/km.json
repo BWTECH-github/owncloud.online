@@ -1,0 +1,25 @@
+{ "translations": {
+    "Start" : "ចាប់ផ្ដើម",
+    "Good morning" : "អរុណសួស្ដី",
+    "Hello" : "សួស្ដី",
+    "Good evening" : "សាយ័ណ្ហសួស្ដី",
+    "Recently used" : "ប្រើថ្មីៗ",
+    "Pinned" : "បានខ្ទាស់",
+    "Activity" : "សកម្មភាព",
+    "All files" : "ឯកសារទាំងអស់",
+    "Name" : "ឈ្មោះ",
+    "Shared with" : "បានចែករំលែកជាមួយ",
+    "Size" : "ទំហំ",
+    "Modified" : "បាន​កែ​ប្រែ",
+    "Drag files here to upload" : "អូសឯកសារមកទីនេះដើម្បីផ្ទុកឡើង",
+    "_%n entry_::_%n entries_" : ["%n ធាតុ"],
+    "Nothing here yet — files you work on show up here." : "មិនទាន់មានអ្វីនៅទីនេះទេ — ឯកសារដែលអ្នកកំពុងធ្វើការនឹងបង្ហាញនៅទីនេះ។",
+    "Mark a folder as a favourite and it appears here." : "សម្គាល់ថតជាសំណព្វ នោះវានឹងបង្ហាញនៅទីនេះ។",
+    "You changed %1$s" : "អ្នក​បាន​ផ្លាស់​ប្ដូរ %1$s",
+    "You shared %1$s with %2$s" : "អ្នក​បាន​ចែករំលែក %1$s ជាមួយ %2$s",
+    "You shared %1$s via link" : "អ្នក​បាន​ចែក​រំលែក %1$s តាម​រយៈ​តំណរភ្ជាប់",
+    "Download" : "ទាញយក",
+    "Share" : "ចែក​រំលែក",
+    "{selection} selected" : "បានជ្រើស {selection}"
+},"pluralForm" :"nplurals=1; plural=0;"
+}

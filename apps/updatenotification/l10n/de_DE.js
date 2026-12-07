@@ -2,7 +2,7 @@ OC.L10N.register(
     "updatenotification",
     {
     "Update notifications" : "Update-Benachrichtigungen",
-    "{version} is available. Get more information on how to update." : "{version} ist verfügbar. Weitere Informationen zur Aktualisierungen.",
+    "{version} is available. Get more information on how to update." : "{version} ist verfügbar. Hier finden Sie Informationen zur Aktualisierung.",
     "Updated channel" : "Aktualisierter Kanal",
     "owncloud.online core" : "owncloud.online-Kern",
     "Update for %1$s to version %2$s is available." : "Ein Update für %1$s auf Version %2$s ist verfügbar.",

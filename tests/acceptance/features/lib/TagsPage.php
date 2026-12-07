@@ -33,19 +33,19 @@ use SensioLabs\Behat\PageObjectExtension\PageObject\Exception\ElementNotFoundExc
  */
 class TagsPage extends FilesPageBasic {
 	protected $path = '/index.php/apps/files/?view=systemtagsfilter';
-	protected $fileNamesXpath = "//div[@id='app-content-systemtagsfilter']//span[contains(@class,'nametext') and not(contains(@class,'innernametext'))]";
+	protected $fileNamesXpath = "//div[@data-view='systemtagsfilter']//span[contains(@class,'nametext') and not(contains(@class,'innernametext'))]";
 	protected $fileNameMatchXpath = "//span[contains(@class,'nametext') and not(contains(@class,'innernametext')) and .=%s]";
-	protected $fileListXpath = ".//div[@id='app-content-systemtagsfilter']//tbody[@id='fileList']";
-	protected $emptyContentXpath = ".//div[@id='app-content-systemtagsfilter']//div[@id='emptycontent']";
-	protected $filePathInRowXpath = ".//div[@id='app-content-systemtagsfilter']//tbody[@id='fileList']//tr";
-	protected $deleteAllSelectedBtnXpath = ".//*[@id='app-content-files']//*[@class='delete-selected']";
+	protected $fileListXpath = ".//div[@data-view='systemtagsfilter']//tbody[@id='fileList']";
+	protected $emptyContentXpath = ".//div[@data-view='systemtagsfilter']//div[@id='emptycontent']";
+	protected $filePathInRowXpath = ".//div[@data-view='systemtagsfilter']//tbody[@id='fileList']//tr";
+	protected $deleteAllSelectedBtnXpath = ".//*[@data-view='files']//*[@class='delete-selected']";
 	/**
 	 *
 	 * @var FilesPageCRUD $filesPageCRUDFunctions
 	 */
 	protected $filesPageCRUDFunctions;
 
-	private $tagsInputXpath = "//div[@id='app-content-systemtagsfilter']//li[@class='select2-search-field']//input";
+	private $tagsInputXpath = "//div[@data-view='systemtagsfilter']//li[@class='select2-search-field']//input";
 	private $tagsSuggestDropDown = "//div[contains(@class, 'select2-drop-active') and contains(@id, 'select2-drop')]";
 
 	/**

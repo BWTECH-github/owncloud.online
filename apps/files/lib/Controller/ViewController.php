@@ -8,10 +8,6 @@
  * @author Vincent Petry <pvince81@owncloud.com>
  *
  * @copyright Copyright (c) 2018, ownCloud GmbH
- * @copyright Copyright (c) 2026, BW-Tech GmbH
- *
- * Modified by BW-Tech GmbH on 2026-08-17.
- * Changes: fix(a11y): park inactive file list views in inert templates
  * @license AGPL-3.0
  *
  * This code is free software: you can redistribute it and/or modify
@@ -39,6 +35,7 @@ use OC\AppFramework\Http\Request;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Files\Folder;
@@ -135,6 +132,124 @@ class ViewController extends Controller {
 	}
 
 	/**
+	 * Alle Navigationseintraege der Dateien-App, nach ihrer Ordnung sortiert.
+	 *
+	 * Die Favoriten stehen hier und nicht in appinfo/app.php, weil sie eine
+	 * Uebersetzung brauchen; der Eintrag gehoert aber genauso in die Liste wie
+	 * die uebrigen. Beide Einstiegspunkte - die Seite selbst und das
+	 * Nachladen einer einzelnen Ansicht - brauchen dieselbe Liste, deshalb
+	 * steht sie an EINER Stelle.
+	 *
+	 * @return array
+	 */
+	protected function getNavigationItems() {
+		\OCA\Files\App::getNavigationManager()->add(
+			[
+				'id' => 'favorites',
+				'appname' => 'files',
+				'script' => 'simplelist.php',
+				'order' => 5,
+				'name' => $this->l10n->t('Favorites')
+			]
+		);
+
+		$navigationManager = \OCA\Files\App::getNavigationManager();
+		'@phan-var \OC\NavigationManager $navigationManager';
+		$navItems = $navigationManager->getAll();
+		\usort($navItems, function ($item1, $item2) {
+			return $item1['order'] - $item2['order'];
+		});
+
+		/*
+		 * Jeder Eintrag bekommt ein echtes Ziel.
+		 *
+		 * Kein Eintrag brachte bisher ein 'href' mit, und die Vorlage fiel
+		 * deshalb fuer alle auf href="#" zurueck - ein Anker, der nirgends
+		 * hinfuehrt und keine Rolle traegt (Hausregel "Anker als Knopf",
+		 * WCAG 4.1.2). Gemessen wurden so sieben solche Anker je Dateiseite.
+		 *
+		 * Die Adresse gibt es laengst: index() nimmt ?view=<kennung> entgegen
+		 * und baut genau diese Ansicht serverseitig auf. Damit ist der
+		 * Eintrag ein Verweis, wie er aussieht - er laesst sich in einem
+		 * neuen Reiter oeffnen, kopieren und funktioniert ohne JavaScript.
+		 * Am Verhalten im Browser aendert das nichts: js/navigation.js faengt
+		 * den Klick weiter ab und wechselt die Ansicht ohne Neuladen.
+		 */
+		foreach ($navItems as &$eintrag) {
+			if (!empty($eintrag['href'])) {
+				continue;
+			}
+			$eintrag['href'] = $this->urlGenerator->linkToRoute('files.view.index')
+				. ($eintrag['id'] === 'files' ? '' : '?view=' . \rawurlencode($eintrag['id']));
+		}
+		unset($eintrag);
+
+		return $navItems;
+	}
+
+	/**
+	 * Meldet die Skripte und Stile aller Ansichten an.
+	 *
+	 * Ein Navigationseintrag darf 'scripts' und 'styles' fuehren - Namen
+	 * relativ zu seiner eigenen App. Frueher standen diese Aufrufe in den
+	 * list.php-Einstiegen; die liefen beim Seitenaufbau fuer JEDE Ansicht mit.
+	 * Das tun sie nicht mehr, also muessen die Abhaengigkeiten dort stehen, wo
+	 * die Ansicht sich selbst beschreibt: am Eintrag.
+	 *
+	 * @param array $navItems
+	 * @return void
+	 */
+	protected function loadViewResources(array $navItems) {
+		foreach ($navItems as $item) {
+			if (!isset($item['appname'])) {
+				continue;
+			}
+			foreach ($item['styles'] ?? [] as $style) {
+				\OCP\Util::addStyle($item['appname'], $style);
+			}
+			foreach ($item['scripts'] ?? [] as $script) {
+				\OCP\Util::addScript($item['appname'], $script);
+			}
+		}
+	}
+
+	/**
+	 * Die Kennung der Ansicht, die der Server ausliefert.
+	 *
+	 * Unbekanntes faellt auf "Alle Dateien" zurueck - der Wert kommt aus der
+	 * Adresszeile und ist damit frei waehlbar.
+	 *
+	 * @param string $view
+	 * @param array $navItems
+	 * @return string
+	 */
+	protected function resolveViewId($view, array $navItems) {
+		foreach ($navItems as $item) {
+			if ($item['id'] === $view) {
+				return $view;
+			}
+		}
+		return 'files';
+	}
+
+	/**
+	 * Das Markup EINER Ansicht.
+	 *
+	 * @param string $viewId
+	 * @param array $navItems
+	 * @return string leer, wenn es die Ansicht nicht gibt
+	 */
+	protected function renderView($viewId, array $navItems) {
+		foreach ($navItems as $item) {
+			if ($item['id'] !== $viewId || !isset($item['script'])) {
+				continue;
+			}
+			return $this->renderScript($item['appname'], $item['script']);
+		}
+		return '';
+	}
+
+	/**
 	 * FIXME: Replace with non static code
 	 *
 	 * @return array
@@ -152,13 +267,15 @@ class ViewController extends Controller {
 	 * @param string $dir
 	 * @param string $view
 	 * @param string $fileid
+	 * @param string $details
+	 * @param string $openfile Dateiname, dessen Standardaktion nach dem Sprung laufen soll
 	 * @return TemplateResponse
 	 */
-	public function index($dir = '', $view = '', $fileid = null, $details = null) {
+	public function index($dir = '', $view = '', $fileid = null, $details = null, $openfile = null, $back = null) {
 		$fileNotFound = false;
 		if ($fileid !== null) {
 			try {
-				return $this->showFile($fileid, $details);
+				return $this->showFile($fileid, $details, $openfile, $back);
 			} catch (NotFoundException $e) {
 				$fileNotFound = true;
 			}
@@ -173,6 +290,8 @@ class ViewController extends Controller {
 		\OCP\Util::addScript('files', 'app');
 		\OCP\Util::addScript('files', 'file-upload');
 		\OCP\Util::addScript('files', 'newfilemenu');
+		// „Neu“ in der Seitenleiste (core/templates/layout.user.php)
+		\OCP\Util::addScript('files', 'neu');
 		\OCP\Util::addScript('files', 'jquery.fileupload');
 		\OCP\Util::addScript('files', 'jquery-visibility');
 		\OCP\Util::addScript('files', 'fileinfomodel');
@@ -218,40 +337,24 @@ class ViewController extends Controller {
 		// FIXME: Make non static
 		$storageInfo = $this->getStorageInfo();
 
-		\OCA\Files\App::getNavigationManager()->add(
-			[
-				'id' => 'favorites',
-				'appname' => 'files',
-				'script' => 'simplelist.php',
-				'order' => 5,
-				'name' => $this->l10n->t('Favorites')
-			]
-		);
-
 		$user = $this->userSession->getUser()->getUID();
 
-		$navigationManager = \OCA\Files\App::getNavigationManager();
-		'@phan-var \OC\NavigationManager $navigationManager';
-		$navItems = $navigationManager->getAll();
-		\usort($navItems, function ($item1, $item2) {
-			return $item1['order'] - $item2['order'];
-		});
+		$navItems = $this->getNavigationItems();
 		$nav->assign('navigationItems', $navItems);
 		$nav->assign('webdavUrl', $this->urlGenerator->getAbsoluteUrl($this->urlGenerator->linkTo('', 'remote.php') . '/dav/files/' . \rawurlencode($user) . '/'));
 
-		$contentItems = [];
+		// Skripte und Stile ALLER Ansichten. Sie hingen frueher in den
+		// list.php-Einstiegen, und die liefen beim Seitenaufbau fuer jeden der
+		// acht Behaelter mit. Es gibt nur noch einen Behaelter, der Einstieg
+		// laeuft nur noch fuer die gezeigte Ansicht - die uebrigen holt der
+		// Browser beim Wechsel nach. Ihre Skripte muessen aber von Anfang an
+		// dastehen, deshalb haengen sie am Navigationseintrag.
+		$this->loadViewResources($navItems);
 
-		// render the container content for every navigation item
-		foreach ($navItems as $item) {
-			$content = '';
-			if (isset($item['script'])) {
-				$content = $this->renderScript($item['appname'], $item['script']);
-			}
-			$contentItem = [];
-			$contentItem['id'] = $item['id'];
-			$contentItem['content'] = $content;
-			$contentItems[] = $contentItem;
-		}
+		// Genau EINE Ansicht wird serverseitig gebaut: die, die der Nutzer
+		// aufgerufen hat. Kein Behaelter mehr, den niemand sieht.
+		$activeView = $this->resolveViewId($view, $navItems);
+		$activeContent = $this->renderView($activeView, $navItems);
 
 		$this->eventDispatcher->dispatch(new Event(), 'OCA\Files::loadAdditionalScripts');
 
@@ -261,7 +364,8 @@ class ViewController extends Controller {
 		$params['ownerDisplayName'] = $storageInfo['ownerDisplayName'];
 		$params['isPublic'] = false;
 		$params['mailNotificationEnabled'] = $this->config->getAppValue('core', 'shareapi_allow_mail_notification', 'no');
-		$params['mailPublicNotificationEnabled'] = $this->config->getAppValue('core', 'shareapi_allow_public_notification', 'no');
+		// Erlaubt UND Mailserver eingerichtet - sonst kein Mailfeld im Linkdialog.
+		$params['mailPublicNotificationEnabled'] = \OC\Share\MailNotifications::isPublicLinkMailAvailable($this->config) ? 'yes' : 'no';
 		$params['socialShareEnabled'] = $this->config->getAppValue('core', 'shareapi_allow_social_share', 'yes');
 		$params['allowShareWithLink'] = $this->config->getAppValue('core', 'shareapi_allow_links', 'yes');
 		$params['publicUploadEnabled'] = $this->config->getAppValue('core', 'shareapi_allow_public_upload', 'yes');
@@ -269,9 +373,12 @@ class ViewController extends Controller {
 		$params['defaultFileSortingDirection'] = $this->config->getUserValue($user, 'files', 'file_sorting_direction', 'asc');
 		$showHidden = (bool) $this->config->getUserValue($this->userSession->getUser()->getUID(), 'files', 'show_hidden', false);
 		$params['showHiddenFiles'] = $showHidden ? 1 : 0;
+		// Detailleiste angeheftet (ApiController::pinDetails)
+		$params['detailsPinned'] = (bool) $this->config->getUserValue($this->userSession->getUser()->getUID(), 'files', 'details_pinned', false) ? 1 : 0;
 		$params['fileNotFound'] = $fileNotFound ? 1 : 0;
 		$params['appNavigation'] = $nav;
-		$params['appContents'] = $contentItems;
+		$params['activeView'] = $activeView;
+		$params['activeContent'] = $activeContent;
 
 		$response = new TemplateResponse(
 			$this->appName,
@@ -286,6 +393,40 @@ class ViewController extends Controller {
 	}
 
 	/**
+	 * Liefert das Markup einer einzelnen Ansicht nach.
+	 *
+	 * Der Gegenpart zu index(): dort baut der Server die aufgerufene Ansicht,
+	 * hier jede weitere, die der Nutzer waehrend der Sitzung anklickt. Beide
+	 * Wege gehen durch dieselbe renderView(), es gibt also nur EINE Quelle
+	 * fuer das Markup einer Ansicht.
+	 *
+	 * Die Antwort ist JSON und kein HTML-Dokument: dieser Weg liefert einen
+	 * Bauteil, keine Seite. So kann der Browser das Ergebnis auch nicht als
+	 * eigene Seite darstellen.
+	 *
+	 * @NoAdminRequired
+	 *
+	 * @param string $view Kennung des Navigationseintrags
+	 * @return JSONResponse
+	 */
+	public function viewContent($view) {
+		$navItems = $this->getNavigationItems();
+		foreach ($navItems as $item) {
+			if ($item['id'] !== $view) {
+				continue;
+			}
+			return new JSONResponse([
+				'view' => $view,
+				'markup' => $this->renderView($view, $navItems),
+			]);
+		}
+		return new JSONResponse(
+			['message' => 'Unknown view'],
+			Http::STATUS_NOT_FOUND
+		);
+	}
+
+	/**
 	 * Redirects to the file list and highlight the given file id
 	 *
 	 * @param string $fileId file id to show
@@ -295,7 +436,19 @@ class ViewController extends Controller {
 	 * @NoCSRFRequired
 	 * @NoAdminRequired
 	 */
-	public function showFile($fileId, $details = null) {
+	public function showFile($fileId, $details = null, $openfile = null, $back = null) {
+		// Eine Kennung, die gar keine ist ("abc", "0", "-1"), lief bis hierher
+		// unbesehen durch und endete in derselben Meldung wie eine fehlende
+		// Berechtigung. Das ist eine ungueltige Eingabe und wird als solche
+		// beantwortet.
+		if (!\is_numeric($fileId) || (int)$fileId <= 0) {
+			return $this->fehlerseite(
+				$this->l10n->t('This link is not valid.'),
+				$this->l10n->t('The file reference in the address is malformed.'),
+				Http::STATUS_BAD_REQUEST
+			);
+		}
+
 		$uid = $this->userSession->getUser()->getUID();
 		$baseFolder = $this->rootFolder->get($uid . '/files/');
 		'@phan-var \OCP\Files\Folder $baseFolder';
@@ -329,6 +482,18 @@ class ViewController extends Controller {
 			if ($details !== null) {
 				$params['details'] = $details;
 			}
+			// openfile ueberlebt die Weiterleitung nur, wenn es hier wieder
+			// angehaengt wird: die Adresse wird komplett neu gebaut, alles
+			// Nichtgenannte faellt weg. Ohne diese Zeile kam der Wunsch
+			// "Datei oeffnen" von der Startseite nie in der Dateiliste an.
+			if ($openfile !== null && $openfile !== '') {
+				$params['openfile'] = $openfile;
+			}
+			// Rueckweg: nur bekannte Namen, kein freier Verweis - sonst waere
+			// das eine offene Weiterleitung.
+			if (\in_array($back, ['dashboard'], true)) {
+				$params['back'] = $back;
+			}
 			$webUrl = $this->urlGenerator->linkToRoute('files.view.index', $params);
 
 			$webdavUrl = $this->urlGenerator->linkTo('', 'remote.php') . '/dav/files/' . \rawurlencode($uid) . '/';
@@ -344,13 +509,33 @@ class ViewController extends Controller {
 		}
 
 		if ($this->userSession->isLoggedIn() and empty($files)) {
-			$param["error"] = $this->l10n->t("You don't have permissions to access this file/folder - Please contact the owner to share it with you.");
-			$response = new TemplateResponse("core", 'error', ["errors" => [$param]], 'guest');
-			$response->setStatus(Http::STATUS_NOT_FOUND);
-			return $response;
+			// Die alte Meldung behauptete eine fehlende Berechtigung. Das war
+			// im haeufigsten Fall schlicht falsch: getById() liefert auch dann
+			// nichts, wenn es die Datei ueberhaupt nicht (mehr) gibt - ein
+			// Administrator, der alles sieht, bekam trotzdem zu lesen, er solle
+			// den Eigentuemer um eine Freigabe bitten. Der neue Text deckt
+			// beide moeglichen Gruende ab, ohne einen davon zu behaupten. Und
+			// die Seite ist keine Sackgasse mehr: die Vorlage 'error' fuehrt
+			// nirgendwohin zurueck, '404' nimmt fertigen Inhalt entgegen und
+			// traegt damit den Ruecklink, den die Seite fuer einen unbekannten
+			// Freigabetoken schon immer hatte.
+			return $this->fehlerseite(
+				$this->l10n->t('This file is not available (any more).'),
+				$this->l10n->t('It may have been deleted or renamed, or it is not shared with you.'),
+				Http::STATUS_NOT_FOUND
+			);
 		}
 
 		// FIXME: potentially dead code as the user is normally always logged in non-public routes
 		throw new \OCP\Files\NotFoundException();
+	}
+
+	/**
+	 * Fehlerseite in der Schale mit Weg zu Start (core/templates/error.part.php).
+	 */
+	private function fehlerseite(string $titel, string $hinweis, int $status): TemplateResponse {
+		$response = new TemplateResponse('core', '404', ['fehler' => [[$titel, $hinweis]], 'schale' => true], 'user');
+		$response->setStatus($status);
+		return $response;
 	}
 }

@@ -84,6 +84,9 @@ OC.L10N.register(
     "No favorites" : "No hi ha favorits",
     "Files and folders you mark as favorite will show up here" : "Aquí apareixeran els arxius i carpetes que vostè marqui com favorits",
     "Text file" : "Fitxer de text",
-    "New text file.txt" : "Nou fitxer de text .txt"
+    "New text file.txt" : "Nou fitxer de text .txt",
+    "_%n byte_::_%n bytes_" : ["%n byte", "%n bytes"],
+    "_including %n hidden_::_including %n hidden_" : ["incloent-hi %n d'ocult", "incloent-hi %n d'ocults"],
+    "This folder is still empty" : "Aquesta carpeta encara és buida"
 },
 "nplurals=2; plural=(n != 1);");

@@ -16,6 +16,10 @@ OC.L10N.register(
     "No entries found in this folder" : "このフォルダーからは見つかりませんでした",
     "Select all" : "すべて選択",
     "Name" : "名前",
-    "Deleted" : "削除日時"
+    "Deleted" : "削除日時",
+    "Original location" : "元の場所",
+    "Deleted in" : "完全削除まで",
+    "Empty trash" : "ごみ箱を空にする",
+    "Delete all files in the trash permanently?" : "ごみ箱内のすべてのファイルを完全に削除しますか？"
 },
 "nplurals=1; plural=0;");

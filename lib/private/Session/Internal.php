@@ -488,6 +488,24 @@ class Internal extends Session {
 				\ini_set('session.cookie_secure', true);
 			}
 
+			// SameSite=Lax: das Sitzungscookie darf bei einem Wechsel von einer
+			// fremden Seite nur noch an gefahrlose Navigationen (GET) angehaengt
+			// werden, nie an ein fremdes Formular oder eine fremde Anfrage mit
+			// Nebenwirkung. Das ist die zweite Lage neben dem Anfragetoken.
+			// Strict waere strenger, wuerde aber jede Rueckkehr aus einer Mail
+			// oder von einem fremden Verweis abmelden - deshalb bewusst Lax.
+			// Die Merken-Cookies (oc_token & Co.) setzen bereits SameSite.
+			// Hinweis: Secure steht absichtlich NUR bei https oben. Ein Secure-
+			// Cookie ueber http wird vom Browser verworfen, die Anmeldung waere
+			// auf einer reinen HTTP-Aufstellung nicht mehr moeglich.
+			\ini_set('session.cookie_samesite', 'Lax');
+
+			// use_strict_mode: PHP uebernimmt keine Sitzungskennung mehr, die es
+			// nicht selbst vergeben hat. Ohne diesen Schalter kann ein Angreifer
+			// dem Opfer eine selbst erdachte Kennung unterschieben (Session
+			// Fixation) und sie nach dessen Anmeldung weiterbenutzen.
+			\ini_set('session.use_strict_mode', '1');
+
 			//try to set the session lifetime
 			$sessionLifeTime = self::getSessionLifeTime();
 			@\ini_set('session.gc_maxlifetime', (string)$sessionLifeTime);

@@ -32,14 +32,46 @@
     Header always set X-Download-Options "noopen"
     Header      unset X-Permitted-Cross-Domain-Policies
     Header always set X-Permitted-Cross-Domain-Policies "none"
+    # Referrer-Policy: das <meta name="referrer"> in der Vorlage schuetzt nur
+    # Antworten MIT Seitenrumpf. Diese Kopfzeile gilt auch fuer Umleitungen,
+    # Downloads und statische Dateien - dort steckt der Dateiname im Pfad.
+    Header      unset Referrer-Policy
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # Permissions-Policy steht bewusst NICHT hier, sondern nur in PHP
+    # (OC_Response::addSecurityHeaders). Grund: Apache kann den Kopf einer
+    # Antwort nicht "nur setzen, wenn keiner da ist" - "unset" + "always set"
+    # loeschte den Kopf, den eine App selbst gesetzt hatte, und "setifempty"
+    # sieht den Kopf aus PHP nicht und haengt einen zweiten daneben. Beides
+    # traf BWTalk: die App erlaubt fuer ihre Seiten camera=(self) und
+    # microphone=(self), unter Apache kam davon nichts an, der Browser meldete
+    # "Permissions policy violation: camera is not allowed in this document" -
+    # kein Anruf. Unter nginx (keine .htaccess) lief dieselbe Fassung.
+    # Dokumente kommen hier immer aus PHP; fuer eine .css- oder .png-Datei hat
+    # die Richtlinie ohnehin keine Bedeutung, sie gilt fuer Browsing-Kontexte.
     SetEnv modHeadersAvailable true
   </IfModule>
 
+  # Statische Dateien gehen am PHP vorbei, bekommen die Schutzkopfzeilen des
+  # Altbestands (OC_Response::addSecurityHeaders) also nie zu sehen. Ohne
+  # nosniff kann ein Browser eine hochgeladene Datei als anderen Typ deuten,
+  # ohne X-Frame-Options laesst sie sich einrahmen.
+  <FilesMatch "\.(css|js|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|map|json)$">
+    Header      unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header      unset X-Frame-Options
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header      unset Referrer-Policy
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  </FilesMatch>
+
   # Let browsers cache CSS, JS files for half a year
   # immutable: verhindert Revalidierungs-Requests, URLs sind versioniert (?v=)
+  # Nur erfolgreiche Antworten: "always" setzte den Kopf auch auf 404/5xx - eine
+  # Sprachdatei, die waehrend eines Ausrollens kurz fehlt, laege sonst ein halbes
+  # Jahr als Fehlerseite im Browser (Befund 07.10.2026, Test 08-6).
   <FilesMatch "\.(css|js)$">
     Header      unset Cache-Control
-    Header always set Cache-Control "max-age=15778463, immutable"
+    Header always set Cache-Control "max-age=15778463, immutable" "expr=%{REQUEST_STATUS} -in {'200','304'}"
   </FilesMatch>
 
   # Statische Bilder und Fonts eine Woche cachen
@@ -99,6 +131,7 @@
   RewriteRule ^remote/(.*) remote.php [QSA,L]
   RewriteRule ^(?:build|tests|config|lib|3rdparty|templates|changelog)/.* - [R=404,L]
   RewriteRule ^core/signature\.json - [R=404,L]
+  RewriteRule ^core/asset-stamp - [R=404,L]
   RewriteRule ^(?:core/skeleton)/.* - [R=404,L]
   # Paketbeschreibungen der Fremdbibliotheken. Makefile:290 loescht sie beim
   # Bau des Tarballs; wer per git ausrollt, hat sie trotzdem im Baum, und dann
@@ -106,7 +139,7 @@
   # Fassungsnummer im Klartext aus - ein Versionsscanner braucht danach nicht
   # einmal ein Konto. Dasselbe gilt fuer die vendor-Baeume der Erweiterungen.
   RewriteRule ^(?:core|apps|apps-external)/.*/(?:package|package-lock|composer|bower|\.bower|installed|testem)\.json$ - [R=404,L]
-  RewriteRule ^(?:core|apps|apps-external)/.*/(?:composer\.lock|yarn\.lock)$ - [R=404,L]
+  RewriteRule ^(?:core|apps|apps-external)/.*/(?:composer\.lock|yarn\.lock|package-lock\.json)$ - [R=404,L]
   RewriteCond %{REQUEST_URI} !^/.well-known/(acme-challenge|pki-validation)/.*
   RewriteRule ^(?:\.|autotest|occ|issue|indie|db_|console).* - [R=404,L]
 </IfModule>

@@ -69,6 +69,11 @@
     "Add storage" : "Speicher hinzufügen",
     "Advanced settings" : "Erweiterte Einstellungen",
     "Delete" : "Löschen",
-    "Allow users to mount the following external storage" : "Erlaube Benutzern folgenden externen Speicher einzuhängen"
+    "Allow users to mount the following external storage" : "Erlaube Benutzern folgenden externen Speicher einzuhängen",
+    "Storage with id \"%d\" not found" : "Speicher mit der ID \"%d\" wurde nicht gefunden",
+    "Do you want to review the mount point configuration in the admin settings?" : "Wullt du de Konfiguratschoon vun den Inhangpunkt in de Administratschoons-Instellen nakieken?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Wullt du de Konfiguratschoon vun den Inhangpunkt in dien persönlichen Instellen nakieken?",
+    "Connected" : "Verbunnen",
+    "Checking connection …" : "Verbinnen warrt pröövt …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

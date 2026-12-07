@@ -15,6 +15,9 @@ OC.L10N.register(
     "No entries found in this folder" : "Nenguna entrada en esta carpeta",
     "Select all" : "Esbillar too",
     "Name" : "Nome",
-    "Deleted" : "Desaniciáu"
+    "Deleted" : "Desaniciáu",
+    "Original location" : "Allugamientu orixinal",
+    "Deleted in" : "Desanicióse en",
+    "Empty trash" : "Vaciar la papelera"
 },
 "nplurals=2; plural=(n != 1);");

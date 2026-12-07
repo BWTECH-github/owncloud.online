@@ -118,6 +118,11 @@ OC.L10N.register(
     "Delete" : "ลบ",
     "Allow users to mount external storage" : "อนุญาตให้ผู้ใช้ติดตั้งการจัดเก็บข้อมูลภายนอก",
     "Allow users to mount the following external storage" : "อนุญาตให้ผู้ใช้ติดตั้งจัดเก็บข้อมูลภายนอกต่อไปนี้",
-    "Allow sharing on user-mounted external storages" : "อนุญาตให้แชร์การจัดเก็บข้อมูลภายนอกของผู้ใช้"
+    "Allow sharing on user-mounted external storages" : "อนุญาตให้แชร์การจัดเก็บข้อมูลภายนอกของผู้ใช้",
+    "Storage with id \"%d\" not found" : "ไม่พบพื้นที่จัดเก็บข้อมูลที่มีรหัส \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "คุณต้องการตรวจสอบการกำหนดค่าจุดเชื่อมต่อในการตั้งค่าผู้ดูแลระบบหรือไม่?",
+    "Do you want to review the mount point configuration in your personal settings?" : "คุณต้องการตรวจสอบการกำหนดค่าจุดเชื่อมต่อในการตั้งค่าส่วนตัวของคุณหรือไม่?",
+    "Connected" : "เชื่อมต่อแล้ว",
+    "Checking connection …" : "กำลังตรวจสอบการเชื่อมต่อ …"
 },
 "nplurals=1; plural=0;");

@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "سىز ئىزاھلىدىڭىز",
     "%1$s commented" : "%1$sئىزاھلاندى",
     "You commented on %2$s" : "سىز %2$sگە ئىزاھ بەردىڭىز",
-    "%1$s commented on %2$s" : "%1$sبولسا %2$sگە ئىزاھ بەردى"
+    "%1$s commented on %2$s" : "%1$sبولسا %2$sگە ئىزاھ بەردى",
+    "_%n unread comment_::_%n unread comments_" : ["%n ئوقۇلمىغان ئىزاھ","%n ئوقۇلمىغان ئىزاھ"]
 },
 "nplurals=2; plural=(n != 1);");

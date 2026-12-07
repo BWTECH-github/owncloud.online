@@ -114,6 +114,7 @@ OC.L10N.register(
     "No favorites" : "Nincsenek kedvencek",
     "Files and folders you mark as favorite will show up here" : "A kedvencnek jelölt fájlokat és mappákat itt találod meg",
     "Text file" : "Szövegfájl",
-    "New text file.txt" : "Új szöveges fájl.txt"
+    "New text file.txt" : "Új szöveges fájl.txt",
+    "This folder is still empty" : "Ez a mappa még üres"
 },
 "nplurals=2; plural=(n != 1);");

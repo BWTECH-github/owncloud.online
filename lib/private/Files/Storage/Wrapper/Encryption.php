@@ -770,8 +770,10 @@ class Encryption extends Wrapper {
 		if ($isEncrypted === 1) {
 			$encryptedVersion = null;  // initialize as null for backwards compatibility
 			$sourceInfo = $sourceStorage->getCache()->get($sourceInternalPath);
+			// Ohne vollständigen Cache-Eintrag (etwa die .part-Datei, wenn ein Empfänger eine einzeln
+			// geteilte Datei überschreibt) bleibt es bei null, aber ohne Warnung „Undefined array key“
 			if ($sourceInfo !== false) {
-				$encryptedVersion = $sourceInfo['encryptedVersion'];
+				$encryptedVersion = $sourceInfo['encryptedVersion'] ?? null;
 			}
 
 			// In case of a move operation from an unencrypted to an encrypted
@@ -798,7 +800,7 @@ class Encryption extends Wrapper {
 			 * without any change, so the encrypted version mustn't change in order to avoid
 			 * problems with the signature
 			 */
-			$encryptedVersion = $sourceStorage->getCache()->get($sourceInternalPath)['encryptedVersion'];
+			$encryptedVersion = $sourceStorage->getCache()->get($sourceInternalPath)['encryptedVersion'] ?? null;
 			if ($this->encryptionManager->isEnabled() && $isEncrypted) {
 				$cacheInformation['encryptedVersion'] = $encryptedVersion + 1;
 			}
@@ -831,7 +833,10 @@ class Encryption extends Wrapper {
 			$result = $this->storage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 			$this->arrayCache->remove('encryption_copy_version_' . $sourceInternalPath);
 			if ($result) {
-				$info = $this->getCache('', $sourceStorage)->get($sourceInternalPath);
+				// Eintrag aus dem Cache des Quellspeichers: getCache('', $sourceStorage) liefert bei einem
+				// Home-Speicher als Ziel dessen eigenen Cache, dann bekam die Fassung einer Datei von einem
+				// externen Speicher die verschlüsselte Größe und das Umbenennen schrieb Fehler ins Protokoll
+				$info = $sourceStorage->getCache()->get($sourceInternalPath);
 				// make sure that we update the unencrypted size for the version
 				if (isset($info['encrypted']) && $info['encrypted'] === true) {
 					$this->updateUnencryptedSize(

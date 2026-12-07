@@ -20,6 +20,11 @@
     "Folder name" : "ໃນ %1$s",
     "Configuration" : "ການກຳນົດຄ່າ",
     "Advanced settings" : "ການຕັ້ງຄ່າຂັ້ນສູງ",
-    "Delete" : "ລຶບ"
+    "Delete" : "ລຶບ",
+    "Storage with id \"%d\" not found" : "ບໍ່ພົບບ່ອນເກັບຂໍ້ມູນທີ່ມີ id \"%d\"",
+    "Do you want to review the mount point configuration in the admin settings?" : "ທ່ານຕ້ອງການກວດສອບການຕັ້ງຄ່າຈຸດເຊື່ອມຕໍ່ໃນການຕັ້ງຄ່າຜູ້ດູແລບໍ?",
+    "Do you want to review the mount point configuration in your personal settings?" : "ທ່ານຕ້ອງການກວດສອບການຕັ້ງຄ່າຈຸດເຊື່ອມຕໍ່ໃນການຕັ້ງຄ່າສ່ວນຕົວຂອງທ່ານບໍ?",
+    "Connected" : "ເຊື່ອມຕໍ່ແລ້ວ",
+    "Checking connection …" : "ກຳລັງກວດສອບການເຊື່ອມຕໍ່ …"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

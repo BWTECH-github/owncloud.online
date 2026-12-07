@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "您留言",
     "%1$s commented" : "%1$s 留言",
     "You commented on %2$s" : "您對 %2$s 留言",
-    "%1$s commented on %2$s" : "%1$s 對 %2$s 留言"
+    "%1$s commented on %2$s" : "%1$s 對 %2$s 留言",
+    "_%n unread comment_::_%n unread comments_" : ["%n 則未讀留言"]
 },
 "nplurals=1; plural=0;");

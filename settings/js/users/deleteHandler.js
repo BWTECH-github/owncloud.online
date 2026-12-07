@@ -68,10 +68,15 @@ DeleteHandler.prototype.deleteEntry = function() {
 			dh.removeCallback(dh.oidToDelete);
 		},
 		error: function (jqXHR) {
-			var msg = 'Unknown error';
-			if (jqXHR.responseJSON && jqXHR.responseJSON.data && jqXHR.responseJSON.data.message) {
-				msg = jqXHR.responseJSON.data.message;
-			}
+			// Der Ersatztext war die englische Zeichenkette 'Unknown error' -
+			// nicht durch t() gefuehrt, also auf einer deutschen Oberflaeche
+			// englisch. Ausserdem wurde nur die Huelle
+			// {"data":{"message":...}} gelesen; die Eingabepruefung antwortet
+			// mit HTTP 422 und FLACHEM {"message":...}, und dieser Grund ging
+			// verloren. UserList.fehlerText kennt beide Formen.
+			var msg = (typeof UserList !== 'undefined' && UserList.fehlerText)
+				? UserList.fehlerText(jqXHR, t('settings', 'An error occurred. Please try again later.'))
+				: t('settings', 'An error occurred. Please try again later.');
 			OC.dialogs.alert(msg, t('settings', 'Unable to delete {objName}', {objName: decodeURIComponent(dh.oidToDelete)}));
 			dh.undoCallback(dh.oidToDelete);
 		}

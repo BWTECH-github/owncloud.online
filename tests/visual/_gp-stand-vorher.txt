@@ -1,0 +1,6 @@
+df978dead23a36a1916bc3c935893536a7b053475f4cc0371e17ca4b89ec434a *apps/files/js/navigation.min.js
+589d9fefc72da46d3e4bb095fd0201cd801152638d7ce67461837680f4e1e4a5 *apps/files/js/filelist.min.js
+a48b20f35823b75ad714139fd9f146c62fe3bdb4561f06010eb7ac68b02e0dc2 *apps/files/js/app.min.js
+620e9c54fcbb6cb9dd115545486005c7822bff3b9c55cd2e69bd94159985ddfe *core/js/owncloud-online-shell.min.js
+70d90921a28fc8d2d4ec76266cd670042da3830e1afff8badf022f25d811384b *core/js/owncloud-online-screens.min.js
+8cc8bc30926c403ecda779a73d357a46094dc7fb704d8832b181301d0d6464ce *core/templates/layout.user.php

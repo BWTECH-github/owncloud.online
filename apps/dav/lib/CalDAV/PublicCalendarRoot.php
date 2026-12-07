@@ -38,9 +38,29 @@ class PublicCalendarRoot extends Collection {
 	 */
 	public $disableListing = false;
 
-	public function __construct(CalDavBackend $caldavBackend) {
+	/** @var Publishing\PublicLinkPolicy|null */
+	private $policy;
+
+	public function __construct(CalDavBackend $caldavBackend, ?Publishing\PublicLinkPolicy $policy = null) {
 		$this->caldavBackend = $caldavBackend;
 		$this->l10n = \OC::$server->getL10N('dav');
+		$this->policy = $policy;
+	}
+
+	/**
+	 * Gilt die Richtlinie für öffentliche Links für den Besitzer noch? Hat
+	 * der Admin Links abgeschaltet oder den Besitzer vom Teilen
+	 * ausgeschlossen, ist der Kalender nicht mehr öffentlich.
+	 *
+	 * @param array $calendar
+	 * @return bool
+	 */
+	private function isStillPublic(array $calendar) {
+		if ($this->policy === null) {
+			return true;
+		}
+		list(, $ownerUid) = \Sabre\Uri\split((string)($calendar['principaluri'] ?? ''));
+		return $ownerUid !== '' && $this->policy->linksAllowedFor($ownerUid);
 	}
 
 	/**
@@ -55,6 +75,9 @@ class PublicCalendarRoot extends Collection {
 	 */
 	public function getChild($name) {
 		$calendar = $this->caldavBackend->getPublicCalendar($name);
+		if (!$this->isStillPublic($calendar)) {
+			throw new \Sabre\DAV\Exception\NotFound('Node with name \'' . $name . '\' could not be found');
+		}
 		return new Calendar($this->caldavBackend, $calendar, $this->l10n);
 	}
 
@@ -69,6 +92,9 @@ class PublicCalendarRoot extends Collection {
 		$calendars = $this->caldavBackend->getPublicCalendars();
 		$children = [];
 		foreach ($calendars as $calendar) {
+			if (!$this->isStillPublic($calendar)) {
+				continue;
+			}
 			// TODO: maybe implement a new class PublicCalendar ???
 			$children[] = new Calendar($this->caldavBackend, $calendar, $this->l10n);
 		}

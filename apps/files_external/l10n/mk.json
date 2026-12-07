@@ -54,6 +54,11 @@
     "Delete" : "Избриши",
     "Allow users to mount external storage" : "Дозволи на корисниците да монтираат надворешно складирање",
     "Allow users to mount the following external storage" : "Дозволи на корисниците да ги монтираат следниве  надворешни складови",
-    "Allow sharing on user-mounted external storages" : "Дозволи споделувања на корисничките монтирани надворешни складови"
+    "Allow sharing on user-mounted external storages" : "Дозволи споделувања на корисничките монтирани надворешни складови",
+    "Storage with id \"%d\" not found" : "Складиштето со идентификатор \"%d\" не е пронајдено",
+    "Do you want to review the mount point configuration in the admin settings?" : "Дали сакате да ја прегледате конфигурацијата на точката на монтирање во администраторските поставки?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Дали сакате да ја прегледате конфигурацијата на точката на монтирање во вашите лични поставки?",
+    "Connected" : "Поврзано",
+    "Checking connection …" : "Се проверува врската …"
 },"pluralForm" :"nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;"
 }

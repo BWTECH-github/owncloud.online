@@ -1,0 +1,266 @@
+{
+  "language": "cs_CZ",
+  "machineTranslated": true,
+  "author": {
+    "originalAuthors": "původní autoři",
+    "modifiedBy": "%1$s, upraveno: %2$s",
+    "basedOn": "%1$s na základě práce: %2$s"
+  },
+  "apps": {
+    "activity": {
+      "name": "Aktivita",
+      "summary": "Sledujte události v proudu aktivit a v e-mailových oznámeních",
+      "description": "Zobrazuje v jednom proudu, co se děje se soubory a složkami: nové, změněné, smazané a obnovené soubory, sdílení, komentáře, značky a stahování přes veřejné odkazy. Každý uživatel si v osobním nastavení sám určuje, které události se v proudu zobrazí a které se navíc odešlou e-mailem – každou hodinu, denně nebo týdně. Filtry a zobrazení omezené na oblíbené udržují proud přehledný."
+    },
+    "announcementcenter": {
+      "name": "Oznámení",
+      "summary": "Odesílání oznámení všem uživatelům",
+      "description": "Správci odesílají všem uživatelům oznámení, například o plánované údržbě nebo změněných funkcích. Uživatelé je vidí pod zvonkem ve webovém rozhraní i v desktopových a mobilních aplikacích; zahrnují je také e-maily s aktivitou."
+    },
+    "audit_log": {
+      "name": "Protokol auditu",
+      "summary": "Záznam akcí uživatelů a správců pro účely auditu",
+      "description": "Zaznamenává akce uživatelů a správců: přihlášení a odhlášení, práci se soubory, sdílení, správu uživatelů a skupin, značky, komentáře, správu aplikací a volání z příkazového řádku. Protokol se zapisuje ve formátu JSON a lze jej vyhodnocovat pomocí Splunk, ELK a dalších nástrojů SIEM. Hesla a tajné údaje v zaznamenaných příkazech jsou zamaskovány."
+    },
+    "brute_force_protection": {
+      "name": "Ochrana proti útokům hrubou silou",
+      "summary": "Zabraňuje útočníkům v hádání hesel uživatelů",
+      "description": "Výrazně ztěžuje hádání hesel. Po nastavitelném počtu neúspěšných přihlášení k účtu ze stejné IP adresy se další pokusy o přihlášení z této adresy na nastavitelnou dobu zablokují. Účty jsou chráněny ještě lépe spolu se silnými hesly (Zásady hesel) a druhým faktorem (Dvoufaktorové ověření)."
+    },
+    "calendar": {
+      "name": "Kalendář",
+      "summary": "Aplikace Kalendář se synchronizací CalDAV pro owncloud.online",
+      "description": "Webové rozhraní serveru CalDAV zabudovaného v owncloud.online. Zobrazení měsíce, týdne a dne s přetahováním, účastníci a připomenutí. Kalendáře lze sdílet s uživateli a skupinami a zveřejnit přes veřejný odkaz nebo kód pro vložení a lze odebírat externí kalendáře (WebCal). Události se synchronizují s vašimi zařízeními přes CalDAV.\n\nVychází z aplikace Kalendář od Georga Ehrkeho, Raghu Nayyara, Bernharda Fröhlera, Juliana Müllera a dalších (AGPL-3.0)."
+    },
+    "configreport": {
+      "name": "Zpráva o konfiguraci správce",
+      "summary": "Vytvoření zprávy o konfiguraci",
+      "description": "Na jedno kliknutí vytvoří snímek tohoto systému: verzi, aktivní aplikace s jejich verzemi, typ databáze a velikosti tabulek, verzi PHP a rozšíření, připojená externí úložiště, celkové součty sdílení a úložiště a obsah souboru config.php. Je určena pro případy podpory: místo desítky doplňujících otázek na všechny odpoví jeden soubor.\n\nHesla a tajné údaje jsou odstraněny: `passwordsalt`, `secret`, `dbpassword` a přihlašovací údaje externích úložišť jsou před zapsáním zprávy nahrazeny zástupným textem. Přesto si ji před předáním dál přečtěte: zůstávají v ní cesty, názvy hostitelů a názvy účtů.\n\nZprávu lze získat dvěma způsoby: v nastavení správce v části „Hlavní“ nebo v příkazovém řádku pomocí `occ configreport:generate`. Příkazový řádek je spolehlivější, protože funguje i tehdy, když webové rozhraní nefunguje. Na rozdíl od původní aplikace tato verze nikdy sama neodesílá žádná data na server; zpráva opustí systém, jen když ji předáte dál."
+    },
+    "customgroups": {
+      "name": "Vlastní skupiny",
+      "summary": "Lepší spolupráce díky skupinám pro sdílení definovaným uživateli",
+      "description": "Uživatelé si vytvářejí vlastní skupiny pro sdílení, aniž by museli žádat správce – v nastavení v části Vlastní skupiny. Členové sdílejí se skupinou, vidí, kdo do ní patří, a mohou ji opustit; správci skupiny také přidávají a odebírají členy, skupinu přejmenovávají či mažou a přidělují role. Vlastní skupina je viditelná jen jejím členům; správci vidí a mohou měnit všechny. Sdílení s těmito skupinami funguje ve webovém rozhraní i v desktopových a mobilních aplikacích."
+    },
+    "e2eeshare": {
+      "name": "E2EE Share",
+      "summary": "Složky a sdílení s koncovým šifrováním",
+      "description": "Šifrování na zařízení pro složky a sdílení: soubory se šifrují na zařízení uživatele a na serveru jsou uloženy pouze jako šifrovaný text. Kompatibilní s formátem souborů E2EE v1 (doplněk Outlooku, E2eeReader, server klíčů)."
+    },
+    "encryption": {
+      "name": "Výchozí šifrovací modul",
+      "summary": "Ukládání souborů na serveru v zašifrované podobě",
+      "description": "Šifrování na straně serveru ukládá soubory do úložiště jako šifrovaný text. Kdokoli, kdo může číst úložiště – poskytovatel hostingu, odcizený disk, záložní páska, bucket S3 – vidí místo vašich dokumentů šifrovaný text AES-256. Nechrání před útočníkem, který ovládá běžící server, protože klíč je uložen tam.\n\nSoubory se šifrují při zápisu a dešifrují při čtení. Sdílení, verze, smazané soubory a desktopové i mobilní aplikace dál fungují; uživatelé si ničeho nevšimnou. K dispozici jsou dva režimy: jeden hlavní klíč pro celý systém (doporučeno, bez zásahu uživatele) nebo klíče pro jednotlivé účty odvozené z přihlašovacího hesla.\n\nZapnutí je prakticky nevratné. `occ encryption:decrypt-all` hlásí úspěch, ale verze souborů a smazané soubory nechá zašifrované a `occ encryption:disable` odmítne pracovat, dokud zůstane jakýkoli zašifrovaný soubor. Návrat zpět proto znamená nejprve smazat všechny verze souborů a vyprázdnit všechny koše. Rozhodněte se před zapnutím, ne po něm.\n\nStávající soubory se automaticky nešifrují – k tomu použijte `occ encryption:encrypt-all`. Zálohujte úložiště klíčů (`data/files_encryption`): bez něj jsou zašifrované soubory nenávratně ztraceny."
+    },
+    "file_firewall": {
+      "name": "BW-Tech File Firewall",
+      "summary": "Řízení přístupu k souborům na základě pravidel",
+      "description": "Povoluje nebo zakazuje operace se soubory na základě pravidel. Možné podmínky: skupina uživatelů, velikost nahrávaného souboru, klientské zařízení, IP adresa, denní doba, typ souboru (MIME typ), systémové tagy, veřejné odkazy, typ požadavku a adresa požadavku a regulární výrazy. Pravidla se spravují v nastavení správce, příkazy occ nebo přes REST API. Vyvinula společnost BW-Tech GmbH pro owncloud.online."
+    },
+    "files_antivirus": {
+      "name": "Antivirus",
+      "summary": "Ochrana uživatelů před viry a jiným škodlivým softwarem",
+      "description": "Při nahrávání kontroluje soubory na viry a jiný malware, ještě než se uloží. Infikované soubory lze zaznamenat do protokolu a odmítnout. Funguje s ClamAV i s libovolným skenerem podporujícím ICAP, takže kontrola může běžet na samostatném serveru. V pokročilém režimu pravidla určují, jak se naloží s výsledky skenování. Každé nahrání stojí další čas zpracování, zvláště když skener běží na stejném serveru, a virové databáze je třeba udržovat aktuální. Nastavení je v nastavení správce v části Zabezpečení."
+    },
+    "files_external_s3": {
+      "name": "Externí úložiště: S3",
+      "summary": "Začlenění objektových úložišť S3 jako externích úložišť",
+      "description": "Připojí objektové úložiště kompatibilní s S3 (HTTP API S3) jako externí úložiště. Správci – a uživatelé, pokud je to povoleno – ho nastavují v nastavení v části Úložiště. Bucket se pak zobrazí jako složka, lze ho synchronizovat desktopovou aplikací a sdílet jako kteroukoli jinou složku; soubory zůstávají v objektovém úložišti."
+    },
+    "files_mediaviewer": {
+      "name": "Prohlížeč médií",
+      "summary": "Prohlížejte, zobrazujte a sdílejte své sbírky médií",
+      "description": "Otevírá obrázky a videa ze seznamu souborů i z veřejných odkazů na celou obrazovku: přiblížení, prezentace, otáčení obrázků, řazení podle názvu nebo data a stahování přímo z prohlížeče. Podporuje mnoho formátů obrázků a videí (podle nastavení serveru), SVG a mobilní zařízení."
+    },
+    "files_pdfviewer": {
+      "name": "Prohlížeč PDF",
+      "summary": "Prohlížeč souborů PDF",
+      "description": "Zobrazuje soubory PDF přímo v prohlížeči bez předchozího stahování – také ve veřejných odkazech. Vychází z PDF.js od Mozilly; vyžaduje aktuální prohlížeč."
+    },
+    "files_primary_s3": {
+      "name": "Primární objektové úložiště S3",
+      "summary": "Využití objektového úložiště přes S3 jako primárního úložiště",
+      "description": "Používá objektové úložiště kompatibilní s S3 (například Ceph nebo Scality RING) jako primární úložiště owncloud.online místo místního souborového systému. Objektové úložiště roste s objemem dat a přináší replikaci a vysokou dostupnost. Podporuje vícedílné nahrávání (soubory větší než 5 GB) a verzování S3.\n\nFork aplikace s otevřeným zdrojovým kódem (GPL-2.0) upravený pro owncloud.online společností BW-Tech GmbH."
+    },
+    "files_texteditor": {
+      "name": "Textový editor",
+      "summary": "Úprava textových souborů za běhu",
+      "description": "Otevírá a upravuje textové soubory přímo v seznamu souborů: kliknutí na textový soubor jej otevře v editoru a nové textové soubory se vytvářejí z nabídky pro nové soubory. Sdílené soubory lze upravovat také, pokud to sdílení umožňuje."
+    },
+    "firstrunwizard": {
+      "name": "Průvodce prvním spuštěním",
+      "summary": "Přivítání nových uživatelů při prvním přihlášení",
+      "description": "Při prvním přihlášení zobrazí uvítací okno s odkazy na desktopové a mobilní aplikace a adresou WebDAV. Uživatelé je mohou kdykoli znovu otevřít ze svého osobního nastavení."
+    },
+    "gallery": {
+      "name": "Galerie",
+      "summary": "Prohlížejte, zobrazujte a sdílejte své sbírky obrázků",
+      "description": "Zobrazuje obrázky ze seznamu souborů i z veřejných odkazů jako album s mřížkou obrázků, k tomu zobrazení na celou obrazovku a prezentaci. Řazení podle názvu nebo data, popis a poznámka o autorských právech u každého alba, přímé stahování obrázků a přepínání mezi galerií a seznamem souborů. Složky obsahující soubor s názvem „.nomedia“ se přeskakují."
+    },
+    "guests": {
+      "name": "Hosté",
+      "summary": "Snadné sdílení s externími osobami pomocí e-mailové adresy",
+      "description": "Sdílení s lidmi mimo organizaci: stačí jejich e-mailová adresa v dialogu sdílení. Dostanou e-mail s aktivačním odkazem, zvolí si heslo a přihlašují se svou e-mailovou adresou – také v desktopových a mobilních aplikacích. Hosté mohou používat jen aplikace, které správce povolí (v nastavení správce v části Sdílení), a ve správě uživatelů jsou uvedeni ve vlastní skupině. Jinak jde o běžné účty a získají výchozí kvótu serveru."
+    },
+    "impersonate": {
+      "name": "Zosobnění",
+      "summary": "Pomoc přihlášením jako jiný uživatel",
+      "description": "Správci a správci skupin se přihlašují jako jiný uživatel, aby pomohli s problémy a viděli přesně to, co vidí tento uživatel. Provádí se to z nabídky uživatele ve správě uživatelů; lišta ukazuje, čí účet se používá, a kdykoli vede zpět na vlastní účet. Pro které skupiny je to povoleno, lze omezit v nastavení správce v části Ověření uživatele."
+    },
+    "notifications": {
+      "name": "Upozornění",
+      "summary": "Systém oznámení o interních událostech",
+      "description": "Přináší do owncloud.online oznámení: odesílají je aplikace jako Oznámení nebo Vlastní skupiny a zobrazují se pod zvonkem v záhlaví webového rozhraní. Desktopové a mobilní aplikace je čtou přes API. Každý uživatel si e-mailová oznámení nastavuje ve svém osobním nastavení v části Oznámení."
+    },
+    "oauth2": {
+      "name": "OAuth2",
+      "summary": "Rozhraní autorizace OAuth2 založené na tokenech",
+      "description": "Připojuje desktopové a mobilní aplikace a aplikace třetích stran přes standard OAuth2 místo hesla. Uživatelé se přihlásí jednou v prohlížeči; aplikace obdrží vlastní přístupový token a heslo nikdy neuvidí. Každé zařízení a každá aplikace dostane vlastní token, který uživatelé vidí a mohou smazat ve svém osobním nastavení – například při ztrátě zařízení."
+    },
+    "oco_expire": {
+      "name": "Automatické vypršení",
+      "summary": "Automatické přesouvání starých souborů do koše po nastavitelném počtu dnů",
+      "description": "Jednou denně přesune do koše soubory, které byly nahrány a naposledy změněny před více než nastaveným počtem dnů; uživatelé je odtud stále mohou obnovit. Doba uchování se nastavuje v nastavení správce v části Pracovní postupy & Značky a skupiny, například správci, lze vyloučit. Složky, externí úložiště a přijatá sdílení se nikdy nedotknou. Zkušební běh nejprve vypíše soubory: `occ oco_expire:run --dry-run`. Pokud se vyloučená skupina nenajde, nesmaže se nic."
+    },
+    "oco_office": {
+      "name": "Office (Collabora Online)",
+      "summary": "Úprava dokumentů, tabulek a prezentací v prohlížeči pomocí Collabora Online – se SecureView pro důvěrná sdílení",
+      "description": "Otevírá a upravuje textové dokumenty, tabulky a prezentace (formáty ODF a Microsoft Office) v prohlížeči pomocí Collabora Online. Dokumenty zůstávají na vašem vlastním serveru; uložením se jako obvykle vytvářejí verze.\n\nSecureView pro sdílení s uživateli a skupinami: příjemci dokument pouze prohlížejí, s vodoznakem; stahování, synchronizace a kopírování jsou zablokovány. Tisk, kopírování textu a úpravy lze povolit u každého sdílení zvlášť.\n\nNastavení: adresu serveru Collabora Online zadejte v nastavení správce v části Dodatečný. Vyžaduje Redis a server Collabora Online; při používání SecureView nespouštějte současně jinou kancelářskou aplikaci."
+    },
+    "oco_selfservice": {
+      "name": "owncloud.online Selfservice",
+      "summary": "Odkaz na portál samoobsluhy",
+      "description": "Přidává odkaz na portál samoobsluhy owncloud.online."
+    },
+    "oco_webtools": {
+      "name": "Webové nástroje",
+      "summary": "Propojuje owncloud.online s webovými nástroji, jako jsou Moodle a WebUntis",
+      "description": "Přidává do nabídky owncloud.online odkazy na externí webové nástroje, každý s vlastní ikonou. Správci je nastavují v nastavení správce v části Hlavní; každý přihlášený uživatel je pak najde v nabídce a otevře v nové kartě."
+    },
+    "onlyoffice": {
+      "name": "ONLYOFFICE",
+      "summary": "Konektor ONLYOFFICE",
+      "description": "Propojuje owncloud.online se serverem ONLYOFFICE Docs: vytváření a úprava textových dokumentů, tabulek a prezentací v prohlížeči – také společně v reálném čase, se sledováním změn, historií verzí a komentáři. Vyplňujte formuláře PDF, anotujte soubory PDF a převádějte starší formáty na DOCX, XLSX a PPTX; podporováno je více než 50 formátů souborů. Adresa serveru se zadává v nastavení správce."
+    },
+    "openidconnect": {
+      "name": "OpenID Connect",
+      "summary": "Ověřování a SSO pomocí OpenID Connect (OIDC)",
+      "description": "Uživatelé se přihlašují přes externího poskytovatele identity, který podporuje OpenID Connect, například Keycloak, Microsoft Entra ID nebo ADFS. To přináší jednotné přihlášení a bezpečnostní funkce poskytovatele – například vícefaktorové ověření – a umožňuje spravovat klienty centrálně u poskytovatele.\n\nFork open-source aplikace openidconnect upravený pro owncloud.online společností BW-Tech GmbH."
+    },
+    "password_policy": {
+      "name": "Zásady hesel",
+      "summary": "Definice zásad pro hesla uživatelů a veřejných odkazů",
+      "description": "Stanovuje pravidla pro hesla uživatelských účtů a veřejných odkazů: minimální délku, číslice, velká a malá písmena a speciální znaky. Dokáže také zabránit opakovanému použití dřívějších hesel, vyžadovat nové heslo při prvním přihlášení, nechat hesla po určité době vypršet (s předchozím upozorněním) a nastavit nejzazší datum vypršení veřejných odkazů podle toho, zda mají heslo. Platí pro místní účty a hosty, nikoli pro účty z LDAP nebo jiných adresářů uživatelů. Nastavení je v nastavení správce v části Zabezpečení."
+    },
+    "richdocuments": {
+      "name": "Collabora Online",
+      "summary": "Upravujte kancelářské dokumenty přímo v prohlížeči.",
+      "description": "Otevírá a upravuje kancelářské dokumenty přímo v prohlížeči pomocí serveru Collabora Online; soubory ukládá owncloud.online (WOPI). Dokumenty lze upravovat i offline pomocí aplikace Collabora Office pro Android a iOS."
+    },
+    "theme-owncloudonline": {
+      "name": "Motiv owncloud.online",
+      "summary": "Vzhled owncloud.online",
+      "description": "Poskytuje vzhled owncloud.online a odkaz na portál samoobsluhy."
+    },
+    "twofactor_totp": {
+      "name": "Dvoufaktorové ověření",
+      "summary": "Zvýšení zabezpečení přístupu pomocí 2FA/TOTP",
+      "description": "Přidává k přihlášení druhý faktor: kromě hesla se zadává šestimístný kód z autentizační aplikace (TOTP), například na telefonu. Samotné odcizené heslo už pak nestačí. Správci mohou druhý faktor jednotlivých uživatelů vypnout, například při ztrátě telefonu."
+    },
+    "user_ldap": {
+      "name": "Integrace LDAP",
+      "summary": "Integrace adresářů uživatelů LDAP",
+      "description": "Propojuje owncloud.online s jedním nebo více adresáři LDAP či Active Directory. Uživatelé se přihlašují účtem z adresáře; hesla zůstávají v adresáři a neukládají se. Skupiny a atributy, například e-mailovou adresu, kvótu a profilový obrázek, lze z adresáře převzít pomocí filtrů."
+    },
+    "user_shibboleth": {
+      "name": "Integrace SAML/SSO",
+      "summary": "Jednotné přihlášení přes poskytovatele identity SAML 2.0 pomocí poskytovatele služeb Shibboleth",
+      "description": "Přihlášení přes poskytovatele identity SAML 2.0 vaší organizace. Poskytovatel služeb Shibboleth ve webovém serveru Apache ověří, kdo osoba je; aplikace ji přiřadí k účtu – takovému, který vytvoří při prvním přihlášení, nebo k účtu z jiného adresáře uživatelů, například LDAP. Požadovaná stránka se při přihlášení zachová, odhlášení může ukončit i relaci u poskytovatele služeb a příkazy occ pomáhají s režimem, mapováním a kontrolami. Funguje s PHP-FPM a mod_php."
+    },
+    "wnd": {
+      "name": "Windows Network Drive",
+      "summary": "Integrace síťových disků Windows přes SMB/CIFS",
+      "description": "Připojuje síťové disky Windows (SMB/CIFS) jako externí úložiště. Podporuje oznámení o změnách, oprávnění Windows (ACL) spolu s LDAP, přihlášení přes Kerberos, kolaborativní režim se sdílenými ID souborů a ochranu před uzamčením účtů kvůli chybným heslům. Změny se zobrazují v proudu aktivit. Vyvinula společnost BW-Tech GmbH pro owncloud.online."
+    },
+    "workflow": {
+      "name": "Workflow",
+      "summary": "Automatizované operace se soubory na základě tagů spolupráce",
+      "description": "Automatizuje práci se soubory pomocí tagů. Automatické označování: správci definují podmínky – například velikost souboru, typ souboru nebo členství ve skupině –, za kterých nahrané soubory automaticky získají tag. Uchovávání: každý tag může mít lhůtu, po jejímž uplynutí úloha na pozadí smaže soubory a složky, které tag nesou samy nebo ve své nadřazené složce."
+    },
+    "comments": {
+      "name": "Komentáře",
+      "summary": "Komentování souborů",
+      "description": "Přidává komentáře k souborům a složkám. Zobrazují se v detailech souboru v seznamu souborů a vidí je každý, kdo má k souboru přístup."
+    },
+    "dashboard": {
+      "name": "Začátek",
+      "summary": "Úvodní stránka po přihlášení",
+      "description": "Úvodní stránka po přihlášení: naposledy použité soubory, připnuté složky, seznam souborů a proud aktivit přehledně na jednom místě."
+    },
+    "dav": {
+      "name": "WebDAV",
+      "summary": "Přístup přes WebDAV, CalDAV a CardDAV",
+      "description": "Poskytuje rozhraní WebDAV owncloud.online, které používají desktopové a mobilní aplikace a další programy WebDAV, a také CalDAV a CardDAV pro kalendáře a kontakty."
+    },
+    "federatedfilesharing": {
+      "name": "Propojené cloudové sdílení",
+      "summary": "Sdílení souborů s uživateli na jiných serverech",
+      "description": "Uživatelé sdílejí soubory a složky s uživateli na jiných serverech pomocí svého Federated Cloud ID (uživatel@server)."
+    },
+    "federation": {
+      "name": "Sdružování",
+      "summary": "Propojení důvěryhodných serverů",
+      "description": "Propojuje owncloud.online s dalšími důvěryhodnými servery za účelem výměny jejich adresářů uživatelů. Při sdílení mezi servery pak uživatelé mohou na těchto serverech vyhledávat lidi podle jména."
+    },
+    "files": {
+      "name": "Soubory",
+      "summary": "Správa souborů",
+      "description": "Správa souborů v owncloud.online: nahrávání, uspořádání a sdílení souborů a složek v prohlížeči."
+    },
+    "files_external": {
+      "name": "Externí úložiště",
+      "summary": "Připojení externích úložišť, například SMB, SFTP nebo WebDAV",
+      "description": "Správci připojují externí úložiště – například sdílené složky Windows (SMB/CIFS), SFTP, WebDAV nebo jiné servery owncloud.online – pro jednotlivé uživatele, skupiny nebo všechny; pokud je to povoleno, mohou si uživatelé přidávat i vlastní. Každé úložiště se v seznamu souborů zobrazí jako složka a lze je sdílet jako kteroukoli jinou složku. Nastavuje se v nastavení v části Úložiště nebo v příkazovém řádku."
+    },
+    "files_sharing": {
+      "name": "Sdílení",
+      "summary": "Sdílení souborů a složek s uživateli, skupinami a přes veřejné odkazy",
+      "description": "Uživatelé sdílejí soubory a složky s jinými uživateli a skupinami a – pokud to správci povolí – s kýmkoli přes veřejný odkaz. Správci rozhodují, které skupiny smějí sdílet, a mohou pro odkazy vyžadovat heslo a datum vypršení. Pokud je aplikace vypnutá, všechna existující sdílení zmizí všem příjemcům."
+    },
+    "files_trashbin": {
+      "name": "Odstraněné soubory",
+      "summary": "Obnovení odstraněných souborů",
+      "description": "Odstraněné soubory nejprve putují do koše. Odtud je lze obnovit i s jejich verzemi, nebo trvale smazat. Soubory smazané ze sdílení lze také obnovit, ale poté už nejsou sdíleny. Ve výchozím nastavení zůstávají soubory v koši 30 dní; koš nikdy nezabere víc než polovinu volného úložiště uživatele, jinak se nejprve odstraní nejstarší soubory."
+    },
+    "files_versions": {
+      "name": "Verze",
+      "summary": "Uchovávání starších verzí změněných souborů",
+      "description": "Při změně souborů uchovává jejich starší verze. Uživatelé mohou kdykoli obnovit dřívější verzi; nahrazený soubor se sám stane verzí. Staré verze se automaticky prořezávají a nikdy nezaberou víc než polovinu volného úložiště uživatele – jinak se nejprve odstraní nejstarší."
+    },
+    "market": {
+      "name": "Obchod",
+      "summary": "Procházení, instalace a aktualizace aplikací z tržiště nebo z místního katalogu přímo v owncloud.online",
+      "description": "Vyhledávejte, instalujte a aktualizujte aplikace přímo v owncloud.online. Ve výchozím nastavení se připojuje k tržišti owncloud.online; místní katalog funguje i bez přístupu k internetu. Vyžaduje práva správce.\n\nVychází z open-source kódu jeho původních autorů, upraveno společností BW-Tech GmbH."
+    },
+    "oco_mcp": {
+      "name": "MCP Connector",
+      "summary": "Server Model Context Protocol – zpřístupňuje owncloud.online asistentům s umělou inteligencí",
+      "description": "Mění owncloud.online na server Model Context Protocol (MCP). Asistenti s umělou inteligencí mohou soubory vypisovat, číst, vyhledávat, zapisovat, sdílet a označovat tagy a – pro správce – spravovat uživatele a skupiny, vždy jako přihlášený uživatel se stejnými oprávněními. Ve výchozím stavu jen pro čtení; zápis vyžaduje nastavení aplikace `enable_write` a `write_groups` (alespoň jedna skupina). Přihlášení heslem aplikace; relace prohlížeče se odmítají. Koncový bod je `/apps/oco_mcp/mcp`."
+    },
+    "provisioning_api": {
+      "name": "Provisioning API",
+      "summary": "Správa uživatelů, skupin a aplikací přes API",
+      "description": "Externí systémy spravují owncloud.online přes rozhraní HTTP: vytvářejí, mění, mažou a vyhledávají uživatele, spravují skupiny a kvóty, zjišťují využité úložiště a zapínají či vypínají aplikace. Správci skupin mohou totéž dělat pro skupiny, které spravují."
+    },
+    "systemtags": {
+      "name": "Tagy spolupráce",
+      "summary": "Společné označování souborů tagy",
+      "description": "Uživatelé přidávají tagy k souborům a složkám. Tagy platí pro všechny uživatele – hodí se pro týmy a pro pravidla v aplikaci Workflow. V systémech sdílených několika organizacemi je lepší tuto aplikaci vypnout, protože názvy tagů jsou viditelné pro všechny."
+    },
+    "updatenotification": {
+      "name": "Oznámení o aktualizacích",
+      "summary": "Informování správců o aktualizacích",
+      "description": "Zobrazuje správcům, kdy je k dispozici nová verze owncloud.online, a zajišťuje přihlášení pro aktualizátor."
+    }
+  }
+}

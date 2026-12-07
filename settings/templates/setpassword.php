@@ -29,20 +29,19 @@ script('settings', 'setpassword');
 		<label for="password"><?php p($l->t('New password')); ?></label>
 		<input type="password" name="password" id="password" value=""
 				autocomplete="new-password" autocorrect="off"
-				aria-label="<?php p($l->t('New password')); ?>"
+				aria-label="<?php p($l->t('New password')); ?>" aria-describedby="message"
 				placeholder="<?php p($l->t('New password')); ?>"
 				required autofocus />
 	</div>
 	<div class="groupbottom<?php if (!empty($_['invalidpassword'])) {?> shake<?php } ?>">
 		<label for="retypepassword"><?php p($l->t('Confirm Password')); ?></label>
 		<input type="password" name="retypepassword" id="retypepassword" value=""
-				aria-label="<?php p($l->t('Confirm Password')); ?>"
+				aria-label="<?php p($l->t('Confirm Password')); ?>" aria-describedby="message"
 				placeholder="<?php p($l->t('Confirm Password')); ?>"
 				autocomplete="new-password" autocorrect="off"/>
 	</div>
 	<div class="submit-wrap">
-		<span id="message"></span>
-		<label id="error-message" class="warning" style="display:none"></label>
+		<span id="message" role="alert" hidden></span>
 		<button type="submit" id="submit">
 			<span><?php p($l->t('Set password')); ?></span>
 			<div class="loading-spinner"><div></div><div></div><div></div><div></div></div>

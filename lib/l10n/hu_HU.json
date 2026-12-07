@@ -160,6 +160,9 @@
     "Storage incomplete configuration. %s" : "A tároló konfiguráció hiányos. %s",
     "Storage connection error. %s" : "Tároló csatlakozási hiba. %s",
     "Storage is temporarily not available" : "A tároló átmenetileg nem elérhető",
-    "Storage connection timeout. %s" : "Tároló csatlakozási időtúllépés. %s"
+    "Storage connection timeout. %s" : "Tároló csatlakozási időtúllépés. %s",
+    "Profile" : "Profil",
+    "Notifications" : "Értesítések",
+    "Language and region" : "Nyelv és régió"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

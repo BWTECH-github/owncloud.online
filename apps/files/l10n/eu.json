@@ -73,6 +73,10 @@
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "Igotzen saiatzen ari zaren fitxategiak zerbitzari honek igotzeko onartzen duena baino handiagoak dira.",
     "No favorites" : "Gogokorik ez",
     "Files and folders you mark as favorite will show up here" : "Gogokotzat markatutako fitxategi eta karpeta hemen agertuko dira",
-    "Text file" : "Testu fitxategia"
+    "Text file" : "Testu fitxategia",
+    "_%n byte_::_%n bytes_" : ["byte %n", "%n byte"],
+    "_including %n hidden_::_including %n hidden_" : ["ezkutuko %n barne", "%n ezkutuko barne"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}' iragazkiarekin bat dator", "'{filter}' iragazkiarekin bat datoz"],
+    "This folder is still empty" : "Karpeta hau hutsik dago oraindik"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -1,7 +1,0 @@
-Bugfix: Unknown paths no longer cause errors 500 during maintenance
-
-Requests for unknown .js paths skipped the maintenance check and then failed
-with "Call to a member function isLoggedIn() on null". They now get a 404.
-
-The route files_sharing `ajax/list.php` had no code behind it and ended with an
-error 500; it was removed.

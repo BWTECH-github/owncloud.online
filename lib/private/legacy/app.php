@@ -97,7 +97,7 @@ class OC_App {
 	 * @param string $app
 	 * @return bool
 	 */
-	public static function isCoreApp($app) {
+	public static function isCoreAppId($app) {
 		return \is_string($app) && \strtolower(\trim(self::cleanAppId($app))) === 'core';
 	}
 
@@ -114,7 +114,7 @@ class OC_App {
 	 * non-canonical app ids outright closes the whole class instead of enumerating
 	 * it. Case is deliberately still accepted here - the appconfig endpoints have
 	 * always taken mixed-case ids, and a case-insensitive collation is already
-	 * covered because isCoreApp() lowercases before comparing.
+	 * covered because isCoreAppId() lowercases before comparing.
 	 *
 	 * @param string $app
 	 * @return bool
@@ -159,7 +159,7 @@ class OC_App {
 	 * @return bool
 	 */
 	public static function isProtectedCoreServiceKey($app, $key) {
-		return self::isCoreApp($app) && self::isServiceHandlerKey($key);
+		return self::isCoreAppId($app) && self::isServiceHandlerKey($key);
 	}
 
 	/**
@@ -414,6 +414,52 @@ class OC_App {
 	 */
 	public static function isShipped($appId) {
 		return \OC::$server->getAppManager()->isShipped($appId);
+	}
+
+	/**
+	 * Kern-Apps, die sich trotzdem abschalten lassen.
+	 *
+	 * Der Marktplatz und der MCP-Anschluss liegen zwar im Kernverzeichnis,
+	 * sind aber Zusatzdienste: wer sie nicht braucht, darf sie abschalten.
+	 */
+	private const DISABLE_ALLOWED_CORE_APPS = ['oco_mcp', 'market'];
+
+	/**
+	 * Ob die App zum Kern gehört, also im apps-Verzeichnis des Servers liegt.
+	 *
+	 * Nicht isShipped(): core/shipped.json nennt nur zwölf Apps, das
+	 * Kernverzeichnis trägt aber alle, die mit dem Server ausgeliefert werden
+	 * (Startseite, Kommentare, PDF-Anzeige …). Was in apps-external liegt -
+	 * nachinstallierte Erweiterungen -, ist kein Kern.
+	 *
+	 * @param string $appId
+	 * @return bool
+	 */
+	public static function isCoreApp($appId) {
+		$pfad = self::getAppPath($appId);
+		if ($pfad === false) {
+			return false;
+		}
+		$kern = \realpath(\OC::$SERVERROOT . '/apps');
+		$eltern = \realpath(\dirname($pfad));
+		return $kern !== false && $eltern !== false && $kern === $eltern;
+	}
+
+	/**
+	 * Ob sich die App über die Einstellungen abschalten lässt.
+	 *
+	 * Kern-Apps nicht - der Server ist ohne sie unvollständig, und wer sie
+	 * dennoch abschaltet, sieht danach nur noch Fehlerseiten. Ausgenommen sind
+	 * die Zusatzdienste in DISABLE_ALLOWED_CORE_APPS.
+	 *
+	 * @param string $appId
+	 * @return bool
+	 */
+	public static function canDisable($appId) {
+		if (\in_array($appId, self::DISABLE_ALLOWED_CORE_APPS, true)) {
+			return true;
+		}
+		return !self::isCoreApp($appId);
 	}
 
 	/**

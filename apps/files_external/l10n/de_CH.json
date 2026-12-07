@@ -12,7 +12,7 @@
     "Generate keys" : "Schlüssel erstellen",
     "Error generating key pair" : "Fehler beim Erstellen des Schlüsselpaares",
     "All users. Type to select user or group." : "Alle Benutzer. Benutzer oder Gruppe zur Auswahl eingeben.",
-    "(group)" : "(group)",
+    "(group)" : "(Gruppe)",
     "Compatibility with Mac NFD encoding (slow)" : "Kompatibilität mit MAC NFD-Kodierung (langsam)",
     "Unknown auth backend \"{b}\"" : "Unbekanntes Backend \"{b}\" zur Authentifizierung",
     "Please make sure that the app that provides this backend is installed and enabled" : "Bitte sicherstellen, dass die Anwendung, die das Backend zur Verfügung stellt, installiert und aktiv ist",
@@ -79,8 +79,8 @@
     "SMB / CIFS using OC login" : "SMB / CIFS mit OC-Login",
     "Username as share" : "Benutzername als Freigabe",
     "<b>Note:</b> " : "<b>Hinweis:</b> ",
-    "<b>Note:</b> The cURL support in PHP is not enabled or installed. Mounting of %s is not possible. Please ask your system administrator to install it." : "<b>Hinweis:</b> Die cURL-Unterstützung von PHP ist nicht aktiviert oder installiert. Das Einhängen von %s ist nicht möglich. Bitte wende Dich zur Installation an Deinen Systemadministrator.",
-    "<b>Note:</b> \"%s\" is not installed. Mounting of %s is not possible. Please ask your system administrator to install it." : "<b>Hinweis:</b> \"%s\" ist nicht installiert. Das Hinzufügen von %s ist nicht möglich. Bitte wende Dich sich zur Installation an Deinen Systemadministrator.",
+    "<b>Note:</b> The cURL support in PHP is not enabled or installed. Mounting of %s is not possible. Please ask your system administrator to install it." : "<b>Hinweis:</b> Die cURL-Unterstützung von PHP ist nicht aktiviert oder installiert. Das Einhängen von %s ist nicht möglich. Bitte wende dich zur Installation an deinen Systemadministrator.",
+    "<b>Note:</b> \"%s\" is not installed. Mounting of %s is not possible. Please ask your system administrator to install it." : "<b>Hinweis:</b> \"%s\" ist nicht installiert. Das Hinzufügen von %s ist nicht möglich. Bitte wende dich sich zur Installation an deinen Systemadministrator.",
     "No external storage configured" : "Kein externer Speicher konfiguriert",
     "You can add external storages in the storage settings" : "Du kannst externe Speicher in den Speicher-Einstellungen hinzufügen",
     "Name" : "Name",
@@ -105,6 +105,12 @@
     "Delete" : "Löschen",
     "Allow users to mount external storage" : "Benutzern erlauben, externen Speicher einzubinden",
     "Allow users to mount the following external storage" : "Benutzern erlauben, den oder die folgenden externen Speicher einzubinden:",
-    "Allow sharing on user-mounted external storages" : "Erlaube den Benutzern das Teilen extern hinzugefügter Speicher"
+    "Allow sharing on user-mounted external storages" : "Erlaube den Benutzern das Teilen extern hinzugefügter Speicher",
+    "Storage with id \"%d\" not found" : "Speicher mit der ID \"%d\" wurde nicht gefunden",
+    "Status" : "Status",
+    "Do you want to review the mount point configuration in the admin settings?" : "Möchtest du diesen Speicher in der Verwaltung prüfen?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Möchtest du diesen Speicher in deinen persönlichen Einstellungen prüfen?",
+    "Connected" : "Verbunden",
+    "Checking connection …" : "Verbindung wird geprüft …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

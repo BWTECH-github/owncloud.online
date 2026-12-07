@@ -168,7 +168,7 @@ class MarketService {
 	 */
 	public function installApp(string $appId, bool $skipMigrations = false): void {
 		if (!$this->canInstall()) {
-			throw new Exception("Installing apps is not supported because the app folder is not writable.");
+			throw new Exception($this->l10n->t('Installing apps is not supported because the app folder is not writable.'));
 		}
 		$this->invalidateInstalledAppInfoCache();
 
@@ -228,7 +228,7 @@ class MarketService {
 	 */
 	public function uninstallApp(string $appId): void {
 		if (!$this->canInstall()) {
-			throw new Exception("Installing apps is not supported because the app folder is not writable.");
+			throw new Exception($this->l10n->t('Installing apps is not supported because the app folder is not writable.'));
 		}
 
 		if ($this->appManager->isShipped($appId)) {
@@ -253,7 +253,7 @@ class MarketService {
 	 */
 	public function updateApp(string $appId, ?string $targetVersion = null): void {
 		if (!$this->canInstall()) {
-			throw new Exception("Installing apps is not supported because the app folder is not writable.");
+			throw new Exception($this->l10n->t('Installing apps is not supported because the app folder is not writable.'));
 		}
 		$this->invalidateInstalledAppInfoCache();
 
@@ -739,6 +739,22 @@ class MarketService {
 	}
 
 	/**
+	 * Stempel des Katalogs beim Marktplatz. Hat er sich geändert, ist der
+	 * zwischengespeicherte Katalog danach verworfen. null: Der Marktplatz
+	 * nennt keinen.
+	 */
+	public function syncCatalogStamp(): ?string {
+		return $this->httpService->syncCatalogStamp();
+	}
+
+	/**
+	 * Stempel des Katalogs direkt vom Marktplatz, ohne Zwischenspeicher.
+	 */
+	public function fetchCatalogStamp(): ?string {
+		return $this->httpService->fetchCatalogStamp();
+	}
+
+	/**
 	 * Returns the version for the app if an update is available.
 	 *
 	 * @param array<string, mixed> $marketInfo
@@ -827,8 +843,8 @@ class MarketService {
 		}
 		// Downgrade-Schutz: Ist die App bereits installiert und wurde keine
 		// explizite Ziel-Version verlangt, nur echte Updates (> installiert) zulassen.
-		// Verhindert, dass ein versehentliches Update auf ein aelteres Katalog-Release
-		// zurueckfaellt und dessen (evtl. entfernte) Datei einen 404 wirft.
+		// Verhindert, dass ein versehentliches Update auf ein älteres Katalog-Release
+		// zurückfällt und dessen (evtl. entfernte) Datei einen 404 wirft.
 		if ($targetVersion === null) {
 			$installed = $this->getInstalledAppInfo($appId);
 			if ($installed !== null && !empty($installed['version'])) {
@@ -859,21 +875,50 @@ class MarketService {
 		$path = \OC::$server->getTempManager()->getTemporaryFile($extension);
 		$this->httpService->downloadApp($downloadLink, $path);
 		$this->verifyDownloadChecksum($appId, $release[0], $path);
+		$this->verifyPackageIdentity($appId, (string) ($release[0]['version'] ?? ''), $path);
 		return $path;
 	}
 
 	/**
+	 * Das Paket muss die gewählte App in der gewählten Version sein. Der
+	 * Installer ersetzt sonst den Ordner der App, deren Kennung im Paket
+	 * steht: Ein falsch zugeordnetes oder manipuliertes Paket träfe eine
+	 * andere installierte App.
+	 *
+	 * @throws AppManagerException
+	 */
+	private function verifyPackageIdentity(string $appId, string $version, string $path): void {
+		try {
+			$info = $this->appManager->readAppPackage($path);
+		} catch (\Throwable) {
+			$info = null;
+		}
+		$packageId = \is_array($info) ? ($info['id'] ?? null) : null;
+		$packageVersion = \is_array($info) ? ($info['version'] ?? null) : null;
+		if ($packageId !== $appId || ($version !== '' && (string) $packageVersion !== $version)) {
+			throw new AppManagerException(
+				$this->l10n->t('The downloaded package is not %s %s.', [$appId, $version])
+			);
+		}
+	}
+
+	/**
 	 * Vergleicht die im Katalog deklarierte sha256-Checksumme ('checksum' =>
-	 * 'sha256:<hex>') mit dem heruntergeladenen Paket. Releases ohne
-	 * Checksummen-Feld oder mit anderem Algorithmus bleiben erlaubt
-	 * (Fremdkataloge, ältere Backends).
+	 * 'sha256:<hex>') mit dem heruntergeladenen Paket. Ein Marktplatz muss sie
+	 * liefern (das Backend setzt sie immer); ohne sie oder mit anderem
+	 * Algorithmus wird nicht installiert. Nur der lokale Katalog darf ohne.
 	 *
 	 * @throws AppManagerException
 	 */
 	private function verifyDownloadChecksum(string $appId, array $release, string $path): void {
 		$checksum = $release['checksum'] ?? null;
 		if (!\is_string($checksum) || !\str_starts_with($checksum, 'sha256:')) {
-			return;
+			if ($this->httpService->isLocalCatalog()) {
+				return;
+			}
+			throw new AppManagerException(
+				$this->l10n->t('The marketplace did not provide a checksum for %s.', [$appId])
+			);
 		}
 		$expected = \strtolower(\trim(\substr($checksum, \strlen('sha256:'))));
 		$actual = \hash_file('sha256', $path);

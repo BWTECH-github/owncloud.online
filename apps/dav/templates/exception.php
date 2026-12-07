@@ -4,16 +4,19 @@
 
 style('core', ['styles', 'header']);
 ?>
-<span class="error error-wide">
-	<h2><strong><?php p($_['title']) ?></strong></h2>
+<div class="oco-fehlerseite">
+	<h2 class="oco-fehlerseite-titel"><?php p($_['title']) ?></h2>
 	<?php if (isset($_['hint']) && $_['hint']): ?>
-		<p class='hint'><?php p($_['hint']) ?></p>
+		<p class="oco-fehlerseite-text"<?php if (!empty($_['hintLang'])): ?> lang="<?php p($_['hintLang']) ?>"<?php endif; ?>><?php p($_['hint']) ?></p>
 	<?php endif;?>
-	<br>
 
-	<h2><strong><?php p($l->t('Technical details')) ?></strong></h2>
-	<ul>
+	<h3 class="oco-fehlerseite-untertitel"><?php p($l->t('Technical details')) ?></h3>
+	<ul class="oco-fehlerseite-technik">
+		<?php if (!empty($_['detail'])): ?>
+		<li lang="en"><?php p($_['detail']) ?></li>
+		<?php endif;?>
 		<li><?php p($l->t('Remote Address: %s', $_['remoteAddr'])) ?></li>
 		<li><?php p($l->t('Request ID: %s', $_['requestID'])) ?></li>
 	</ul>
-</span>
+	<?php print_unescaped($this->inc('error.wege', ['app' => 'core'])); ?>
+</div>

@@ -1,5 +1,8 @@
+<?php /* Herkunftsvermerk (AGPL): eingebunden in die Karten „Version“ der
+		 persönlichen Einstellungen und der Verwaltung, damit beide denselben
+		 Wortlaut tragen. Der Verweis auf den Quellcode gehört dazu. */ ?>
 <?php if (OC_Util::getEditionString() === OC_Util::EDITION_COMMUNITY): ?>
-	<p>
+	<p class="oco-karte-text">
 		<?php print_unescaped(\str_replace(
 	[
 		'{communityopen}',

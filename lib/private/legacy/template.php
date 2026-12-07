@@ -36,8 +36,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-24.
+ * Modified by BW-Tech GmbH on 2026-10-08.
  * Changes:
+ *   - load translated select2 defaults (select2-l10n)
+ *   - load translated jQuery UI autocomplete announcements (jquery-ui-l10n)
  *   - load only the active moment locale instead of all ~160
  *   - Ship minified vendor JavaScript
  *   - Kopfelemente ohne Inhalt (z. B. <data>) mit Endtag ausgeben (2026-10-16)
@@ -136,6 +138,34 @@ class OC_Template extends \OC\Template\Base {
 			OC_Util::addStyle("header", null, true);
 			OC_Util::addStyle("inputs", null, true);
 			OC_Util::addStyle("styles", null, true);
+			// Designtokens des Redesigns - reine Variablendefinitionen. Sie muessen
+			// vor der Design-Ebene stehen, die sie verwendet.
+			OC_Util::addStyle("owncloud-tokens", null, false);
+			// Die alte Design-Ebene. TemplateLayout sortiert sie ans Ende der
+			// Liste - und nimmt sie in der Produktoberflaeche ganz heraus,
+			// siehe TemplateLayout::dropLegacyDesignLayer(). Hier kann das
+			// nicht entschieden werden: die Vorlagen werden einmal je Anfrage
+			// aufgebaut, und der erste Aufruf traegt nicht zwingend das
+			// renderAs der Seite, die am Ende ausgeliefert wird.
+			OC_Util::addStyle("owncloud-online-modern", null, false);
+			// Das Blatt der oeffentlichen Linkseite (files_sharing/public.php,
+			// renderAs 'base', body#body-public). Es steht bewusst in core und
+			// nicht bei der App: TemplateLayout::designLayerLast() sortiert nur
+			// core-Namen ans Ende der Liste, und nur dort liegt der Entwurf
+			// hinter modern.css, files.css und public.css - ohne !important.
+			// Wohin es ausgeliefert wird, entscheidet dropLegacyDesignLayer();
+			// hier ist das renderAs noch nicht bekannt.
+			OC_Util::addStyle("owncloud-online-public", null, false);
+			// owncloud.online sidebar counters - additive Files-App nav badges
+			OC_Util::addScript("owncloud-online-counters", null, false);
+			// Grundgeruest des Redesigns: haengt die App-Navigation in die
+			// Seitenleiste, fuellt die Speicheranzeige, klappt die Leiste.
+			OC_Util::addStyle("owncloud-online-shell", null, false);
+			OC_Util::addScript("owncloud-online-shell", null, false);
+			// Die Screens: Dateiliste, Detailpanel, Papierkorb, Suche,
+			// Einstellungen, Administration. Laedt hinter dem Geruest.
+			OC_Util::addStyle("owncloud-online-screens", null, false);
+			OC_Util::addScript("owncloud-online-screens", null, false);
 
 			// avatars
 			if (\OC::$server->getSystemConfig()->getValue('enable_avatars', true) === true) {
@@ -147,6 +177,24 @@ class OC_Template extends \OC\Template\Base {
 			OC_Util::addScript('oc-backbone', null, true);
 			// minifizierte Varianten: identische Versionen, ~deutlich kleinere Payload
 			OC_Util::addVendorScript('core', 'backbone/backbone-min', true);
+			// Laufzeitkorrektur für CVE-2016-10744 in Select2 3.5.4. Die
+			// Begründung steht in core/js/select2-guard.js, die Abwägung
+			// gegenüber einem Sprung auf Select2 4.x in
+			// docs/administration/entscheidung-select2-cve-2016-10744.md.
+			//
+			// Diese Zeile steht VOR der von select2 und wird trotzdem später
+			// ausgeliefert: addExternalResource() setzt bei $prepend === true
+			// per array_unshift ein, der spätere Aufruf landet also weiter
+			// vorn. Reihenfolge im Browser: select2.min.js, dann der Wächter -
+			// er braucht die Bibliothek, um sich um sie zu legen.
+			// Davor eingetragen = danach ausgeliefert: die übersetzten
+			// Standardtexte (sonst „No matches found“ in jeder Auswahl).
+			// Ebenso die Ansagen der jQuery-UI-Autovervollständigung
+			// („8 results are available …“); jQuery UI kommt aus core.json
+			// und steht damit vor beiden.
+			OC_Util::addScript('jquery-ui-l10n', null, true);
+			OC_Util::addScript('select2-l10n', null, true);
+			OC_Util::addScript('select2-guard', null, true);
 			OC_Util::addVendorScript('core', 'select2/select2.min', true);
 			OC_Util::addVendorStyle('select2/select2', null, true);
 			OC_Util::addVendorScript('snapjs/dist/latest/snap.min', null, true);
@@ -334,6 +382,10 @@ class OC_Template extends \OC\Template\Base {
 			$page->assign('headers', self::renderHeaders(OC_Util::$headers));
 
 			$page->assign('content', $data);
+			// Zweck der Seite für den Fenstertitel: „<Zweck> - owncloud.online“
+			// (WCAG 2.4.2). Erst nach dem Zeichnen gelesen, damit auch die Vorlage
+			// selbst ihn setzen kann: $this->assign('pageTitle', …).
+			$page->assign('pageTitle', (string)($this->vars['pageTitle'] ?? ''));
 			return $page->fetchPage();
 		}
 

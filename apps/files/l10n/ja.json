@@ -122,6 +122,11 @@
     "No favorites" : "お気に入りなし",
     "Files and folders you mark as favorite will show up here" : "お気に入りに登録されたファイルやフォルダーは、ここに表示されます。",
     "Text file" : "テキストファイル",
-    "New text file.txt" : "新規のテキストファイル作成"
+    "New text file.txt" : "新規のテキストファイル作成",
+    "This folder is still empty" : "このフォルダーはまだ空です",
+    "Open" : "開く",
+    "Folder \"{name}\" created" : "フォルダー「{name}」を作成しました",
+    "\"{name}\" created in \"All files\"" : "「すべてのファイル」に「{name}」を作成しました",
+    "Uploaded to \"All files\"" : "「すべてのファイル」にアップロードしました"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

@@ -30,11 +30,11 @@ describe('Core base tests', function() {
 		OC._reloadCalled = false;
 		OC._unloadCalled = false;
 	});
-	// Triggered with the namespace .main only, so that just the handler from
-	// initCore runs. A bare pagehide also reaches the file list
-	// (apps/files/js/filelist.js), which triggers beforeunload in turn - jQuery
-	// then calls window.onbeforeunload, and Karma reports
-	// "Some of your tests did a full page reload!".
+	// Ausgelöst wird nur mit Namensraum .main, also allein der Zuhörer aus
+	// initCore. Ein nacktes pagehide erreicht auch die Dateiliste
+	// (apps/files/js/filelist.js), die darauf beforeunload auslöst – jQuery
+	// ruft dabei window.onbeforeunload, und darüber meldet Karma
+	// „Some of your tests did a full page reload!“.
 	describe('Leaving the page', function() {
 		it('marks the page as unloading on pagehide, not on unload', function() {
 			window.initCore();
@@ -578,16 +578,11 @@ describe('Core base tests', function() {
 		beforeEach(function() {
 			jQuery.fx.off = true;
 			clock = sinon.useFakeTimers();
-			// OC-WCAG-284: Umschalter ist der <button> im Container, nicht mehr
-			// der <a>-Wrapper. setupMainMenu sucht .app-menu-toggle.
 			$('#testArea').append('<div id="header">' +
-				'<div class="header-appname-container">' +
-				'<button type="button" class="app-menu-toggle menutoggle">' +
-				'<span class="hidden-visually">Menu</span>' +
-				'<span class="burger"></span>' +
-				'</button>' +
+				'<a class="menutoggle header-appname-container" href="#">' +
 				'<h1 class="header-appname"></h1>' +
-				'</div>' +
+				'<div class="icon-caret"></div>' +
+				'</a>' +
 				'</div>' +
 				'<div id="navigation"></div>');
 			$toggle = $('#header').find('.menutoggle');
@@ -683,6 +678,47 @@ describe('Core base tests', function() {
 
 			expect(event.isDefaultPrevented()).toEqual(false);
 			expect(document.activeElement).not.toEqual($toggle[0]);
+		});
+	});
+	// Redesign-Schale: #navigation steht dauerhaft in der Seitenleiste, einen
+	// Umschalter im Kopf gibt es nicht. #oco-sidebar wie im Layout, damit
+	// owncloud-online-shell.css die Liste sichtbar macht (header.css blendet
+	// #navigation sonst als Klappmenue aus).
+	describe('Main menu without toggle', function() {
+		var $navigation;
+
+		beforeEach(function() {
+			$('#testArea').append('<div id="oco-sidebar"><div id="navigation"><ul>' +
+				'<li><a href="#" id="navFirst">A</a></li>' +
+				'<li><a href="#" id="navSecond">B</a></li>' +
+				'</ul></div></div>');
+			$navigation = $('#navigation');
+		});
+		afterEach(function() {
+			$(document).off('ajaxError');
+		});
+		it('Leaves the navigation open and unregistered', function() {
+			window.initCore();
+			expect($navigation.hasClass('menu')).toEqual(false);
+			expect($navigation[0].style.display).toEqual('');
+			expect($navigation.is(':visible')).toEqual(true);
+		});
+		it('Lets Shift+Tab and Escape pass on the first entry', function() {
+			window.initCore();
+			$('#navFirst').focus();
+			var shiftTab = $.Event('keydown', {keyCode: 9, shiftKey: true});
+			$('#navFirst').trigger(shiftTab);
+			var escape = $.Event('keydown', {keyCode: 27});
+			$('#navFirst').trigger(escape);
+
+			expect(shiftTab.isDefaultPrevented()).toEqual(false);
+			expect(escape.isDefaultPrevented()).toEqual(false);
+			expect(document.activeElement).toEqual($('#navFirst')[0]);
+		});
+		it('Marks the clicked app as loading', function() {
+			window.initCore();
+			$('#navSecond').click();
+			expect($('#navSecond').hasClass('app-loading')).toEqual(true);
 		});
 	});
 	describe('Util', function() {
@@ -1112,6 +1148,136 @@ describe('Core base tests', function() {
 
 			fadeOutStub.restore();
 		});
+		it('keeps a notification that appears while the last one fades out', function() {
+			// jQuery misst Animationen mit dem echten Date.now; so folgen sie der
+			// falschen Uhr und clock.tick spielt das Ausblenden durch
+			var nowStub = sinon.stub(jQuery, 'now').callsFake(function() {
+				return Date.now();
+			});
+			var $el = $('#notification');
+			var $row1 = OC.Notification.show('One', {type: 'error'});
+			$row1.find('.close').click();
+			clock.tick(200);
+			expect($el.is(':animated')).toEqual(true);
+
+			var $row2 = OC.Notification.show('Two', {type: 'error'});
+			clock.tick(1000);
+
+			var $rows = $el.find('.row');
+			expect($rows.length).toEqual(1);
+			expect($rows.eq(0).is($row2)).toEqual(true);
+			expect($el.css('display')).not.toEqual('none');
+
+			nowStub.restore();
+		});
+		it('removes a notification closed while fading in and keeps the next one', function() {
+			var nowStub = sinon.stub(jQuery, 'now').callsFake(function() {
+				return Date.now();
+			});
+			// Verborgen wie auf der Seite: so blendet die erste Meldung ein
+			var $el = $('#notification').hide();
+			var $row1 = OC.Notification.show('One', {type: 'error'});
+			clock.tick(50);
+			expect($el.is(':animated')).toEqual(true);
+
+			// Schließen, solange sie noch einblendet: das Ausblenden wartet dahinter
+			$row1.find('.close').click();
+			clock.tick(20);
+			var $row2 = OC.Notification.show('Two', {type: 'error'});
+			clock.tick(1500);
+
+			var $rows = $el.find('.row');
+			expect($rows.length).toEqual(1);
+			expect($rows.eq(0).is($row2)).toEqual(true);
+
+			nowStub.restore();
+		});
+		it('keeps a newer notification when the timer of a closed one runs out', function() {
+			var nowStub = sinon.stub(jQuery, 'now').callsFake(function() {
+				return Date.now();
+			});
+			// Der Animationstakt von jQuery muss an der falschen Uhr dieses Tests
+			// hängen; ein Takt aus einem früheren Test liefe ins Leere, und keine
+			// Animation käme je an ihr Ende.
+			jQuery.fx.stop();
+			var $el = $('#notification');
+			var $row1 = OC.Notification.show('One', {type: 'error', timeout: 2});
+			$row1.find('.close').click();
+			clock.tick(1000);
+			var $row2 = OC.Notification.show('Two', {type: 'error'});
+			// der Zeitgeber der schon geschlossenen Meldung läuft ab
+			clock.tick(3000);
+
+			var $rows = $el.find('.row');
+			expect($rows.length).toEqual(1);
+			expect($rows.eq(0).is($row2)).toEqual(true);
+			expect($el.css('display')).not.toEqual('none');
+
+			jQuery.fx.stop();
+			nowStub.restore();
+		});
+		it('keeps a notification that appears before the closed one starts to fade out', function() {
+			var nowStub = sinon.stub(jQuery, 'now').callsFake(function() {
+				return Date.now();
+			});
+			jQuery.fx.stop();
+			var $el = $('#notification');
+			var $row1 = OC.Notification.show('One', {type: 'error'});
+			// Noch bevor das Ausblenden beginnt, kommt der neue Fehler, und der
+			// Aufrufer entfernt den alten selbst (settings/js/users/users.js)
+			$row1.find('.close').click();
+			var $row2 = OC.Notification.show('Two', {type: 'error'});
+			$row1.remove();
+			clock.tick(1500);
+
+			var $rows = $el.find('.row');
+			expect($rows.length).toEqual(1);
+			expect($rows.eq(0).is($row2)).toEqual(true);
+			expect($el.css('display')).not.toEqual('none');
+
+			jQuery.fx.stop();
+			nowStub.restore();
+		});
+		it('keeps a notification shown right after hide() without arguments', function() {
+			var nowStub = sinon.stub(jQuery, 'now').callsFake(function() {
+				return Date.now();
+			});
+			jQuery.fx.stop();
+			var $el = $('#notification');
+			var warnStub = sinon.stub(console, 'warn');
+			OC.Notification.hide();
+			warnStub.restore();
+			var $row = OC.Notification.show('One', {type: 'error'});
+			clock.tick(1500);
+
+			var $rows = $el.find('.row');
+			expect($rows.length).toEqual(1);
+			expect($rows.eq(0).is($row)).toEqual(true);
+			expect($el.css('display')).not.toEqual('none');
+
+			jQuery.fx.stop();
+			nowStub.restore();
+		});
+		it('returns the focus to where it came from when the focused notification is closed', function() {
+			var $field = $('<input type="text">').appendTo('#testArea');
+			var $close = OC.Notification.show('One', {type: 'error'}).find('.close');
+			$close.focus();
+			// Der Wechsel vom Feld in die Meldung, wie ihn der Browser meldet
+			// (kopflos ohne Fensterfokus kommen keine Fokusereignisse)
+			$close.trigger(new $.Event('focusin', {relatedTarget: $field.get(0)}));
+			$close.click();
+
+			expect(document.activeElement).toBe($field.get(0));
+			$field.remove();
+		});
+		it('moves the focus to the next closeable notification', function() {
+			var $row1 = OC.Notification.show('One', {type: 'error'});
+			var $row2 = OC.Notification.show('Two', {type: 'error'});
+			$row1.find('.close').focus();
+			$row1.find('.close').click();
+
+			expect(document.activeElement).toBe($row2.find('.close').get(0));
+		});
 		it('hides the first notification when calling hide without arguments', function() {
 			var $row1 = OC.Notification.show('One');
 			var $row2 = OC.Notification.show('Two');
@@ -1154,23 +1320,31 @@ describe('Core base tests', function() {
 		beforeEach(function() {
 			clock = sinon.useFakeTimers();
 			reloadStub = sinon.stub(OC, 'reload');
-			notificationStub = sinon.stub(OC.Notification, 'show');
+			// Ein Verbindungsproblem meldet sich mit Knopf "Seite neu laden"
+			// (showHtml) statt die Seite von selbst neu zu laden (c2407f6d27).
+			notificationStub = sinon.stub(OC.Notification, 'showHtml');
 			// unstub the error processing method
 			ajaxErrorStub = OC._processAjaxError;
 			ajaxErrorStub.restore();
 			window.initCore();
+			// Beide Marken leben am globalen OC; ohne Rücksetzen erbte jeder
+			// Test den Zustand des vorigen ("nur einmal neu laden").
+			OC._reloadCalled = false;
+			OC._userIsNavigatingAway = false;
 		});
 		afterEach(function() {
 			reloadStub.restore();
 			notificationStub.restore();
 			clock.restore();
+			OC._reloadCalled = false;
+			OC._userIsNavigatingAway = false;
 		});
 
 		it('reloads current page in case of auth error', function() {
 			var dataProvider = [
 				[200, false],
 				[400, false],
-				[0, true],
+				[0, false],
 				[401, true],
 				[302, true],
 				[303, true],
@@ -1208,7 +1382,7 @@ describe('Core base tests', function() {
 			expect(reloadStub.calledOnce).toEqual(true);
 		});
 		it('does not reload the page if the user was navigating away', function() {
-			var xhr = { status: 0 };
+			var xhr = { status: 401 };
 			OC._userIsNavigatingAway = true;
 			clock.tick(100);
 
@@ -1231,23 +1405,36 @@ describe('Core base tests', function() {
 			clock.tick(waitTimeMs);
 			expect(reloadStub.calledOnce).toEqual(true);
 
-			// ohne laufenden Upload wie bisher
+			// ohne laufenden Upload die Meldung mit "Seite neu laden"
 			reloadStub.reset();
 			OC._reloadCalled = false;
 			laeuft = false;
 			$(document).trigger(new $.Event('ajaxError'), { status: 0 });
 			clock.tick(waitTimeMs);
-			expect(reloadStub.calledOnce).toEqual(true);
+			expect(reloadStub.notCalled).toEqual(true);
+			expect(notificationStub.calledOnce).toEqual(true);
 
 			OC._uploadInProgressChecks.splice(OC._uploadInProgressChecks.indexOf(pruefung), 1);
 		});
-		it('displays notification', function() {
-			var xhr = { status: 401 };
+		it('displays notification with a reload button on connection loss', function() {
+			var xhr = { status: 0 };
 
 			$(document).trigger(new $.Event('ajaxError'), xhr);
 
 			clock.tick(waitTimeMs);
+			expect(reloadStub.notCalled).toEqual(true);
 			expect(notificationStub.calledOnce).toEqual(true);
+			var $zeile = notificationStub.getCall(0).args[0];
+			expect($zeile.find('button.oco-neu-laden').length).toEqual(1);
+			$zeile.find('button.oco-neu-laden').click();
+			expect(reloadStub.calledOnce).toEqual(true);
+		});
+		it('reloads without notification when the session is gone', function() {
+			$(document).trigger(new $.Event('ajaxError'), { status: 401 });
+
+			clock.tick(waitTimeMs);
+			expect(reloadStub.calledOnce).toEqual(true);
+			expect(notificationStub.notCalled).toEqual(true);
 		});
 	});
 });

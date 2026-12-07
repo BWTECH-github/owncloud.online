@@ -423,7 +423,7 @@ class AppTest extends TestCase {
 	 * @dataProvider providesCoreAppIds
 	 */
 	public function testIsCoreApp($expected, $app) {
-		self::assertSame($expected, \OC_App::isCoreApp($app));
+		self::assertSame($expected, \OC_App::isCoreAppId($app));
 	}
 
 	public function providesCanonicalAppIds() {

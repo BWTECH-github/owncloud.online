@@ -23,6 +23,13 @@
 			   } ?> />
 		<label for="shareAPIEnabled"><?php p($l->t('Allow apps to use the Share API'));?></label><br/>
 	</p>
+<?php /* --- Gruppentitel ---------------------------------------------------
+	 Die Karte listete rund 30 Schalter ohne jede Gliederung untereinander
+	 (Nutzerbefund: „die Seite wirkt komplett unruhig“). Die Gruppen standen
+	 inhaltlich laengst da, nur unbenannt. Es kommt AUSSCHLIESSLICH die
+	 Ueberschrift dazu - kein Kaestchen wechselt Kennung, Name oder Reihenfolge.
+	 ------------------------------------------------------------------- */ ?>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Public links'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -75,7 +82,7 @@
 			p('hidden');
 		}?>">
 			<?php p($l->t('Expire after ')); ?>
-			<input type="number" name='shareapi_expire_after_n_days' id="shareapiExpireAfterNDays" min="0" placeholder="<?php p('7')?>"
+			<input type="number" name='shareapi_expire_after_n_days' id="shareapiExpireAfterNDays" min="0" aria-label="<?php p($l->t('Expire link shares after n days')); ?>" placeholder="<?php p('7')?>"
 				   value='<?php p($_['shareExpireAfterNDays']) ?>' />
 			<?php p($l->t('days')); ?><br/>
 			<?php if ($_['shareEnforceExpireDate'] === 'yes'): ?>
@@ -91,8 +98,9 @@
 			   	print_unescaped('checked="checked"');
 			   } ?> />
 		<label for="allowPublicMailNotification"><?php p($l->t('Allow users to send mail notification for shared files'));?></label><br/>
+		<em class="indent"><?php p($l->t('Shown in the share dialog only when a mail server is set up (send mode SMTP or Sendmail).'));?></em><br/>
 		<span id="publicMailNotificationLang" class="indent <?php if ($_['allowPublicMailNotification'] == 'no'): ?>hidden<?php endif; ?>">
-			<label><?php p($l->t('Language used for public mail notifications for shared files'));?></label>
+			<label for="shareapiPublicNotificationLang"><?php p($l->t('Language used for public mail notifications for shared files'));?></label>
 			<?php print_unescaped($_['publicMailNotificationLang']); ?>
 			<br>
 		</span>
@@ -105,6 +113,7 @@
 		<label for="allowSocialShare"><?php p($l->t('Allow users to share file via social media'));?></label><br/>
 
 	</p>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Expiration dates'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -117,7 +126,7 @@
 			p('hidden');
 		}?>">
 			<?php p($l->t('Expire after ')); ?>
-			<input type="number" name='shareapi_expire_after_n_days_user_share' id="shareapiExpireAfterNDaysUserShare" min="0" placeholder="<?php p('7')?>"
+			<input type="number" name='shareapi_expire_after_n_days_user_share' id="shareapiExpireAfterNDaysUserShare" min="0" aria-label="<?php p($l->t('Expire user shares after n days')); ?>" placeholder="<?php p('7')?>"
 				   value='<?php p($_['shareExpireAfterNDaysUserShare']) ?>' />
 			<?php p($l->t('days')); ?><br/>
 			<?php if ($_['shareEnforceExpireDateUserShare'] === 'yes'): ?>
@@ -140,7 +149,7 @@
 			p('hidden');
 		}?>">
 			<?php p($l->t('Expire after ')); ?>
-			<input type="number" name='shareapi_expire_after_n_days_group_share' id="shareapiExpireAfterNDaysGroupShare" min="0" placeholder="<?php p('7')?>"
+			<input type="number" name='shareapi_expire_after_n_days_group_share' id="shareapiExpireAfterNDaysGroupShare" min="0" aria-label="<?php p($l->t('Expire group shares after n days')); ?>" placeholder="<?php p('7')?>"
 				   value='<?php p($_['shareExpireAfterNDaysGroupShare']) ?>' />
 			<?php p($l->t('days')); ?><br/>
 			<?php if ($_['shareEnforceExpireDateGroupShare'] === 'yes'): ?>
@@ -163,7 +172,7 @@
 			p('hidden');
 		}?>">
 			<?php p($l->t('Expire after ')); ?>
-			<input type="number" name='shareapi_expire_after_n_days_remote_share' id="shareapiExpireAfterNDaysFederatedShare" min="0" placeholder="<?php p('7')?>"
+			<input type="number" name='shareapi_expire_after_n_days_remote_share' id="shareapiExpireAfterNDaysFederatedShare" min="0" aria-label="<?php p($l->t('Expire federated shares after n days')); ?>" placeholder="<?php p('7')?>"
 				   value='<?php p($_['shareExpireAfterNDaysFederatedShare']) ?>' />
 			<?php p($l->t('days')); ?><br/>
 			<?php if ($_['shareEnforceExpireDateFederatedShare'] === 'yes'): ?>
@@ -174,6 +183,7 @@
 			<label class="indent" for="shareapiEnforceExpireDateFederatedShare"><?php p($l->t('Enforce as maximum expiration date'));?></label><br/>
 		</span>
 	</p>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Sharing behaviour'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -219,6 +229,7 @@
 			   } ?> />
 		<label for="onlyShareWithMembershipGroups"><?php p($l->t('Restrict users to only share with groups they are member of'));?></label><br/>
 	</p>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Notifications'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -228,6 +239,7 @@
 			   } ?> />
 		<label for="allowMailNotification"><?php p($l->t('Allow users to send mail notification for shared files to other users'));?></label><br/>
 	</p>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Restrictions'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -256,6 +268,7 @@
 		<br />
 		<em><?php p($l->t('These groups will still be able to receive shares, but not to initiate them.')); ?></em>
 	</p>
+	<h3 class="oco-gruppentitel"><?php p($l->t('Autocompletion'));?></h3>
 	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
@@ -274,7 +287,17 @@
 			} ?> />
 		<label for="shareapi_share_dialog_user_enumeration_group_members"><?php p($l->t('Restrict enumeration to group members'));?></label><br />
 	</p>
-	<p class="nocheckbox <?php if ($_['shareAPIEnabled'] === 'no') {
+	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
+		p('hidden');
+	}?>">
+		<label for="coreUserAdditionalInfo"><?php p($l->t('Extra field to display in autocomplete results'));?></label><br/>
+		<select name="user_additional_info_field" id="coreUserAdditionalInfo" data-value="<?php p($_['coreUserAdditionalInfo']) ?>">
+			<option value=''><?php p($l->t('None')) ?></option>
+			<option value='id'><?php p($l->t('User ID')) ?></option>
+			<option value='email'><?php p($l->t('Email address')) ?></option>
+		</select>
+	</p>
+	<p class="nocheckbox oco-gruppentitel <?php if ($_['shareAPIEnabled'] === 'no') {
 		p('hidden');
 	}?>">
 		<input type="hidden" name="shareapi_default_permissions" id="shareApiDefaultPermissions" class="checkbox"
@@ -291,15 +314,5 @@
 			} ?> />
 		<label for="shareapi_default_permission_<?php p($perm['id']) ?>"><?php p($perm['label']);?></label>
 		<?php endforeach ?>
-	</p>
-	<p class="<?php if ($_['shareAPIEnabled'] === 'no') {
-		p('hidden');
-	}?>">
-		<label for="coreUserAdditionalInfo"><?php p($l->t('Extra field to display in autocomplete results'));?></label><br/>
-		<select name="user_additional_info_field" id="coreUserAdditionalInfo" data-value="<?php p($_['coreUserAdditionalInfo']) ?>">
-			<option value=''><?php p($l->t('None')) ?></option>
-			<option value='id'><?php p($l->t('User ID')) ?></option>
-			<option value='email'><?php p($l->t('Email address')) ?></option>
-		</select>
 	</p>
 </div>

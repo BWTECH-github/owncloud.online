@@ -119,7 +119,9 @@ class Verify extends Base {
 				\OC_Mount_Config::getBackendStatus(
 					$backend->getStorageClass(),
 					$storage->getBackendOptions(),
-					false
+					false,
+					true,
+					\OC\Files\External\PersonalStorageId::ownerOf($storage)
 				)
 			);
 		} catch (InsufficientDataForMeaningfulAnswerException $e) {

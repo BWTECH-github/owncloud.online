@@ -15,47 +15,54 @@
 		'<ul class="comments">' +
 		'</ul>' +
 		'<div class="empty hidden">{{emptyResultLabel}}</div>' +
-		'<input type="button" class="showMore hidden" value="{{moreLabel}}"' +
-		' name="show-more" id="show-more" />' +
+		'<button type="button" class="showMore oco-btn-outline hidden"' +
+		' name="show-more" id="show-more">{{moreLabel}}</button>' +
 		'<div class="loading hidden" style="height: 50px"></div>';
 
+	// Im Bearbeitungsmodus steht das Formular an Stelle des Kommentars IN
+	// der Liste ul.comments - dort darf nur ein li stehen (WCAG 1.3.1). Das
+	// Formular für einen neuen Kommentar steht vor der Liste und bleibt div.
 	var EDIT_COMMENT_TEMPLATE =
-		'<div class="newCommentRow comment" data-id="{{id}}">' +
+		'<{{#if isEditMode}}li{{else}}div{{/if}} class="newCommentRow comment" data-id="{{id}}">' +
 		'    <div class="authorRow">' +
 		'        {{#if avatarEnabled}}' +
 		'        <div class="avatar" data-username="{{actorId}}"></div>' +
 		'        {{/if}}' +
 		'        <div class="author">{{actorDisplayName}}</div>' +
 		'{{#if isEditMode}}' +
-		'        <a href="#" class="action delete icon icon-delete has-tooltip" title="{{deleteTooltip}}"></a>' +
+		// Symbol ohne Text: der Name kommt aus aria-label, title allein
+		// benennt nichts (das Tooltip-Plugin raeumt ihn ausserdem weg).
+		'        <a href="#" class="action delete icon icon-delete has-tooltip" role="button" aria-label="{{deleteTooltip}}" title="{{deleteTooltip}}"></a>' +
 		'{{/if}}' +
 		'    </div>' +
 		'    <form class="newCommentForm">' +
-		'        <textarea class="message" placeholder="{{newMessagePlaceholder}}">{{message}}</textarea>' +
-		'        <input class="submit" type="submit" value="{{submitText}}" />' +
+		// Beschriftung sichtbar über dem Feld. Vorher stand dort nur der
+		// Platzhalter „Neuer Kommentar …“, der beim Tippen verschwand
+		// (WCAG 3.3.2). Die Kennung je Formular: neben dem Feld für einen neuen
+		// Kommentar kann eins zum Bearbeiten offen sein.
+		'        <label for="{{messageId}}">{{messageLabel}}</label>' +
+		'        <textarea class="message" id="{{messageId}}">{{message}}</textarea>' +
+		'        <button class="submit oco-btn-primary" type="submit">{{submitText}}</button>' +
 		'{{#if isEditMode}}' +
-		'        <input class="cancel" type="button" value="{{cancelText}}" />' +
+		'        <button class="cancel oco-btn-outline" type="button">{{cancelText}}</button>' +
 		'{{/if}}' +
 		'        <div class="submitLoading icon-loading-small hidden"></div>'+
 		'    </form>' +
-		'</div>';
+		'</{{#if isEditMode}}li{{else}}div{{/if}}>';
 
 	var COMMENT_TEMPLATE =
-		'<li class="comment{{#if isUnread}} unread{{/if}}{{#if isLong}} collapsed{{/if}}" data-id="{{id}}">' +
+		'<li class="comment{{#if isUnread}} unread{{/if}}" data-id="{{id}}">' +
 		'    <div class="authorRow">' +
 		'        {{#if avatarEnabled}}' +
 		'        <div class="avatar" {{#if actorId}}data-username="{{actorId}}"{{/if}}> </div>' +
 		'        {{/if}}' +
 		'        <div class="author">{{actorDisplayName}}</div>' +
 		'{{#if isUserAuthor}}' +
-		'        <a href="#" class="action edit icon icon-rename has-tooltip" title="{{editTooltip}}"></a>' +
+		'        <a href="#" class="action edit icon icon-rename has-tooltip" role="button" aria-label="{{editTooltip}}" title="{{editTooltip}}"></a>' +
 		'{{/if}}' +
 		'        <div class="date has-tooltip" title="{{altDate}}">{{date}}</div>' +
 		'    </div>' +
 		'    <div class="message">{{{formattedMessage}}}</div>' +
-		'{{#if isLong}}' +
-		'    <div class="message-overlay"></div>' +
-		'{{/if}}' +
 		'</li>';
 
 	/**
@@ -71,8 +78,7 @@
 			'click .showMore': '_onClickShowMore',
 			'click .action.edit': '_onClickEditComment',
 			'click .action.delete': '_onClickDeleteComment',
-			'click .cancel': '_onClickCloseComment',
-			'click .comment': '_onClickComment'
+			'click .cancel': '_onClickCloseComment'
 		},
 
 		_commentMaxLength: 1000,
@@ -113,7 +119,8 @@
 				avatarEnabled: this._avatarsEnabled,
 				actorId: currentUser.uid,
 				actorDisplayName: currentUser.displayName,
-				newMessagePlaceholder: t('comments', 'Type in a new comment...'),
+				messageId: _.uniqueId('oco-kommentar-'),
+				messageLabel: t('comments', 'Comment'),
 				deleteTooltip: t('comments', 'Delete comment'),
 				submitText: t('comments', 'Post'),
 				cancelText: t('comments', 'Cancel')
@@ -128,8 +135,7 @@
 			params = _.extend({
 				avatarEnabled: this._avatarsEnabled,
 				editTooltip: t('comments', 'Edit comment'),
-				isUserAuthor: OC.getCurrentUser().uid === params.actorId,
-				isLong: this._isLong(params.message)
+				isUserAuthor: OC.getCurrentUser().uid === params.actorId
 			}, params);
 
 			if (params.actorType === 'deleted_users') {
@@ -225,7 +231,9 @@
 		_onAddModel: function(model, collection, options) {
 			var $el = $(this.commentTemplate(this._formatItem(model)));
 			if (!_.isUndefined(options.at) && collection.length > 1) {
-				this.$container.find('li').eq(options.at).before($el);
+				// Ein offenes Bearbeitungsformular ist selbst ein li der
+				// Liste, aber kein Kommentar - es zählt bei der Stelle nicht.
+				this.$container.children('li').not('.newCommentRow').eq(options.at).before($el);
 			} else {
 				this.$container.append($el);
 			}
@@ -269,7 +277,7 @@
 				submitText: t('comments', 'Save')
 			}, commentToEdit.attributes)));
 
-			$comment.addClass('hidden').removeClass('collapsed');
+			$comment.addClass('hidden');
 			// spawn form
 			$comment.after($formRow);
 			$formRow.data('commentEl', $comment);
@@ -278,6 +286,14 @@
 			// copy avatar element from original to avoid flickering
 			$formRow.find('.avatar').replaceWith($comment.find('.avatar').clone());
 			$formRow.find('.has-tooltip').tooltip();
+
+			// Der aktivierte Knopf ist mit dem Kommentar ausgeblendet - ohne
+			// neues Ziel fiele der Fokus auf body (WCAG 2.4.3). Er geht ins
+			// Textfeld, die Einfügemarke ans Ende des Textes.
+			var $feld = $formRow.find('textarea');
+			$feld.focus();
+			var ende = $feld.val().length;
+			$feld[0].setSelectionRange(ende, ende);
 
 			return false;
 		},
@@ -308,18 +324,11 @@
 			}
 		},
 
-		_onClickComment: function(ev) {
-			var $row = $(ev.target);
-			if (!$row.is('.comment')) {
-				$row = $row.closest('.comment');
-			}
-			$row.removeClass('collapsed');
-		},
-
 		_onClickCloseComment: function(ev) {
 			ev.preventDefault();
 			var $row = $(ev.target).closest('.comment');
-			$row.data('commentEl').removeClass('hidden');
+			// Zurück dorthin, wo die Bearbeitung begann.
+			$row.data('commentEl').removeClass('hidden').find('.action.edit').focus();
 			$row.remove();
 			return false;
 		},
@@ -332,10 +341,14 @@
 
 			$comment.addClass('disabled');
 			$loading.removeClass('hidden');
+			var self = this;
 			this.collection.get(commentId).destroy({
 				success: function() {
 					$comment.data('commentEl').remove();
 					$comment.remove();
+					// Knopf und Kommentar sind fort - der Fokus geht ins Feld
+					// für einen neuen Kommentar statt auf body.
+					self.$el.find('.newCommentForm textarea').first().focus();
 				},
 				error: function() {
 					$loading.addClass('hidden');
@@ -382,11 +395,14 @@
 						var $row = $form.closest('.comment');
 						$submit.removeClass('hidden');
 						$loading.addClass('hidden');
-						$row.data('commentEl')
-							.removeClass('hidden')
-							.find('.message')
+						var $kommentar = $row.data('commentEl')
+							.removeClass('hidden');
+						$kommentar.find('.message')
 							.html(self._formatMessage(model.get('message')));
 						$row.remove();
+						// Der Speichern-Knopf ist fort - der Fokus kehrt zum
+						// Bearbeiten-Knopf des Kommentars zurück.
+						$kommentar.find('.action.edit').focus();
 					},
 					error: function() {
 						$submit.removeClass('hidden');
@@ -424,14 +440,6 @@
 			}
 
 			return false;
-		},
-
-		/**
-		 * Returns whether the given message is long and needs
-		 * collapsing
-		 */
-		_isLong: function(message) {
-			return message.length > 250 || (message.match(/\n/g) || []).length > 1;
 		}
 	});
 

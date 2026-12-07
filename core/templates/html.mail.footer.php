@@ -20,6 +20,9 @@
  *   - Name im Gruß maskieren (t() setzt Parameter unmaskiert ein)
  *   - trägt die Instanz einen eigenen Namen, bezieht sich der Marken-Satz
  *     ausdrücklich auf owncloud.online statt auf diesen Namen
+ *   - Farben mit ausreichendem Kontrast auf Weiß bei 12 Pixeln (WCAG 1.4.3):
+ *     Markenrot #d6283c statt #e6374b (4,97 statt 4,19:1), Verweise in
+ *     --oco-teal-ink #00806b statt #00b596 (4,88 statt 2,61:1)
  *   - 2026-12-05: Anschrift und Register der BW-Tech GmbH nur im SaaS-Betrieb
  *     der BW-Tech GmbH, sonst neutrale Signatur (Rückmeldung von Partnern)
  */
@@ -32,18 +35,18 @@ $bwtechSaas = \class_exists(\OC\Saas\OperatorSettingsPolicy::class)
 <strong><?php p($theme->getName()); ?></strong> &ndash; <?php p($theme->getSlogan()); ?>
 <br><br>
 <?php if (!$bwtechSaas) { ?>
-<a href="<?php p($theme->getBaseUrl()); ?>" style="color:#00b596;"><?php p($theme->getBaseUrl()); ?></a>
+<a href="<?php p($theme->getBaseUrl()); ?>" style="color:#00806b;"><?php p($theme->getBaseUrl()); ?></a>
 <?php } else { ?>
 <?php if (\strcasecmp($theme->getName(), 'owncloud.online') !== 0) { ?>
 <strong>owncloud.online</strong><br>
 <?php } ?>
 <?php p($l->t('A trademark of')); ?><br>
-<span style="color:#e6374b;font-weight:bold;">BW-TECH GMBH</span><br>
+<span style="color:#d6283c;font-weight:bold;">BW-TECH GMBH</span><br>
 IT Service für Systemintegration und Datensicherheit<br>
 Albert-Bassermann-Strasse 31, D-68782 Brühl<br>
-Phone: +49 6202 95323 - 41 / Fax: +49 6202 95323 &ndash; 99
+Telefon: +49 6202 95323 - 41 / Fax: +49 6202 95323 &ndash; 99
 <br><br>
-<a href="https://www.bw-tech.de" style="color:#00b596;">https://www.bw-tech.de</a> / <a href="<?php p($theme->getBaseUrl()); ?>" style="color:#00b596;"><?php p($theme->getBaseUrl()); ?></a>
+<a href="https://www.bw-tech.de" style="color:#00806b;">https://www.bw-tech.de</a> / <a href="<?php p($theme->getBaseUrl()); ?>" style="color:#00806b;"><?php p($theme->getBaseUrl()); ?></a>
 <br><br>
 <span style="color:#5b6675;">
 Geschäftsführer: Thomas Wuckel | Frank Böttcher<br>

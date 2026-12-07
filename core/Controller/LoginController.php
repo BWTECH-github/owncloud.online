@@ -31,6 +31,7 @@
 namespace OC\Core\Controller;
 
 use OC\Authentication\TwoFactorAuth\Manager;
+use OC\User\LoginException;
 use OC\User\Session;
 use OCO\Security\Bruteforce\Throttler;
 use OC_App;
@@ -269,16 +270,17 @@ class LoginController extends Controller {
 				'core',
 				'apacheauthredirect',
 				[
-					'redirect_url' => $this->getDefaultUrl()
+					'redirect_url' => $this->getLoginTargetUrl($redirect_url)
 				],
 				'guest'
 			);
 		}
 
-		// check if user logged in already and has active session
+		// Der Nutzer ist bereits angemeldet, oder "angemeldet bleiben" meldet
+		// ihn gerade wieder an. Er hat dieses Blatt vermutlich von Hand
+		// aufgerufen: weiter zum Ziel der Anmeldung.
 		if ($this->userSession->isLoggedIn() || $this->userSession->tryRememberMeLogin($this->request)) {
-			// most likely user manually entered this page, redirect to default url
-			return new RedirectResponse($this->getDefaultUrl());
+			return new RedirectResponse($this->getLoginTargetUrl($redirect_url));
 		}
 		
 		$parameters = [];
@@ -424,24 +426,30 @@ class LoginController extends Controller {
 			return new RedirectResponse($this->urlGenerator->linkToRoute('core.login.showLoginForm', $args));
 		}
 
-		// TODO: Add all the insane error handling
-		$loginResult = $this->userSession->login($user, $password);
-		// Ohne Namen gibt es keine Adresse zum Nachschlagen - getByEmail() wirft
-		// bei leerer Adresse eine InvalidArgumentException, das Absenden ohne
-		// Benutzernamen endete mit HTTP 500 statt mit „Falsches Passwort“.
-		if ($loginResult !== true && \is_string($user) && \trim($user) !== ''
-			&& $this->config->getSystemValue('strict_login_enforced', false) !== true) {
-			$users = $this->userManager->getByEmail($user);
-			// we only allow login by email if unique
-			if (\count($users) === 1) {
-				$user = $users[0]->getUID();
-				$loginResult = $this->userSession->login($user, $password);
+		// Ein deaktiviertes Konto (oder eine App, die die Anmeldung abbricht) wirft eine
+		// LoginException. Sie endete als Fehlerseite ohne Formular und ohne Rückweg;
+		// jetzt bleibt die Anmeldung stehen und nennt den Grund.
+		$loginMessages = [['invalidpassword'], []];
+		try {
+			$loginResult = $this->userSession->login($user, $password);
+			// Ohne Namen gibt es keine Adresse zum Nachschlagen - getByEmail() wirft
+			// bei leerer Adresse eine InvalidArgumentException, das Absenden ohne
+			// Benutzernamen endete mit HTTP 500 statt mit „Falsches Passwort“.
+			if ($loginResult !== true && \is_string($user) && \trim($user) !== ''
+				&& $this->config->getSystemValue('strict_login_enforced', false) !== true) {
+				$users = $this->userManager->getByEmail($user);
+				// we only allow login by email if unique
+				if (\count($users) === 1) {
+					$user = $users[0]->getUID();
+					$loginResult = $this->userSession->login($user, $password);
+				}
 			}
+		} catch (LoginException $e) {
+			$loginResult = false;
+			$loginMessages = [[], [$e->getMessage()]];
 		}
 		if ($loginResult !== true) {
-			$this->session->set('loginMessages', [
-				['invalidpassword'], []
-			]);
+			$this->session->set('loginMessages', $loginMessages);
 			$args = [];
 			// Read current user and append if possible - we need to return the unmodified user otherwise we will leak the login name
 			if ($user !== null) {
@@ -458,19 +466,32 @@ class LoginController extends Controller {
 		// TODO: remove password checks from above and let the user session handle failures
 		// requires https://github.com/owncloud/core/pull/24616
 		$this->userSession->createSessionToken($this->request, $userObject->getUID(), $user, $password);
+		// Mit zweitem Faktor entsteht das Dauercookie erst nach bestandener
+		// Prüfung (TwoFactorChallengeController::solveChallenge). Vorher wäre es
+		// ein Zugang allein mit dem Kennwort: Mit dem Cookie meldet eine neue
+		// Sitzung das Konto ohne den zweiten Faktor an.
+		$needsSecondFactor = $this->twoFactorManager->isTwoFactorAuthenticated($userObject);
 		if ($remember_login) {
-			$this->userSession->setNewRememberMeTokenForLoggedInUser();
+			if ($needsSecondFactor) {
+				$this->session->set(TwoFactorChallengeController::REMEMBER_LOGIN_KEY, true);
+			} else {
+				$this->userSession->setNewRememberMeTokenForLoggedInUser();
+			}
 		}
 
 		// User has successfully logged in, now remove the password reset link, when it is available
 		$this->config->deleteUserValue($userObject->getUID(), 'owncloud', 'lostpassword');
 
-		// Save the timezone
-		if ($timezone !== null) {
+		// Die Zone des Browsers, solange niemand unter „Sprache und Region“
+		// selbst eine gewählt hat. Bisher überschrieb jede Anmeldung auch die
+		// gewählte: Nach dem nächsten Anmelden stand wieder die des Browsers.
+		if ($timezone !== null
+			&& $this->config->getUserValue($userObject->getUID(), 'core', \OC\DateTimeZone::TIMEZONE_SOURCE_KEY, null) !== \OC\DateTimeZone::TIMEZONE_SOURCE_MANUAL
+		) {
 			$this->config->setUserValue($userObject->getUID(), 'core', 'timezone', $timezone);
 		}
 
-		if ($this->twoFactorManager->isTwoFactorAuthenticated($userObject)) {
+		if ($needsSecondFactor) {
 			$this->twoFactorManager->prepareTwoFactorLogin($userObject);
 			if ($redirect_url !== null) {
 				return new RedirectResponse($this->urlGenerator->linkToRoute('core.TwoFactorChallenge.selectChallenge', [
@@ -480,13 +501,11 @@ class LoginController extends Controller {
 			return new RedirectResponse($this->urlGenerator->linkToRoute('core.TwoFactorChallenge.selectChallenge'));
 		}
 
-		if ($redirect_url !== null && $this->userSession->isLoggedIn()) {
-			$location = $this->urlGenerator->getAbsoluteURL(\urldecode($redirect_url));
-			// Deny the redirect if the URL contains a @
-			// This prevents unvalidated redirects like ?redirect_url=:user@domain.com
-			if (\strpos($location, '@') === false) {
-				return new RedirectResponse($location);
-			}
+		// Nach erfolgreicher Anmeldung: zurück auf die Seite, die angefordert
+		// wurde - und wenn keine angefordert wurde, auf die Startseite. Ein
+		// angefordertes Ziel gilt nur für einen wirklich angemeldeten Nutzer.
+		if ($this->userSession->isLoggedIn()) {
+			return new RedirectResponse($this->getLoginTargetUrl($redirect_url));
 		}
 
 		return new RedirectResponse($this->getDefaultUrl());
@@ -504,6 +523,31 @@ class LoginController extends Controller {
 	 */
 	protected function getDefaultUrl() {
 		return OC_Util::getDefaultPageUrl();
+	}
+
+	/**
+	 * Wohin der Nutzer nach erfolgreicher Anmeldung geht: zurück auf die Seite,
+	 * die er angefordert hat - und wenn es keine gibt, auf die Startseite.
+	 *
+	 * Dies ist der einzige Ort, der eine angeforderte Seite auswertet. Welche
+	 * Seite die Startseite ist, entscheidet allein OC_Util::getDefaultPageUrl();
+	 * hier wird sie nur erfragt.
+	 *
+	 * @param string|null $redirect_url
+	 * @return string
+	 */
+	protected function getLoginTargetUrl($redirect_url) {
+		if ($redirect_url !== null && $redirect_url !== '') {
+			$location = $this->urlGenerator->getAbsoluteURL(\urldecode($redirect_url));
+			// Ein '@' im Ziel heißt, dass es nicht mehr auf diesen Server zeigt
+			// (etwa ?redirect_url=:user@fremde.example). Solche Ziele werden
+			// verworfen, sonst wäre die Anmeldung eine Weiterleitung nach
+			// draußen.
+			if (\strpos($location, '@') === false) {
+				return $location;
+			}
+		}
+		return $this->getDefaultUrl();
 	}
 
 	/**

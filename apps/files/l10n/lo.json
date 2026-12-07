@@ -41,6 +41,13 @@
     "No files in here" : "ບໍ່ມີໄຟລ໌",
     "Upload some content or sync with your devices!" : "ອັບໂຫຼດເນື້ອหาบางอย่างหรือซิงโครไนซ์อุปกรณ์ของคุณ!",
     "No entries found in this folder" : "ບໍ່ພົບລາຍການໃນໂຟລເດີນີ້",
-    "Select all" : "ເລືອກທັງໝົດ"
+    "Select all" : "ເລືອກທັງໝົດ",
+    "_%n byte_::_%n bytes_" : ["%n ໄບຕ໌"],
+    "_%n file_::_%n files_" : ["%n ໄຟລ໌"],
+    "_%n folder_::_%n folders_" : ["%n ໂຟນເດີ"],
+    "_Uploading %n file_::_Uploading %n files_" : ["ກຳລັງອັບໂຫຼດ %n ໄຟລ໌"],
+    "_including %n hidden_::_including %n hidden_" : ["ລວມທັງ %n ລາຍການທີ່ເຊື່ອງໄວ້"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["ກົງກັບ '{filter}'"],
+    "This folder is still empty" : "ໂຟນເດີນີ້ຍັງວ່າງຢູ່"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

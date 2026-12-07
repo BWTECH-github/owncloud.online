@@ -260,6 +260,19 @@ OC.L10N.register(
     "change full name" : "schimbă numele complet",
     "set new password" : "setează parolă nouă",
     "change email address" : "schimbă adresa email",
-    "Default" : "Implicită"
+    "Default" : "Implicită",
+    "Rating: {score}/5" : "Evaluare: {score}/5",
+    "Full" : "Plin",
+    "No entries" : "Nicio intrare",
+    "More" : "Mai multe",
+    "Profile" : "Profil",
+    "Notifications" : "Notificări",
+    "Language and region" : "Limbă și regiune",
+    "Change picture" : "Schimbă imaginea",
+    "Upgrade storage" : "Extinde spațiul",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s suplimentar în coșul de gunoi, nu se contorizează în cota ta",
+    "Active" : "Activă",
+    "Inactive" : "Inactivă",
+    "This session" : "Această sesiune"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

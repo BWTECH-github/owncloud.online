@@ -38,6 +38,11 @@
     "Configuration" : "Konfigūracija",
     "Add storage" : "Pridėti saugyklą",
     "Delete" : "Ištrinti",
-    "Allow users to mount external storage" : "Leisti naudotojams prijungti išorines saugyklas"
+    "Allow users to mount external storage" : "Leisti naudotojams prijungti išorines saugyklas",
+    "Storage with id \"%d\" not found" : "Saugykla, kurios ID yra \"%d\", nerasta",
+    "Do you want to review the mount point configuration in the admin settings?" : "Ar norite peržiūrėti prijungimo taško konfigūraciją administratoriaus nustatymuose?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Ar norite peržiūrėti prijungimo taško konfigūraciją savo asmeniniuose nustatymuose?",
+    "Connected" : "Prisijungta",
+    "Checking connection …" : "Tikrinamas ryšys …"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

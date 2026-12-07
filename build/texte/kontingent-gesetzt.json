@@ -1,0 +1,30 @@
+{
+  "Quota of {uid} set to {quota}": {
+    "de": "Kontingent von {uid} auf {quota} gesetzt",
+    "de_DE": "Kontingent von {uid} auf {quota} gesetzt",
+    "de_AT": "Kontingent von {uid} auf {quota} gesetzt",
+    "de_CH": "Kontingent von {uid} auf {quota} gesetzt",
+    "en_GB": "Quota of {uid} set to {quota}",
+    "fr": "Quota de {uid} défini sur {quota}",
+    "es": "Cupo de {uid} establecido en {quota}",
+    "it": "Quota di {uid} impostata su {quota}",
+    "nl": "Limiet van {uid} ingesteld op {quota}",
+    "pt_BR": "Cota de {uid} definida como {quota}",
+    "pt_PT": "Quota de {uid} definida para {quota}",
+    "pl": "Udział użytkownika {uid} ustawiono na {quota}",
+    "ru": "Квота пользователя {uid} установлена: {quota}",
+    "uk": "Квоту користувача {uid} встановлено: {quota}",
+    "tr": "{uid} kullanıcısının kotası {quota} olarak ayarlandı",
+    "cs_CZ": "Kvóta uživatele {uid} nastavena na {quota}",
+    "sv": "Kvot för {uid} satt till {quota}",
+    "da": "Kvote for {uid} sat til {quota}",
+    "nb_NO": "Kvote for {uid} satt til {quota}",
+    "fi_FI": "Käyttäjän {uid} kiintiöksi asetettiin {quota}",
+    "ja": "{uid} のクォータを {quota} に設定しました",
+    "zh_CN": "已将 {uid} 的配额设置为 {quota}",
+    "zh_TW": "已將 {uid} 的容量限制設定為 {quota}",
+    "ko": "{uid}의 할당량을 {quota}(으)로 설정했습니다",
+    "ar": "تم تعيين الحصة النسبية لـ {uid} إلى {quota}",
+    "he": "המכסה של {uid} הוגדרה ל־{quota}"
+  }
+}

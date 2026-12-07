@@ -56,6 +56,32 @@ try {
 			if ($statusCacheHit && \is_string($statusCached)) {
 				\header('Access-Control-Allow-Origin: *');
 				\header('Content-Type: application/json');
+				// Der schnelle Weg umgeht base.php - und damit auch
+				// OC_Response::addSecurityHeaders(). Die Antwort kam deshalb
+				// ganz ohne Schutzkopfzeilen heraus, waehrend dieselbe Adresse
+				// bei kaltem Zwischenspeicher den vollen Satz trug: derselbe
+				// Pfad, zwei verschiedene Kopfsaetze - je nachdem, ob gerade
+				// ein Eintrag im Zwischenspeicher lag.
+				//
+				// Hier wird ein knapper, aber passender Satz von Hand gesetzt.
+				// Er ist bewusst enger als der der HTML-Seiten: die Antwort ist
+				// reines JSON, sie laedt nichts nach und darf nirgends
+				// eingerahmt werden.
+				\header("Content-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+				\header('X-Content-Type-Options: nosniff');
+				\header('X-Frame-Options: SAMEORIGIN');
+				\header('X-Robots-Tag: none');
+				\header('Referrer-Policy: strict-origin-when-cross-origin');
+				// HSTS nur ueber eine verschluesselte Verbindung - ueber http
+				// waere die Kopfzeile wirkungslos und auf einer Aufstellung
+				// ohne TLS gefaehrlich. Bewusst NUR aus $_SERVER['HTTPS']:
+				// overwriteprotocol und trusted_proxies stehen auf diesem Weg
+				// nicht zur Verfuegung, und X-Forwarded-Proto darf jeder
+				// Aufrufer selbst setzen. Hinter einem TLS-Abschluss setzt der
+				// Proxy die Kopfzeile - so steht es in security-hardening.md.
+				if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && \strtolower($_SERVER['HTTPS']) !== 'off') {
+					\header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+				}
 				echo $statusCached;
 				return;
 			}

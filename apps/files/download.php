@@ -33,8 +33,8 @@ $filename = $_GET["file"];
 
 if (!\OC\Files\Filesystem::file_exists($filename)) {
 	\http_response_code(404);
-	$tmpl = new OCP\Template('', '404', 'guest');
-	$tmpl->assign('file', $filename);
+	$tmpl = new OCP\Template('', '404', 'user');
+	$tmpl->assign('schale', true);
 	$tmpl->printPage();
 	exit;
 }
@@ -44,7 +44,8 @@ $event = new \Symfony\Component\EventDispatcher\GenericEvent(null, ['path' => $f
 OC::$server->getEventDispatcher()->dispatch($event, 'file.beforeGetDirect');
 if ($event->hasArgument('errorMessage')) {
 	\http_response_code(403);
-	$tmpl = new OCP\Template('', '403', 'guest');
+	$tmpl = new OCP\Template('', '403', 'user');
+	$tmpl->assign('schale', true);
 	$tmpl->assign('file', $filename);
 	$tmpl->printPage();
 	exit;

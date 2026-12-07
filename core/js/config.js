@@ -22,7 +22,50 @@ OC.AppConfig={
 			});
 		}
 	},
+	/**
+	 * Sammelt die Rueckmeldungen mehrerer Speichervorgaenge zu EINER Meldung.
+	 *
+	 * Manche Panels schreiben beim Speichern gleich mehrere Schluessel
+	 * hintereinander (der externe Speicher zum Beispiel). Ohne dieses
+	 * Zusammenfassen stapelten sich dort ebenso viele Meldungen.
+	 */
+	_saveNotice: null,
+	_saveNoticeFehler: false,
+	_notifySaved:function(fehler){
+		if (typeof OC === 'undefined' || !OC.Notification
+			|| typeof OC.Notification.showTemporary !== 'function') {
+			return;
+		}
+		if (OC.AppConfig._saveNotice !== null) {
+			window.clearTimeout(OC.AppConfig._saveNotice);
+		}
+		OC.AppConfig._saveNoticeFehler = OC.AppConfig._saveNoticeFehler || fehler;
+		OC.AppConfig._saveNotice = window.setTimeout(function () {
+			var warFehler = OC.AppConfig._saveNoticeFehler;
+			OC.AppConfig._saveNotice = null;
+			OC.AppConfig._saveNoticeFehler = false;
+			if (warFehler) {
+				OC.Notification.showTemporary(
+					t('core', 'An error occurred. Please try again'), { type: 'error' });
+			} else {
+				OC.Notification.showTemporary(t('settings', 'Saved'), { type: 'success' });
+			}
+		}, 400);
+	},
 	setValue:function(app,key,value){
+		// Der Aufruf sagt jetzt selbst, ob er durchkam.
+		//
+		// Bisher schickte setValue den Wert los und schwieg: kein done, kein
+		// fail. Jede Einstellung, die ueber diesen Weg gespeichert wird -
+		// Benachrichtigungen, Cron-Modus, Sperr-Zeitgrenzen, "2FA erzwingen",
+		// externer Speicher - wurde damit ohne jede Bestaetigung gespeichert.
+		// Wer den Schalter umlegte, konnte nur neu laden, um zu sehen, ob es
+		// gewirkt hat; ein gescheitertes Speichern (Sitzung abgelaufen, Recht
+		// entzogen) sah genauso aus wie ein erfolgreiches.
+		//
+		// Die Meldung sitzt hier und nicht an den ueber ein Dutzend
+		// Aufrufstellen: dort haette sie ein Dutzend Mal einzeln nachgeruestet
+		// und beim naechsten Panel wieder vergessen werden koennen.
 		return $.ajax({
 			url: OC.AppConfig.url,
 			type: 'PUT',
@@ -31,6 +74,10 @@ OC.AppConfig={
 				key: key,
 				value: value
 			}
+		}).done(function () {
+			OC.AppConfig._notifySaved(false);
+		}).fail(function () {
+			OC.AppConfig._notifySaved(true);
 		});
 	},
 	getApps:function(callback){

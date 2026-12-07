@@ -433,6 +433,18 @@ OC.L10N.register(
     "change full name" : "ndryshoni emrin e plotë",
     "set new password" : "caktoni fjalëkalim të ri",
     "change email address" : "ndryshoni adresën email",
-    "Default" : "Parazgjedhje"
+    "Default" : "Parazgjedhje",
+    "Rating: {score}/5" : "Vlerësimi: {score}/5",
+    "Full" : "Plot",
+    "No entries" : "Asnjë zë",
+    "More" : "Më shumë",
+    "Profile" : "Profili",
+    "Notifications" : "Njoftime",
+    "Language and region" : "Gjuha dhe rajoni",
+    "Change picture" : "Ndrysho figurën",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s shtesë në kosh, nuk llogariten në kuotën tuaj",
+    "Active" : "Aktive",
+    "Inactive" : "Joaktive",
+    "This session" : "Ky sesion"
 },
 "nplurals=2; plural=(n != 1);");

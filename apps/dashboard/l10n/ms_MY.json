@@ -1,0 +1,25 @@
+{ "translations": {
+    "Start" : "Mula",
+    "Good morning" : "Selamat pagi",
+    "Hello" : "Helo",
+    "Good evening" : "Selamat petang",
+    "Recently used" : "Baru digunakan",
+    "Pinned" : "Disemat",
+    "Activity" : "Aktiviti",
+    "All files" : "Semua fail",
+    "Name" : "Nama",
+    "Shared with" : "Dikongsi dengan",
+    "Size" : "Saiz",
+    "Modified" : "Dimodifikasi",
+    "Drag files here to upload" : "Seret fail ke sini untuk memuat naik",
+    "_%n entry_::_%n entries_" : ["%n entri"],
+    "Nothing here yet — files you work on show up here." : "Belum ada apa-apa di sini — fail yang anda kerjakan akan muncul di sini.",
+    "Mark a folder as a favourite and it appears here." : "Tandakan folder sebagai kegemaran dan ia akan muncul di sini.",
+    "No activity yet" : "Belum ada aktivity",
+    "You changed %1$s" : "Anda menukar %1$s",
+    "You shared %1$s via link" : "Anda kongsikan %1$s melalui sambungan",
+    "Download" : "Muat turun",
+    "Share" : "Kongsi",
+    "{selection} selected" : "{selection} dipilih"
+},"pluralForm" :"nplurals=1; plural=0;"
+}

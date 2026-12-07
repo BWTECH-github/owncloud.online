@@ -161,7 +161,14 @@ class UserGlobalStoragesController extends StoragesController {
 			$storage = $this->service->getStorage($id);
 			$authMechanism = $storage->getAuthMechanism();
 			if ($authMechanism instanceof IUserProvided) {
-				$authMechanism->saveBackendOptions($this->userSession->getUser(), $id, $backendOptions);
+				// Ohne Felder sendet jQuery gar keine backendOptions: dann
+				// leer prüfen lassen (400 unten) statt an der Typangabe zu
+				// scheitern (500).
+				$authMechanism->saveBackendOptions(
+					$this->userSession->getUser(),
+					$id,
+					\is_array($backendOptions) ? $backendOptions : []
+				);
 				'@phan-var \OCP\Files\External\Auth\AuthMechanism $authMechanism';
 				$authMechanism->manipulateStorageConfig($storage, $this->userSession->getUser());
 			} else {
@@ -178,6 +185,16 @@ class UserGlobalStoragesController extends StoragesController {
 					'message' => (string)$this->l10n->t('Storage with id "%i" not found', [$id])
 				],
 				Http::STATUS_NOT_FOUND
+			);
+		} catch (InsufficientDataForMeaningfulAnswerException $e) {
+			// Leere Anmeldedaten lehnt die Anmeldeart beim Speichern ab. Das
+			// ist eine fehlende Eingabe, kein Serverfehler - vorher kam
+			// HTTP 500 samt Eintrag im Protokoll.
+			return new DataResponse(
+				[
+					'message' => (string)$this->l10n->t('Enter user name and password.')
+				],
+				Http::STATUS_BAD_REQUEST
 			);
 		}
 

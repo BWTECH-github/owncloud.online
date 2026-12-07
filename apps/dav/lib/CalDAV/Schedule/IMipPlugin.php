@@ -107,16 +107,17 @@ class IMipPlugin extends SabreIMipPlugin {
 		$senderName = $iTipMessage->senderName ?: null;
 		$recipientName = $iTipMessage->recipientName ?: null;
 
+		$l10n = \OC::$server->getL10N('dav');
 		$subject = 'SabreDAV iTIP message';
 		switch (\strtoupper($iTipMessage->method)) {
 			case 'REPLY':
 				$subject = 'Re: ' . $summary;
 				break;
 			case 'REQUEST':
-				$subject = $summary;
+				$subject = (string)$l10n->t('Invitation: %s', [$summary]);
 				break;
 			case 'CANCEL':
-				$subject = 'Cancelled: ' . $summary;
+				$subject = (string)$l10n->t('Cancelled: %s', [$summary]);
 				$iTipMessage->message->VEVENT->STATUS = 'CANCELLED';
 				break;
 		}
@@ -141,8 +142,14 @@ class IMipPlugin extends SabreIMipPlugin {
 				$iTipMessage->scheduleStatus = '3.7;Invalid calendar user address';
 				return;
 			}
+			// Versand mit der Adresse des Organisators scheitert bei fremden Domänen an
+			// SPF/DMARC: Absender ist noreply der Instanz, Antworten gehen an den Organisator.
+			$instanz = (new \OCP\Defaults())->getName();
+			$fromName = $senderName === null
+				? $instanz
+				: (string)\OC::$server->getL10N('lib')->t('%s via %s', [$senderName, $instanz]);
 			$message->setReplyTo([$sender => $senderName])
-				->setFrom([$sender => $senderName])
+				->setFrom([\OCP\Util::getDefaultEmailAddress('noreply') => $fromName])
 				->setSubject($subject)
 				->setBody($iTipMessage->message->serialize(), $contentType);
 

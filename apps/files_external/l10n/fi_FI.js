@@ -79,6 +79,11 @@ OC.L10N.register(
     "Advanced settings" : "Lisäasetukset",
     "Delete" : "Poista",
     "Allow users to mount external storage" : "Salli käyttäjien liittää erillisiä tallennustiloja",
-    "Allow users to mount the following external storage" : "Salli käyttäjien liittää seuraavat erilliset tallennusvälineet"
+    "Allow users to mount the following external storage" : "Salli käyttäjien liittää seuraavat erilliset tallennusvälineet",
+    "Storage with id \"%d\" not found" : "Tallennustilaa tunnisteella \"%d\" ei löytynyt",
+    "Do you want to review the mount point configuration in the admin settings?" : "Haluatko tarkistaa liitospisteen asetukset ylläpitäjän asetuksista?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Haluatko tarkistaa liitospisteen asetukset henkilökohtaisista asetuksistasi?",
+    "Connected" : "Yhdistetty",
+    "Checking connection …" : "Tarkistetaan yhteyttä …"
 },
 "nplurals=2; plural=(n != 1);");

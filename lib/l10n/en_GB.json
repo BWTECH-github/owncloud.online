@@ -199,6 +199,11 @@
     "Storage connection error. %s" : "Storage connection error. %s",
     "Storage is temporarily not available" : "Storage is temporarily not available",
     "Storage connection timeout. %s" : "Storage connection timeout. %s",
-    "\"%s\" is locked" : "\"%s\" is locked"
+    "\"%s\" is locked" : "\"%s\" is locked",
+    "Profile" : "Profile",
+    "Notifications" : "Notifications",
+    "Language and region" : "Language and region",
+    "App package must contain the app in a single folder named after its app id" : "App package must contain the app in a single folder named after its app id",
+    "App cannot be installed because its app id is not valid" : "App cannot be installed because its app id is not valid"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

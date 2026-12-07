@@ -66,7 +66,10 @@
 			}
 
 			if (!this._sharedWithUser) {
-				this.$el.find('.column-sharestate').remove();
+				// "Von Dir geteilt" und "Per Link geteilt" kennen weder Zustand
+				// noch Freigebenden - sonst haette der Kopf zwei Spalten mehr
+				// als die Zeile, und das Raster verrutscht.
+				this.$el.find('.column-sharestate, .column-shareowner').remove();
 			}
 		},
 
@@ -77,6 +80,21 @@
 			return OCA.Files.FileList.prototype._renderRow.apply(this, arguments);
 		},
 
+		/**
+		 * Eine ausstehende oder abgelehnte Freigabe ist nicht eingehängt: Am
+		 * Pfad der Zeile liegt keine Datei, die Vorschauanfrage endete mit 404
+		 * und einem Konsolenfehler.
+		 *
+		 * @param {OC.Files.FileInfo} fileData
+		 * @return {boolean}
+		 */
+		_canHavePreview: function(fileData) {
+			if (this._sharedWithUser && fileData.shareState !== OC.Share.STATE_ACCEPTED) {
+				return false;
+			}
+			return OCA.Files.FileList.prototype._canHavePreview.apply(this, arguments);
+		},
+
 		_createRow: function(fileData) {
 			// TODO: hook earlier and render the whole row here
 			var $tr = OCA.Files.FileList.prototype._createRow.apply(this, arguments);
@@ -85,8 +103,13 @@
 			var text;
 			var $dateColumn = $tr.find('td.date');
 			$tr.find('.filesize').remove();
-			$dateColumn.before($tr.children('td:first'));
-			$tr.find('td.filename input:checkbox').remove();
+			// Hier standen zwei wirkungslose Zeilen aus dem Bestand:
+			// `$dateColumn.before($tr.children('td:first'))` schob die
+			// Namenszelle vor die Zeitzelle - dort steht sie ohnehin schon,
+			// seit die Größenzelle eine Zeile darüber entfernt wurde. Und
+			// `$tr.find('td.filename input:checkbox').remove()` suchte ein
+			// Kästchen, das es in dieser Liste nie gibt: _allowSelection ist
+			// false, FileList._createRow legt dann gar keines an.
 			$tr.attr('data-share-location-type', fileData.shareLocationType);
 			$tr.attr('data-share-type', fileData.shareType);
 			$tr.attr('data-share-id', _.pluck(fileData.shares, 'id').join(','));
@@ -105,28 +128,18 @@
 				}
 				$tr.attr('data-expiration', expirationTimestamp);
 
-				// date column (1000 milliseconds to seconds, 60 seconds, 60 minutes, 24 hours)
-				// difference in days multiplied by 5 - brightest shade for expiry dates in more than 32 days (160/5)
-				var modifiedColor = Math.round((expirationTimestamp - (new Date()).getTime()) / 1000 / 60 / 60 / 24 * 5);
-				// ensure that the brightest color is still readable
-				if (modifiedColor >= 160) {
-					modifiedColor = 160;
-				}
-
 				if (expirationTimestamp > 0) {
 					formatted = OC.Util.formatDate(expirationTimestamp);
 					text = OC.Util.relativeModifiedDate(expirationTimestamp);
 				} else {
 					formatted = t('files_sharing', 'No expiration date set');
 					text = '';
-					modifiedColor = 160;
 				}
 
 				td = $('<td></td>').attr({"class": "date"});
 				td.append($('<span></span>').attr({
 						"class": "modified",
-						"title": formatted,
-						"style": 'color:rgb(' + modifiedColor + ',' + modifiedColor + ',' + modifiedColor + ')'
+						"title": formatted
 					}).text(text)
 						.tooltip({placement: 'top'})
 				);
@@ -151,21 +164,115 @@
 				} else {
 					shareStateClass = 'share-state-accepted';
 				}
+				// Der Freigebende steht in einer EIGENEN Spalte. Vorher trug die
+				// Zustandszelle beides - seinen Namen UND die Aktionsleiste, die
+				// owncloud-online-counters.js hierher verschob. Die Leiste ist in
+				// einer Tabellenzelle ein Blockkind: sie fiel unter den Namen,
+				// und der Name brach auf 170 Pixeln mit Auslassungspunkten ab
+				// (gemessen 09.09.2026: Name 134x15 auf y 204, Leiste 64x24 auf
+				// y 219). Wer eine Datei sieht, muss erkennen koennen, von wem
+				// sie kommt - das steht jetzt in einer Spalte mit eigener
+				// Kopfzeile, und die Aktionen bleiben in der Namenszelle.
+				var $owner = $('<td>', {"class": "share-owner"});
+				if (fileData.shareOwner) {
+					// Nur der Name: "Geteilt von" steht bereits im Spaltenkopf.
+					$owner.attr('title', fileData.shareOwner).text(fileData.shareOwner);
+				}
+
 				td = $('<td>', {"class": "share-state"});
 				td.append($('<span></span>').attr({
 						"class": "state",
 					}).text(text)
 				);
 				$tr.addClass(shareStateClass);
+				$dateColumn.before($owner);
 				$dateColumn.before(td);
 
 				if (fileData.shareState !== OC.Share.STATE_ACCEPTED) {
 					// remove link
-					$tr.find('a.name').attr('href', '#');
+					//
+					// Mit dem Ziel geht auch die Verweis-Rolle: ein Anker auf
+					// "#" ohne role ist ein Bedienelement, das sich wie ein
+					// Verweis anhoert und keiner ist (WCAG 4.1.2, Hausregel
+					// "Anker als Knopf"). Dieselbe Stelle wie im Papierkorb,
+					// siehe apps/files/js/filelist.js.
+					$tr.find('a.name').attr('href', '#').attr('role', 'button');
 				}
 			}
 
+			// Die Spalte "Rechte" gehört zur Zeile, nicht zu einem späteren
+			// Nachtrag.
+			//
+			// Den Spaltenkopf setzt owncloud-online-screens.js (S.shareRights)
+			// ein, sobald die Ansicht steht - die Zellen füllte es bisher im
+			// selben Durchgang nach. Nur stehen zu diesem Zeitpunkt noch keine
+			// Zeilen: die kommen erst mit der Antwort des Servers. Ergebnis war
+			// ein Kopf mit vier Spalten über Zeilen mit dreien - gemessen
+			// stand in "Von Dir geteilt" die Zeitangabe unter der Überschrift
+			// "Rechte", und die Spalte "Geändert" blieb leer. Erst eine
+			// beliebige spätere Änderung am Dokument (schon das Überfahren
+			// einer Zeile genügte) ließ den Nachtrag noch einmal laufen und
+			// ruckte die Tabelle vor den Augen des Benutzers zurecht.
+			//
+			// Die Zelle entsteht deshalb hier, mit der Zeile. Sie bleibt leer;
+			// den Chip hängt S.shareRights hinein, sobald die Rechte bekannt
+			// sind - es findet die Zelle vor und legt keine zweite an.
+			//
+			// Bedingung ist der Spaltenkopf selbst: gibt es ihn nicht - bei
+			// öffentlichen Links kennt die Ansicht die Spalte nicht -, darf
+			// die Zeile die Zelle auch nicht haben. So sind Kopf und Zeile
+			// immer gleich breit, in welcher Reihenfolge auch immer beide
+			// entstehen.
+			if (this.$el.find('#filestable thead th.oco-col-rights').length) {
+				$tr.find('td.date').first()
+					.before(this._createRightsCell(fileData));
+			}
+
 			return $tr;
+		},
+
+		/**
+		 * Die Zelle der Spalte "Rechte".
+		 *
+		 * Was dort steht, hängt an der Richtung der Ansicht:
+		 *   "Mit Dir geteilt"  - was ICH darf: fileData.permissions.
+		 *   "Von Dir geteilt"  - was die ANDEREN dürfen: das weiteste Recht
+		 *                        aller Freigaben dieser Datei. "Jemand darf
+		 *                        ändern" ist die Aussage, die zählt.
+		 *
+		 * Nicht zu verwechseln mit data-share-permissions: dort stehen die
+		 * Rechte, die der Besitzer weitergeben DARF - für jede Zeile 31,
+		 * während die Freigaben selbst 1 (nur lesen) oder 3 (lesen und
+		 * ändern) tragen.
+		 *
+		 * Die Zelle entsteht immer, auch ohne bekanntes Recht: Kopf und Zeile
+		 * müssen dieselbe Spaltenzahl haben, sonst rutschen alle folgenden
+		 * Werte unter die falsche Überschrift.
+		 *
+		 * @param {Object} fileData Angaben zur Zeile
+		 * @return {jQuery} die Zelle
+		 */
+		_createRightsCell: function(fileData) {
+			var $td = $('<td></td>').attr({'class': 'oco-col-rights'});
+			var rights = null;
+			if (this._sharedWithUser) {
+				rights = parseInt(fileData.permissions, 10);
+			} else if (fileData.shares && fileData.shares.length) {
+				rights = _.reduce(fileData.shares, function(memo, share) {
+					var r = parseInt(share.permissions, 10);
+					return isNaN(r) ? memo : Math.max(memo === null ? 0 : memo, r);
+				}, null);
+			}
+			if (rights === null || isNaN(rights)) {
+				return $td;
+			}
+			var mayEdit = (rights & OC.PERMISSION_UPDATE) === OC.PERMISSION_UPDATE;
+			$td.append($('<span></span>')
+				.addClass('oco-chip ' + (mayEdit ? 'oco-chip--edit' : 'oco-chip--view'))
+				.text(mayEdit
+					? t('files_sharing', 'Can edit')
+					: t('files_sharing', 'Can view')));
+			return $td;
 		},
 
 		/**
@@ -223,9 +330,12 @@
 
 		reload: function() {
 			this.showMask();
-			if (this._reloadCall) {
-				this._reloadCall.abort();
-			}
+			// $.when() liefert eine reine Promise ohne abort() - der direkte
+			// Aufruf hier war ein TypeError, sobald wirklich einmal zwei Abrufe
+			// übereinander lagen. abortReload() bricht ab, was sich abbrechen
+			// lässt, und lässt den Rückruf des alten Abrufs in jedem Fall
+			// ins Leere laufen.
+			this.abortReload();
 
 			// there is only root
 			this._setCurrentDir('/', false);
@@ -277,7 +387,7 @@
 			}
 
 			this._reloadCall = $.when.apply($, promises);
-			var callBack = this.reloadCallback.bind(this);
+			var callBack = this._makeReloadCallback();
 			return this._reloadCall.then(callBack, callBack);
 		},
 
@@ -302,6 +412,14 @@
 			files = files.sort(this._sortComparator);
 
 			this.setFiles(files);
+			if (this._linksOnly) {
+				// Die Linkkarte der Schale (owncloud-online-screens.js, S.linkCard)
+				// zeichnet aus denselben Rohdaten im selben Schritt wie die Zeilen;
+				// nur diese enthalten die Adresse (url).
+				this.$el.trigger($.Event('oco-linkfreigaben', {
+					freigaben: (shares && shares[0] && shares[0].ocs && shares[0].ocs.data) || []
+				}));
+			}
 			return true;
 		},
 
@@ -419,7 +537,14 @@
 						type: share.share_type,
 						target: share.share_with,
 						stime: share.stime * 1000,
-						expiration: share.expiration
+						expiration: share.expiration,
+						// Die Rechte DIESER Freigabe - also was der Empfänger
+						// darf. Sie gingen bisher verloren: für eigene
+						// Freigaben setzt der Zweig darunter file.permissions
+						// auf PERMISSION_ALL (die Rechte des Besitzers), und
+						// damit war die einzige Angabe, die die Spalte
+						// "Rechte" braucht, nicht mehr in der Zeile.
+						permissions: share.permissions
 					};
 					if (self._sharedWithUser) {
 						file.shareOwner = share.displayname_owner;

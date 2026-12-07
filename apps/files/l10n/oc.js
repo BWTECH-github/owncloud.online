@@ -104,6 +104,7 @@ OC.L10N.register(
     "No favorites" : "Pas cap de favorit",
     "Files and folders you mark as favorite will show up here" : "Los fichièrs e dorsièrs aponduts a vòstres favorits apareisseràn aicí",
     "Text file" : "Fichièr tèxte",
-    "New text file.txt" : "Novèl fichièr tèxte .txt"
+    "New text file.txt" : "Novèl fichièr tèxte .txt",
+    "This folder is still empty" : "Aqueste dossièr es encara void"
 },
 "nplurals=2; plural=(n > 1);");

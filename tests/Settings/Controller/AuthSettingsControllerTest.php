@@ -142,6 +142,23 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->controller->create($name));
 	}
 
+	/**
+	 * Als anderer Benutzer angemeldet (App impersonate): kein App-Passwort für das Ziel,
+	 * es hätte kein Kennwort und überlebte Rückweg und Kennwortwechsel.
+	 */
+	public function testCreateWhileImpersonatingIsForbidden() {
+		$this->session->method('get')
+			->with('impersonator')
+			->willReturn('admin');
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+
+		$expected = new JSONResponse();
+		$expected->setStatus(Http::STATUS_FORBIDDEN);
+
+		$this->assertEquals($expected, $this->controller->create('stilles Gerät'));
+	}
+
 	public function testCreateSessionNotAvailable() {
 		$name = 'personal phone';
 

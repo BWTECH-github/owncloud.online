@@ -28,8 +28,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-10-07.
  * Changes:
+ *   - human_file_size() uses the decimal separator of the language
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -210,7 +211,7 @@ function publicPreview_icon($path, $token) {
  * For further information have a look at OC_Helper::humanFileSize
  */
 function human_file_size($bytes) {
-	return OC_Helper::humanFileSize($bytes);
+	return OC_Helper::humanFileSizeForDisplay($bytes);
 }
 
 /**

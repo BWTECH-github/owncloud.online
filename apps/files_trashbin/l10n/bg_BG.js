@@ -16,6 +16,9 @@ OC.L10N.register(
     "No entries found in this folder" : "В тази папка няма намерени записи",
     "Select all" : "Избиране на всички",
     "Name" : "Име",
-    "Deleted" : "Изтрито"
+    "Deleted" : "Изтрито",
+    "Original location" : "Първоначално местоположение",
+    "Deleted in" : "Изтрива се след",
+    "Empty trash" : "Изпразване на кошчето"
 },
 "nplurals=2; plural=(n != 1);");

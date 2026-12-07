@@ -1,0 +1,18 @@
+{
+	"hinweis": "Bewertete Advisories in ausgelieferten JS-Bibliotheken (core/vendor, Laufzeit des Market-Bündels). Jeder Eintrag braucht einen Grund; Belege in docs/administration/upstream-cve-status.md. Neue Funde lassen build/pruefe-js-abhaengigkeiten.js scheitern, bis sie behoben oder hier begründet sind.",
+	"ausnahmen": {
+		"GHSA-rmxg-73gg-4p98": {"paket": "jquery 2.1.4", "grund": "CVE-2015-9251 zurückportiert (dist/jquery.js, jquery.min.js), Nachweis tests/js/jquery_cve_test.js"},
+		"GHSA-6c3j-c64m-qhgq": {"paket": "jquery 2.1.4", "grund": "CVE-2019-11358 zurückportiert ($.extend überspringt __proto__), Nachweis tests/js/jquery_cve_test.js"},
+		"GHSA-gxr4-xjj5-5px2": {"paket": "jquery 2.1.4", "grund": "CVE-2020-11022 zurückportiert (htmlPrefilter wie jQuery 3.5.0)"},
+		"GHSA-jpcq-cgw6-v4j6": {"paket": "jquery 2.1.4", "grund": "CVE-2020-11023 zurückportiert (htmlPrefilter wie jQuery 3.5.0)"},
+		"GHSA-hpcf-8vf9-q4gj": {"paket": "jquery-ui 1.10.0", "grund": "CVE-2016-7103 zurückportiert (closeText als Text)"},
+		"GHSA-9gj3-hwp5-pmwc": {"paket": "jquery-ui 1.10.0", "grund": "CVE-2021-41182 zurückportiert (altField als Auswahlausdruck)"},
+		"GHSA-gpqq-952q-5327": {"paket": "jquery-ui 1.10.0", "grund": "CVE-2021-41184 zurückportiert (position({of}) als Auswahlausdruck)"},
+		"GHSA-j7qv-pgf6-hvh4": {"paket": "jquery-ui 1.10.0", "grund": "CVE-2021-41183 zurückportiert (Textoptionen des Kalenders entschärft)"},
+		"GHSA-h6gj-6jjq-h8g9": {"paket": "jquery-ui 1.10.0", "grund": "betrifft das Widget checkboxradio, das es erst ab jQuery UI 1.12 gibt; in 1.10.0 nicht vorhanden"},
+		"GHSA-rf66-hmqf-q3fc": {"paket": "select2 3.5.4", "grund": "CVE-2016-10744 entschärft durch core/js/select2-guard.js (Laufzeitwächter)"},
+		"GHSA-vxmc-5x29-h64v": {"paket": "bootstrap 3.4.1", "grund": "CVE-2024-6485 betrifft das Button-Plugin (data-loading-text); geladen wird nur bootstrap/js/tooltip.js"},
+		"GHSA-q58r-hwc8-rm9j": {"paket": "bootstrap 3.4.1", "grund": "CVE-2025-1647 (Tooltip/Popover): Popover wird nicht geladen, kein Tooltip mit html: true, Titel gehen als Text; keine behobene 3.x-Fassung"},
+		"GHSA-4p3w-j4w9-5jqw": {"paket": "moment 2.30.1", "grund": "CVE-2026-17495 betrifft nur moment unter Node (Laden einer Sprachdatei über einen Pfad); im Browser lädt moment.locale() keine Dateien, der Kern übergibt nur OC.getLocale() als Zeichenkette"}
+	}
+}

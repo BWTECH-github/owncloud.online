@@ -74,6 +74,25 @@ class File extends \OCP\Search\Result {
 	public $permissions;
 
 	/**
+	 * Kennung des Eigentuemers - bei eingebundenen Freigaben also nicht der
+	 * suchende Benutzer. Traegt den Personenfilter der Suche.
+	 *
+	 * Der Wert kostet keine Abfrage: FileInfo haelt den Eigentuemer bereits.
+	 *
+	 * @var string
+	 */
+	public $owner = '';
+
+	/**
+	 * Ob der Treffer ueber eine empfangene Freigabe eingebunden ist.
+	 *
+	 * Ebenfalls ohne Abfrage: die Pruefung liest nur die Kennung des Speichers.
+	 *
+	 * @var bool
+	 */
+	public $shared = false;
+
+	/**
 	 * Create a new file search result
 	 * @param FileInfo $data file data given by provider
 	 */
@@ -95,6 +114,14 @@ class File extends \OCP\Search\Result {
 		$this->size = $data->getSize();
 		$this->modified = $data->getMtime();
 		$this->mime_type = $data->getMimetype();
+
+		// Die beiden Felder tragen die Filter der Suche (Person, nur
+		// Freigaben). Sie werden hier gesetzt und nicht im Filter selbst: dort
+		// liegen nur noch die fertigen Ergebnisobjekte vor, der Weg zum
+		// Speicher ist dann verbaut.
+		$eigentuemer = $data->getOwner();
+		$this->owner = $eigentuemer === null ? '' : $eigentuemer->getUID();
+		$this->shared = $data->isShared();
 	}
 
 	/**

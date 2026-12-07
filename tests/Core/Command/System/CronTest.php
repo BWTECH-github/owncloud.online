@@ -100,7 +100,7 @@ class CronTest extends TestCase {
 				['maintenance', false, false],
 				['singleuser', false, false]
 			]);
-		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', 'ajax')->willReturn('none');
+		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', '')->willReturn('none');
 
 		$this->commandTester->execute([]);
 		$output = $this->commandTester->getDisplay();
@@ -116,8 +116,8 @@ class CronTest extends TestCase {
 				['maintenance', false, false],
 				['singleuser', false, false]
 			]);
-		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', 'ajax')->willReturn('ajax');
-		// assert that the mode is set to cron
+		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', '')->willReturn('');
+		// noch keine Betriebsart gewählt: ab jetzt gilt Cron
 		$this->config->expects(self::once())->method('setAppValue')->with('core', 'backgroundjobs_mode', 'cron');
 
 		$job = $this->createMock(IJob::class);
@@ -133,6 +133,31 @@ class CronTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Eine gewählte Betriebsart bleibt stehen; die Aufgaben laufen trotzdem.
+	 *
+	 * @dataProvider gewaehlteBetriebsarten
+	 */
+	public function testCronRunKeepsChosenMode(string $mode) {
+		$this->config->method('getSystemValue')
+			->willReturnMap([
+				['maintenance', false, false],
+				['singleuser', false, false]
+			]);
+		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', '')->willReturn($mode);
+		$this->config->expects(self::never())->method('setAppValue');
+
+		$job = $this->createMock(IJob::class);
+		$job->expects(self::once())->method('execute')->with($this->jobList, $this->logger);
+		$this->jobList->method('getNext')->willReturnOnConsecutiveCalls($job, null);
+
+		$this->assertSame(0, $this->commandTester->execute([]));
+	}
+
+	public function gewaehlteBetriebsarten(): array {
+		return [['ajax'], ['webcron'], ['cron']];
+	}
+
 	public function testFailingJobDoesNotEndTheCronRun() {
 		$this->config->method('getSystemValue')
 			->willReturnMap([
@@ -140,7 +165,7 @@ class CronTest extends TestCase {
 				['singleuser', false, false],
 				['cron_log', true, true],
 			]);
-		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', 'ajax')->willReturn('cron');
+		$this->config->method('getAppValue')->with('core', 'backgroundjobs_mode', '')->willReturn('cron');
 
 		$failingJob = $this->createMock(IJob::class);
 		$failingJob->method('getId')->willReturn(1);

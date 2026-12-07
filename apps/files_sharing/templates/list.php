@@ -11,19 +11,28 @@
 <table id="filestable">
 	<thead>
 		<tr>
-			<th id='headerName' class="hidden column-name">
+			<th id="headerName" scope="col" class="hidden column-name">
 				<div id="headerName-container">
-					<a class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></a>
+					<button type="button" class="name sort columntitle" data-sort="name"><span><?php p($l->t('Name')); ?></span><span class="sort-indicator"></span></button>
 				</div>
 			</th>
-			<th id="headerState" class="hidden column-sharestate">
-				<a class="columntitle" data-sort="sharestate"><span><?php p($l->t('State')); ?></span><span class="sort-indicator"></span></a>
+			<th id="headerShareOwner" scope="col" class="hidden column-shareowner">
+				<?php /* Kein Knopf: nach dem Freigebenden wird nicht sortiert (kein
+						 data-sort, kein Sortier-Indikator) - dieselbe Begründung wie
+						 beim Ablaufdatum weiter unten. */ ?>
+				<span class="columntitle"><span><?php p(\trim($l->t('Shared by'))); ?></span></span>
 			</th>
-			<th id="headerDate" class="hidden column-mtime">
-				<a class="columntitle" data-sort="mtime"><span><?php p($l->t('Share time')); ?></span><span class="sort-indicator"></span></a>
+			<th id="headerState" scope="col" class="hidden column-sharestate">
+				<button type="button" class="columntitle" data-sort="sharestate"><span><?php p($l->t('State')); ?></span><span class="sort-indicator"></span></button>
 			</th>
-			<th id="headerExpiration" class="hidden column-expiration">
-				<a class="columntitle"><span><?php p($l->t('Expiration date')); ?></span></a>
+			<th id="headerDate" scope="col" class="hidden column-mtime">
+				<button type="button" class="columntitle" data-sort="mtime"><span><?php p($l->t('Share time')); ?></span><span class="sort-indicator"></span></button>
+			</th>
+			<th id="headerExpiration" scope="col" class="hidden column-expiration">
+				<?php /* Kein Button: nach dieser Spalte wird nicht sortiert (kein data-sort,
+						 kein Sortier-Indikator). Ein fokussierbares Bedienelement ohne
+						 Funktion waere fuer Tastatur und Sprachausgabe eine Sackgasse. */ ?>
+				<span class="columntitle"><span><?php p($l->t('Expiration date')); ?></span></span>
 			</th>
 		</tr>
 	</thead>

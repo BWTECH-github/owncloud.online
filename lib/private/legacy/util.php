@@ -56,12 +56,13 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-11.
+ * Modified by BW-Tech GmbH on 2026-10-07.
  * Changes:
  *   - Reuse memoized upgrade check in checkServer
  *   - PHP 8.4 strict types - fix getUserValue() boolean default for isGuest checks
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - doctrine/dbal:3 (#41450)
+ *   - addTranslations loads the base language before a regional variant
  *   - addHeader(): Doku zur Ausgabe ohne Inhalt berichtigt (2026-10-16)
  */
 
@@ -627,15 +628,30 @@ class OC_Util {
 	 * @param bool $prepend prepend the Script to the beginning of the list
 	 */
 	public static function addTranslations($application, $languageCode = null, $prepend = false) {
+		$factory = \OC::$server->getL10NFactory();
 		if ($languageCode === null) {
-			$languageCode = \OC::$server->getL10NFactory()->findLanguage($application);
+			$languageCode = $factory->findLanguage($application);
 		}
-		if (!empty($application)) {
-			$path = "$application/l10n/$languageCode";
-		} else {
-			$path = "l10n/$languageCode";
+		$prefix = !empty($application) ? "$application/l10n/" : "l10n/";
+
+		// Regionalvariante: das Bündel der Basissprache VOR der Variante laden.
+		// OC.L10N.register() führt ein zweites Bündel derselben App per
+		// _.extend zusammen - die Variante überschreibt, ihre Lücken zeigen die
+		// Basissprache statt Englisch (Dialog „Endgültig löschen“ für de_AT:
+		// Titel war „Delete permanently“, gemessen 07.10.2026).
+		$paths = [];
+		$base = \OC\L10N\Factory::getBaseLanguage($languageCode);
+		$catalogApp = ($application === 'core' || empty($application)) ? null : $application;
+		if ($base !== null && $factory->languageExists($catalogApp, $base)) {
+			$paths[] = $prefix . $base;
 		}
-		self::addExternalResource($application, $prepend, $path, "script");
+		$paths[] = $prefix . $languageCode;
+
+		// array_unshift kehrt die Reihenfolge um - beim Voranstellen also
+		// rückwärts eintragen, damit die Basis im Ergebnis vorne steht.
+		foreach ($prepend === true ? \array_reverse($paths) : $paths as $path) {
+			self::addExternalResource($application, $prepend, $path, "script");
+		}
 	}
 
 	/**
@@ -1188,55 +1204,67 @@ class OC_Util {
 	}
 
 	/**
-	 * Returns the URL of the default page
-	 * based on the system configuration and
-	 * the apps visible for the current user
+	 * Die Adresse der Startseite.
+	 *
+	 * Dies ist der einzige Ort, der bestimmt, welche Seite die Startseite ist.
+	 * Wohin ein Nutzer nach der Anmeldung geht, beantwortet er ausdrücklich
+	 * nicht: eine angeforderte Seite (redirect_url) gehört zum Anmeldevorgang
+	 * und wird dort entschieden, siehe LoginController::getLoginTargetUrl().
+	 * Früher las diese Funktion redirect_url selbst aus der Anfrage mit. Damit
+	 * lieferte sie je nach Anfrage eine andere „Startseite", und zwei Stellen
+	 * entschieden dasselbe.
 	 *
 	 * @return string URL
 	 */
 	public static function getDefaultPageUrl() {
 		$urlGenerator = \OC::$server->getURLGenerator();
-		// Deny the redirect if the URL contains a @
-		// This prevents unvalidated redirects like ?redirect_url=:user@domain.com
-		// Nur eine Zeichenkette zählt: ?redirect_url[]=x liefert ein Array, an dem
-		// \strpos() mit einem TypeError abbrach (HTTP 500).
-		if (isset($_REQUEST['redirect_url']) && \is_string($_REQUEST['redirect_url'])
-			&& \strpos($_REQUEST['redirect_url'], '@') === false) {
-			$location = $urlGenerator->getAbsoluteURL(\urldecode($_REQUEST['redirect_url']));
-		} else {
-			$defaultPage = \OC::$server->getAppConfig()->getValue('core', 'defaultpage');
-			if ($defaultPage) {
-				$location = $urlGenerator->getAbsoluteURL($defaultPage);
-			} else {
-				$appId = 'files';
-				$uid = \OC_User::getUser();
-				$config = \OC::$server->getConfig();
-				$defaultApps = \explode(',', $config->getSystemValue('defaultapp', 'files'));
 
-				if ($uid) {
-					$userDefaultApp = $config->getUserValue($uid, 'core', 'defaultapp', null);
-					if ($userDefaultApp) {
-						\array_unshift($defaultApps, $userDefaultApp);
-					}
-				}
+		// Eine ausdrücklich gesetzte Startseite gilt unverändert.
+		$defaultPage = \OC::$server->getAppConfig()->getValue('core', 'defaultpage');
+		if ($defaultPage) {
+			return $urlGenerator->getAbsoluteURL($defaultPage);
+		}
 
-				// find the first app that is enabled for the current user
-				foreach ($defaultApps as $defaultApp) {
-					$defaultApp = OC_App::cleanAppId(\strip_tags($defaultApp));
-					if (static::getAppManager()->isEnabledForUser($defaultApp)) {
-						$appId = $defaultApp;
-						break;
-					}
-				}
+		$config = \OC::$server->getConfig();
+		$uid = \OC_User::getUser();
 
-				if (\getenv('front_controller_active') === 'true') {
-					$location = $urlGenerator->getAbsoluteURL('/apps/' . $appId . '/');
-				} else {
-					$location = $urlGenerator->getAbsoluteURL('/index.php/apps/' . $appId . '/');
-				}
+		// Reihenfolge der Kandidaten: zuerst die Wahl des Nutzers, dann die des
+		// Servers, zuletzt die eingebaute Vorgabe. Genommen wird der erste
+		// Eintrag, der für diesen Nutzer aktiviert ist.
+		$candidates = [];
+		if ($uid) {
+			$userDefaultApp = $config->getUserValue($uid, 'core', 'defaultapp', null);
+			if ($userDefaultApp) {
+				$candidates[] = $userDefaultApp;
 			}
 		}
-		return $location;
+		$candidates = \array_merge(
+			$candidates,
+			\array_filter(\array_map('trim', \explode(',', $config->getSystemValue('defaultapp', ''))))
+		);
+
+		// Die eingebaute Vorgabe: die Startansicht, ersatzweise die Dateiliste.
+		// Sie steht hier und nirgends sonst. Sie hängt hinten an, damit auch
+		// eine Konfiguration, die nur abgeschaltete Apps nennt, auf der
+		// Startseite landet und nicht auf einer beliebigen anderen Seite.
+		$candidates[] = 'dashboard';
+		$candidates[] = 'files';
+
+		// Notnagel, falls keiner der Kandidaten für diesen Nutzer aktiv ist:
+		// die Dateiliste lässt sich nicht abschalten.
+		$appId = 'files';
+		foreach ($candidates as $candidate) {
+			$candidate = OC_App::cleanAppId(\strip_tags($candidate));
+			if (static::getAppManager()->isEnabledForUser($candidate)) {
+				$appId = $candidate;
+				break;
+			}
+		}
+
+		if (\getenv('front_controller_active') === 'true') {
+			return $urlGenerator->getAbsoluteURL('/apps/' . $appId . '/');
+		}
+		return $urlGenerator->getAbsoluteURL('/index.php/apps/' . $appId . '/');
 	}
 
 	/**

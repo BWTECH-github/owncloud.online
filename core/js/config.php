@@ -252,6 +252,55 @@ $array = [
 ];
 
 if (\OC::$server->getUserSession() !== null && \OC::$server->getUserSession()->isLoggedIn()) {
+	// Aufbewahrungsfrist des Papierkorbs.
+	//
+	// Der Hinweis ueber der Liste nennt sie ("werden nach N Tagen endgueltig
+	// entfernt"). Bisher stand dort fest 30, weil dieser Wert nie ausgeliefert
+	// wurde - auf einer Instanz mit abweichender Einstellung log die
+	// Oberflaeche also. 'auto' und 'disabled' sind keine Zahlen: dann bleibt
+	// der Wert leer, und die Oberflaeche nennt gar keine Frist statt einer
+	// falschen.
+	if (\OC_App::isEnabled('files_trashbin')) {
+		$trashbinFrist = \OC::$server->getConfig()
+			->getSystemValue('trashbin_retention_obligation', 'auto');
+		if (\is_numeric($trashbinFrist)) {
+			// Ein einzelner Wert ist die MINDESThaltefrist, nicht die
+			// Loeschfrist: Expiration::parseRetentionObligation setzt maxAge
+			// dann auf DEFAULT_RETENTION_OBLIGATION (30 Tage) und hebt sie auf
+			// den Mindestwert an, falls dieser groesser ist (core#16300).
+			// Bei "7" wird also nach 30 Tagen geloescht, nicht nach 7.
+			$minWert = (int)$trashbinFrist;
+			$array['oc_appconfig']['files_trashbin'] = [
+				'retention' => \max(30, $minWert),
+			];
+		} elseif (\is_string($trashbinFrist) && \strpos($trashbinFrist, ',') !== false) {
+			// Die mehrteilige Form "min, max" nennt ZUERST die garantierte
+			// Mindesthaltefrist und erst danach die Loeschfrist - genau
+			// andersherum, als der Hinweis ueber der Liste sie braucht. Bisher
+			// stand hier der erste Teilwert, also z. B. "nach 7 Tagen geloescht"
+			// bei "7, 30", obwohl der Papierkorb 30 Tage haelt.
+			//
+			// Nachgebildet ist OCA\Files_Trashbin\Expiration::parseRetentionObligation:
+			// maxAge ist der zweite Teilwert; ist er keine Zahl ('auto'), gibt es
+			// keine feste Loeschfrist und die Oberflaeche nennt lieber gar keine.
+			// Die Klemme "max < min" stammt ebenfalls von dort (core#16300).
+			$teile = \explode(',', $trashbinFrist);
+			$minTeil = \trim($teile[0]);
+			$maxTeil = isset($teile[1]) ? \trim($teile[1]) : '';
+			if (\is_numeric($maxTeil)) {
+				$loeschfrist = (int)$maxTeil;
+				if (\is_numeric($minTeil) && (int)$minTeil > $loeschfrist) {
+					$loeschfrist = (int)$minTeil;
+				}
+				// Eine Frist von null oder weniger Tagen ist keine Angabe, die
+				// man anzeigen kann - dann lieber gar keine nennen.
+				if ($loeschfrist > 0) {
+					$array['oc_appconfig']['files_trashbin'] = ['retention' => $loeschfrist];
+				}
+			}
+		}
+	}
+
 	$array['oc_appconfig']['core']['federatedCloudShareDoc'] = \OC::$server->getURLGenerator()->linkToDocs('user-sharing-federated');
 	$array['oc_config']['version'] = \implode('.', \OCP\Util::getVersion());
 	$array['oc_config']['versionstring'] = OC_Util::getVersionString();

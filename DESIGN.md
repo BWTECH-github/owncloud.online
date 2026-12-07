@@ -14,7 +14,7 @@ findet hier den Rahmen.
 * **Theming je Instanz** — die App `theme-owncloudonline` überschreibt Farben und
   Logos, ohne den Kern anzufassen
 * **Eigenes Erscheinungsbild** — der Zweig `main` des Repositorys
-  [owncloud.onlineRedesign](https://github.com/BWTECH-github/owncloud.onlineRedesign)
+  [owncloud.online](https://github.com/BWTECH-github/owncloud.online)
   legt eine Design-Ebene über den jeweils aktuellen Kern
 
 ## Zwei Regeln, die hier zählen
@@ -23,6 +23,11 @@ findet hier den Rahmen.
 `.min.js`. Wer nur die Quelldatei ändert, ändert nichts am Ergebnis. Nach jeder
 Änderung `make minify-assets` laufen lassen und das Ergebnis mitcommitten; die
 CI prüft das und wird sonst rot.
+
+Ob ein Minifikat zu seiner Quelle passt, sagt `bash build/pruefe-minifikate.sh`.
+Es erzeugt sie neu und meldet jede Datei, die sich dabei ändert — genau so kam
+heraus, dass `apps/files/js/app.min.js` eine Runde hinterherhinkte und der
+Server monatelang den alten Stand der Dateien-App auslieferte.
 
 **Barrierefreiheit ist Teil der Gestaltung, nicht die Kür danach.** Wir prüfen
 gegen WCAG 2.1 AA. Konkret heißt das unter anderem:

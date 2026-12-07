@@ -66,6 +66,11 @@ OC.L10N.register(
     "Add storage" : "Adauga stocare",
     "Advanced settings" : "Setări avansate",
     "Delete" : "Șterge",
-    "Allow users to mount the following external storage" : "Permite utilizatorilor să monteze următoarea unitate de stocare"
+    "Allow users to mount the following external storage" : "Permite utilizatorilor să monteze următoarea unitate de stocare",
+    "Storage with id \"%d\" not found" : "Spațiul de stocare cu ID-ul \"%d\" nu a fost găsit",
+    "Do you want to review the mount point configuration in the admin settings?" : "Doriți să verificați configurația punctului de montare în setările de administrare?",
+    "Do you want to review the mount point configuration in your personal settings?" : "Doriți să verificați configurația punctului de montare în setările personale?",
+    "Connected" : "Conectat",
+    "Checking connection …" : "Se verifică conexiunea …"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

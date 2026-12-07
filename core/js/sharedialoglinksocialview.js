@@ -13,19 +13,34 @@
 		OC.Share = {};
 	}
 	
-	var TEMPLATE = 
-			'<button class="icon icon-social-twitter pop-up hasTooltip"' +
-			'	title="{{shareToolTipTwitter}}"' +
-			'	data-url="https://twitter.com/intent/tweet?url={{reference}}"></button>' +
-			'<button class="icon icon-social-facebook pop-up hasTooltip"' +
-			'	title="{{shareToolTipFacebook}}"' +
-			'	data-url="https://www.facebook.com/sharer/sharer.php?u={{reference}}"></button>' +
-			'<button class="icon icon-social-diaspora pop-up hasTooltip"' +
-			'	title="{{shareToolTipDiaspora}}"' +
-			'	data-url="https://sharetodiaspora.github.io/?url={{reference}}"></button>' +
-			'<button class="icon icon-mail-grey pop-up hasTooltip"' +
-			'	title="{{shareToolTipMail}}"' +
-			'	data-url="mailto:?body={{reference}}"></button>'
+	// Das Symbol haengt in einem eigenen span, nicht am Knopf: die Schale gibt
+	// jedem Inhaltsknopf einen Hintergrund als Kurzform - der loeschte das
+	// background-image mit, und es blieben vier weisse Pillen. Dieselbe Bauart
+	// wie die uebrigen Symbolknoepfe der Linkkarte
+	// (.link-entry--icon-button, sharedialoglinklistview.js).
+	// Der Name steht als aria-label da: title allein benennt nichts, das
+	// Tooltip-Plugin raeumt ihn nach data-original-title weg.
+	var TEMPLATE =
+			'<button type="button" class="link-entry--icon-button pop-up hasTooltip"' +
+			'	aria-label="{{shareToolTipTwitter}}" title="{{shareToolTipTwitter}}"' +
+			'	data-url="https://twitter.com/intent/tweet?url={{reference}}">' +
+			'	<span class="icon icon-social-twitter"></span>' +
+			'</button>' +
+			'<button type="button" class="link-entry--icon-button pop-up hasTooltip"' +
+			'	aria-label="{{shareToolTipFacebook}}" title="{{shareToolTipFacebook}}"' +
+			'	data-url="https://www.facebook.com/sharer/sharer.php?u={{reference}}">' +
+			'	<span class="icon icon-social-facebook"></span>' +
+			'</button>' +
+			'<button type="button" class="link-entry--icon-button pop-up hasTooltip"' +
+			'	aria-label="{{shareToolTipDiaspora}}" title="{{shareToolTipDiaspora}}"' +
+			'	data-url="https://sharetodiaspora.github.io/?url={{reference}}">' +
+			'	<span class="icon icon-social-diaspora"></span>' +
+			'</button>' +
+			'<button type="button" class="link-entry--icon-button pop-up hasTooltip"' +
+			'	aria-label="{{shareToolTipMail}}" title="{{shareToolTipMail}}"' +
+			'	data-url="mailto:?body={{reference}}">' +
+			'	<span class="icon icon-mail-grey"></span>' +
+			'</button>'
 		;
 	
 	/**
@@ -63,8 +78,11 @@
 		},
 
 		onPopUpClick: function(event) {
-			var url = $(event.target).data('url');
-			$(event.target).tooltip('hide');
+			// currentTarget, nicht target: geklickt wird jetzt meist das
+			// Symbol-span im Knopf.
+			var $knopf = $(event.currentTarget);
+			var url = $knopf.data('url');
+			$knopf.tooltip('hide');
 			if (url) {
 				var width = 600;
 				var height = 400;
@@ -85,7 +103,9 @@
 				shareToolTipMail: t('core', 'Share via email. Opens your mail client.')
 			}));
 
-			this.$el.find('.hasTooltip').tooltip({trigger: 'hover'});
+			// Ohne Angabe gilt 'hover focus' - die Blase erscheint damit auch
+			// bei Tastaturfokus (WCAG 1.4.13 zusammen mit OCO.tameTooltips).
+			this.$el.find('.hasTooltip').tooltip();
 
 			this.delegateEvents();
 

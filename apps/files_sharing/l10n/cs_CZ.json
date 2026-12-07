@@ -111,7 +111,11 @@
     "For more info, please ask the person who sent this link." : "Pro více informací kontaktujte osobu, která vám zaslala tento odkaz.",
     "%s is publicly shared" : "%s je veřejně sdílen",
     "Download" : "Stáhnout",
-    "Download %s" : "Stáhnout %s",
-    "Direct link" : "Přímý odkaz"
+    "Direct link" : "Přímý odkaz",
+    "Rights" : "Práva",
+    "Can edit" : "Může upravovat",
+    "Can view" : "Může zobrazit",
+    "Active public links" : "Aktivní veřejné odkazy",
+    "Revoke" : "Odvolat"
 },"pluralForm" :"nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;"
 }

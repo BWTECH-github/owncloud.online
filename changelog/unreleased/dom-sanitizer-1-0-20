@@ -1,4 +1,0 @@
-Security: rhukster/dom-sanitizer auf 1.0.20 aktualisiert
-
-Die Bibliothek, die SVG-Dateien vor dem Erzeugen der Vorschau bereinigt, steht
-jetzt auf 1.0.20 statt 1.0.14 und filtert CSS-Verweise (url()) gründlicher.

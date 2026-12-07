@@ -1,33 +1,11 @@
-#content {
-    height: initial;
-    min-height: calc(100vh - 140px);
-}
-
 /* force layout to make sure the content element's height matches its contents' height */
 .ie #content {
     display: inline-block;
 }
 
-#preview {
-    background: #fff;
-    text-align: center;
-}
-
-#preview .notCreatable {
-    display: none;
-}
-
 #noPreview {
     display: none;
     padding-top: 80px;
-}
-
-#imgframe {
-    height: 75%;
-    padding-bottom: 32px;
-    padding-top: 32px;
-    width: 80%;
-    margin: 0 auto;
 }
 
 #imgframe img,
@@ -36,26 +14,9 @@
     max-width: 100%;
 }
 
-#imgframe .text-preview {
-    display: inline-block;
-    position: relative;
-    text-align: left;
-    white-space: pre-wrap;
-    overflow-y: hidden;
-    height: auto;
-    min-height: 200px;
-    max-height: 800px;
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    -khtml-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-}
-
-#imgframe .ellipsis {
-    font-size: 1.2em;
-}
+/* .text-preview und .ellipsis sind ersatzlos entfallen: die Linkseite zeigt
+   keinen Dateiinhalt mehr, und apps/files_sharing/js/public.js baut die
+   beiden Elemente nicht mehr (Meldung P5). */
 
 /* fix multiselect bar offset on shared page */
 thead {
@@ -77,30 +38,6 @@ thead {
 .directDownload,
 .directLink {
     margin-bottom: 20px;
-}
-
-/* keep long file names in one line to not overflow download button on mobile */
-.directDownload #downloadFile {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 90%;
-    display: inline-block;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.directLink label {
-    font-weight: normal;
-    -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=50)";
-    filter: alpha(opacity=50);
-    opacity: .5;
-}
-
-.directLink input {
-    margin-left: 5px;
-    width: 500px;
-    max-width: 90%;
 }
 
 /* within #save */

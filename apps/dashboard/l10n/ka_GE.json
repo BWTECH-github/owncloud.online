@@ -1,0 +1,25 @@
+{ "translations": {
+    "Start" : "დაწყება",
+    "Good morning" : "დილა მშვიდობისა",
+    "Hello" : "გამარჯობა",
+    "Good evening" : "საღამო მშვიდობისა",
+    "Recently used" : "ბოლოს გამოყენებული",
+    "Pinned" : "მიმაგრებული",
+    "Activity" : "აქტივობა",
+    "My files" : "ჩემი ფაილები",
+    "All files" : "ყველა ფაილი",
+    "Name" : "სახელი",
+    "Shared with" : "გაზიარებულია",
+    "Size" : "ზომა",
+    "Modified" : "შეცვლილია",
+    "Drag files here to upload" : "ჩააგდეთ ფაილები აქ ასატვირთად",
+    "_%n entry_::_%n entries_" : ["%n ჩანაწერი","%n ჩანაწერი"],
+    "Nothing here yet — files you work on show up here." : "აქ ჯერ არაფერია — ფაილები, რომლებზეც მუშაობთ, აქ გამოჩნდება.",
+    "Mark a folder as a favourite and it appears here." : "მონიშნეთ საქაღალდე რჩეულად და ის აქ გამოჩნდება.",
+    "No activity yet" : "ჯერ-ჯერობით აქტივობები არაა",
+    "Download" : "ჩამოტვირთვა",
+    "Share" : "გაზიარება",
+    "Actions" : "მოქმედებები",
+    "{selection} selected" : "მონიშნულია: {selection}"
+},"pluralForm" :"nplurals=2; plural=(n!=1);"
+}

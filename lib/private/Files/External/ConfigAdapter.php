@@ -105,11 +105,13 @@ class ConfigAdapter implements IMountProvider {
 	 * Construct the storage implementation
 	 *
 	 * @param IStorageConfig $storageConfig
+	 * @param string $personalOwner Besitzer einer eigenen Einhängung, siehe PersonalStorageId
 	 * @return Storage
 	 */
-	private function constructStorage(IStorageConfig $storageConfig) {
+	private function constructStorage(IStorageConfig $storageConfig, $personalOwner = '') {
 		$class = $storageConfig->getBackend()->getStorageClass();
 		$storage = new $class($storageConfig->getBackendOptions());
+		PersonalStorageId::apply($storage, $personalOwner);
 
 		// auth mechanism should fire first
 		$storage = $storageConfig->getBackend()->wrapStorage($storage);
@@ -157,7 +159,8 @@ class ConfigAdapter implements IMountProvider {
 		foreach ($this->userStoragesService->getStorages() as $storage) {
 			try {
 				$this->prepareStorageConfig($storage, $user);
-				$impl = $this->constructStorage($storage);
+				// Eigene Einhängung: eigene Speicher-ID, sonst öffnete sie den Dateicache anderer
+				$impl = $this->constructStorage($storage, PersonalStorageId::ownerFor($storage, $user->getUID()));
 			} catch (\Exception $e) {
 				// propagate exception into filesystem
 				$impl = new FailedStorage(['exception' => $e]);

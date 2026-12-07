@@ -1,0 +1,58 @@
+name: Security Net
+
+# Die billigen Sicherheitsnetze als EIN wiederverwendbarer Baustein:
+# Composer-Audit ueber alle drei Lockfiles, Advisory-Abgleich der
+# JS-Abhaengigkeiten und die eigenstaendigen oco_mcp-Suiten. Aufgerufen
+# vom woechentlichen ci.yml-Lauf und von lint-and-codestyle.yml - vorher
+# standen dieselben Schritte wortgleich in beiden Dateien und waeren
+# unweigerlich auseinandergedriftet (R11).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  security-net:
+    name: Composer audit + oco_mcp tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: "8.4"
+          coverage: none
+
+      - name: Composer security audit (locked dependencies)
+        run: |
+          composer audit --locked --no-interaction
+          composer audit --locked --no-interaction -d apps/oco_mcp
+          composer audit --locked --no-interaction -d apps-external/market
+
+      # Composer audit sieht kein JavaScript. Die eingecheckten Bower-Kopien
+      # in core/vendor erkennt kein Scanner mit ihrer echten Version, und
+      # Dependabot fuehrt sie als Entwicklung. Das Skript fragt OSV nach
+      # core/vendor, dem Market-Lockfile (Laufzeit und Bau getrennt) und
+      # build/yarn.lock; offene Laufzeitfunde ohne begruendete Ausnahme in
+      # build/js-advisories-ausnahmen.json lassen den Lauf scheitern.
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: JS advisories (core/vendor, market, build)
+        run: node build/pruefe-js-abhaengigkeiten.js
+
+      - name: Run oco_mcp standalone tests
+        run: |
+          php apps/oco_mcp/tests/basic_auth_test.php
+          php apps/oco_mcp/tests/security_test.php
+          # Der Test der Schreibrechte ist der Regressionsschutz dafuer, dass
+          # enable_write allein KEINE Schreibwerkzeuge freischaltet.
+          php apps/oco_mcp/tests/write_access_test.php
+          # Audit 05.12.: kein Überschreiben beim Verschieben/Kopieren, keine
+          # Selbstaussperrung, Aufrufgrenzen, keine Geheimnisse im Protokoll.
+          php apps/oco_mcp/tests/safety_test.php

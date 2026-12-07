@@ -46,6 +46,12 @@ class ExceptionLoggerPlugin extends \Sabre\DAV\ServerPlugin {
 		'Sabre\DAV\Exception\Forbidden' => true,
 		// Custom exception similar to NotAuthenticated
 		'OCA\DAV\Connector\Sabre\Exception\PasswordLoginForbidden' => true,
+		// Die Bremse hat abgewiesen (429). Das ist der erwartete Ausgang von
+		// zu vielen Fehlversuchen und KEIN Serverfehler. Als FATAL geloggt
+		// waere es ein zweiter Weg zur Selbstlaehmung: wer schnell genug
+		// falsche Kennwoerter schickt, schriebe damit das Protokoll voll -
+		// mit Stapelabzug je Versuch.
+		'OCA\DAV\Exception\TooManyRequests' => true,
 		// Happens when an external storage or federated share is temporarily
 		// not available
 		'Sabre\DAV\Exception\StorageNotAvailableException' => true,

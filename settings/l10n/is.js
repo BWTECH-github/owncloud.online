@@ -374,6 +374,18 @@ OC.L10N.register(
     "change full name" : "breyta fullu nafni",
     "set new password" : "setja nýtt lykilorð",
     "change email address" : "breyta tölvupóstfangi",
-    "Default" : "Sjálfgefið"
+    "Default" : "Sjálfgefið",
+    "Rating: {score}/5" : "Einkunn: {score}/5",
+    "Full" : "Fullt",
+    "No entries" : "Engar færslur",
+    "More" : "Meira",
+    "Profile" : "Notandasnið",
+    "Notifications" : "Tilkynningar",
+    "Language and region" : "Tungumál og svæði",
+    "Change picture" : "Skipta um mynd",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s til viðbótar í ruslafötunni, telst ekki með í kvótanum þínum",
+    "Active" : "Virk",
+    "Inactive" : "Óvirk",
+    "This session" : "Þessi seta"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

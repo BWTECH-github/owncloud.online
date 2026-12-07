@@ -1,15 +1,19 @@
-#app-content-sharingin td > .share-state {
-	display: block;
-	float: left;
-	width: 30px;
-	line-height: 100%;
-	text-align: center;
-	padding: 17px 8px;
-	opacity: 0.3;
-}
+/* Hier stand der Freigabestatus als 30 Pixel breiter, schwebender Kasten mit
+   17 Pixel Polster und opacity: 0.3 - Masse aus der alten Gestaltung. Der
+   Kasten war schmaler als jedes Wort darin ("Ausstehend", "Abgelehnt"), sein
+   Inhalt lief heraus, das Polster hing ihn in der 60 Pixel hohen Zeile nach
+   oben, und die Deckkraft druckte den Text unter jeden lesbaren Kontrast
+   (WCAG 1.4.3). Die Spalte hat jetzt eine eigene Breite und ihre Schrift in
+   core/css/owncloud-online-screens.css, wie die übrigen Wertspalten der
+   Tabelle - hier braucht es dafür nichts mehr. */
 
-/* @TODO: Don't render this in the first place */
-tr[class*='share-state-'] .action-favorite {
+/* @TODO: Don't render this in the first place
+   Mit dem Stern geht auch sein Platzhalter (div.favorite aus tagsplugin.js;
+   bei offenen und abgelehnten Freigaben bleibt nur er stehen). Er hielt 16
+   Pixel plus Abstand frei, die angenommenen Zeilen ohne Stern nicht – die
+   ausstehende Zeile stand 30 Pixel eingerückt. */
+tr[class*='share-state-'] .action-favorite,
+tr[class*='share-state-'] td.filename > .favorite {
 	display: none !important;
 }
 

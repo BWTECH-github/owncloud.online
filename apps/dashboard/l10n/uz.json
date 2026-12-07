@@ -1,0 +1,23 @@
+{ "translations": {
+    "Start" : "Boshlash",
+    "Good morning" : "Xayrli tong",
+    "Hello" : "Salom",
+    "Good evening" : "Xayrli kech",
+    "Recently used" : "Yaqinda ishlatilgan",
+    "Pinned" : "Qadalgan",
+    "Activity" : "Faoliyat",
+    "All files" : "Barcha fayllar",
+    "Name" : "Ism",
+    "Shared with" : "Ulashilgan",
+    "Size" : "Hajmi",
+    "Drag files here to upload" : "Yuklash uchun fayllarni bu yerga torting",
+    "_%n entry_::_%n entries_" : ["%n yozuv"],
+    "Nothing here yet — files you work on show up here." : "Bu yerda hozircha hech narsa yo'q — siz ishlagan fayllar shu yerda ko'rinadi.",
+    "Mark a folder as a favourite and it appears here." : "Jildni sevimli deb belgilang, u shu yerda ko'rinadi.",
+    "No activity yet" : "Hozircha faoliyat bo'lmagan",
+    "Download" : "Yuklab olish",
+    "Share" : "Ulashish",
+    "Select all" : "Barchasini belgilash",
+    "{selection} selected" : "{selection} tanlandi"
+},"pluralForm" :"nplurals=1; plural=0;"
+}

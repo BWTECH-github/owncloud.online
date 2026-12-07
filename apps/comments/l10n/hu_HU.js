@@ -21,6 +21,7 @@ OC.L10N.register(
     "You commented" : "Hozzászólt",
     "%1$s commented" : "%1$s hozzászólt",
     "You commented on %2$s" : "Hozzászólt ehhez: %2$s",
-    "%1$s commented on %2$s" : "%1$s hozzászólt ehhez: %2$s"
+    "%1$s commented on %2$s" : "%1$s hozzászólt ehhez: %2$s",
+    "_%n unread comment_::_%n unread comments_" : ["%n olvasatlan hozzászólás","%n olvasatlan hozzászólás"]
 },
 "nplurals=2; plural=(n != 1);");

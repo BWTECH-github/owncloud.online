@@ -69,16 +69,20 @@
 					.removeClass('icon-loading-dark');
 
 				self.setErrorMessage(message);
-				// Ohne Verweis auf fremde Foren oder Fehlerlisten: Den Grund nennt die
-				// Fehlermeldung davor, Einzelheiten stehen im Serverprotokoll. Als
-				// Text eingefügt - die Übersetzung enthält kein HTML mehr. Der Hinweis
-				// steht in derselben Alert-Region wie der Grund; unten an die
-				// Fortschrittsanzeige gehängt sagte ihn kein Screenreader an (SC 4.1.3).
+				var span = $('<span>')
+					.addClass('bold');
+				// Ohne Fremdlinks und ohne fremden Produktnamen - beide Texte
+				// standen zudem in keinem deutschen Katalog und kamen englisch.
+				if(message === 'Exception: Updates between multiple major versions and downgrades are unsupported.') {
+					span.text(t('core', 'The update was unsuccessful. Updates across several major versions and downgrades are not supported.'));
+				} else {
+					span.text(t('core', 'The update was unsuccessful. Please contact the owncloud.online support.'));
+				}
+				// Der Hinweis steht in derselben Alert-Region wie der Grund; unten an
+				// die Fortschrittsanzeige gehängt sagte ihn kein Screenreader an (SC 4.1.3).
 				$('#update-progress-message-error')
 					.append($('<br>'))
-					.append($('<span>')
-						.addClass('bold')
-						.text(t('core', 'The update was unsuccessful. Please check the server log or contact your administrator.')));
+					.append(span);
 			});
 			updateEventSource.listen('done', function() {
 				$(window).off('beforeunload.inprogress');
@@ -97,11 +101,13 @@
 						'<br>' + t('core', 'Please reload the page.')
 					);
 				} else {
-					// FIXME: use product name
-					self.setResult(t('core', 'The update was successful. Redirecting you to owncloud.online now.'));
-					setTimeout(function () {
-						OC.redirect(OC.webroot + '/');
-					}, 3000);
+					// Kein Zeitlimit (WCAG 2.2.1): Wer gerade das Protokoll liest, wird nicht
+					// weggerissen. Der Knopf bekommt den Fokus, Eingabetaste führt weiter.
+					self.setResult(t('core', 'The update was successful.'));
+					$('<a/>', {'class': 'update-continue', href: OC.webroot + '/'})
+						.text(t('core', 'Continue to {productName}', {productName: options.productName}))
+						.insertAfter('#update-progress-message')
+						.focus();
 				}
 			});
 		},
@@ -118,41 +124,62 @@
 		},
 
 		setMessage: function(message) {
-			var parsedMessage = this.parseMessage(message);
-			$('#update-progress-message').html(parsedMessage);
+			$('#update-progress-message').empty().append(this.parseMessage(message));
 			$('#update-progress-detailed')
 				.append($('<span>'))
-				.append(parsedMessage)
+				.append(this.parseMessage(message))
 				.append($('<br>'));
 		},
 
 		setPermanentMessage: function(message) {
-			var parsedMessage = this.parseMessage(message);
-			$('#update-progress-message').html(parsedMessage);
+			$('#update-progress-message').empty().append(this.parseMessage(message));
 			$('#update-progress-message-warnings')
 				.show()
-				.append($('<ul>').append(parsedMessage));
+				.append($('<ul>').append(this.parseMessage(message)));
 			$('#update-progress-detailed')
 				.append($('<span>'))
-				.append(parsedMessage)
+				.append(this.parseMessage(message))
 				.append($('<br>'));
 		},
 
 		setErrorMessage: function (message) {
-			var parsedMessage = this.parseMessage(message);
 			$('#update-progress-message-error')
 				.show()
-				.html(parsedMessage);
+				.empty()
+				.append(this.parseMessage(message));
 			$('#update-progress-detailed')
 				.append($('<span>'))
-				.append(parsedMessage)
+				.append(this.parseMessage(message))
 				.append($('<br>'));
 		},
 
+		/**
+		 * Meldung des Servers als Text; Adressen (http/https) werden zu
+		 * Verweisen. Die Meldungen können Daten aus der Datenbank oder aus
+		 * info.xml einer App enthalten und kamen bisher als HTML in die Seite.
+		 *
+		 * @param {string} message
+		 * @return {jQuery} Textknoten und Verweise, je Aufruf neu
+		 */
 		parseMessage: function (message) {
-			// generate a tags from urls
-			var urlRegex = /(https?:\/\/[^\s]+)/g;
-			return message.replace(urlRegex, '<a href="$1" target="_blank">$1</a>');
+			var urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+			var text = String(message === undefined || message === null ? '' : message);
+			var nodes = [];
+			var last = 0;
+			var match;
+			while ((match = urlRegex.exec(text)) !== null) {
+				if (match.index > last) {
+					nodes.push(document.createTextNode(text.slice(last, match.index)));
+				}
+				nodes.push($('<a/>')
+					.attr({href: match[1], target: '_blank', rel: 'noopener noreferrer'})
+					.text(match[1])[0]);
+				last = match.index + match[1].length;
+			}
+			if (last < text.length) {
+				nodes.push(document.createTextNode(text.slice(last)));
+			}
+			return $(nodes);
 		},
 
 	};

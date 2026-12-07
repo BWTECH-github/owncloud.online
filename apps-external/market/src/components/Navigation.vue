@@ -1,5 +1,5 @@
 <template lang="pug">
-	nav.bwt-sidebar(aria-label="Market navigation")
+	nav.bwt-sidebar(:aria-label="t('Market navigation')")
 		.bwt-search
 			input(
 				type="search",
@@ -11,7 +11,7 @@
 
 		ul.bwt-sidebar__nav
 			li
-				router-link(:to="{ name: 'index' }", exact)
+				router-link(:to="{ name: 'index' }")
 					span {{ t('Discover') }}
 			li
 				router-link(:to="{ name: 'InstalledApps' }")
@@ -29,7 +29,7 @@
 
 			li(v-for="category in categories", :key="category.id")
 				router-link(:to="{ name: 'byCategory', params: { category: category.id }}")
-					span {{ categoryLabel(category) }}
+					span(:lang="categoryLang(category)") {{ categoryLabel(category) }}
 
 			li.bwt-sidebar__section {{ t('Settings') }}
 
@@ -37,9 +37,9 @@
 
 			li
 				//- WCAG 4.1.2: leeres href="" zeigt auf die aktuelle URL und kann bei
-				//- ausbleibendem preventDefault einen Reload ausloesen. href="#" + @click.prevent
-				//- haelt die vorhandene Sidebar-Link-Optik, ohne ein gueltiges Ziel vorzutaeuschen.
-				a(href="#", @click.prevent="invalidateCache")
+				//- ausbleibendem preventDefault einen Reload auslösen. href="#" + @click.prevent
+				//- hält die vorhandene Sidebar-Link-Optik, ohne ein gültiges Ziel vorzutäuschen.
+				a(href="#", role="button", @click.prevent="invalidateCache")
 					span {{ t('Clear cache') }}
 </template>
 
@@ -47,11 +47,12 @@
 	// Modified by BW-Tech GmbH for owncloud.online (PHP 8.4).
 
 	import Apiform from './ApiForm.vue'
+	import Mixins from '../mixins.js'
 
 	export default {
-		mounted () {
-			this.$store.dispatch('FETCH_CATEGORIES')
-		},
+		// categoryLang (lang="en" an Kategorienamen ohne Übersetzung) kommt aus dem Mixin
+		// Die Kategorien lädt App.vue mit den übrigen Daten, bevor sie die Seite zeigt.
+		mixins: [Mixins],
 		methods: {
 			t(string) {
 				return this.$gettext(string);
@@ -61,29 +62,6 @@
 			},
 			onSearch (event) {
 				this.$store.dispatch('UPDATE_SEARCH', event.target.value);
-			},
-			categoryLabel (category) {
-				if (!category) {
-					return ''
-				}
-				if (category.translations) {
-					const locale = (typeof OC !== 'undefined' && OC.getLocale) ? OC.getLocale().slice(0, 2) : 'en';
-					const translated = category.translations[locale] || category.translations.en;
-					if (translated && translated.name) {
-						return translated.name;
-					}
-				}
-				return category.name || category.displayName || category.label || this.formatCategory(category.id);
-			},
-			formatCategory (id) {
-				if (!id) {
-					return ''
-				}
-				return String(id)
-					.replace(/[-_]+/g, ' ')
-					.replace(/\b\w/g, function (character) {
-						return character.toUpperCase();
-					});
 			}
 		},
 		computed: {

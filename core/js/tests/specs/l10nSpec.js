@@ -64,6 +64,14 @@ describe('OC.L10N tests', function() {
 			expect(t(TEST_APP, 'sunny')).toEqual('sonnig');
 			expect(t(TEST_APP, 'new')).toEqual('neu');
 		});
+		it('lets a regional variant override its base language and keeps the gaps', function() {
+			// Reihenfolge wie OC_Util::addTranslations: erst de, dann de_AT
+			OC.L10N.register(TEST_APP, {
+				'sunny': 'sonnig (AT)'
+			}, 'nplurals=2; plural=(n != 1);');
+			expect(t(TEST_APP, 'sunny')).toEqual('sonnig (AT)');
+			expect(t(TEST_APP, 'Hello world!')).toEqual('Hallo Welt!');
+		});
 	});
 	describe('plurals', function() {
 		var warnStub;
@@ -135,6 +143,16 @@ describe('OC.L10N tests', function() {
 			});
 			expect(warnStub.notCalled).toEqual(true);
 			checkPlurals();
+		});
+		it('takes the plural rule of the bundle registered last', function() {
+			OC.L10N.register(TEST_APP, {
+				'_download %n file_::_download %n files_':
+					['%n Datei herunterladen', '%n Dateien herunterladen']
+			}, 'nplurals=2; plural=(n != 1);');
+			OC.L10N.register(TEST_APP, {}, 'nplurals=2; plural=(n > 1);');
+			expect(
+				n(TEST_APP, 'download %n file', 'download %n files', 0)
+			).toEqual('0 Datei herunterladen');
 		});
 	});
 	describe('plural function generation', function() {

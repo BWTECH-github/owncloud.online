@@ -8,7 +8,11 @@
  *   - load shared footer from core in settings invite emails
  *   - unified BW-TECH signature footer, drop casual Cheers sign-off
  */
-print_unescaped($l->t("Hey there,\n\njust letting you know that you now have an %s account.\n\nYour username: %s\nAccess it: %s\n\n", [$theme->getName(), $_['username'], $_['url']]));
+// Derselbe Inhalt wie die HTML-Fassung (email.new_user.php): Anrede, Konto, Link zum Passwortsetzen.
+print_unescaped(\OC::$server->getL10N('core', $l->getLanguageCode())->t('Hello,') . "\n\n");
+print_unescaped($l->t('You now have an account at %s.', [$theme->getName()]) . "\n");
+print_unescaped($l->t('Your username: %s', [$_['username']]) . "\n\n");
+print_unescaped($l->t('Set your password: %s', [$_['url']]) . "\n\n");
 
 ?>
 <?php /* footer lives in core/templates; load it explicitly (inc() would look in the settings app) */ ?>

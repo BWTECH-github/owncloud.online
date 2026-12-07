@@ -30,6 +30,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 
 class BasicAuthModule implements IAuthModule {
 	/**
@@ -65,6 +66,32 @@ class BasicAuthModule implements IAuthModule {
 	 * @inheritdoc
 	 */
 	public function auth(IRequest $request) {
+		try {
+			return $this->authenticate($request);
+		} catch (TooManyAttemptsException $e) {
+			// Die Bremse weist ab, statt einen Arbeitsprozess schlafen zu legen
+			// (siehe OCO\Security\Bruteforce\Throttler::rejectIfThrottled).
+			// Basic-Auth ist ein Protokollpfad ohne Seite, auf der eine
+			// Wartezeit stehen koennte - hier wird deshalb wie bei einem
+			// falschen Kennwort abgewiesen. Entscheidend ist, dass die Antwort
+			// SOFORT kommt und kein FPM-Arbeiter belegt bleibt.
+			$this->logger->debug(
+				'Basic auth rejected, brute force cooldown is running: ' . $e->getMessage(),
+				['app' => __METHOD__]
+			);
+			throw new \Exception('Invalid credentials');
+		}
+	}
+
+	/**
+	 * Der eigentliche Rumpf von auth(); ausgelagert, damit die Ausnahme der
+	 * Bremse an genau einer Stelle behandelt wird.
+	 *
+	 * @param IRequest $request
+	 * @return IUser|null
+	 * @throws TooManyAttemptsException
+	 */
+	private function authenticate(IRequest $request) {
 		if (!isset($request->server['PHP_AUTH_USER'], $request->server['PHP_AUTH_PW'])) {
 			return null;
 		}

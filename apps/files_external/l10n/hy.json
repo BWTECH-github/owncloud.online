@@ -20,6 +20,11 @@
     "Never" : "Երբեք",
     "Folder name" : "Պանակի անուն",
     "Available for" : "Հասանելի",
-    "Delete" : "Ջնջել"
+    "Delete" : "Ջնջել",
+    "Storage with id \"%d\" not found" : "\"%d\" նույնացուցիչով պահոց չի գտնվել",
+    "Do you want to review the mount point configuration in the admin settings?" : "Ցանկանո՞ւմ եք ստուգել միացման կետի կարգավորումը ադմինիստրատորի կարգավորումներում:",
+    "Do you want to review the mount point configuration in your personal settings?" : "Ցանկանո՞ւմ եք ստուգել միացման կետի կարգավորումը ձեր անձնական կարգավորումներում:",
+    "Connected" : "Միացված է",
+    "Checking connection …" : "Կապը ստուգվում է …"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

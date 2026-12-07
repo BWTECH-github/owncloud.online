@@ -126,6 +126,7 @@ OC.L10N.register(
     "No favorites" : "Нема омилени",
     "Files and folders you mark as favorite will show up here" : "Датотеките и папките кои ќе ги означите како фаворити, ќе се појават тука",
     "Text file" : "Текстуална датотека",
-    "New text file.txt" : "Нова текстуална датотека file.txt"
+    "New text file.txt" : "Нова текстуална датотека file.txt",
+    "This folder is still empty" : "Оваа папка сè уште е празна"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

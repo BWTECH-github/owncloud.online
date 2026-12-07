@@ -48,6 +48,12 @@ OC.L10N.register(
     "WebDAV" : "WebDAV",
     "Upload too large" : "আপলোডের আকারটি অনেক বড়",
     "The files you are trying to upload exceed the maximum size for file uploads on this server." : "আপনি এই সার্ভারে আপলোড করার জন্য অনুমোদিত ফাইলের সর্বোচ্চ আকারের চেয়ে বৃহদাকার ফাইল আপলোড করার চেষ্টা করছেন ",
-    "Text file" : "টেক্সট ফাইল"
+    "Text file" : "টেক্সট ফাইল",
+    "_%n byte_::_%n bytes_" : ["%n বাইট", "%n বাইট"],
+    "_%n file_::_%n files_" : ["%n ফাইল", "%n ফাইল"],
+    "_%n folder_::_%n folders_" : ["%n ফোল্ডার", "%n ফোল্ডার"],
+    "_including %n hidden_::_including %n hidden_" : ["%n লুকানো সহ", "%n লুকানো সহ"],
+    "_matches '{filter}'_::_match '{filter}'_" : ["'{filter}'-এর সাথে মেলে", "'{filter}'-এর সাথে মেলে"],
+    "This folder is still empty" : "এই ফোল্ডারটি এখনও খালি"
 },
 "nplurals=2; plural=(n != 1);");

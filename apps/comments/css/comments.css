@@ -37,46 +37,13 @@
 	z-index: 1;
 }
 
-#activityTabView li.comment.collapsed .activitymessage,
-#commentsTabView .comment.collapsed .message {
-	white-space: -moz-pre-wrap !important;  /* Mozilla, since 1999 */
-	white-space: -webkit-pre-wrap; /*Chrome & Safari */ 
-	white-space: -pre-wrap;      /* Opera 4-6 */
-	white-space: -o-pre-wrap;    /* Opera 7 */
-	white-space: pre-wrap;       /* css-3 */
-	word-wrap: break-word;       /* Internet Explorer 5.5+ */
-	word-break: break-all;
-	white-space: normal;
-}
-
-#activityTabView li.comment.collapsed .activitymessage,
-#commentsTabView .comment.collapsed .message {
-	max-height: 70px;
-	overflow: hidden;
-}
-
-#activityTabView li.comment .message-overlay,
-#commentsTabView .comment .message-overlay {
-	display: none;
-}
-
-#activityTabView li.comment.collapsed .message-overlay,
-#commentsTabView .comment.collapsed .message-overlay {
-	display: block;
-	position: absolute;
-	z-index: 2;
-	height: 50px;
-	pointer-events: none;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	background: -moz-linear-gradient(rgba(255,255,255,0), rgba(255,255,255,1));
-	background: -webkit-linear-gradient(rgba(255,255,255,0), rgba(255,255,255,1));
-	background: -o-linear-gradient(rgba(255,255,255,0), rgba(255,255,255,1));
-	background: -ms-linear-gradient(rgba(255,255,255,0), rgba(255,255,255,1));
-	background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,1));
-	filter: progid:DXImageTransform.Microsoft.gradient(GradientType=0,startColorstr='#00FFFFFF', endColorstr='#FFFFFFFF');
-	background-repeat: no-repeat;
+/* Lange Kommentare stehen vollständig da und brechen um, auch lange Adressen
+   und Wörter. Vorher wurden sie auf 70 Pixel eingeklappt und waren unten
+   abgeschnitten; aufklappen ließ sich das nur per Klick, ohne sichtbaren
+   Hinweis. */
+#activityTabView li.comment .activitymessage,
+#commentsTabView .comment .message {
+	overflow-wrap: anywhere;
 }
 
 #commentsTabView .authorRow>div {
@@ -88,21 +55,21 @@
 	margin: 0 5px;
 }
 
+/* Ein langer Name bricht um, die Zeile wird dafür höher (vorher max-height
+   30 und Auslassungspunkte: „Benedikt-Maximilian Freiherr von…“). */
 #commentsTabView .comment .authorRow {
 	margin-bottom: 5px;
 	position: relative;
 	display: flex;
 	align-items: center;
-	max-height: 30px;
 }
 
 #commentsTabView .comment .author {
 	display: inline;
 	font-weight: bold;
 	flex-grow: 1;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 #commentsTabView .comment .date {
@@ -121,7 +88,12 @@
 	flex-shrink: 0;
 }
 
-#commentsTabView .comment .action:hover {
+/* Mit der Tastatur erreicht, steht die Aktion voll da. Sonst läge der
+   Fokusrahmen auf einem Knopf mit Deckkraft 0 und wäre selbst unsichtbar
+   (WCAG 2.4.7) – auch nach dem Abbrechen und Speichern einer Bearbeitung,
+   wenn der Fokus zum Bearbeiten-Knopf zurückkehrt. */
+#commentsTabView .comment .action:hover,
+#commentsTabView .comment .action:focus {
 	opacity: 1;
 }
 

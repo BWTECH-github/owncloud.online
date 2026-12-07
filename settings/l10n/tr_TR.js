@@ -1,6 +1,12 @@
 OC.L10N.register(
     "settings",
     {
+    "Add" : "Ekle",
+    "Username" : "Kullanıcı adı",
+    "Password" : "Şifre",
+    "Name" : "Adı",
+    "Settings" : "Ayarlar",
+    "Rating: {score}/5" : "Değerlendirme: {score}/5",
     "Log entries" : "Günlük kayıtları",
     "Level" : "Düzey",
     "App" : "Uygulama",
@@ -30,11 +36,6 @@ OC.L10N.register(
     "_Too many requests. Please try again in %n second._::_Too many requests. Please try again in %n seconds._" : ["Çok fazla istek. Lütfen %n saniye sonra yeniden deneyin.","Çok fazla istek. Lütfen %n saniye sonra yeniden deneyin."],
     "Only administrators can read the log." : "Günlüğü yalnızca yöneticiler okuyabilir.",
     "The log file is not available." : "Günlük dosyası kullanılamıyor.",
-    "Trace (cause {number})" : "İz (neden {number})",
-    "Add" : "Ekle",
-    "Username" : "Kullanıcı adı",
-    "Password" : "Şifre",
-    "Name" : "Adı",
-    "Settings" : "Ayarlar"
+    "Trace (cause {number})" : "İz (neden {number})"
 },
 "nplurals=2; plural=(n > 1);");

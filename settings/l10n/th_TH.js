@@ -417,6 +417,18 @@ OC.L10N.register(
     "change full name" : "แก้ไขชื่อ",
     "set new password" : "ตั้งค่ารหัสผ่านใหม่",
     "change email address" : "เปลี่ยนแปลงที่อยู่อีเมล",
-    "Default" : "ค่าเริ่มต้น"
+    "Default" : "ค่าเริ่มต้น",
+    "Rating: {score}/5" : "คะแนน: {score}/5",
+    "Full" : "เต็ม",
+    "No entries" : "ไม่มีรายการ",
+    "More" : "เพิ่มเติม",
+    "Profile" : "โปรไฟล์",
+    "Notifications" : "การแจ้งเตือน",
+    "Language and region" : "ภาษาและภูมิภาค",
+    "Change picture" : "เปลี่ยนรูปภาพ",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s เพิ่มเติมในถังขยะ ไม่นับรวมในโควตาของคุณ",
+    "Active" : "ใช้งานอยู่",
+    "Inactive" : "ไม่ได้ใช้งาน",
+    "This session" : "เซสชันนี้"
 },
 "nplurals=1; plural=0;");

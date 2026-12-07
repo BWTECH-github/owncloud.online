@@ -1,0 +1,49 @@
+name: Sprachdateien
+
+# Billig genug für jeden Push (wenige Sekunden, nur node), läuft aber nur,
+# wenn Sprachdateien, Minifikate, der Build-Stempel oder die Prüfungen selbst
+# sich ändern. Die großen Workflows laufen bewusst nur auf Ansage, bei Tags
+# oder wöchentlich (Kostenbremse) - die kaputten deutschen core/l10n/*.js vom
+# 15.09.2026 (6f3d9547e8) wären dort erst beim nächsten Release aufgefallen;
+# auf dem Redesign-Server lagen sie sieben Tage.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "**/l10n/**"
+      - "**/*.min.js"
+      - "**/*.min.css"
+      - "core/asset-stamp"
+      - "build/pruefe-l10n.js"
+      - "build/asset-stempel.js"
+      - "resources/app-texts/**"
+      - "build/pruefe-app-texte.js"
+      - ".github/workflows/l10n.yml"
+permissions:
+  contents: read
+
+jobs:
+  pruefe-l10n:
+    name: Sprachdateien und Build-Stempel prüfen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Jede *.js muss genau einmal OC.L10N.register für ihre App aufrufen,
+      # .js und .json derselben Sprache müssen übereinstimmen, die
+      # Pluralregeln müssen sich so übersetzen lassen wie in core/js/l10n.js,
+      # de_DE muss alle Schlüssel von de tragen.
+      - name: Sprachdateien prüfen
+        run: node build/pruefe-l10n.js
+
+      # Name, Kurz- und Langbeschreibung der Apps (Verwaltung → Apps):
+      # vollständig in de, de_DE und den Stufe-A-Sprachen, Code-Stellen und
+      # Absätze wie im deutschen Katalog, kein „ownCloud“.
+      - name: App-Texte prüfen
+        run: node build/pruefe-app-texte.js
+
+      # Ein veralteter Stempel heißt: ?v= bleibt gleich, Browser behalten die
+      # alte Fassung ein halbes Jahr ("immutable").
+      - name: Build-Stempel prüfen
+        run: node build/asset-stempel.js --pruefen

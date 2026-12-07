@@ -420,6 +420,19 @@
     "change full name" : "промяна на пълното име",
     "set new password" : "задаване на нова парола",
     "change email address" : "промяна на имейл адрес",
-    "Default" : "По подразбиране"
+    "Default" : "По подразбиране",
+    "Rating: {score}/5" : "Оценка: {score}/5",
+    "Full" : "Пълно",
+    "No entries" : "Няма записи",
+    "More" : "Още",
+    "Profile" : "Профил",
+    "Notifications" : "Известия",
+    "Language and region" : "Език и регион",
+    "Change picture" : "Смяна на снимката",
+    "Upgrade storage" : "Разширяване на хранилището",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s допълнително в кошчето, не се броят към квотата ви",
+    "Active" : "Активна",
+    "Inactive" : "Неактивна",
+    "This session" : "Тази сесия"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

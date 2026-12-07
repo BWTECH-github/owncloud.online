@@ -145,6 +145,11 @@ OC.L10N.register(
     "No favorites" : "אין מועדפים",
     "Files and folders you mark as favorite will show up here" : "קבצים ותיקיות שסומנו על ידך כמועדפים יוצגו כאן",
     "Text file" : "קובץ טקסט",
-    "New text file.txt" : "קובץ טקסט חדש.txt"
+    "New text file.txt" : "קובץ טקסט חדש.txt",
+    "This folder is still empty" : "התיקייה הזאת עדיין ריקה",
+    "Open" : "פתיחה",
+    "Folder \"{name}\" created" : "התיקייה \"{name}\" נוצרה",
+    "\"{name}\" created in \"All files\"" : "\"{name}\" נוצר ב\"כל הקבצים\"",
+    "Uploaded to \"All files\"" : "הועלה אל \"כל הקבצים\""
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

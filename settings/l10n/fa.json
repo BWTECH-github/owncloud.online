@@ -265,6 +265,18 @@
     "change full name" : "تغییر نام کامل",
     "set new password" : "تنظیم کلمه عبور جدید",
     "change email address" : "تغییر آدرس ایمیل ",
-    "Default" : "پیش فرض"
+    "Default" : "پیش فرض",
+    "Rating: {score}/5" : "امتیاز: {score}/5",
+    "Full" : "پر",
+    "No entries" : "بدون ورودی",
+    "More" : "بیشتر",
+    "Profile" : "نمایه",
+    "Notifications" : "اعلان‌ها",
+    "Language and region" : "زبان و منطقه",
+    "Change picture" : "تغییر تصویر",
+    "%s additionally in the trash bin, not counted towards your quota" : "%s افزون بر آن در سطل زباله، در سهمیه شما محاسبه نمی‌شود",
+    "Active" : "فعال",
+    "Inactive" : "غیرفعال",
+    "This session" : "این نشست"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

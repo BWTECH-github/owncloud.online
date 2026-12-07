@@ -9,6 +9,9 @@ OC.L10N.register(
     "Error" : "সমস্যা",
     "restored" : "পূণঃসংরক্ষিত",
     "Name" : "নাম",
-    "Deleted" : "মুছে ফেলা"
+    "Deleted" : "মুছে ফেলা",
+    "Original location" : "মূল অবস্থান",
+    "Deleted in" : "মুছে ফেলা হবে",
+    "Empty trash" : "ট্র্যাশ খালি করুন"
 },
 "nplurals=2; plural=(n != 1);");
