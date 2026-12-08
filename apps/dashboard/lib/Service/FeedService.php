@@ -237,17 +237,128 @@ class FeedService {
 
 		$bekannt = \array_column($eintraege, 'id');
 		$fehlend = \array_values(\array_diff(\array_keys($benutzt), $bekannt));
-		if ($fehlend !== []) {
-			$eintraege = \array_merge($eintraege, $this->eintraegeNachId($userFolder, $fehlend));
-		}
 
-		foreach ($eintraege as &$eintrag) {
-			$eintrag['used'] = \max($eintrag['mtime'], $benutzt[$eintrag['id']] ?? 0);
+		$candidates = [];
+		foreach ($eintraege as $eintrag) {
+			$candidates[] = $eintrag + ['used' => \max($eintrag['mtime'], $benutzt[$eintrag['id']] ?? 0)];
 		}
-		unset($eintrag);
-		\usort($eintraege, static fn (array $a, array $b): int => $b['used'] <=> $a['used']);
+		$candidates = \array_merge($candidates, $this->accessCandidates($fehlend, $benutzt, $storageId));
+		// usort ist stabil: bei gleichem Zeitpunkt bleibt die Reihenfolge wie bisher.
+		\usort($candidates, static fn (array $a, array $b): int => $b['used'] <=> $a['used']);
 
-		return ['used' => \array_slice($eintraege, 0, $limit), 'changed' => $geaendert];
+		return ['used' => $this->takeUsed($userFolder, $candidates, $benutzt, $limit), 'changed' => $geaendert];
+	}
+
+	/**
+	 * Die gemerkten Zugriffe, die nicht schon in der Liste nach Änderungszeit
+	 * stehen - aus einer Abfrage statt aus einem getById je Kennung.
+	 *
+	 * Hier stand ein getById je gemerkter Datei - bis zu hundert bei jedem
+	 * Aufbau der Startseite. getById geht nacheinander jeden Mount des
+	 * Benutzers durch (Heimspeicher, jede eingehende Freigabe, externe
+	 * Speicher) und baut den Knoten mit weiteren Abfragen auf; endgültig
+	 * gelöschte Dateien kosteten eine Abfrage je Mount, ohne je gefunden zu
+	 * werden (Audit 05.12.2026). Gemessen am 08.12.2026 (sqlite, nur
+	 * Heimspeicher, 100 gemerkte Zugriffe, zehn davon im Papierkorb): 167
+	 * Abfragen beim ersten und 89 bei jedem weiteren Aufbau, jetzt 2 - bei
+	 * gleicher Liste.
+	 *
+	 * Die Dateikennung ist im ganzen Dateicache eindeutig. Die Zeile sagt
+	 * deshalb, wo eine Datei liegt:
+	 *   keine Zeile               endgültig gelöscht - kein Mount findet sie
+	 *   Heimspeicher, files/...   die Zeile genügt, wie bei der Liste nach
+	 *                             Änderungszeit
+	 *   Heimspeicher, sonst       Papierkorb oder Versionen - der
+	 *                             Benutzerordner fand sie nie
+	 *   anderer Speicher          Freigabe oder externer Speicher: bleibt
+	 *                             offen ('resolve') und wird erst in
+	 *                             takeUsed() über den Benutzerordner geholt
+	 * Ordner gehören wie bisher nicht dazu.
+	 *
+	 * @param int[] $ids
+	 * @param array<int, int> $accessTimes Kennung => Zeitpunkt des Zugriffs
+	 * @return array<int, array<string, mixed>> Einträge mit 'used'
+	 */
+	private function accessCandidates(array $ids, array $accessTimes, int $storageId): array {
+		$rows = $this->rowsById($ids);
+		$loader = \OC::$server->getMimeTypeLoader();
+		$candidates = [];
+		foreach ($ids as $id) {
+			$row = $rows[$id] ?? null;
+			if ($row === null
+				|| (string)$loader->getMimetypeById((int)$row['mimetype']) === self::MIME_DIR
+			) {
+				continue;
+			}
+			$used = \max((int)$row['mtime'], $accessTimes[$id] ?? 0);
+			if ((int)$row['storage'] !== $storageId) {
+				$candidates[] = ['id' => (int)$id, 'used' => $used, 'resolve' => true];
+			} elseif (\str_starts_with((string)$row['path'], 'files/')) {
+				$candidates[] = $this->zuEintraegen([$row])[0] + ['used' => $used];
+			}
+		}
+		return $candidates;
+	}
+
+	/**
+	 * Die ersten $limit der sortierten Kandidaten. Offene Einträge anderer
+	 * Speicher werden erst hier aufgelöst, und nur so viele, bis die Liste voll
+	 * ist. Das Ergebnis ist dasselbe wie vorher, als alle aufgelöst und danach
+	 * sortiert wurden: Die Reihenfolge stand schon aus Zeile und Zugriff fest,
+	 * und was nicht (mehr) sichtbar ist, fällt hier wie dort heraus.
+	 *
+	 * @param array<int, array<string, mixed>> $candidates nach 'used' sortiert
+	 * @param array<int, int> $accessTimes
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function takeUsed(Folder $userFolder, array $candidates, array $accessTimes, int $limit): array {
+		$list = [];
+		foreach ($candidates as $candidate) {
+			if (\count($list) >= $limit) {
+				break;
+			}
+			if (isset($candidate['resolve'])) {
+				$entry = $this->eintragNachId($userFolder, $candidate['id']);
+				if ($entry === null) {
+					// Nicht (mehr) sichtbar, etwa eine entzogene Freigabe.
+					continue;
+				}
+				$candidate = $entry + ['used' => \max($entry['mtime'], $accessTimes[$candidate['id']] ?? 0)];
+			}
+			$list[] = $candidate;
+		}
+		// Ein externer Speicher kann beim Auflösen eine neuere Änderungszeit
+		// melden als die gelesene Zeile; die Reihenfolge folgt dann ihr.
+		\usort($list, static fn (array $a, array $b): int => $b['used'] <=> $a['used']);
+		return $list;
+	}
+
+	/**
+	 * Die filecache-Zeilen mehrerer Kennungen, gleich auf welchem Speicher -
+	 * eine Abfrage je hundert Kennungen.
+	 *
+	 * @param array<int, mixed> $ids
+	 * @return array<int, array<string, mixed>> Kennung => Zeile
+	 */
+	private function rowsById(array $ids): array {
+		$byId = [];
+		// In Blöcken, damit die IN-Liste nicht über die Grenzen der Datenbank
+		// hinauswächst.
+		foreach (\array_chunk(\array_map('intval', $ids), 100) as $block) {
+			$query = $this->db->getQueryBuilder();
+			$query->select(['fileid', 'storage', 'path', 'name', 'mimetype', 'size', 'mtime'])
+				->from('filecache')
+				->where($query->expr()->in(
+					'fileid',
+					$query->createNamedParameter($block, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)
+				));
+			$result = $query->execute();
+			foreach ($result->fetchAll() as $row) {
+				$byId[(int)$row['fileid']] = $row;
+			}
+			$result->free();
+		}
+		return $byId;
 	}
 
 	/**
@@ -276,7 +387,7 @@ class FeedService {
 	}
 
 	/**
-	 * Holt einzelne benutzte Dateien nach Kennung.
+	 * Holt eine benutzte Datei eines anderen Speichers nach Kennung.
 	 *
 	 * Nicht ueber den Dateicache: eine mit dem Benutzer geteilte Datei traegt
 	 * dort die Speicherkennung des Eigentuemers, und ihr Pfad ist dessen Pfad.
@@ -289,38 +400,33 @@ class FeedService {
 	 * Der Benutzerordner ist zugleich die Rechtepruefung: was er nicht findet,
 	 * gehoert dem Betrachter nicht. Ordner bleiben aussen vor.
 	 *
-	 * @param int[] $ids
-	 * @return array<int, array<string, mixed>>
+	 * @return array<string, mixed>|null null, wenn der Betrachter sie nicht (mehr) sieht
 	 */
-	private function eintraegeNachId(Folder $userFolder, array $ids): array {
-		$eintraege = [];
-		foreach ($ids as $id) {
-			try {
-				// getById liefert immer eine Liste, auch mit $first = true -
-				// der Schalter bricht nur die Suche nach dem ersten Treffer ab.
-				$treffer = $userFolder->getById((int)$id, true);
-			} catch (\Throwable) {
-				continue;
-			}
-			$knoten = $treffer[0] ?? null;
-			if (!$knoten instanceof File) {
-				continue;
-			}
-			$pfad = \ltrim((string)$userFolder->getRelativePath($knoten->getPath()), '/');
-			if ($pfad === '') {
-				continue;
-			}
-			$eintraege[] = [
-				'id'    => (int)$knoten->getId(),
-				'name'  => (string)$knoten->getName(),
-				'path'  => $pfad,
-				'dir'   => '/' . \ltrim(\dirname($pfad) === '.' ? '' : \dirname($pfad), '/'),
-				'mime'  => (string)$knoten->getMimetype(),
-				'size'  => (int)$knoten->getSize(),
-				'mtime' => (int)$knoten->getMTime(),
-			];
+	private function eintragNachId(Folder $userFolder, int $id): ?array {
+		try {
+			// getById liefert immer eine Liste, auch mit $first = true -
+			// der Schalter bricht nur die Suche nach dem ersten Treffer ab.
+			$treffer = $userFolder->getById($id, true);
+		} catch (\Throwable) {
+			return null;
 		}
-		return $eintraege;
+		$knoten = $treffer[0] ?? null;
+		if (!$knoten instanceof File) {
+			return null;
+		}
+		$pfad = \ltrim((string)$userFolder->getRelativePath($knoten->getPath()), '/');
+		if ($pfad === '') {
+			return null;
+		}
+		return [
+			'id'    => (int)$knoten->getId(),
+			'name'  => (string)$knoten->getName(),
+			'path'  => $pfad,
+			'dir'   => '/' . \ltrim(\dirname($pfad) === '.' ? '' : \dirname($pfad), '/'),
+			'mime'  => (string)$knoten->getMimetype(),
+			'size'  => (int)$knoten->getSize(),
+			'mtime' => (int)$knoten->getMTime(),
+		];
 	}
 
 	/**
@@ -355,6 +461,14 @@ class FeedService {
 		// (Shared\Cache) - aus deren rohen filecache-Zeilen liesse sich der
 		// Pfad im Benutzerverzeichnis nicht verlaesslich ableiten. Fuer sie
 		// bleibt es beim bisherigen Weg.
+		//
+		// Die Abfrage liest die Zeilen auf jedem Speicher (rowsById), damit
+		// auch die Favoriten ohne getById auskommen, die der Benutzerordner
+		// ohnehin nie findet: endgültig gelöschte (keine Zeile mehr) und solche
+		// im Papierkorb oder bei den Versionen (Heimspeicher, aber nicht unter
+		// files/). Für sie lief getById bei jedem Aufbau vergeblich durch alle
+		// Mounts, bei endgültig gelöschten mit einer Abfrage je Mount (Audit
+		// 05.12.2026).
 
 		// Der Speicherzugriff steht in einem eigenen try: getStorage() kann
 		// selbst scheitern (nicht erreichbarer Heimspeicher). Vorher konnte
@@ -372,14 +486,18 @@ class FeedService {
 		// In Bloecken, damit die IN-Liste bei Konten mit sehr vielen
 		// Favoriten nicht ueber die Grenzen der Datenbank hinauswaechst.
 		foreach (\array_chunk($ids, 100) as $block) {
-			$zeilen = $storageId === null ? [] : $this->pinnedRows($storageId, $block);
+			$zeilen = $storageId === null ? null : $this->rowsById($block);
 			foreach ($block as $id) {
 				if (\count($eintraege) >= $limit) {
 					break 2;
 				}
 				$id = (int)$id;
-				if (isset($zeilen[$id])) {
-					$eintraege[] = $this->describeRow($zeilen[$id], $loader);
+				$row = $zeilen[$id] ?? null;
+				if ($zeilen !== null && !self::needsLookup($row, $storageId)) {
+					if ($row !== null && \str_starts_with((string)$row['path'], 'files/')) {
+						$eintraege[] = $this->describeRow($row, $loader);
+					}
+					// Sonst endgültig gelöscht, im Papierkorb oder bei den Versionen.
 					continue;
 				}
 				// Nicht im Heimspeicher: Freigabe oder externer Speicher.
@@ -397,45 +515,16 @@ class FeedService {
 	}
 
 	/**
-	 * Die filecache-Zeilen mehrerer Kennungen aus dem Heimspeicher - in einer
-	 * einzigen Abfrage.
+	 * Ob ein Favorit über den Benutzerordner gesucht werden muss: Er liegt auf
+	 * einem anderen Speicher (Freigabe, externer Speicher), oder er ist der
+	 * Benutzerordner selbst. Alles andere sagt die Zeile des Heimspeichers -
+	 * oder ihr Fehlen.
 	 *
-	 * @param array<int, mixed> $ids
-	 * @return array<int, array<string, mixed>> Kennung => Zeile
+	 * @param array<string, mixed>|null $row
 	 */
-	private function pinnedRows(int $storageId, array $ids): array {
-		$zahlen = [];
-		foreach ($ids as $id) {
-			$zahlen[] = (int)$id;
-		}
-		if (!$zahlen) {
-			return [];
-		}
-
-		$query = $this->db->getQueryBuilder();
-		$query->select(['fileid', 'path', 'name', 'mimetype', 'size', 'mtime'])
-			->from('filecache')
-			->where($query->expr()->eq(
-				'storage',
-				$query->createNamedParameter($storageId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)
-			))
-			->andWhere($query->expr()->in(
-				'fileid',
-				$query->createNamedParameter($zahlen, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)
-			))
-			// Nur, was im Benutzerverzeichnis liegt - der Papierkorb und die
-			// Versionen liegen im selben Speicher.
-			->andWhere($query->expr()->like('path', $query->createNamedParameter('files/%')));
-
-		$ergebnis = $query->execute();
-		$zeilen = $ergebnis->fetchAll();
-		$ergebnis->free();
-
-		$nachId = [];
-		foreach ($zeilen as $zeile) {
-			$nachId[(int)$zeile['fileid']] = $zeile;
-		}
-		return $nachId;
+	private static function needsLookup(?array $row, ?int $storageId): bool {
+		return $row !== null
+			&& ((int)$row['storage'] !== $storageId || (string)$row['path'] === 'files');
 	}
 
 	/**
