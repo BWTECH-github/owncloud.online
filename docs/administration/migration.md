@@ -349,11 +349,11 @@ Serverumzug und nicht in derselben Wartung.
 | Uploads scheitern mit Sperrfehlern | Sperreinträge aus der abgebrochenen Sitzung im Dump (nur ohne `memcache.locking`) | `occ maintenance:file-locks --cleanup-expired` |
 | `occ upgrade` bricht mit „Upgrade is not possible" ab und nennt Apps, die es auf dem neuen Server nicht gibt | Die Datenbank kommt von einer älteren Instanz mit Apps, deren Code auf dem Ziel fehlt (Enterprise-Apps wie `systemtags_management`, Apps der alten Plattform wie `account`) | Ab 11.0.19 schaltet der Reparaturschritt solche Apps ab und nennt sie in der Ausgabe; das Upgrade läuft durch. Davor: je App `occ app:disable <app>` — der Befehl steht auch im Upgrade-Zustand zur Verfügung —, dann `occ upgrade` erneut |
 
-### Umzug von einer älteren Fassung (etwa ownCloud 10)
+### Umzug von einer älteren Fassung (etwa Version 10.x) {#versionswechsel}
 
 Wer beim Umzug zugleich die Version wechselt, bringt eine Datenbank mit, in der
 Apps als eingeschaltet vermerkt sind, die es auf dem Ziel nicht gibt — auf
-einer oc10-Instanz mit Enterprise-Apps sind das leicht ein Dutzend. Der
+einer Instanz der Version 10.x mit Enterprise-Apps sind das leicht ein Dutzend. Der
 Reparaturschritt „Upgrade app code from the marketplace" versucht zuerst, sie
 über den Markt zu beschaffen. Was der Markt nicht kennt, wurde bis 11.0.18 zum
 Abbruchgrund: „Upgrade is not possible", die Instanz blieb im Wartungsmodus,

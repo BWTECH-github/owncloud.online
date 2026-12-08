@@ -32,7 +32,9 @@ Proxy-Beispiel:
 
 ## JavaScript-Fehler: jQuery ist nicht definiert
 
-Ursache ist meist ein unvollständiger Build. Bei owncloud.online müssen Composer und `make` im Release-Prozess laufen.
+Ursache ist meist ein unvollständiger Build. Beim Release-Paket das vollständige
+Archiv erneut entpacken. Wer owncloud.online aus dem Quellcode baut, muss
+Composer und `make` beim Bau ausführen:
 
 ```bash
 cd /var/www/owncloud.online
@@ -42,17 +44,17 @@ make
 
 ## Plugin hat keinen vendor-Ordner
 
-Plugin neu paketieren:
+Plugin neu paketieren. Plugins mit `composer.json` brauchen ihre
+Composer-Abhängigkeiten im Paket; deshalb vor dem Paketieren im
+Plugin-Verzeichnis Composer ausführen:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File C:\git\owncloud-online-release-tools\Build-PluginPackages.ps1
+```bash
+composer install --no-dev --optimize-autoloader
 ```
-
-Das Script führt Composer für Plugins mit `composer.json` aus.
 
 ## Integritätswarnung nach Branding
 
-Branding-Änderungen verändern Core-Dateien. Für Release-Builds muss entschieden werden, ob die Integritätsprüfung angepasst oder die geänderten Dateien signiert werden. Nicht dokumentierte Core-Änderungen dürfen nicht in Kundenpakete.
+Branding-Änderungen verändern Core-Dateien. Entscheiden Sie, ob die Integritätsprüfung angepasst oder die geänderten Dateien signiert werden. Dokumentieren Sie jede Änderung an Core-Dateien; ein Update ersetzt sie.
 
 ## Desktop Client OAuth schlägt fehl
 

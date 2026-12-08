@@ -1,7 +1,8 @@
 # Entwicklung
 
-owncloud.online ist ein Fork von ownCloud Core, der auf PHP 8.4 gehoben und
-eigenständig weitergepflegt wird. Diese Seite ist der Einstieg für alle, die am
+owncloud.online ist Dateiablage, Freigabe und Zusammenarbeit auf dem eigenen
+Server, gebaut für PHP 8.4 und eigenständig weitergepflegt von der BW-Tech GmbH.
+Diese Seite ist der Einstieg für alle, die am
 Quelltext mitarbeiten wollen: Aufbau des Repositorys, Voraussetzungen,
 Abhängigkeiten, eine Instanz zum Entwickeln, die Prüfungen, die auch die CI
 ausführt, und der Weg, auf dem eine Änderung eingereicht wird.
@@ -166,10 +167,9 @@ php8.4 occ app:list
 
 ## Apps aus dem Markt ergänzen
 
-![Markt mit den installierten Apps](../assets/screenshots/owncloud-online-apps.png)
-
 Alles, was nicht im Repository liegt, kommt aus dem eigenen Markt: in der
-Weboberfläche über das App-Menü → **Markt**, oder auf der Kommandozeile.
+Weboberfläche in der Seitenleiste über **Menü** → **Markt**, oder auf der
+Kommandozeile.
 
 ```bash
 php8.4 occ market:install <app_id>
@@ -240,7 +240,7 @@ das eingecheckte Bündel davon abweicht.
 
 ## Codestil
 
-Maßgeblich ist php-cs-fixer mit dem ownCloud-Standard aus
+Maßgeblich ist php-cs-fixer mit dem Regelsatz aus
 `vendor-bin/owncloud-codestyle`, konfiguriert in `.php-cs-fixer.dist.php`.
 Geprüft werden der Kern und die mitgelieferten Apps; `apps-external`, `build`,
 `data` und `lib/composer` sind ausgenommen.

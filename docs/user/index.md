@@ -13,13 +13,9 @@ Benutzer arbeiten im Browser, mit dem Desktop Client oder über mobile Apps. Die
 
 ## Dateien
 
-![Dateien](../assets/screenshots/owncloud-online-files.png)
-
 Die Dateienansicht zeigt persönliche Dateien, Favoriten, Freigaben, Links, Tags und gelöschte Dateien.
 
 ## Teilen
-
-![Freigabe eines Dokuments](../assets/screenshots/owncloud-online-sharing.png)
 
 Ein Klick auf das Freigabesymbol in der Dateiliste öffnet die Seitenleiste.
 Dort gibt es zwei Wege:

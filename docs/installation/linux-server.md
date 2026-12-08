@@ -117,7 +117,7 @@ bricht bei mehreren gleichzeitigen Zugriffen ein. Näheres unter
 | TLS-Zertifikat | HTTPS | für produktive Nutzung Pflicht |
 | SMTP-Zugang | Mailversand | siehe [E-Mail-Versand](../administration/email.md) |
 
-## 1. Release herunterladen und Prüfsumme vergleichen
+## 1. Release herunterladen und Prüfsumme vergleichen {#herunterladen}
 
 Die Releases liegen unter
 <https://github.com/BWTECH-github/owncloud.online/releases>. Der Tag eines
@@ -322,7 +322,7 @@ Der Befehl gibt `.htaccess has been updated` aus. Er wirkt nur bei Apache mit
 `fastcgi_param front_controller_active true;` (siehe Beispiel unten);
 `htaccess.RewriteBase` bleibt dort ohne Bedeutung.
 
-## 6. Webserver einrichten
+## 6. Webserver einrichten {#webserver-einrichten}
 
 ### Apache
 
@@ -581,10 +581,8 @@ nginx-Beispiel oben stehen dafür die beiden `location ^~`-Blöcke.
 ## 10. Apps aus dem Markt
 
 Die Markt-App ist im Release enthalten (`apps-external/market`) und wird bei der
-Installation aktiviert. Sie erscheint für Administratoren im App-Menü oben links
-als **Markt**.
-
-![Markt mit installierten Apps](../assets/screenshots/owncloud-online-apps.png)
+Installation aktiviert. Sie erscheint für Administratoren in der Seitenleiste
+unter **Menü** als **Markt**.
 
 Über die Kommandozeile stehen dieselben Funktionen zur Verfügung:
 

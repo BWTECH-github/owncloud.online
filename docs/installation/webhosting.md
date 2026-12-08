@@ -185,7 +185,7 @@ nicht möglich" ab.
 
 ![Anmeldeseite von owncloud.online](../assets/screenshots/owncloud-online-login.png)
 
-## Nach der Einrichtung prüfen
+## Nach der Einrichtung prüfen {#nach-der-einrichtung-prufen}
 
 Rufen Sie `https://ihre-domain.example/status.php` auf. Die Antwort ist ein
 JSON-Objekt und enthält unter anderem diese Felder:
@@ -269,7 +269,7 @@ Derselbe Abschnitt **Cron** zeigt „Letzte Cron-Job-Ausführung: …". Steht do
 „Cron wurde bis jetzt noch nicht ausgeführt!" oder liegt der Zeitpunkt mehr als eine
 Stunde zurück, färbt sich die Anzeige rot.
 
-## Was ohne SSH anders läuft
+## Was ohne SSH anders läuft {#was-ohne-ssh-anders-lauft}
 
 Die übrigen Seiten dieser Dokumentation schreiben Wartungsbefehle in der Form
 `sudo -u www-data php8.4 occ …` (siehe
@@ -349,9 +349,8 @@ Markt-App unter `apps-external/market`. Alles Weitere — etwa Aktivitäten,
 Galerie, Texteditor, Gäste-Konten oder benutzerdefinierte Gruppen — kommt aus
 dem Markt.
 
-![Der Markt mit den installierten Apps](../assets/screenshots/owncloud-online-apps.png)
-
-Für Verwaltungskonten erscheint im App-Menü links oben der Eintrag **Markt**.
+Für Verwaltungskonten erscheint in der Seitenleiste unter **Menü** der Eintrag
+**Markt**.
 Von dort werden Apps gesucht und installiert. Zwei Voraussetzungen:
 
 * Der Server muss `https://marketplace.owncloud.online` erreichen dürfen.

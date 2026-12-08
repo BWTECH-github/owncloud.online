@@ -46,7 +46,7 @@ Liste unter der Überschrift **Verwaltung der Apps**.
 ## Weg 1: über den Markt in der Weboberfläche
 
 Der Markt ist selbst eine App (`market`). Ist sie aktiv, erscheint für
-Administratoren im App-Menü links oben der Eintrag **Markt**.
+Administratoren in der Seitenleiste unter **Menü** der Eintrag **Markt**.
 
 Die linke Spalte führt durch den Katalog:
 
@@ -58,8 +58,6 @@ Die linke Spalte führt durch den Katalog:
 | *Updates* | Apps, für die im Katalog eine neuere Fassung liegt |
 | *Kategorien* | Katalog nach Kategorien |
 | *Cache leeren* | verwirft die zwischengespeicherte Katalogantwort |
-
-![Die Übersicht „Installierte Apps" im Markt](../assets/screenshots/owncloud-online-apps.png)
 
 Eine App wird über ihre Detailseite installiert. Nach der Installation liegt sie
 im beschreibbaren App-Verzeichnis (siehe
@@ -81,7 +79,7 @@ Ein `file://`-Pfad oder das Schlüsselwort `local` schalten den Markt auf einen
 örtlichen Katalog um; jeder andere Wert wird als Adresse eines
 Katalog-Servers behandelt.
 
-## Weg 2: Paket von Hand nach `apps/`
+## Weg 2: Paket von Hand nach `apps-external/` {#weg-2-paket-von-hand-nach-apps}
 
 Dieser Weg braucht weder Netzzugang noch die Markt-App und ist der einzige, der
 auch in einer Instanz mit schreibgeschütztem App-Verzeichnis funktioniert — die
@@ -93,9 +91,9 @@ Datei entsprechen** — der Server sucht eine App ausschließlich unter einem
 Verzeichnis mit ihrem Bezeichner.
 
 ```bash
-cd /var/www/owncloud.online/apps
+cd /var/www/owncloud.online/apps-external
 sudo tar -xzf /pfad/zum/paket.tar.gz
-sudo chown -R www-data:www-data /var/www/owncloud.online/apps/<app_id>
+sudo chown -R www-data:www-data /var/www/owncloud.online/apps-external/<app_id>
 sudo -u www-data php8.4 /var/www/owncloud.online/occ app:enable <app_id>
 ```
 
@@ -282,7 +280,10 @@ sudo -u www-data php8.4 occ integrity:check-app <app_id>
 
 Bringt ein Paket eine `appinfo/signature.json` mit, prüft der Server die
 Signatur bereits bei der Installation und lehnt das Paket bei Abweichungen ab.
-Unsignierte Pakete werden ohne diese Prüfung installiert.
+Unsignierte Pakete werden ohne diese Prüfung installiert. Auf dem Kanal
+`bwtech` von owncloud.online wird die Signaturprüfung allerdings nicht
+erzwungen; dort prüfen weder diese Prüfung noch `integrity:check-app` etwas,
+siehe [Sicherheit und Setup-Warnungen](security-hardening.md#integritaetspruefung).
 
 ## Schreibrechte auf das App-Verzeichnis
 
@@ -372,7 +373,7 @@ Drei Fälle, in denen das Entfernen abgelehnt wird:
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
 | Markt zeigt „Installieren und Updaten von Apps nicht unterstützt!" | App-Verzeichnis für den Webserver nicht beschreibbar, oder `operation.mode` steht auf `clustered-instance` | Rechte setzen; sonst das Paket von Hand entpacken, siehe [Weg 2](#weg-2-paket-von-hand-nach-apps) |
-| Kein Eintrag *Markt* im App-Menü | Markt-App abgeschaltet, oder das Konto ist kein Administrator | `occ app:enable market`; der Eintrag ist Administratoren vorbehalten |
+| Kein Eintrag *Markt* in der Seitenleiste | Markt-App abgeschaltet, oder das Konto ist kein Administrator | `occ app:enable market`; der Eintrag ist Administratoren vorbehalten |
 | `occ market:…` meldet „Command … is not defined" | Die Markt-App ist abgeschaltet und bringt ihre Befehle deshalb nicht mit | `occ app:enable market` |
 | Entpackte App erscheint nicht in `app:list` | Verzeichnisname weicht von der `<id>` in `appinfo/info.xml` ab, oder `info.xml` fehlt | Verzeichnis exakt auf den Bezeichner umbenennen |
 | `occ app:enable` antwortet „&lt;app_id&gt; not found" | Die App liegt in keinem der Verzeichnisse aus `apps_paths` | Ablageort prüfen, `occ app:getpath <app_id>` nutzen |

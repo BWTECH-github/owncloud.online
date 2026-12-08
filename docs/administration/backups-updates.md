@@ -16,12 +16,13 @@ systemctl start php8.4-fpm
 systemctl start apache2
 ```
 
-## Update Ablauf
+## Update-Ablauf
 
-```bash
-cd /root/owncloud-online-server-bundle
-sudo bash bootstrap-empty-linux-server.sh --domain cloud.example.com --ref 11.0.1
-```
+Das neue Release wie unter
+[Installation auf einem Linux-Server](../installation/linux-server.md#herunterladen)
+herunterladen, die Prüfsumme vergleichen und das Programmverzeichnis damit
+ersetzen. `config/config.php` und die Apps unter `apps-external/` bleiben
+erhalten.
 
 Danach:
 
@@ -56,30 +57,35 @@ Ohne Zugang zum Marktplatz die Pakete von Hand einspielen, siehe
 
 ### Wartungsmodus vor dem Austausch von Theme-Apps
 
-Apps vom Typ `theme` (etwa `theme-owncloudonline`) werden bereits beim Start
-jedes Requests geladen — auch beim Start von `occ` selbst. Wird das
-App-Verzeichnis durch eine neuere Version ersetzt, bricht **jeder**
-`occ`-Aufruf mit `OC\NeedsUpdateException` ab, also auch das `occ upgrade`,
-das die Situation auflösen soll:
+Bis owncloud.online 11.0.11 lud der Kern Apps vom Typ `theme` (etwa
+`theme-owncloudonline`), `session` und `license` schon beim Start jeder Anfrage,
+auch beim Start von `occ` selbst. Wurde ein solches App-Verzeichnis durch eine
+Version mit geänderter Haupt- oder Nebenversion ersetzt (etwa 1.2.x auf 3.0.0),
+brach **jeder** `occ`-Aufruf mit `OC\NeedsUpdateException` ab, also auch das
+`occ upgrade`, das die Lage auflösen soll:
 
-```
+```text
 An unhandled exception has been thrown:
 OC\NeedsUpdateException in lib/private/legacy/app.php:194
 ```
 
-Der Ausweg ist der Wartungsmodus: `OC_App::loadApps()` überspringt in diesem
-Zustand das Laden der Apps, `occ` startet wieder. Beim automatisierten Ausrollen
-gehört der Wartungsmodus deshalb **vor** den Verzeichnistausch:
+Seit 11.0.12 lädt der Kern diese Apps erst, wenn kein Update mehr aussteht, und
+`occ upgrade` läuft durch. Patch-Versionen waren nie betroffen.
+
+Unabhängig von der Version gilt beim automatisierten Ausrollen: Wartungsmodus
+**vor** dem Austausch eines App-Verzeichnisses einschalten. Im Wartungsmodus
+überspringt `OC_App::loadApps()` das Laden der Apps, `occ` startet also auch auf
+älteren Versionen:
 
 ```bash
 sudo -u www-data php8.4 occ maintenance:mode --on
-# jetzt erst das neue App-Verzeichnis einspielen
+# erst jetzt das neue App-Verzeichnis einspielen
 sudo -u www-data php8.4 occ upgrade
 sudo -u www-data php8.4 occ maintenance:mode --off
 ```
 
-Ist der Wartungsmodus nicht mehr über `occ` erreichbar, weil das Verzeichnis
-bereits getauscht wurde, hilft der direkte Eintrag in `config/config.php`:
+Ist `occ` schon blockiert, weil das Verzeichnis bereits getauscht wurde, hilft
+der direkte Eintrag in `config/config.php`:
 
 ```php
 'maintenance' => true,

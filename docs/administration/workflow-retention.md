@@ -31,7 +31,7 @@ Fehlt eine der Apps in der Instanz, führt der Weg über den Markt, siehe
 
 Die Bedienoberflächen liegen unter **Einstellungen → Administration →
 Sicherheit** (Abschnitt *BW-Tech File Firewall*) und **Einstellungen →
-Administration → Workflow**.
+Administration → Arbeitsabläufe & Tags**.
 
 ## Dateifirewall: Zugriffe abweisen
 
@@ -321,7 +321,7 @@ Ende vor dem Beginn liegt, als Fenster über Mitternacht.
 
 ### Wie eine Aufbewahrungsfrist entsteht
 
-Unter **Einstellungen → Administration → Workflow** gibt es den Abschnitt
+Unter **Einstellungen → Administration → Arbeitsabläufe & Tags** gibt es den Abschnitt
 *Aufbewahrungsfristen* mit dem Text „Dateien mit den folgenden Tags nach der
 angegebenen Zeit löschen". Eine Frist besteht aus genau drei Angaben: einem
 Tag, einer Zahl und einer Einheit (*Tage*, *Wochen*, *Monate*, *Jahre*).

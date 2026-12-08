@@ -123,7 +123,7 @@ dem Knopf *Autorisieren*; darunter führt *Benutzer wechseln, um fortzufahren* z
 einer Neuanmeldung. Mit `trusted` entfällt diese Seite und der Client bekommt
 den Autorisierungscode direkt. `localhost` und `127.0.0.1` lassen sich nur mit
 `force-trust` als vertrauenswürdig eintragen — das ist für Testaufbauten
-gedacht, nicht für Kundeninstanzen.
+gedacht, nicht für produktive Instanzen.
 
 ### Endpunkte und Laufzeiten
 

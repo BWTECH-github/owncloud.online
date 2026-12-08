@@ -51,19 +51,6 @@ nach dem Schema `<version>_<jjjj-mm-tt>` zu übernehmen.
 entfernt beide aus dem Archiv und vermerkt sie in `removed-release-files.txt`.
 Die Änderungsliste steht stattdessen in den Release-Notizen auf GitHub.
 
-So ist der Prozess gedacht — gelebt wird er nicht durchgängig, und
-ausgerechnet dort nicht, wo es am meisten weh tut. Von den achtzehn Commits
-vom Typ `fix(security)` seit dem 1. August 2026 legen zwei einen Eintrag in
-`changelog/unreleased/` an; die übrigen sechzehn nicht. Nachprüfbar mit:
-
-```bash
-git log --since=2026-08-01 --grep='^fix(security)' --name-only
-```
-
-Was keinen Eintrag hat, steht nachher auch nicht in den Release-Notizen — für
-den Betreiber ist die Korrektur damit unsichtbar. Vor dem nächsten Tag
-gehören die fehlenden Einträge nachgetragen, die vom Typ `Security` zuerst.
-
 ## Schritt 3 — Vorbedingungen prüfen
 
 Der Release-Bau enthält ein Tor, an dem er ohne Rücksicht abbricht: die
@@ -85,8 +72,8 @@ anschlägt.
 
 Die übrigen Prüfungen — Commit-Konventionen, PHP-Unit-Tests und der
 Update-Test einer bestehenden Installation — laufen **weder** bei Pushes auf
-`main` **noch** in Pull Requests: Seit Commit `1c54207b` reagiert
-`.github/workflows/ci.yml` nur noch auf einen Handstart (*Run workflow*), auf
+`main` **noch** in Pull Requests: `.github/workflows/ci.yml` reagiert nur auf
+einen Handstart (*Run workflow*), auf
 einen `v*`-Tag und einmal wöchentlich auf den eingebauten Zeitplan (montags
 04:17 UTC). Für Stilprüfung, Doku-Bau und das Markt-Bündel gilt dasselbe, nur
 ohne den Wochenlauf.
@@ -107,8 +94,8 @@ git push origin v11.1.1
 
 Damit ist der Bau angestoßen. Die Version ermittelt der Workflow aus dem
 Tag-Namen ohne führendes `v`; ist kein Tag im Spiel oder lautet der Name `main`
-bzw. `master`, liest er `$OC_VersionString` aus `version.php`. Ohne beides
-bricht er mit „Could not resolve ownCloud version" ab.
+bzw. `master`, liest er `$OC_VersionString` aus `version.php`. Ergibt beides
+keine Version, bricht der Bau mit einer Fehlermeldung ab.
 
 Ein Bau lässt sich auch von Hand starten (*workflow_dispatch*). Dann sind zwei
 Eingaben möglich: eine abweichende Version und die Option, aus dem Ergebnis
@@ -236,11 +223,10 @@ Sicherung, Reihenfolge und Rückweg stehen unter
 
 ## Apps kommen nicht aus dem Release
 
-![Der Markt mit den installierten Apps](../assets/screenshots/owncloud-online-apps.png)
-
 Da das Archiv nur Kern-Apps und die Markt-App enthält, werden alle übrigen Apps
-danach eingespielt: in der Weboberfläche über das App-Menü → **Markt** (der
-Eintrag erscheint nur für Administratoren), oder auf der Kommandozeile.
+danach eingespielt: in der Weboberfläche in der Seitenleiste über **Menü** →
+**Markt** (der Eintrag erscheint nur für Administratoren), oder auf der
+Kommandozeile.
 
 ```bash
 # verfügbare Apps auflisten
@@ -289,7 +275,7 @@ sich von außen nicht nachvollziehen.
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
 | Bau bricht ab mit „Stale or uncommitted .min siblings detected" | Eine JavaScript- oder CSS-Datei wurde geändert, ohne die `.min`-Fassung daneben neu zu erzeugen | `make minify-assets` ausführen und die erzeugten Dateien committen — mit `terser@5.49.1` und `clean-css-cli@5.6.3`, andere Versionen erzeugen abweichende Bytes |
-| Bau bricht ab mit „Could not resolve ownCloud version" | Weder Tag noch Eingabe liefern eine Version, und `version.php` gibt keine her | Version im Aufruf angeben oder `$OC_VersionString` in `version.php` setzen |
+| Bau bricht ab, weil sich keine Version ermitteln lässt | Weder Tag noch Eingabe liefern eine Version, und `version.php` gibt keine her | Version im Aufruf angeben oder `$OC_VersionString` in `version.php` setzen |
 | Lauf war erfolgreich, aber es gibt kein Release | Der Lauf wurde von Hand ohne die Option zum Anlegen eines Releases gestartet; veröffentlicht wird nur bei einem Tag oder mit dieser Option | Tag setzen oder den Lauf mit gesetzter Option wiederholen; die Dateien des alten Laufs hängen weiterhin am Lauf selbst |
 | Archivname nennt eine andere Version als `version.php` | Der Tag hat Vorrang, `version.php` ist nur der Ersatzweg | `version.php` vor dem Tag anpassen, Tag neu setzen |
 | `sha256sum -c` meldet „No such file or directory" | Es wurde nur ein Teil der Release-Dateien heruntergeladen | Mit `--ignore-missing` prüfen |

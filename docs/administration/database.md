@@ -22,51 +22,48 @@ In `config.php` gehört dazu:
 'mysql.utf8mb4' => true,
 ```
 
-Prüfen, ob eine bestehende Instanz schon umgestellt ist:
+Prüfen, ob eine bestehende Instanz schon umgestellt ist (erwartete Ausgabe:
+`true`):
 
 ```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:get mysql.utf8mb4
+```
+
+Die Umstellung selbst erledigt `db:convert-mysql-charset`: Der Befehl prüft, ob
+der Datenbankserver `utf8mb4` kann, setzt `mysql.utf8mb4` in `config.php` und
+wandelt alle Tabellen um. Vorher eine Sicherung anlegen und den Wartungsmodus
+einschalten:
+
+```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ maintenance:mode --on
 sudo -u www-data php8.4 /var/www/owncloud.online/occ db:convert-mysql-charset
+sudo -u www-data php8.4 /var/www/owncloud.online/occ maintenance:mode --off
 ```
 
 ## Von SQLite auf MariaDB umstellen
 
-Eine mit SQLite aufgesetzte Instanz lässt sich ohne Datenverlust umziehen — die
-Benutzerdateien bleiben unberührt, nur die Metadaten wandern.
+Eine Umwandlung an Ort und Stelle gibt es in dieser Fassung nicht. Der frühere
+Befehl `db:convert-type` ist entfernt (Changelog: „This experimental command is
+untested and unsupported and therefore removed."). Planen Sie MariaDB schon bei
+der Installation ein.
 
-```bash
-# 1. Backup von Daten UND Datenbank (siehe Backups und Updates)
-
-# 2. Wartungsmodus
-sudo -u www-data php8.4 /var/www/owncloud.online/occ maintenance:mode --on
-
-# 3. Zieldatenbank anlegen (utf8mb4, siehe oben), dann konvertieren
-sudo -u www-data php8.4 /var/www/owncloud.online/occ db:convert-type \
-  --all-apps mysql owncloud_user 127.0.0.1 owncloud_online
-
-# 4. Wartungsmodus aus
-sudo -u www-data php8.4 /var/www/owncloud.online/occ maintenance:mode --off
-```
-
-`db:convert-type` schreibt die neuen Zugangsdaten selbst in `config.php`. Die
-alte SQLite-Datei bleibt liegen — erst löschen, wenn die Instanz nachweislich
-läuft.
-
-Nach dem Umzug prüfen:
-
-```bash
-sudo -u www-data php8.4 /var/www/owncloud.online/occ status
-sudo -u www-data php8.4 /var/www/owncloud.online/occ files:scan --all
-```
+Für eine bestehende SQLite-Instanz bleibt nur eine Neuinstallation mit MariaDB
+und ein neuer Scan der Dateien. Dabei geht alles verloren, was nur in der
+Datenbank steht, etwa Freigaben, Kommentare, Tags und App-Einstellungen. Den
+Ablauf und die vollständige Liste beschreibt
+[Umzug auf einen anderen Server](migration.md#sonderfall-wechsel-des-datenbanktyps).
 
 ## Wartung
 
-```bash
-# fehlende Indizes und Constraints nachziehen (nach Updates)
-sudo -u www-data php8.4 /var/www/owncloud.online/occ db:add-missing-indices
-sudo -u www-data php8.4 /var/www/owncloud.online/occ db:add-missing-columns
+Indizes und Spalten legt der Server über Migrationen an; einen eigenen Befehl
+zum Nachziehen fehlender Indizes gibt es nicht.
 
+```bash
 # Migrationsstand ansehen
 sudo -u www-data php8.4 /var/www/owncloud.online/occ migrations:status core
+
+# ausstehende Migrationen ausführen
+sudo -u www-data php8.4 /var/www/owncloud.online/occ migrations:migrate core
 
 # einzelne Migration nachziehen
 sudo -u www-data php8.4 /var/www/owncloud.online/occ migrations:execute core <Version>
@@ -98,6 +95,6 @@ unter [Backups und Updates](backups-updates.md).
 | --- | --- |
 | „Fehler 500" nach einem Update | Migrationen fehlen → `occ upgrade` |
 | Dateinamen mit Emojis schlagen fehl | Datenbank nicht auf `utf8mb4` → `db:convert-mysql-charset` |
-| Sehr langsame Dateilisten | Fehlende Indizes → `db:add-missing-indices` |
-| „Database is locked" | SQLite im Mehrbenutzerbetrieb → auf MariaDB umstellen |
+| Sehr langsame Dateilisten | Indizes fehlen, weil Migrationen nicht gelaufen sind → `occ migrations:status core`, dann `occ migrations:migrate core` |
+| „Database is locked" | SQLite im Mehrbenutzerbetrieb → mit MariaDB neu installieren, siehe oben |
 | Verbindungsabbrüche unter Last | `max_connections` der Datenbank und PHP-FPM-Poolgröße aufeinander abstimmen, siehe [Performance](performance.md) |

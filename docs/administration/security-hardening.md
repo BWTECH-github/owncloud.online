@@ -1,6 +1,6 @@
 # Sicherheit und Setup-Warnungen
 
-Gelbe Setup-Warnungen dürfen bei Kundeninstallationen nicht ignoriert werden. Sie zeigen fehlende Produktionskonfiguration an.
+Gelbe Setup-Warnungen dürfen auf produktiven Installationen nicht ignoriert werden. Sie zeigen fehlende Produktionskonfiguration an.
 
 ## HTTPS
 
@@ -50,7 +50,7 @@ systemctl reload php8.4-fpm
 ```
 
 Ohne gesetztes `memcache.local` fällt die Cache-Factory auf `NullCache` zurück
-(`lib/private/Memcache/Factory.php`) – die fork-eigenen APCu-Optimierungen
+(`lib/private/Memcache/Factory.php`) – die APCu-Optimierungen von owncloud.online
 (L10N-Cache, App-Info-Cache) bleiben dann wirkungslos, jede Sprachdatei und jede
 `info.xml` wird pro Request neu geparst. Damit auch `occ` und `cron.php` nicht
 cachelos laufen, muss APCu in der **CLI**-`php.ini` aktiv sein:
@@ -81,9 +81,9 @@ systemctl reload php8.4-fpm
 
 ## Datenbank
 
-SQLite ist nur für lokale Tests geeignet. Kundeninstallationen müssen MariaDB oder MySQL nutzen.
+SQLite ist nur für lokale Tests geeignet. Produktive Installationen müssen MariaDB oder MySQL nutzen.
 
-## Integritätsprüfung
+## Integritätsprüfung {#integritaetspruefung}
 
 Nach Updates:
 
@@ -92,21 +92,21 @@ sudo -u www-data php8.4 occ integrity:check-core
 sudo -u www-data php8.4 occ integrity:check-app market
 ```
 
-> **Achtung:** `integrity:check-core` ist für den Kanal `bwtech` **deaktiviert**
-> (`lib/private/IntegrityCheck/Checker.php`, `$notSignedChannels`) und meldet
-> daher **immer** Erfolg – der Core-Build ist nicht signiert. Der Befehl taugt
-> auf diesem Kanal **nicht** als Update-Kontrolle. Verlassen Sie sich stattdessen
-> auf die SHA256SUMS/SBOM-Artefakte des Releases; `integrity:check-app` für
-> einzelne (signierte) Apps bleibt aussagekräftig.
+> **Achtung:** Die Code-Integritätsprüfung ist für den Kanal `bwtech`
+> **deaktiviert** (`lib/private/IntegrityCheck/Checker.php`, `$notSignedChannels`).
+> `integrity:check-core` meldet daher **immer** Erfolg – der Core-Build ist nicht
+> signiert. Dasselbe gilt für `integrity:check-app`, denn auch für Apps wird die
+> Prüfung auf diesem Kanal nicht erzwungen. Auf diesem Kanal taugt keiner der
+> beiden Befehle als Kontrolle nach einem Update. Verlassen Sie sich stattdessen
+> auf die SHA256SUMS/SBOM-Artefakte des Releases.
 
-
-Wenn lokale Branding-Dateien bewusst geändert wurden, muss die Abweichung dokumentiert und im Release-Prozess berücksichtigt werden.
+Wenn lokale Branding-Dateien bewusst geändert wurden, muss die Abweichung dokumentiert und bei jedem Update berücksichtigt werden.
 
 ## Versionsinformationen verbergen
 
 `status.php` liefert unauthentifiziert die exakte Version/Edition aus (mit
 `Access-Control-Allow-Origin: *`) – zusammen mit dem detaillierten CHANGELOG
-ideal zum Fingerprinting ungepatchter Instanzen. Für Kundeninstanzen empfehlen:
+ideal zum Fingerprinting ungepatchter Instanzen. Für produktive Instanzen empfohlen:
 
 ```php
 'version.hide' => true,
@@ -119,7 +119,7 @@ Monitoring, das die Version aus `status.php` parst, sieht sie dann nicht mehr.
 
 Der Update-Checker fragt standardmäßig `updates.owncloud.com` mit dem Kanal
 `bwtech` ab — ein Erbe aus der Herkunft des Codes. Der Dienst dort kennt weder
-diesen Kanal noch unsere Versionen –
+diesen Kanal noch die Versionen von owncloud.online –
 Betreiber erhalten so **nie** Update-Hinweise, senden aber Instanz-Metadaten an
 einen Fremdserver. Daher entweder einen eigenen Endpoint hinterlegen
 (`'updater.server.url' => '…'`) oder die Prüfung abschalten:
@@ -281,12 +281,12 @@ curl -sD - -o /dev/null https://<host>/core/css/styles.min.css \
   | grep -iE '^(x-content-type-options|x-frame-options|referrer-policy):'
 ```
 
-## Dateirechte der Auslieferung
+## Dateirechte der Installation
 
 Der Code-Baum darf für den Webserver-Benutzer **nur lesbar** sein — sonst kann
 jeder lokale Benutzer (und jede Lücke, die Schreibzugriff verschafft) Code
-austauschen. Auf der Testaufstellung war der Baum `drwxrwxrwx`; das ist kein
-tragfähiger Zustand für den Livegang.
+austauschen. Ein Baum mit `drwxrwxrwx` ist für den produktiven Betrieb nicht
+tragbar.
 
 ```bash
 # <code> = Installationsverzeichnis, <daten> = Datenverzeichnis
@@ -309,10 +309,8 @@ sudo -u www-data test -w <code>/lib/base.php && echo "SCHREIBBAR - falsch" || ec
 ## Ausgelieferten vendor-Baum gegen den Lock erneuern
 
 `composer.lock` und der ausgelieferte `lib/composer` dürfen nicht
-auseinanderlaufen. Zuletzt gemessen: `rhukster/dom-sanitizer` lag als 1.0.11
-im Auslieferungspfad, während der Lock 1.0.14 fordert — drei Freigaben
-Rückstand am einzigen Filter, der SVG-Vorschauen säubert
-(`lib/private/Preview/SVG.php`).
+auseinanderlaufen. Das betrifft etwa `rhukster/dom-sanitizer`, den einzigen
+Filter, der SVG-Vorschauen säubert (`lib/private/Preview/SVG.php`).
 
 ```bash
 composer install --no-dev --optimize-autoloader
@@ -329,8 +327,8 @@ foreach ($inst as $p) {
 echo "Abgleich fertig.", PHP_EOL;'
 ```
 
-Zusätzlich gehört die ImageMagick-Richtlinie des Wirts in die
-Auslieferungsdoku: Ohne sie fällt die zweite Abschirmung der SVG-Vorschau weg.
+Zusätzlich die ImageMagick-Richtlinie auf dem Server setzen: Ohne sie fällt die
+zweite Abschirmung der SVG-Vorschau weg.
 
 ```xml
 <!-- /etc/ImageMagick-6/policy.xml -->

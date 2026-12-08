@@ -36,8 +36,6 @@ sudo -u www-data php8.4 occ activity:send-emails
 
 ## Einrichtung über die Oberfläche
 
-![Verwaltungseinstellungen](../assets/screenshots/owncloud-online-admin-settings.png)
-
 Der Abschnitt **E-Mail-Server** liegt unter *Einstellungen → Administration →
 Allgemein* (`settings/Panels/Admin/Mail.php`, Abschnitt `general`).
 

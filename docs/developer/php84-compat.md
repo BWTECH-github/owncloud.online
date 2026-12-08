@@ -33,7 +33,7 @@ vendor/bin/phpstan analyse
 `appinfo/info.xml` muss stimmen:
 
 - Name: sichtbarer App-Name, keine Zusatztexte in der Überschrift.
-- Author: Original-Author plus `modified by BW-Tech GmbH`, wenn das Plugin auf ownCloud-Code basiert.
+- Author: Original-Autoren plus `modified by BW-Tech GmbH`, wenn das Plugin auf fremdem Code basiert.
 - Beschreibung: enthält den Hinweis auf die BW-Tech-Anpassung.
 - PHP-Kompatibilität: keine alte PHP-Max-Version setzen, wenn PHP 8.4 unterstützt wird.
 
@@ -41,5 +41,5 @@ Beispiel:
 
 ```xml
 <name>PDF Viewer</name>
-<author>ownCloud contributors, modified by BW-Tech GmbH</author>
+<author>Original authors, modified by BW-Tech GmbH</author>
 ```

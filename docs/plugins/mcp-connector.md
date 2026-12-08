@@ -6,7 +6,9 @@ Editoren oder eigene Agenten verbinden sich damit und arbeiten mit den
 Dateien, Freigaben, Tags und Kommentaren des angemeldeten Nutzers — mit
 exakt dessen Berechtigungen, standardmäßig **nur lesend**.
 
-> **English?** See the app's [README](https://github.com/BWTECH-github/owncloud.online/blob/main/apps/oco_mcp/README.md) for the English version. Quellcode: `apps/oco_mcp/` im Server-Repository.
+Die App liegt unter `apps/oco_mcp/` im Server-Repository und gehört zum Kern;
+owncloud.online 11.1.1 bringt Version 1.1.2 mit. Eine Kurzfassung mit
+Einrichtung steht unter [MCP Connector](apps/oco_mcp.md).
 
 ---
 
@@ -28,7 +30,7 @@ exakt dessen Berechtigungen, standardmäßig **nur lesend**.
 
 ---
 
-## 1. Was ist MCP?
+## 1. Was ist MCP? {#1-was-ist-mcp}
 
 Das **Model Context Protocol** ist ein offener Standard, über den
 KI-Modelle mit externen Systemen sprechen. Ein MCP-Server bietet dem
@@ -47,10 +49,10 @@ Nutzers wie einen Werkzeugkasten: es kann suchen, lesen, (falls
 freigeschaltet) schreiben und teilen — aber niemals mehr, als der
 Nutzer selbst dürfte.
 
-## 2. Schnellstart
+## 2. Schnellstart {#2-schnellstart}
 
 ```bash
-# 1. App installieren (Ordner nach apps-external/ bzw. apps/ legen) und aktivieren
+# 1. App einschalten (sie liegt dem Server unter apps/oco_mcp bei)
 occ app:enable oco_mcp
 
 # 2. Optional: Schreib- und Verwaltungs-Tools freischalten (Standard: nur lesen).
@@ -60,13 +62,13 @@ occ config:app:set oco_mcp enable_write --value=yes
 occ config:app:set oco_mcp write_groups --value=mcp-schreiber
 
 # 3. In owncloud.online ein App-Passwort erzeugen:
-#    Einstellungen -> Sicherheit -> App-Passwörter
+#    Einstellungen -> Persönlich -> Sicherheit -> App-Passwörter / Token
 ```
 
 Endpoint: `POST https://<server>/apps/oco_mcp/mcp`
 (ohne Rewrite-Regeln: `https://<server>/index.php/apps/oco_mcp/mcp`)
 
-## 3. Wie es funktioniert (Protokoll)
+## 3. Wie es funktioniert (Protokoll) {#3-wie-es-funktioniert-protokoll}
 
 Eine MCP-Sitzung besteht aus drei Schritten:
 
@@ -92,7 +94,7 @@ Mcp-Session-Id: f1fff858-70bc-49ed-bdfc-bed963d5b57b
 
 {"jsonrpc":"2.0","id":1,"result":{
   "protocolVersion":"2025-11-25",
-  "serverInfo":{"name":"owncloud.online","version":"1.0.3"},
+  "serverInfo":{"name":"owncloud.online","version":"1.1.2"},
   "instructions":"You are connected to an owncloud.online instance as user \"…\" …"}}
 ```
 
@@ -124,14 +126,14 @@ Fertige MCP-Clients (Claude, `mcp-remote`, MCP-SDKs) erledigen all das
 automatisch — die curl-Beispiele zeigen nur, was unter der Haube
 passiert.
 
-## 4. Authentifizierung
+## 4. Authentifizierung {#4-authentifizierung}
 
 Der Endpoint akzeptiert **ausschließlich**:
 
 - **Basic-Auth mit App-Passwort** (empfohlen):
   `Authorization: Basic base64("benutzer:app-passwort")`.
   App-Passwörter erzeugt jeder Nutzer selbst unter
-  *Einstellungen → Sicherheit → App-Passwörter*.
+  *Einstellungen → Persönlich → Sicherheit*, Abschnitt *App-Passwörter / Token*.
 
 Die Basic-Zugangsdaten werden bei jeder Anfrage neu validiert. Reine
 Browser-Cookie-Sitzungen, Bearer-Header und beliebige Platzhalter-Header werden
@@ -141,14 +143,14 @@ MCP-Aufrufe auslösen.
 Das normale Kontopasswort wird ebenfalls abgelehnt. Nur ein widerrufbares
 App-Passwort ist zulässig; dadurch bleibt eine aktive Zwei-Faktor-Pflicht erhalten.
 
-## 5. Rechte-Modell
+## 5. Rechte-Modell {#5-rechte-modell}
 
 | Ebene | Regel |
 |---|---|
 | Identität | Jeder Aufruf läuft **als der authentifizierte Nutzer** — gleiche Datei-Sichtbarkeit und -Rechte wie in der Web-Oberfläche. |
 | Lesen/Schreiben | Standardmäßig **read-only**. Schreib-Tools (`files_write`, `shares_create_*`, `tags_assign`, …) werden erst angeboten, wenn **beides** zutrifft: ein Admin hat `enable_write` auf `yes` gesetzt **und** der aufrufende Nutzer ist Mitglied einer der in `write_groups` genannten Gruppen. Ist `write_groups` leer, schreibt **niemand** — auch kein Administrator. |
 | Verwaltung | Die `users_*`- und `groups_*`-Tools werden **nur Administratoren** überhaupt angeboten; ein Nicht-Admin sieht sie gar nicht erst in `tools/list`. Die **ändernden** unter ihnen (`users_create`, `users_disable`, `users_enable`, `users_set_quota`, `groups_add_member`, `groups_remove_member`) brauchen zusätzlich den Schreibmodus aus der Zeile darüber — Admin allein genügt dafür nicht. |
-| Grenzen | `files_read` liefert standardmäßig **1 MB** (per `max_bytes` bis maximal **10 MB**); Bilder (`files_view_image`) und Ressourcen sind auf **5 MB** begrenzt. `files_delete` löscht über die normale Datei-API — mit aktiver Papierkorb-App (Standard) landet die Datei im **Papierkorb**. |
+| Grenzen | Eine Anfrage darf höchstens **2 MiB** groß sein, `files_write` nimmt höchstens **1 MiB** Inhalt an. `files_read` liefert standardmäßig **1 MB** (per `max_bytes` bis maximal **10 MB**); Bilder (`files_view_image`) und Ressourcen sind auf **5 MB** begrenzt. `files_delete` löscht über die normale Datei-API — mit aktiver Papierkorb-App (Standard) landet die Datei im **Papierkorb**. |
 
 Fehler erscheinen als reguläre MCP-Tool-Fehler, die das Modell lesen
 und dem Nutzer erklären kann — kein stiller Abbruch.
@@ -162,7 +164,7 @@ Meldung; die vollständige Ursache steht ausschließlich im
 Gateway-Adressen noch Datenbankfehler oder interne Dateipfade über einen
 MCP-Client abfließen.
 
-## 6. Werkzeug-Referenz (Tools)
+## 6. Werkzeug-Referenz (Tools) {#6-werkzeug-referenz-tools}
 
 **Dateien (lesend):**
 
@@ -182,7 +184,7 @@ gilt für alle weiter unten mit „schreibend" gekennzeichneten Tools.
 |---|---|
 | `files_write` | Textdatei anlegen/überschreiben |
 | `files_mkdir` | Ordner anlegen |
-| `files_move` / `files_copy` | verschieben / kopieren |
+| `files_move` / `files_copy` | verschieben / kopieren, ohne ein vorhandenes Ziel zu überschreiben |
 | `files_delete` | löschen (mit aktiver Papierkorb-App: in den Papierkorb) |
 
 **Freigaben:**
@@ -224,7 +226,7 @@ gilt für alle weiter unten mit „schreibend" gekennzeichneten Tools.
 Die genauen Parameter jedes Tools liefert `tools/list` als
 JSON-Schema — MCP-Clients zeigen sie automatisch an.
 
-## 7. Ressourcen (Dateien als Kontext)
+## 7. Ressourcen (Dateien als Kontext) {#7-ressourcen-dateien-als-kontext}
 
 Zusätzlich zu Tools exponiert der Server die Nutzer-Dateien als
 MCP-**Ressourcen**, sodass Clients sie nativ durchstöbern und an den
@@ -241,7 +243,7 @@ Kontext anhängen können:
 Binärdateien kommen als Base64, Text als UTF-8. Lesegrenze 5 MB,
 strikt auf den Speicher des angemeldeten Nutzers beschränkt.
 
-## 8. KI-Dokumentensuche `ai_ask` (optional)
+## 8. KI-Dokumentensuche `ai_ask` (optional) {#8-ki-dokumentensuche-ai_ask-optional}
 
 Ist die optionale App **`ai_documents`** installiert und aktiv,
 erscheint zusätzlich das Tool `ai_ask`: Retrieval-Augmented Generation
@@ -255,7 +257,7 @@ Parameter: `question`, `scope` (`all` | `folder` | `selection`),
 `oco_mcp` hat **keine harte Abhängigkeit** auf ai_documents — auf
 Servern ohne die App fehlt das Tool einfach (kein Fehler).
 
-## 9. Clients anbinden
+## 9. Clients anbinden {#9-clients-anbinden}
 
 ### Claude Desktop (über `mcp-remote`)
 
@@ -304,7 +306,7 @@ wie in [Abschnitt 3](#3-wie-es-funktioniert-protokoll).
 echo -n "benutzer:app-passwort" | base64
 ```
 
-## 10. Konfiguration
+## 10. Konfiguration {#10-konfiguration}
 
 | Schlüssel (occ `config:app:set oco_mcp …`) | Werte | Standard | Wirkung |
 |---|---|---|---|
@@ -332,12 +334,12 @@ und jedes Admin-Token zusätzlich die Benutzer- und Gruppenverwaltung.
 Mehr ist nicht zu konfigurieren — Authentifizierung und Rechte kommen
 vollständig aus owncloud.online selbst.
 
-## 11. Sicherheit
+## 11. Sicherheit {#11-sicherheit}
 
 - **Kein Cookie-Zugriff:** Basic-Zugangsdaten werden pro Request geprüft;
   Browser-Sessions und beliebige Ersatz-Header werden abgelehnt → kein CSRF.
 - **App-Passwörter statt Login-Passwort:** einzeln widerrufbar unter
-  *Einstellungen → Sicherheit*.
+  *Einstellungen → Persönlich → Sicherheit*.
 - **Read-only als Standard:** Schreiben ist eine bewusste Admin-Entscheidung
   und braucht **zwei** Schalter — `enable_write=yes` und eine Gruppe in
   `write_groups`. Eine leere Gruppenliste erlaubt niemandem etwas; ein
@@ -348,11 +350,12 @@ vollständig aus owncloud.online selbst.
   werden **lazy** nur für MCP-Requests geladen und enthalten per
   composer-`replace` **kein Guzzle und keine psr/*-Duplikate** — sie
   können Core-Bibliotheken konstruktionsbedingt nicht überschatten.
-- **Limits:** Lesegrenzen (1 MB Standard / 10 MB Maximum bei `files_read`,
-  5 MB bei Bildern und Ressourcen), Löschen geht bei aktiver Papierkorb-App
+- **Limits:** Anfragen höchstens 2 MiB, `files_write` höchstens 1 MiB, Lesegrenzen
+  (1 MB Standard / 10 MB Maximum bei `files_read`, 5 MB bei Bildern und
+  Ressourcen), Löschen geht bei aktiver Papierkorb-App
   in den Papierkorb, Sitzungen verfallen nach 1 Stunde.
 
-## 12. Fehlerbehebung
+## 12. Fehlerbehebung {#12-fehlerbehebung}
 
 | Symptom | Ursache / Lösung |
 |---|---|
@@ -368,7 +371,7 @@ vollständig aus owncloud.online selbst.
 | `Relative path segments (".", "..") are forbidden.` | Der Client hat einen nicht-kanonischen Pfad geschickt. Pfade immer relativ zum Nutzer-Root und ohne `.`/`..` angeben. |
 | Client meldet SSE-/Stream-Fehler | Transport auf HTTP(-only) stellen; der Server bietet keinen SSE-GET-Stream an. |
 
-## 13. Eigene Tools ergänzen
+## 13. Eigene Tools ergänzen {#13-eigene-tools-erganzen}
 
 Zwei Schritte, kein Framework-Kleber — ausführlich (mit Codebeispiel)
 im englischen [README](https://github.com/BWTECH-github/owncloud.online/blob/main/apps/oco_mcp/README.md#extending-it--add-your-own-tool):

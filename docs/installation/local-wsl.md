@@ -23,12 +23,11 @@ Browser:
 http://127.0.0.1:8088
 ```
 
-## Lokale Admin-Daten
+## Lokales Administratorkonto
 
-```text
-Benutzer: admin
-Passwort: AdminWorkflow2026Local
-```
+Melden Sie sich mit dem Administratorkonto an, das Sie beim Einrichten Ihrer
+lokalen Instanz angelegt haben. Wählen Sie dafür auch lokal ein eigenes
+Passwort und verwenden Sie es nirgends erneut.
 
 ## Basischecks
 
@@ -37,7 +36,3 @@ curl http://127.0.0.1:8088/status.php
 wsl bash -lc "cd /mnt/c/git/owncloud.online && php8.4 occ status"
 wsl bash -lc "cd /mnt/c/git/owncloud.online && php8.4 occ app:list"
 ```
-
-## Lokale Ansicht
-
-![Dateienansicht](../assets/screenshots/owncloud-online-files.png)

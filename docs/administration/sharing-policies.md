@@ -36,8 +36,6 @@ Die Ja/Nein-Schalter des Hauptabschnitts **Teilen** speichern die Zeichenketten
 Apps `guests` und `federation` gilt das nicht, siehe die jeweiligen Abschnitte
 weiter unten.
 
-![Freigabe-Dialog in der Dateien-App](../assets/screenshots/owncloud-online-sharing.png)
-
 ## Freigabe überhaupt erlauben
 
 Der oberste Schalter **Apps die Benutzung der Share-API erlauben** ist der

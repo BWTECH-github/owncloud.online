@@ -4,13 +4,13 @@ owncloud.online kann auf drei Wegen installiert werden:
 
 | Variante | Zielgruppe | Paket |
 | --- | --- | --- |
-| Leerer Linux-Server | VPS, VM, Root-Server | Server-Bundle `.tar.gz` |
-| Webhosting | Benutzer ohne Root, SSH oder Composer | Webhosting-ZIP |
-| Lokale Entwicklung | Windows mit WSL2 | Git-Checkout oder lokaler Release-Build |
+| [Leerer Linux-Server](linux-server.md) | VPS, VM, Root-Server | Server-Bundle `.tar.gz` |
+| [Webhosting](webhosting.md) | Benutzer ohne Root, SSH oder Composer | Webhosting-ZIP |
+| [Lokale Entwicklung](local-wsl.md) | Windows mit WSL2 | Git-Checkout oder lokaler Release-Build |
 
 ## Empfohlene Produktionsvariante
 
-Für Kundeninstallationen ist ein leerer Linux-Server mit Ubuntu 24.04 LTS oder Debian 12 die beste Basis. Dort können PHP 8.4, MariaDB, Apache/Nginx, Cron, Redis/APCu und HTTPS sauber eingerichtet werden.
+Für produktive Installationen ist ein leerer Linux-Server mit Ubuntu 24.04 LTS oder Debian 12 die beste Basis. Dort können PHP 8.4, MariaDB, Apache/Nginx, Cron, Redis/APCu und HTTPS sauber eingerichtet werden.
 
 ## Mindestanforderungen
 
@@ -38,8 +38,8 @@ Im Browser muss `/status.php` owncloud.online ausgeben:
 {
   "installed": true,
   "maintenance": false,
-  "version": "11.0.0.0",
-  "versionstring": "11.0.0",
+  "version": "11.1.1",
+  "versionstring": "11.1.1",
   "productname": "owncloud.online",
   "product": "owncloud.online"
 }

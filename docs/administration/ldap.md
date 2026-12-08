@@ -29,8 +29,6 @@ Die Oberfläche liegt unter **Einstellungen → Administration →
 Nutzer-Authentifizierung** (`AdminPanel::getSectionID()` liefert
 `authentication`).
 
-![Verwaltungseinstellungen](../assets/screenshots/owncloud-online-admin-settings.png)
-
 Die Seite hat vier Assistenten-Reiter — *Server*, *Benutzer*, *Loginattribute*,
 *Gruppen* (`AdminPanel::getPanel()`) — sowie die beiden Bereiche
 *Fortgeschritten* und *Experte*.

@@ -22,15 +22,11 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ background:queue:status
 
 ## Die Verwaltungsoberfläche
 
-![Verwaltungseinstellungen](../assets/screenshots/owncloud-online-admin-settings.png)
-
-Erreichbar über das Benutzermenü rechts oben unter *Einstellungen*. Die linke
-Spalte trennt persönliche Einstellungen von der Administration; alles unterhalb
+Erreichbar über das Kontomenü unten in der Seitenleiste (Name mit Zahnrad)
+unter *Einstellungen*. Die linke Spalte trennt persönliche Einstellungen von der Administration; alles unterhalb
 von *Administration* wirkt auf die ganze Instanz.
 
 ## Apps und Markt
-
-![Liste der installierten Apps](../assets/screenshots/owncloud-online-apps.png)
 
 Der Markt zeigt unter *Installierte Apps*, was in dieser Instanz vorhanden ist,
 mit Version, Autor, Zustand und einem Hinweis, ob die App zur Serverversion

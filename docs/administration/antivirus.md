@@ -27,8 +27,6 @@ registriert — die mitgelieferte `appinfo/info.xml` enthält keinen
 `config/config.php` konfiguriert; Storage-Wrapper, DAV-Plugin und Cron-Job
 laufen unverändert.
 
-![Verwaltungseinstellungen mit dem Eintrag „Sicherheit"](../assets/screenshots/owncloud-online-admin-settings.png)
-
 ## Betriebsarten
 
 Der Modus steht im Schlüssel `av_mode`. Welche Klasse er auswählt, entscheidet
@@ -105,11 +103,16 @@ Der Aktivitätseintrag lautet in der Oberfläche „Eine **infizierte Datei** wu
 **gefunden**" beziehungsweise „Datei %s ist infiziert mit %s"; er ist nur
 sichtbar, wenn die App `activity` installiert ist.
 
-Wichtig ist der dritte mögliche Ausgang: Antwortete der Scanner, ließ sich seine
-Antwort aber keiner Regel zuordnen (Status *ungeprüft*), bleibt die Datei
-gespeichert. Der Hintergrundlauf protokolliert das als „Not Checked." mit Grund;
-beim Upload wertet der Storage-Wrapper nur den Befund *infiziert* aus, ein
-ungeprüftes Ergebnis führt dort zu keiner Reaktion.
+Wichtig ist der dritte mögliche Ausgang: Die Prüfung liefert kein eindeutiges
+Ergebnis (Status *ungeprüft*). Das passiert, wenn der Scanner mitten in der
+Prüfung ausfällt oder neu startet, wenn der Datenstrom abbricht oder wenn sich
+die Antwort keiner Regel zuordnen lässt. Seit Version 1.3.6 weist die App einen
+solchen Upload ab, statt die Datei ungeprüft zu speichern. Das Protokoll zeigt
+„File could not be checked, upload refused." auf Stufe Fehler, der Client
+erhält „Die Datei konnte nicht auf Viren geprüft werden. Das Hochladen kann
+nicht abgeschlossen werden, bitte versuche es erneut." Der Upload lässt sich
+wiederholen. Der Hintergrundlauf protokolliert ungeprüfte Dateien als „Not
+Checked." und lässt sie liegen.
 
 Ist der Scanner dagegen nicht erreichbar, wird der Upload **abgewiesen**: Schon
 das Öffnen der Verbindung scheitert, es fliegt eine `InitException`, und der

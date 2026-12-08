@@ -8,8 +8,83 @@ wieder entfernen können, ohne den Server auszutauschen.
 
 Diese Seite beschreibt, wo die Plugins herkommen, wie sie versioniert sind, wie
 Sie eines einspielen und aktualisieren, was beim Serverupdate mit ihnen
-geschieht und wohin ein Fehlerbericht gehört. Welche Plugins es gibt, steht in
-der [Plugin-Matrix](plugin-matrix.md).
+geschieht und wohin ein Fehlerbericht gehört. Jede App hat eine eigene Seite,
+siehe [Übersicht](#uebersicht). Welche Fassung jeder App zu owncloud.online 11.1
+gehört, steht in der [Plugin-Matrix](plugin-matrix.md).
+
+!!! info "Apps mit Support-Vertrag"
+    Einige Apps gibt es mit einem Support-Vertrag der BW-Tech GmbH. Der Markt
+    zeigt sie mit einem Schloss; installieren und aktualisieren lassen sie sich
+    erst, wenn der Schlüssel des Vertrags eingetragen ist. Wie das geht, steht
+    unter [Markt: Support-Vertrag](apps/market.md#api-schluessel). In der
+    Übersicht sind diese Apps mit „Support-Vertrag“ gekennzeichnet.
+
+## Übersicht {#uebersicht}
+
+Jede App hat eine eigene Seite mit Voraussetzungen, Installation und
+Einrichtung. Apps, zu denen es noch keine eigene Seite gibt, nennt die
+[Plugin-Matrix](plugin-matrix.md).
+
+### Sicherheit und Anmeldung
+
+| App | Wofür | Verfügbarkeit |
+| --- | --- | --- |
+| [Zwei-Faktor-Anmeldung (TOTP)](apps/twofactor_totp.md) | Mit dieser App fragt owncloud.online bei der Anmeldung im Browser nach dem Passwort zusätzlich einen sechsstelligen Code ab. | Marketplace |
+| [Passwortrichtlinie](apps/password_policy.md) | Die App legt fest, wie Passwörter aussehen müssen: für Benutzerkonten und für Passwörter öffentlicher Links. | Marketplace |
+| [Brute-Force-Schutz](apps/brute_force_protection.md) | Die App sperrt die Anmeldung vorübergehend, wenn von einer IP-Adresse zu viele Fehlversuche für ein Konto kommen. | Marketplace |
+| [OAuth2](apps/oauth2.md) | Die App macht owncloud.online zum OAuth-2.0-Autorisierungsserver. | Marketplace |
+| [OpenID Connect](apps/openidconnect.md) | Die App meldet Personen über einen externen Identitätsanbieter an, der OpenID Connect spricht, zum Beispiel Keycloak, AD FS oder Microsoft Entra ID. Passwörter, Mehr-Faktor-Regeln und Kontosperren verwaltet dann der Anbieter; owncloud.online prüft nur dessen Token. | Marketplace |
+| [SAML/SSO-Integration](apps/user_shibboleth.md) | Mit dieser App melden sich Personen per Single Sign-on über einen SAML-2.0-Identitätsanbieter (IdP) an, etwa den einer Hochschule oder eines Unternehmens. | Support-Vertrag |
+| [LDAP-Integration](apps/user_ldap.md) | Die App bindet owncloud.online an ein LDAP-Verzeichnis oder ein Active Directory an. | Marketplace |
+| [Als Benutzer anmelden](apps/impersonate.md) | Mit dieser App melden sich Administratoren, auf Wunsch auch Gruppenadministratoren, vorübergehend als ein anderes Konto an. | Marketplace |
+
+### Daten schützen
+
+| App | Wofür | Verfügbarkeit |
+| --- | --- | --- |
+| [Standard-Verschlüsselungs-Modul](apps/encryption.md) | Die App `encryption` verschlüsselt den Inhalt jeder Datei, bevor owncloud.online sie auf den Speicher schreibt, und entschlüsselt ihn beim Lesen. | Marketplace |
+| [Anti-Virus](apps/files_antivirus.md) | Die App `files_antivirus` lässt jede hochgeladene Datei von einem Virenscanner prüfen, bevor owncloud.online sie speichert. | Marketplace |
+| [BW-Tech File Firewall](apps/file_firewall.md) | Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen: nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der Anfrage. | Support-Vertrag |
+| [Audit Log](apps/audit_log.md) | Die App `audit_log` schreibt mit, wer wann was getan hat: Anmeldungen, Dateizugriffe, Freigaben, Änderungen an Konten und Gruppen, Tags, Kommentare, das Ein- und Ausschalten von Apps und jeden `occ`-Befehl. | Support-Vertrag |
+
+### Dateien und Speicher
+
+| App | Wofür | Verfügbarkeit |
+| --- | --- | --- |
+| [Windows-Netzlaufwerk](apps/wnd.md) | Die App bindet Freigaben von Windows- und Samba-Dateiservern als externen Speicher in owncloud.online ein. | Support-Vertrag |
+| [External Storage: S3](apps/files_external_s3.md) | Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen Objektspeicher als Ordner in die Dateiansicht ein. | Marketplace |
+| [S3 Primary Object Storage](apps/files_primary_s3.md) | Mit dieser App legt owncloud.online die Inhalte aller Dateien in einem S3-Bucket ab statt im Datenverzeichnis. | Marketplace |
+| [Auto Expire](apps/oco_expire.md) | Auto Expire räumt alte Dateien automatisch weg. | Marketplace |
+| [Workflow](apps/workflow.md) | Workflow vergibt beim Hochladen nach Regeln automatisch Tags und löscht Dateien mit einem bestimmten Tag nach einer Frist. | Support-Vertrag |
+| [Texteditor](apps/files_texteditor.md) | Der Texteditor öffnet Textdateien direkt im Browser und speichert Änderungen in die Datei zurück. | Marketplace |
+| [PDF-Ansicht](apps/files_pdfviewer.md) | Die PDF-Ansicht zeigt PDF-Dateien im Browser an, statt sie herunterzuladen. | Marketplace |
+| [Media Viewer](apps/files_mediaviewer.md) | Der Media Viewer zeigt Bilder und Videos im Browser an, als Vollbild mit Blättern, Drehen, Zoomen und Video-Steuerung. | Marketplace |
+| [Galerie](apps/gallery.md) | Die Galerie zeigt die Bilder eines Ordners als Album in einer Rasteransicht. | Marketplace |
+
+### Zusammenarbeit und Office
+
+| App | Wofür | Verfügbarkeit |
+| --- | --- | --- |
+| [Office (Collabora Online)](apps/oco_office.md) | Office (Collabora Online) verbindet owncloud.online mit einem Collabora-Online-Server. | Support-Vertrag |
+| [ONLYOFFICE](apps/onlyoffice.md) | Mit ONLYOFFICE erstellen und bearbeiten Anwender Dokumente, Tabellen, Präsentationen und PDF-Formulare im Browser, auch gleichzeitig mit anderen. | Marketplace |
+| [Collabora Online](apps/richdocuments.md) | Mit dieser App bearbeiten Anwender Texte, Tabellen und Präsentationen im Browser. | Marketplace |
+| [Kalender](apps/calendar.md) | Der Kalender ist die Weboberfläche für den CalDAV-Server, der in owncloud.online eingebaut ist. | Support-Vertrag |
+| [Guests](apps/guests.md) | Mit Guests teilen Anwender Dateien und Ordner mit Personen außerhalb der Organisation, ohne dass vorher jemand ein Konto anlegt. | Marketplace |
+| [Benutzerdefinierte Gruppen](apps/customgroups.md) | Mit dieser App legen Anwender selbst Gruppen an, etwa für ein Projekt oder ein Team, und teilen Dateien mit allen Mitgliedern auf einmal. | Marketplace |
+
+### Verwaltung und Werkzeuge
+
+| App | Wofür | Verfügbarkeit |
+| --- | --- | --- |
+| [Markt](apps/market.md) | Mit dem Markt installieren, aktualisieren und entfernen Administratoren Apps in der Weboberfläche. | im Kern enthalten |
+| [Konfigurationsbericht](apps/configreport.md) | Die App fasst die Konfiguration einer Instanz in einer JSON-Datei zusammen: Version, Apps, Datenbank, PHP, externe Speicher und den Inhalt der `config.php`. | Marketplace |
+| [owncloud.online Theme](apps/theme-owncloudonline.md) | Das Theme bestimmt das Aussehen von owncloud.online: Farben, Eckenform, Logo, Anmeldeseite und den Kopf der E-Mails. | Support-Vertrag |
+| [Willkommensfenster](apps/firstrunwizard.md) | Die App zeigt jedem Konto nach der ersten Anmeldung ein Begrüßungsfenster auf der Startseite. | Marketplace |
+| [Ankündigungen](apps/announcementcenter.md) | Mit der App schreiben Administratoren Mitteilungen an alle Konten, etwa zu einem Wartungsfenster oder zu geänderten Abläufen. | Marketplace |
+| [Aktivität](apps/activity.md) | Die App zeichnet auf, was mit Dateien und Ordnern geschieht: Anlegen, Ändern, Löschen und Wiederherstellen, Freigaben, Kommentare, Tags und Downloads über öffentliche Links. | Marketplace |
+| [Benachrichtigungen](apps/notifications.md) | Die App nimmt Meldungen anderer Apps entgegen, zeigt sie unter der Glocke oben rechts an und gibt sie an die Desktop- und Mobil-Clients weiter. | Marketplace |
+| [AI Documents](apps/ai_documents.md) | AI Documents analysiert Dokumente mit einem KI-Dienst, den Sie selbst festlegen. | Marketplace |
+| [MCP Connector](apps/oco_mcp.md) | Der MCP Connector macht eine owncloud.online-Instanz zum Server für das Model Context Protocol (MCP); ausführlich unter [MCP Connector (KI-Anbindung)](mcp-connector.md). | im Kern enthalten |
 
 ## Was ein Plugin ist
 
@@ -52,10 +127,10 @@ Hand.
 ## Wo die Plugins liegen
 
 Jedes von uns gepflegte Plugin hat ein eigenes Repository unter
-<https://github.com/BWTECH-github>. **Die Dokumentation eines Plugins ist die
-README seines Repositories** — dort stehen Zweck, Einstellungen und die
-Besonderheiten der jeweiligen App. Diese Dokumentationsseite beschreibt nur den
-gemeinsamen Weg des Einspielens und Aktualisierens.
+<https://github.com/BWTECH-github>. Zweck, Einstellungen und Besonderheiten
+jeder App beschreibt ihre Seite in dieser Dokumentation, siehe
+[Übersicht](#uebersicht). Diese Seite beschreibt den gemeinsamen Weg des
+Einspielens und Aktualisierens.
 
 Die genaue Adresse eines Plugins müssen Sie nicht raten: Sie steht in dessen
 `appinfo/info.xml` in den Feldern `<repository>` und `<bugs>`. Für Plugins, die
@@ -74,7 +149,7 @@ erklären dort zugleich, mit welcher Serverfassung sie zusammenarbeiten:
 ```xml
 <version>2.8.1</version>
 <dependencies>
-    <owncloud min-version="11" max-version="11" />
+    <owncloud min-version="11.1" max-version="11.99" />
     <php min-version="8.4" />
 </dependencies>
 ```
@@ -99,10 +174,9 @@ bereits eine neuere Fassung führt, der Markt aber keine meldet.
 
 ## Installieren über die Weboberfläche
 
-![Markt mit den installierten Apps](../assets/screenshots/owncloud-online-apps.png)
-
-Der Markt liegt im App-Menü oben links unter **Markt** und ist nur für
-Administratoren sichtbar. Die linke Spalte führt durch:
+Den Markt öffnen Administratoren in der Seitenleiste unter **Menü** →
+**Markt**; andere Konten sehen den Eintrag nicht. Die Seitenleiste des Markts
+führt durch:
 
 | Eintrag | Zweck |
 | --- | --- |
@@ -111,7 +185,7 @@ Administratoren sichtbar. Die linke Spalte führt durch:
 | *App-Bundles* | zusammengefasste Gruppen von Apps |
 | *Updates* | Apps, für die eine neuere Fassung vorliegt |
 | *Kategorien* | Automation, Collaboration, Files, Integration, Multimedia, Office, Security, Tools, User Authentication |
-| *Einstellungen* | *API Schlüssel hinzufügen* und *Cache leeren* |
+| *Einstellungen* | *Support-Vertrag* und *Cache leeren* |
 
 Eine App installieren Sie, indem Sie sie öffnen und *Installieren* wählen. Der
 Server lädt das Paket, entpackt es in das beschreibbare App-Verzeichnis und
@@ -198,8 +272,9 @@ Ein Rückschritt auf eine ältere Fassung ist ausgeschlossen: Ohne ausdrücklich
 verlangte Zielfassung lässt der Markt nur Fassungen zu, die höher sind als die
 installierte, und meldet sonst „No newer version available for …".
 
-Der Markt prüft täglich in einem Hintergrund-Job, ob Updates vorliegen, und
-benachrichtigt die Administratoren. Läuft kein Cron, bleiben diese Meldungen
+Ein Hintergrund-Job des Markts sieht alle 15 Minuten nach, ob sich der
+Katalog geändert hat, prüft dann die installierten Apps und benachrichtigt die
+Administratoren über neue Fassungen. Läuft kein Cron, bleiben diese Meldungen
 aus — siehe [Hintergrund-Jobs (Cron)](../administration/background-jobs.md).
 
 ## Entfernen
@@ -267,6 +342,7 @@ Zwei Dinge, die beim Update leicht übersehen werden:
 | `upgrade.automatic-app-update` | `true` | Auf `false` spricht `occ upgrade` den Markt nicht an. Die Apps bleiben unverändert; Updates spielen Sie danach von Hand ein |
 | `operation.mode` | `single-instance` | Jeder andere Wert verbietet das Installieren von Apps über die Oberfläche und über `occ` |
 | `appstoreenabled` | nicht gesetzt | Wirkt nur beim Update von einer Fassung bis einschließlich 10.0.0: Steht der Schlüssel dort auf `false`, wird die Markt-App abgeschaltet. Bei Updates innerhalb von 11.x hat er keine Wirkung — dafür ist `upgrade.automatic-app-update` zuständig |
+| `marketplace.key` | nicht gesetzt | Schlüssel des Support-Vertrags (API-Schlüssel). Steht er hier, lässt er sich im Markt nicht mehr ändern |
 
 Setzen und Prüfen wie bei allen Systemschlüsseln:
 
@@ -285,7 +361,8 @@ sudo -u www-data php8.4 occ config:system:get appstoreurl
 | „Unbekannte App (%s)" | Die Kennung steht nicht im Katalog des eingestellten Marktes | Kennung mit `occ market:list` prüfen, `appstoreurl` prüfen |
 | „Keine kompatible Version für %s gefunden" | Keine Fassung der App passt zur laufenden Serverfassung | Serverfassung mit `occ status` prüfen; das Paket von Hand einspielen ist keine Lösung — die App würde beim nächsten `occ upgrade` das Update anhalten |
 | Der Markt meldet ein Update, `market:upgrade` tut nichts | Es ist ein großes Update; ohne `--major` wird es übergangen | `occ market:upgrade <app_id> --major` |
-| Eine im Repository veröffentlichte Fassung erscheint nicht im Markt | Der Katalog wird 30 Minuten zwischengespeichert | Im Markt *Einstellungen → Cache leeren* wählen und die Seite neu laden |
+| Eine neue Fassung erscheint nicht im Markt | Der Katalog-Server bietet keine Abfrage auf Änderungen; dann bleibt der Katalog bis zu 30 Minuten im Zwischenspeicher | Im Markt *Einstellungen → Cache leeren* wählen und die Seite neu laden |
+| Auf der Detailseite einer App steht *Support-Vertrag anfragen* statt *Installieren* | Die App gibt es mit einem Support-Vertrag, für dieses System ist kein gültiger Vertrag eingetragen | Schlüssel eintragen, siehe [Markt: Support-Vertrag](apps/market.md#api-schluessel) |
 | „Die Internetverbindung ist deaktiviert." | `has_internet_connection` steht auf `false` | Schlüssel setzen, oder mit `appstoreurl` auf einen lokalen Katalog umstellen und Pakete mit `--local` einspielen |
 | „Mitgelieferte Apps können nicht deinstalliert werden" | Es handelt sich um eine mit dem Server ausgelieferte App | `occ app:disable <app_id>` statt `market:uninstall` |
 | „Market app can not uninstall itself." | Der Markt soll sich selbst entfernen | Nicht möglich; nur `occ app:disable market` |
@@ -300,11 +377,12 @@ Bleibt die Ursache unklar, hilft das Serverprotokoll weiter — siehe
 
 ## Ein Problem melden
 
-Fehler gehören in das Repository des betroffenen Plugins, denn dort liegt auch
-dessen Dokumentation. Die Adresse steht im Feld `<bugs>` seiner
-`appinfo/info.xml`. Betrifft der Fehler den Server selbst oder die Markt-App,
-ist der richtige Ort
-<https://github.com/BWTECH-github/owncloud.online/issues>.
+Fehler im Server selbst oder in der Markt-App melden Sie unter
+<https://github.com/BWTECH-github/owncloud.online/issues>. Für alle anderen
+Plugins, vor allem für Apps mit Support-Vertrag, ist der Support der BW-Tech
+GmbH zuständig (<https://bw.tech>). Ist das Repository eines Plugins öffentlich,
+nennt das Feld `<bugs>` seiner `appinfo/info.xml` zusätzlich die Adresse für
+Fehlerberichte.
 
 Das gehört in einen brauchbaren Bericht:
 
