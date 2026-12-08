@@ -15,6 +15,16 @@
 	// Start (beobachteRueckweg).
 	var VERLAUF_BEIM_LADEN = window.history.length;
 
+	// Letzte Eingabeart: „Details“ aus dem Zeilenmenü holt den Fokus nur nach
+	// einer Taste in die Leiste (_fokusInLeiste), nicht nach einem Mausklick.
+	var letzteEingabeTastatur = false;
+	document.addEventListener('keydown', function() {
+		letzteEingabeTastatur = true;
+	}, true);
+	document.addEventListener('pointerdown', function() {
+		letzteEingabeTastatur = false;
+	}, true);
+
 	// Anker ohne Ziel ist ein Knopf: role sagt es an, die Leertaste liefert
 	// der zentrale Handler der Schale.
 	var TEMPLATE_ADDBUTTON = '<a href="#" class="button new" role="button">' +
@@ -449,6 +459,8 @@
 						this.setDetailsPinned(false);
 					}
 				}, this));
+				// Tabulator aus der Leiste zurück in die Liste (_onKeyDownLeiste)
+				this._detailsView.$el.on('keydown' + ns, _.bind(this._onKeyDownLeiste, this));
 			}
 
 			this._initFileActions(options.fileActions);
@@ -866,7 +878,11 @@
 					iconClass: 'icon-details',
 					permissions: OC.PERMISSION_READ,
 					actionHandler: function(fileName, context) {
+						var warOffen = !self._detailsView.$el.hasClass('disappear');
 						self._updateDetailsView(fileName);
+						if (warOffen) {
+							self._fokusInLeiste();
+						}
 					}
 				});
 			}
@@ -1444,8 +1460,11 @@
 		 * nur noch über die Pfeiltasten erreichbar, und das findet niemand.
 		 * - Pfeil runter/hoch: Name der nächsten/vorigen Zeile (schnell durch
 		 *   lange Listen).
-		 * - Pfeil links/rechts: durch die Bedienelemente der Zeile.
-		 * Die Detailleiste folgt dem Namen, der den Fokus bekommt (_onFocusName).
+		 * - Pfeil links/rechts: durch die Bedienelemente der Zeile, vom letzten
+		 *   nach rechts in die offene Detailleiste.
+		 * Die Detailleiste folgt dem Namen, der den Fokus bekommt (_onFocusName),
+		 * und steht in der Tabulator-Reihenfolge direkt hinter der Zeile, deren
+		 * Datei sie zeigt (_leisteSchritt).
 		 * Menüs, Umbenennen und Eingabefelder in der Zeile behalten ihre Tasten.
 		 *
 		 * @param {Event} event keydown
@@ -1461,6 +1480,12 @@
 				return;
 			}
 			var taste = event.key;
+			if (taste === 'Tab') {
+				if (this._leisteSchritt($tr[0], event.shiftKey)) {
+					event.preventDefault();
+				}
+				return;
+			}
 			if ((taste === 'ArrowDown' || taste === 'ArrowUp') && !event.shiftKey) {
 				var nachbar = this._nachbarZeile($tr[0], taste === 'ArrowUp');
 				if (nachbar) {
@@ -1476,7 +1501,151 @@
 				if (i >= 0 && j >= 0 && j < liste.length) {
 					event.preventDefault();
 					liste[j].focus();
+				} else if (i >= 0 && j === liste.length && this._leisteSchritt($tr[0], false)) {
+					event.preventDefault();
 				}
+			}
+		},
+
+		/**
+		 * Zeile, deren Datei die Detailleiste gerade zeigt - nur wenn die
+		 * Leiste offen ist und als Spalte neben der Liste steht. Als Dialog über
+		 * der Liste (schmale Fenster, aria-modal) gilt der Fokus-Kreis des
+		 * Dialogs.
+		 *
+		 * @return {Element|null}
+		 */
+		_leistenZeile: function() {
+			var leiste = this._detailsView && this._detailsView.el;
+			if (!leiste || this._detailsView.$el.hasClass('disappear') || !this._currentFileModel
+				|| leiste.getAttribute('aria-modal') === 'true' || !leiste.getClientRects().length) {
+				return null;
+			}
+			var $tr = this.findFileEl(this._currentFileModel.get('name'));
+			return $tr.length ? $tr[0] : null;
+		},
+
+		/**
+		 * Fokussierbare Elemente der Detailleiste, in Lesereihenfolge.
+		 *
+		 * @return {Element[]}
+		 */
+		_leistenElemente: function() {
+			return _.filter(this._detailsView.el.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'), function(el) {
+				return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
+			});
+		},
+
+		/**
+		 * Nach „Details“ aus dem Zeilenmenü per Tastatur bei schon offener Leiste
+		 * (angeheftet oder für eine andere Datei): Der Fokus fiel mit dem Menü
+		 * ins Leere - gemessen auf testoo: BODY. owncloud-online-screens.js fängt
+		 * ihn nur ein, wenn sich die Leiste dabei erst öffnet. Hier landet er
+		 * auf dem ersten Element der Leiste, wie beim Tabulator aus der Zeile.
+		 * Zweimal nachsehen, weil die Zeile ihre Aktionen erst nach diesem
+		 * Aufruf neu aufbaut.
+		 */
+		_fokusInLeiste: function() {
+			if (!letzteEingabeTastatur) {
+				return;
+			}
+			var self = this;
+			var einfangen = function() {
+				var aktiv = document.activeElement;
+				if ((aktiv && aktiv !== document.body && aktiv !== document.documentElement) || !self._leistenZeile()) {
+					return;
+				}
+				var ziele = self._leistenElemente();
+				if (ziele.length) {
+					ziele[0].focus();
+				}
+			};
+			setTimeout(einfangen, 60);
+			setTimeout(einfangen, 400);
+		},
+
+		/**
+		 * Die Detailleiste steht im Baum hinter der ganzen Liste; der Tabulator
+		 * erreichte sie erst nach der letzten Zeile (Rückmeldung 08.12.2026:
+		 * „wie komme ich mit Tab auf die Details rechts?“). Jetzt gehört sie
+		 * hinter die Zeile, deren Datei sie zeigt: Stern, Kästchen, Name,
+		 * Teilen, Menü, Detailleiste, nächste Zeile - rückwärts ebenso.
+		 * Wer den Tabulator gedrückt hält, überspringt sie, weil die Leiste dem
+		 * Namen erst nach einer kurzen Pause folgt (_onFocusName).
+		 *
+		 * @param {Element} tr Zeile mit dem Fokus
+		 * @param {boolean} zurueck Umschalt+Tab
+		 * @return {boolean} true, wenn der Fokus in die Leiste ging
+		 */
+		_leisteSchritt: function(tr, zurueck) {
+			var zeile = this._leistenZeile();
+			if (!zeile) {
+				return false;
+			}
+			var eigene = this._bedienelemente(tr);
+			var rand = zurueck ? eigene[0] : eigene[eigene.length - 1];
+			if (!rand || document.activeElement !== rand
+				|| zeile !== (zurueck ? this._nachbarZeile(tr, true) : tr)) {
+				return false;
+			}
+			var ziele = this._leistenElemente();
+			var ziel = zurueck ? ziele[ziele.length - 1] : ziele[0];
+			if (!ziel) {
+				return false;
+			}
+			ziel.focus();
+			return true;
+		},
+
+		/**
+		 * Tasten in der Detailleiste: Tabulator am Ende weiter in die Zeile nach
+		 * der, deren Datei sie zeigt, Umschalt+Tab am Anfang zurück in diese
+		 * Zeile.
+		 * Escape bei angehefteter Leiste: zurück zum Namen der Zeile, die Leiste
+		 * bleibt. Sonst leerte owncloud-online-screens.js sie
+		 * (_updateDetailsView(null)), und sie stand leer da. Nicht angeheftet
+		 * schliesst Escape sie wie gewohnt; den Fokus setzt dort
+		 * owncloud-online-screens.js zurück in die Zeile.
+		 *
+		 * @param {Event} event keydown
+		 */
+		_onKeyDownLeiste: function(event) {
+			if (event.altKey || event.ctrlKey || event.metaKey || event.isDefaultPrevented()) {
+				return;
+			}
+			var zeile = this._leistenZeile();
+			if (!zeile) {
+				return;
+			}
+			if (event.key === 'Escape') {
+				var name = zeile.querySelector('td.filename>a.name');
+				if (name && this._detailsAngeheftet()) {
+					event.preventDefault();
+					name.focus();
+				}
+				return;
+			}
+			if (event.key !== 'Tab') {
+				return;
+			}
+			var ziele = this._leistenElemente();
+			if (!ziele.length || document.activeElement !== (event.shiftKey ? ziele[0] : ziele[ziele.length - 1])) {
+				return;
+			}
+			var eigene;
+			if (event.shiftKey) {
+				eigene = this._bedienelemente(zeile);
+				if (eigene.length) {
+					event.preventDefault();
+					eigene[eigene.length - 1].focus();
+				}
+				return;
+			}
+			var naechste = this._nachbarZeile(zeile, false);
+			eigene = naechste ? this._bedienelemente(naechste) : [];
+			if (eigene.length) {
+				event.preventDefault();
+				eigene[0].focus();
 			}
 		},
 

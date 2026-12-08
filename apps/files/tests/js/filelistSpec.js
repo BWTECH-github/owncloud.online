@@ -2855,6 +2855,49 @@ describe('OCA.Files.FileList tests', function() {
 			$name.trigger(runter);
 			expect(document.activeElement).toEqual($name[0]);
 		});
+		it('offene Detailleiste: Tab vom letzten Bedienelement in die Leiste, von ihrem Ende in die nächste Zeile, Umschalt+Tab zurück', function() {
+			var $zeilen = fileList.$fileList.children('tr');
+			fileList._updateDetailsView($zeilen.eq(0).attr('data-file'));
+			expect(fileList._leistenZeile()).toEqual($zeilen.eq(0)[0]);
+			var ziele = fileList._leistenElemente();
+			expect(ziele.length).toBeGreaterThan(0);
+			var eigene = fileList._bedienelemente($zeilen.eq(0)[0]);
+			var letzte = eigene[eigene.length - 1];
+			letzte.focus();
+			var tab = $.Event('keydown', {key: 'Tab'});
+			$(letzte).trigger(tab);
+			expect(tab.isDefaultPrevented()).toEqual(true);
+			expect(document.activeElement).toEqual(ziele[0]);
+
+			var zurueck = $.Event('keydown', {key: 'Tab', shiftKey: true});
+			$(ziele[0]).trigger(zurueck);
+			expect(zurueck.isDefaultPrevented()).toEqual(true);
+			expect(document.activeElement).toEqual(letzte);
+
+			var rechts = $.Event('keydown', {key: 'ArrowRight'});
+			$(letzte).trigger(rechts);
+			expect(document.activeElement).toEqual(ziele[0]);
+
+			ziele[ziele.length - 1].focus();
+			var weiter = $.Event('keydown', {key: 'Tab'});
+			$(ziele[ziele.length - 1]).trigger(weiter);
+			expect(weiter.isDefaultPrevented()).toEqual(true);
+			expect(document.activeElement).toEqual(fileList._bedienelemente($zeilen.eq(1)[0])[0]);
+
+			var rueck = $.Event('keydown', {key: 'Tab', shiftKey: true});
+			$(document.activeElement).trigger(rueck);
+			expect(rueck.isDefaultPrevented()).toEqual(true);
+			expect(document.activeElement).toEqual(ziele[ziele.length - 1]);
+		});
+		it('geschlossene Detailleiste: der Tabulator bleibt auch am Ende der Zeile beim Browser', function() {
+			var eigene = fileList._bedienelemente(fileList.$fileList.children('tr')[0]);
+			var letzte = eigene[eigene.length - 1];
+			letzte.focus();
+			var tab = $.Event('keydown', {key: 'Tab'});
+			$(letzte).trigger(tab);
+			expect(tab.isDefaultPrevented()).toEqual(false);
+			expect(document.activeElement).toEqual(letzte);
+		});
 	});
 	describe('Detailleiste anheften', function() {
 		var breit;
