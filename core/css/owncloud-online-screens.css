@@ -2446,8 +2446,6 @@ body.oco-shell #app-sidebar .oco-segment-more-list .tabHeader.selected {
 body.oco-shell #app-sidebar .oco-segment-more-list .tabHeader.selected > a {
 	color: var(--oco-teal-ink);
 	font-weight: 600;
-	text-decoration: underline;
-	text-underline-offset: 3px;
 }
 
 body.oco-shell #app-sidebar .tabHeader {
@@ -2525,16 +2523,13 @@ body.oco-shell #app-sidebar .tabHeader.selected {
 	box-shadow: none;
 }
 
-/* Drei Merkmale, zwei davon farbunabhängig: Füllung, Fettung UND
-   Unterstrich. Der Zustand darf nicht allein an der Farbe hängen
-   (WCAG 2.1 SC 1.4.1) - der Unterstrich überlebt Kontrastmodus und
-   Graustufendruck. */
+/* Der gewählte Reiter ist an Füllung, Kante und Fettung zu erkennen. Kein
+   Unterstrich (Nutzerwunsch 08.12.2026: die Farbe reicht) - farbunabhängig
+   bleiben Fettung und Kante, damit hängt der Zustand weiter nicht allein an
+   der Farbe (WCAG 2.1 SC 1.4.1); aria-selected trägt ihn für Vorlesewerkzeuge. */
 body.oco-shell #app-sidebar .tabHeader.selected > a {
 	color: var(--oco-ink);
 	font-weight: 600;
-	text-decoration: underline;
-	text-underline-offset: 3px;
-	text-decoration-thickness: 2px;
 }
 
 /* Radius und Richtung: den Rahmen zeichnet die zentrale Fokusregel. Der
@@ -5100,10 +5095,13 @@ body.oco-shell :where(#body-settings #app-content, #app-sidebar)
 	margin-top: 8px;
 }
 
+/* Verlauf wie der Speicherbalken der Seitenleiste (owncloud-online-shell.css,
+   .oco-quota-bar): die Spur trägt ihn, die durchsichtige Füllung deckt den
+   freien Teil mit ihrem Schatten in der Spurfarbe ab. */
 #body-settings.oco-shell #userlist td.quota .oco-bar {
 	height: 6px;
 	border-radius: var(--oco-radius-pill);
-	background: var(--oco-border-inner);
+	background: var(--oco-quota-gradient);
 	overflow: hidden;
 }
 
@@ -5111,12 +5109,20 @@ body.oco-shell :where(#body-settings #app-content, #app-sidebar)
 	display: block;
 	height: 100%;
 	border-radius: var(--oco-radius-pill);
-	background: var(--oco-success-bar);
+	background: transparent;
+	box-shadow: 0 0 0 100vmax var(--oco-border-inner);
 	transition: width 200ms linear;
 }
 
-#body-settings.oco-shell #userlist td.quota.oco-full .oco-bar > span {
-	background: var(--oco-warn-bar);
+@media (forced-colors: active) {
+	#body-settings.oco-shell #userlist td.quota .oco-bar {
+		background: Canvas;
+		border: 1px solid CanvasText;
+	}
+	#body-settings.oco-shell #userlist td.quota .oco-bar > span {
+		background: Highlight;
+		box-shadow: none;
+	}
 }
 
 #body-settings.oco-shell #userlist td.quota .oco-bar-text {
@@ -6122,18 +6128,9 @@ body.oco-shell .oco-linkcard-revoke {
 	color: var(--oco-warn-ink);
 }
 
-/* Der Balken faerbt sich mit - der Handoff nennt dafuer den Warnbalken. */
-/* Der Balken faerbt sich ab neunzig Prozent - die Klasse setzt die
-   Benutzerliste selbst an der Zelle.
- *
- * Genau die gefuellte Spur, nichts sonst: '.oco-bar-fill' gibt es im ganzen
- * Bestand nicht, und '.oco-quota-bar > div' trifft auch '.oco-bar-text' - die
- * Textzeile haette dann Warnorange als Grund bekommen, mit 1,72:1 gegen die
- * geforderten 4,5:1. Der Aufbau steht in part.userlist.php:88-90: die Spur
- * ist '.oco-bar', ihre Fuellung das span darin. */
-#body-settings.oco-shell td.quota.oco-full .oco-bar > span {
-	background: var(--oco-warn-bar);
-}
+/* Den Balken färbt seit 08.12.2026 der Verlauf (.oco-bar weiter oben): ab
+   neunzig Prozent endet er von selbst in Orange und Rot. Eine eigene
+   Füllfarbe für .oco-full deckte den Verlauf wieder zu. */
 
 /* --- Screen 8: Speicherkarte ---------------------------------------------
    Hier stand bis zu dieser Runde der Satz fuer eine ZWEITE, per Skript

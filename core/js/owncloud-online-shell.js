@@ -1074,9 +1074,15 @@
 			// Der genaue Weg: der Papierkorb arbeitet mit $.post, seine
 			// Antworten laufen also durch jQuery. Gemessen wird erst, wenn der
 			// Server geantwortet hat - kein Raten, wie lange es dauert.
+			//
+			// Dasselbe gilt für ein geändertes Kontingent in der
+			// Benutzerverwaltung (settings/ajax/setquota.php): Setzte ein Admin
+			// sein eigenes Kontingent oder das Standard-Kontingent, stand im
+			// Kasten weiter die alte Grenze („18 GB von 20 GB“) - bis zur
+			// nächsten Seite nach Ablauf des Puffers.
 			window.jQuery(document).on('ajaxComplete', function (e, xhr, opt) {
 				var url = (opt && opt.url) || '';
-				if (!/files_trashbin\/ajax\/(un)?delete\.php/.test(url)) {
+				if (!/files_trashbin\/ajax\/(un)?delete\.php|settings\/ajax\/setquota\.php/.test(url)) {
 					return;
 				}
 				nachmessen(300);

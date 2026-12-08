@@ -1693,6 +1693,95 @@ div.app-settings .section {
 	}
 }
 
+/* --- Gruppeneintrag: Name, Anzahl und Löschen (Nutzerbild 08.12.2026) -----
+ *
+ * Der Name durfte nur 80 Prozent der Zeile belegen (.isgroup .groupname oben),
+ * und der Löschknopf lag mit 44 Pixeln absolut darüber. „TEST_kalender_gruppe“
+ * brach deshalb mitten im Wort um („grupp“ / „e“), obwohl es in die Zeile
+ * passt. Jetzt bekommt der Name den ganzen Platz bis zur Anzahl; der
+ * Löschknopf erscheint beim Zeigen oder mit dem Fokus an der Stelle der
+ * Anzahl, statt Platz zu reservieren. Nur ein Name, der wirklich nicht in die
+ * Zeile passt, bricht noch um - und bleibt dabei ganz im Kasten. */
+#body-settings.oco-shell #usergrouplist li.isgroup {
+	position: relative;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup > a {
+	gap: 8px;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup .groupname {
+	float: none;
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: none;
+	overflow-wrap: anywhere;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup .usercount {
+	flex: none;
+	margin-left: auto;
+}
+
+/* Der Knopf bleibt in der Tabulatorfolge (vorher display: none - mit der
+   Tastatur war eine Gruppe nicht zu löschen) und wird sichtbar, sobald er
+   oder sein Eintrag den Fokus hat. */
+#body-settings.oco-shell #usergrouplist li.isgroup > span.utils {
+	display: flex;
+	align-items: center;
+	top: 0;
+	bottom: 0;
+	right: 6px;
+	padding: 0;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup > span.utils .delete {
+	display: flex;
+	float: none;
+	position: static;
+	top: auto;
+	left: auto;
+	width: 32px;
+	height: 32px;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--oco-radius-nav);
+	opacity: 0;
+	pointer-events: none;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup > span.utils .delete img {
+	margin: 0;
+	width: 16px;
+	height: 16px;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup:is(:hover, :focus-within) > span.utils .delete {
+	opacity: 0.7;
+	pointer-events: auto;
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup > span.utils .delete:is(:hover, :focus-visible) {
+	opacity: 1;
+	background-color: var(--oco-surface);
+}
+
+#body-settings.oco-shell #usergrouplist li.isgroup:has(.delete):is(:hover, :focus-within) .usercount {
+	visibility: hidden;
+}
+
+/* Ohne Zeigegerät (Tablet) gibt es kein Darüberfahren: dort steht der Knopf
+   an der gewählten Gruppe. */
+@media (hover: none) {
+	#body-settings.oco-shell #usergrouplist li.isgroup.active > span.utils .delete {
+		opacity: 0.7;
+		pointer-events: auto;
+	}
+	#body-settings.oco-shell #usergrouplist li.isgroup.active:has(.delete) .usercount {
+		visibility: hidden;
+	}
+}
+
 /* --- [9] Der Bereich "Einstellungen" unten in der Gruppenleiste -----------
  *
  * Der Knopf trug noch die Kernform aus core/css/apps.css: 44 hoch, Open

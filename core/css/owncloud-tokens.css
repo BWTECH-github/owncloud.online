@@ -113,6 +113,10 @@
 
   --oco-crumb-sep:       #c3cbd6;  /* Schrägstrich im Brotkrumenpfad */
   --oco-bar-track:       #e8eef4;  /* Spur der Fortschrittsbalken */
+  /* Speicherbalken (Seitenleiste, Benutzerverwaltung): Verlauf über die ganze
+     Spur, von Grün über Gelb und Orange nach Rot. Sichtbar ist nur der belegte
+     Teil - je voller, desto wärmer das Ende. */
+  --oco-quota-gradient:  linear-gradient(90deg, #00C9A7 0%, #7ACC6E 40%, #F2C14E 66%, #E0803C 84%, #D64545 100%);
   /* Veraltet: Hover wechselt die Fläche, nie die Kante (MASSSTAB 3). Nur noch
      für Plugins, die das Token lesen - dort bleibt die Kante unverändert. */
   --oco-border-hover:    var(--oco-border-control);

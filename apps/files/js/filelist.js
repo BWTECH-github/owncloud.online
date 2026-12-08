@@ -532,10 +532,11 @@
 			// einem Mausklick nicht zu unterscheiden ist. Beides ist nur über
 			// keydown sauber zu fassen.
 			this.$fileList.on('keydown' + ns, 'td.filename>a.name', _.bind(this._onKeyDownFileName, this));
-			// Tastatur über die Zeilen: Tabulator und Pfeil hoch/runter springen
-			// von Zeile zu Zeile, Pfeil links/rechts durch die Bedienelemente der
-			// Zeile (_onKeyDownRow). Bekommt ein Name per Tastatur den Fokus,
-			// zeigt die offene Detailleiste seine Datei (_onFocusName).
+			// Tastatur über die Zeilen: der Tabulator geht durch alle
+			// Bedienelemente der Zeile und dann in die nächste; Pfeil hoch/runter
+			// springen von Zeile zu Zeile, Pfeil links/rechts durch die Zeile
+			// (_onKeyDownRow). Bekommt ein Name per Tastatur den Fokus, zeigt die
+			// offene Detailleiste seine Datei (_onFocusName).
 			this.$fileList.on('keydown' + ns, 'tr[data-file]', _.bind(this._onKeyDownRow, this));
 			// Klicks, die zwischen zwei Zellen oder Zeilen enden (Druck in der
 			// einen, Loslassen in der nächsten), meldet der Browser an der Zeile
@@ -1437,14 +1438,14 @@
 		 * Tastatur über die Zeilen der Liste.
 		 *
 		 * Jede Zeile hat bis zu fünf Bedienelemente (Stern, Kästchen, Name,
-		 * Teilen, Menü). Mit dem Tabulator brauchte es fünf Schritte bis zur
-		 * nächsten Datei, und die Detailleiste blieb bei der alten
-		 * (Rückmeldung 04.12.2026). Jetzt:
-		 * - Tabulator und Pfeil runter: Name der nächsten Zeile; Umschalt+Tab
-		 *   und Pfeil hoch: der vorigen. Am Rand der Liste geht der Tabulator
-		 *   wie gewohnt weiter, aus der Liste hinaus.
-		 * - Pfeil links/rechts: durch die Bedienelemente der Zeile. So bleibt
-		 *   jedes per Tastatur erreichbar (WCAG 2.1.1).
+		 * Teilen, Menü). Der Tabulator geht wieder durch alle - erst durch die
+		 * Zeile, dann in die nächste (Rückmeldung 08.12.2026). Vom 04.12. an
+		 * sprang er von Name zu Name: Teilen, Menü und damit die Details waren
+		 * nur noch über die Pfeiltasten erreichbar, und das findet niemand.
+		 * - Pfeil runter/hoch: Name der nächsten/vorigen Zeile (schnell durch
+		 *   lange Listen).
+		 * - Pfeil links/rechts: durch die Bedienelemente der Zeile.
+		 * Die Detailleiste folgt dem Namen, der den Fokus bekommt (_onFocusName).
 		 * Menüs, Umbenennen und Eingabefelder in der Zeile behalten ihre Tasten.
 		 *
 		 * @param {Event} event keydown
@@ -1460,20 +1461,11 @@
 				return;
 			}
 			var taste = event.key;
-			if (taste === 'Tab' || ((taste === 'ArrowDown' || taste === 'ArrowUp') && !event.shiftKey)) {
-				var zurueck = taste === 'ArrowUp' || (taste === 'Tab' && event.shiftKey);
-				var nachbar = this._nachbarZeile($tr[0], zurueck);
+			if ((taste === 'ArrowDown' || taste === 'ArrowUp') && !event.shiftKey) {
+				var nachbar = this._nachbarZeile($tr[0], taste === 'ArrowUp');
 				if (nachbar) {
 					event.preventDefault();
 					this._zeileFokussieren(nachbar);
-				} else if (taste === 'Tab') {
-					// Am Rand: vom äußersten Bedienelement der Zeile aus lässt der
-					// Browser den Tabulator die Liste verlassen.
-					var dinge = this._bedienelemente($tr[0]);
-					var rand = zurueck ? dinge[0] : dinge[dinge.length - 1];
-					if (rand && rand !== document.activeElement) {
-						rand.focus();
-					}
 				}
 				return;
 			}

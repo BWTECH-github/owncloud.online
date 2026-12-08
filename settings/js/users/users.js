@@ -800,7 +800,19 @@ var UserList = {
 			// Vorher blieben sie bis zum Neuladen beim alten stehen: nach dem
 			// Erhöhen stand die Zeile weiter auf „Voll“.
 			var $tr = $select.closest('tr');
-			UserList._renderQuotaBar($tr, {used: $tr.data('ocoBelegt'), quota: returnedQuota});
+			if ($tr.length) {
+				UserList._renderQuotaBar($tr, {used: $tr.data('ocoBelegt'), quota: returnedQuota});
+			} else {
+				// Das Standard-Kontingent (ohne Zeile): Alle Konten auf
+				// „Standard“ rechnen ab jetzt mit dem neuen Wert. Ihre Balken
+				// standen bisher bis zum Neuladen beim alten.
+				$userListBody.find('tr').each(function () {
+					var $zeile = $(this);
+					if ($zeile.find('.quota-user').val() === 'default') {
+						UserList._renderQuotaBar($zeile, {used: $zeile.data('ocoBelegt'), quota: 'default'});
+					}
+				});
+			}
 			// Bestätigung wie beim Aktivieren und Deaktivieren; bisher blieb
 			// das Setzen stumm. Angezeigt wird der Eintrag der Auswahl
 			// („Standard“, „Unbegrenzt“, „5 GB“), nicht der Rohwert.

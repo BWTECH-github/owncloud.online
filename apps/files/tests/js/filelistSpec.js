@@ -2819,36 +2819,41 @@ describe('OCA.Files.FileList tests', function() {
 		beforeEach(function() {
 			fileList.setFiles(testFiles);
 		});
-		it('Tabulator auf einem Namen springt zur nächsten Zeile, Umschalt+Tab zurück', function() {
+		it('der Tabulator bleibt beim Browser: erst durch die Zeile, dann in die nächste', function() {
 			var $zeilen = fileList.$fileList.children('tr');
 			var $name = $zeilen.eq(0).find('td.filename>a.name');
 			$name.focus();
 			var tab = $.Event('keydown', {key: 'Tab'});
 			$name.trigger(tab);
-			expect(tab.isDefaultPrevented()).toEqual(true);
-			expect($zeilen.eq(1)[0].contains(document.activeElement)).toEqual(true);
+			expect(tab.isDefaultPrevented()).toEqual(false);
+			expect(document.activeElement).toEqual($name[0]);
 			var zurueck = $.Event('keydown', {key: 'Tab', shiftKey: true});
-			$(document.activeElement).trigger(zurueck);
-			expect($zeilen.eq(0)[0].contains(document.activeElement)).toEqual(true);
+			$name.trigger(zurueck);
+			expect(zurueck.isDefaultPrevented()).toEqual(false);
 		});
-		it('Pfeil runter springt wie der Tabulator, in einem Menü nicht', function() {
+		it('Pfeil runter und hoch springen von Name zu Name, in einem Menü nicht', function() {
 			var $zeilen = fileList.$fileList.children('tr');
 			var $name = $zeilen.eq(1).find('td.filename>a.name');
 			$name.focus();
 			var runter = $.Event('keydown', {key: 'ArrowDown'});
 			$name.trigger(runter);
+			expect(runter.isDefaultPrevented()).toEqual(true);
 			expect($zeilen.eq(2)[0].contains(document.activeElement)).toEqual(true);
+			var hoch = $.Event('keydown', {key: 'ArrowUp'});
+			$(document.activeElement).trigger(hoch);
+			expect($zeilen.eq(1)[0].contains(document.activeElement)).toEqual(true);
 			var $menu = $('<div class="fileActionsMenu"><a href="#">x</a></div>').appendTo($zeilen.eq(2).find('td.filename'));
-			var imMenue = $.Event('keydown', {key: 'Tab'});
+			var imMenue = $.Event('keydown', {key: 'ArrowDown'});
 			$menu.find('a').trigger(imMenue);
 			expect(imMenue.isDefaultPrevented()).toEqual(false);
 		});
-		it('am Ende der Liste verlässt der Tabulator die Liste', function() {
+		it('am Ende der Liste lässt Pfeil runter den Fokus stehen', function() {
 			var $letzte = fileList.$fileList.children('tr').last();
-			$letzte.find('td.filename>a.name').focus();
-			var tab = $.Event('keydown', {key: 'Tab'});
-			$(document.activeElement).trigger(tab);
-			expect(tab.isDefaultPrevented()).toEqual(false);
+			var $name = $letzte.find('td.filename>a.name');
+			$name.focus();
+			var runter = $.Event('keydown', {key: 'ArrowDown'});
+			$name.trigger(runter);
+			expect(document.activeElement).toEqual($name[0]);
 		});
 	});
 	describe('Detailleiste anheften', function() {

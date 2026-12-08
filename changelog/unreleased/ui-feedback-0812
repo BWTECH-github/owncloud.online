@@ -1,0 +1,14 @@
+Bugfix: Keyboard order in the file list, quota display, group names
+
+- Files: the Tab key walks through every control of a row (favourite,
+  checkbox, name, share, menu) before it moves to the next row, as before
+  11.1. Share, the action menu and the details are reachable with the
+  keyboard again. Arrow up and down still jump from row to row.
+- The storage box in the navigation shows a changed quota right away; an
+  admin who changed their own quota or the default quota kept seeing the old
+  limit. Rows on the default quota in user management redraw their usage bar
+  when the default quota changes.
+- Group names in user management use the whole entry and no longer break in
+  the middle of a word; the delete button can be reached with the keyboard.
+- Storage bars show a gradient from green to red; the selected tab of the
+  details sidebar is marked without underline.

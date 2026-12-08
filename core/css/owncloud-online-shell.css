@@ -914,10 +914,16 @@ body.oco-has-appnav #oco-sidebar #apps li.oco-current-app {
 	color: var(--oco-text-secondary);
 }
 
+/* Verlauf statt Einzelfarbe (Nutzerwunsch 08.12.2026): Die Spur trägt den
+   Verlauf über ihre ganze Breite, die Füllung ist durchsichtig und deckt mit
+   ihrem Schatten den freien Teil in der Spurfarbe ab. So zeigt der Balken
+   genau den Abschnitt des Verlaufs, der zur Belegung gehört - bei 30 Prozent
+   grün, bei 90 Prozent endet er rot. Ohne Skript und ohne Rechnung, auch
+   während der Breitenänderung (transition). */
 .oco-quota-bar {
 	height: 7px;
 	border-radius: var(--oco-radius-pill);
-	background: var(--oco-bar-track);
+	background: var(--oco-quota-gradient);
 	overflow: hidden;
 }
 
@@ -925,12 +931,22 @@ body.oco-has-appnav #oco-sidebar #apps li.oco-current-app {
 	height: 100%;
 	width: 0;
 	border-radius: var(--oco-radius-pill);
-	background: var(--oco-success-bar);
+	background: transparent;
+	box-shadow: 0 0 0 100vmax var(--oco-bar-track);
 	transition: width 200ms linear;
 }
 
-.oco-quota--warn .oco-quota-fill {
-	background: var(--oco-warn-bar);
+/* Kontrastmodus: Schatten und Verlauf fallen weg - dann Spur mit Rand und
+   Füllung in der Systemfarbe, sonst wäre der Balken immer ganz voll. */
+@media (forced-colors: active) {
+	.oco-quota .oco-quota-bar {
+		background: Canvas;
+		border: 1px solid CanvasText;
+	}
+	.oco-quota .oco-quota-fill {
+		background: Highlight;
+		box-shadow: none;
+	}
 }
 
 .oco-quota-text {
