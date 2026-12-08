@@ -1,0 +1,13 @@
+Bugfix: Build "Recently used" on the start page with two queries
+
+The start page looked up every remembered file access (up to 100 per
+account) one by one through all mounts of the user, on every load and on
+every silent reload. Files that had been deleted for good cost one query per
+mount without ever being found. The accesses are now sorted out with one
+query: files of the own storage come straight from the file cache, deleted
+files and files in the trash bin are skipped, and only files of shares and
+external storages are still looked up through the user folder, and only
+until the list is full. Measured with 100 remembered accesses on the own
+storage, ten of them in the trash bin: 167 queries on the first and 89 on
+every further load before, 2 now. The list itself stays the same. Pinned
+favorites in the trash bin or deleted for good are skipped the same way.
