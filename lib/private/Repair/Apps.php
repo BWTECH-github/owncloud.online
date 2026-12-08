@@ -135,6 +135,18 @@ class Apps implements IRepairStep {
 	/**
 	 * Is it a major core update
 	 *
+	 * Für die App-Updates aus dem Marktplatz zählt auch der Wechsel der Linie
+	 * (11.0 -> 11.1) als großes Update: Die Apps haben für jede Linie eigene
+	 * Versionen mit eigener Hauptnummer (z. B. activity 2.8 für 11.0, 3.0 für
+	 * 11.1). Ohne „major“ nimmt der Markt nur Versionen mit gleicher
+	 * Hauptnummer - beim Update einer on-premise-Instanz von 11.0 auf 11.1
+	 * blieb dadurch jede App aus dem Marktplatz auf ihrer 11.0-Version stehen.
+	 *
+	 * 11.1.0 und 11.1.1 hatten diesen Fehler noch: Wer damit von 11.0 kam, hat
+	 * weiter die 11.0-Versionen an. Das nächste Update von dort holt die
+	 * 11.1-Versionen nach; sind die Apps schon aktuell, findet der Markt nichts
+	 * Neueres und es ändert sich nichts.
+	 *
 	 * @return bool
 	 */
 	private function isMajorCoreUpdate() {
@@ -144,12 +156,14 @@ class Apps implements IRepairStep {
 
 		$installedVersion = $this->config->getSystemValue('version', '0.0.0');
 		$installedVersionArray = \explode('.', $installedVersion);
-		$installedVersionMajor = (int) $installedVersionArray[0];
 		$targetVersionArray = $this->getSourcesVersion();
-		$targetVersionMajor = (int) $targetVersionArray[0];
-		$majorUpgrade = $targetVersionMajor !== $installedVersionMajor;
+		if ((int) $targetVersionArray[0] !== (int) $installedVersionArray[0]
+			|| (int) ($targetVersionArray[1] ?? 0) !== (int) ($installedVersionArray[1] ?? 0)) {
+			return true;
+		}
 
-		return $majorUpgrade;
+		return \version_compare($installedVersion, '11.1.0', '>=')
+			&& \version_compare($installedVersion, '11.1.2', '<');
 	}
 
 	/**

@@ -121,6 +121,14 @@ class AppsTest extends TestCase {
 			['10.1.0.0', [10, 1, 3, 7], true, true],   // same major version, but major forced
 			['10.1.0.0', [11, 0, 2, 0], false, true],  // different major version
 			['10.1.0.0', [10, 0, 2, 0], true, true],  // different major version, major forced
+			// Wechsel der Linie 11.0 -> 11.1: die Apps haben für 11.1 eigene Hauptversionen
+			['11.0.34.0', [11, 1, 1, 0], false, true],
+			// 11.1.0/11.1.1 ließen die Apps auf 11.0 stehen: das nächste Update holt sie nach
+			['11.1.1.0', [11, 1, 2, 0], false, true],
+			['11.1.0.0', [11, 1, 1, 0], false, true],
+			// sonst bleibt es innerhalb der Linie beim kleinen Update
+			['11.1.2.0', [11, 1, 3, 0], false, false],
+			['11.0.33.0', [11, 0, 34, 0], false, false],
 		];
 	}
 
@@ -142,11 +150,15 @@ class AppsTest extends TestCase {
 		$this->repair->method('getSourcesVersion')
 			->willReturn($sourcesVersion);
 
+		// Werte außerhalb des Rückrufs festhalten: getAppsFromMarket fängt Ausnahmen
+		// der Zuhörer ab - eine Zusicherung im Rückruf schlug deshalb nie fehl (vorher
+		// stand dort für jeden Fall „true“).
+		$seen = [];
 		$this->eventDispatcher->expects($this->once())->method('dispatch')
 			->willReturnCallback(
-				function ($event, $eventName) use ($appName) {
-					$this->assertEquals($appName, $event->getSubject());
-					$this->assertEquals(true, $event->getArgument('isMajorUpdate'));
+				function ($event, $eventName) use (&$seen) {
+					$seen = [$event->getSubject(), $event->getArgument('isMajorUpdate')];
+					return $event;
 				}
 			);
 		self::invokePrivate(
@@ -158,6 +170,7 @@ class AppsTest extends TestCase {
 				'john'
 			]
 		);
+		$this->assertSame([$appName, $expectedIsMajorUpdate], $seen);
 	}
 
 	/**

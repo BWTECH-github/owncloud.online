@@ -31,6 +31,29 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ maintenance:repair
 sudo -u www-data php8.4 /var/www/owncloud.online/occ app:list
 ```
 
+### Update von 11.0 auf 11.1: Apps aus dem Marktplatz
+
+Die Apps aus dem Marktplatz haben für jede Linie eigene Versionen, zum Beispiel
+activity 2.8 für 11.0 und 3.0 für 11.1. `occ upgrade` holt beim Wechsel auf 11.1
+die 11.1-Versionen gleich mit, wenn der Server den Marktplatz erreicht und
+`upgrade.automatic-app-update` nicht auf `false` steht. Danach prüfen, ob noch
+eine App ein Update anbietet:
+
+```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --list
+```
+
+Steht dort noch etwas, die Updates einspielen. Das betrifft vor allem
+Instanzen, die mit 11.1.1 von 11.0 gekommen sind: Diese Version ließ die Apps
+auf ihrer 11.0-Version stehen.
+
+```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --all --major
+```
+
+Ohne Zugang zum Marktplatz die Pakete von Hand einspielen, siehe
+[Apps verwalten](apps-market.md).
+
 ### Wartungsmodus vor dem Austausch von Theme-Apps
 
 Apps vom Typ `theme` (etwa `theme-owncloudonline`) werden bereits beim Start
