@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-08)
 * [Changelog for owncloud.online 11.1.1](#changelog-for-owncloudonline-1111-2026-12-07)
 * [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
 * [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
@@ -52,6 +53,69 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.1.2] (2026-12-08)
+
+The following sections list the changes in owncloud.online 11.1.2 relevant to
+admins and users. On instances on your own server, "occ upgrade" now brings the
+apps from the marketplace to their 11.1 versions, also on instances that are
+already on 11.1.1. The new user interface gets fixes for keyboard operation and
+for the storage display.
+
+[11.1.2]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.2
+
+## Summary
+
+* Bugfix - Keyboard order in the file list, quota display, group names: [#81f311d](https://github.com/BWTECH-github/owncloud.online/commit/81f311d)
+* Bugfix - Reach the details sidebar with the keyboard: [#813491d](https://github.com/BWTECH-github/owncloud.online/commit/813491d)
+* Bugfix - Update marketplace apps when moving from 11.0 to 11.1: [#11e20ee](https://github.com/BWTECH-github/owncloud.online/commit/11e20ee)
+
+## Details
+
+* Bugfix - Keyboard order in the file list, quota display, group names
+
+   - Files: the Tab key walks through every control of a row (favourite,
+     checkbox, name, share, menu) before it moves to the next row, as before
+     11.1. Share, the action menu and the details are reachable with the
+     keyboard again. Arrow up and down still jump from row to row.
+   - The storage box in the navigation shows a changed quota right away; an
+     admin who changed their own quota or the default quota kept seeing the
+     old limit. Rows on the default quota in user management redraw their
+     usage bar when the default quota changes.
+   - Group names in user management use the whole entry and no longer break in
+     the middle of a word; the delete button can be reached with the keyboard.
+   - Storage bars show a gradient from green to red; the selected tab of the
+     details sidebar is marked without underline.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/81f311d
+
+* Bugfix - Reach the details sidebar with the keyboard
+
+   The Tab key now goes from a row of the file list into the open details
+   sidebar: star, checkbox, name, share, menu, then the details of this file,
+   then the next row. Shift+Tab goes back the same way, and the right arrow key
+   on the last control of a row also opens the way into the sidebar. Before,
+   the sidebar came only after the last row of the list. "Details" from the row
+   menu now puts the focus into the sidebar when it was already open, and
+   Escape in a pinned sidebar returns to the row instead of emptying the
+   sidebar.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/813491d
+
+* Bugfix - Update marketplace apps when moving from 11.0 to 11.1
+
+   Updating an instance on your own server from 11.0 to 11.1 left every app
+   from the marketplace on its 11.0 version: "occ upgrade" only took app
+   versions with the same major number, but the apps have their own major
+   versions for each line (for example activity 2.8 for 11.0 and 3.0 for 11.1).
+   A new line now counts as a major update for the apps, so "occ upgrade"
+   installs the 11.1 versions right away. Instances that came from 11.0 with
+   11.1.1 get the 11.1 versions with the update to 11.1.2. This needs access to
+   the marketplace and "upgrade.automatic-app-update" not set to false;
+   afterwards "occ market:upgrade --list" shows whether an app still has an
+   update.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/11e20ee
+
 # Changelog for owncloud.online [11.1.1] (2026-12-07)
 
 The following sections list the changes in owncloud.online 11.1.1 relevant to

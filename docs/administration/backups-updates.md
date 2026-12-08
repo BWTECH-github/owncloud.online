@@ -36,16 +36,16 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ app:list
 Die Apps aus dem Marktplatz haben für jede Linie eigene Versionen, zum Beispiel
 activity 2.8 für 11.0 und 3.0 für 11.1. `occ upgrade` holt beim Wechsel auf 11.1
 die 11.1-Versionen gleich mit, wenn der Server den Marktplatz erreicht und
-`upgrade.automatic-app-update` nicht auf `false` steht. Danach prüfen, ob noch
-eine App ein Update anbietet:
+`upgrade.automatic-app-update` nicht auf `false` steht. Das gilt ab 11.1.2;
+11.1.1 ließ die Apps noch auf ihrer 11.0-Version stehen. Instanzen, die mit
+11.1.1 von 11.0 gekommen sind, bekommen die 11.1-Versionen mit dem Update auf
+11.1.2. Danach prüfen, ob noch eine App ein Update anbietet:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --list
 ```
 
-Steht dort noch etwas, die Updates einspielen. Das betrifft vor allem
-Instanzen, die mit 11.1.1 von 11.0 gekommen sind: Diese Version ließ die Apps
-auf ihrer 11.0-Version stehen.
+Steht dort noch etwas, die Updates einspielen:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --all --major
