@@ -7,7 +7,7 @@ wird es nicht von Hand: Ein Git-Tag stößt den Workflow
 legt Prüfsummen, eine Stückliste (SBOM) und ein Manifest daneben und
 veröffentlicht alles als GitHub-Release. Fertige Releases stehen unter
 <https://github.com/BWTECH-github/owncloud.online/releases>, die aktuelle
-Fassung ist 11.1.1.
+Fassung ist 11.1.2.
 
 Diese Seite beschreibt den Weg vom Versionsstand im Repository bis zum
 geprüften Archiv auf dem Server. Wer nichts baut, sondern nur ein
@@ -23,7 +23,7 @@ Release-Archive, wenn der Bau ohne Tag angestoßen wird.
 | Feld | Bedeutung |
 | --- | --- |
 | `$OC_Version` | Vierstellige Fassung, etwa `[11, 0, 13, 0]`. Die vierte Stelle ist laut Kommentar in der Datei ausdrücklich **nicht** Teil der öffentlichen Versionsnummer, sondern löst Datenbank-Aktualisierungen zwischen Vorabfassungen aus |
-| `$OC_VersionString` | Die lesbare Version, etwa `11.1.1`. Diesen Wert liest der Release-Workflow aus, wenn ihm keine Version übergeben wurde |
+| `$OC_VersionString` | Die lesbare Version, etwa `11.1.2`. Diesen Wert liest der Release-Workflow aus, wenn ihm keine Version übergeben wurde |
 | `$OC_VersionCanBeUpgradedFrom` | Älteste Stände, von denen aus eine Aktualisierung erlaubt ist |
 | `$OC_Channel` | Auslieferungskanal, im Repository `bwtech`. Der Bau überschreibt ihn mit dem Wert von `RELEASE_CHANNEL` |
 | `$OC_Build` | Im Repository leer. Der Bau trägt hier Zeitstempel und Commit ein |
@@ -88,8 +88,8 @@ wartet das Ergebnis ab.
 Der Workflow reagiert auf jeden Tag, der mit `v` beginnt:
 
 ```bash
-git tag -a v11.1.1 -m "owncloud.online 11.1.1"
-git push origin v11.1.1
+git tag -a v11.1.2 -m "owncloud.online 11.1.2"
+git push origin v11.1.2
 ```
 
 Damit ist der Bau angestoßen. Die Version ermittelt der Workflow aus dem
@@ -122,7 +122,7 @@ Editor- und Werkzeugordner sowie einzelne Dateien wie `phpunit.xml`,
 `phpstan.neon`, `phpcs.xml`, `package-lock.json` oder `yarn.lock`.
 
 Mitgeschrieben wird nur der zweite Schritt: `removed-release-files.txt` listet
-ausschließlich dessen Pfade — in 11.1.1 sind das 20 Einträge, angeführt von
+ausschließlich dessen Pfade — in 11.1.2 sind das 20 Einträge, angeführt von
 `README.md` und `CHANGELOG.md`. Was schon `make dist-dir` weglässt, taucht dort
 nicht auf; die Datei beantwortet also nicht jede Frage nach einer fehlenden
 Datei.
@@ -136,7 +136,7 @@ aber derselbe Wert wie im Repository.
 
 | Datei | Inhalt |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | Der Server als tar-Archiv, in 11.1.1 rund 62 MB |
+| `owncloud-online-<version>.tar.gz` | Der Server als tar-Archiv, in 11.1.2 rund 62 MB |
 | `owncloud-online-<version>.zip` | Derselbe Stand als ZIP, rund 70 MB, für Umgebungen ohne tar |
 | `SHA256SUMS.txt` | SHA256-Summen der beiden Archive und der JSON-Dateien |
 | `sbom-owncloud-online-<version>.cdx.json` | Stückliste aller ausgelieferten Bestandteile im Format CycloneDX |
@@ -167,7 +167,7 @@ Für die Herkunft gibt es die Bau-Bescheinigung (Sigstore, schlüssellos über
 OIDC), die der Workflow für die Archive und die SBOM ausstellt:
 
 ```bash
-gh attestation verify owncloud-online-11.1.1.tar.gz \
+gh attestation verify owncloud-online-11.1.2.tar.gz \
   --repo BWTECH-github/owncloud.online
 ```
 

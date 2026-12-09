@@ -199,7 +199,7 @@ The bundled apps come with the server. They are part of the release archive
 and are not installed one by one, but updated together with the server. Every
 release also includes `SHA256SUMS.txt` for verifying the archives,
 `sbom-owncloud-online-<version>.cdx.json`, `release-manifest.json`, and
-`removed-release-files.txt`. The current version is 11.1.1.
+`removed-release-files.txt`. The current version is 11.1.2.
 
 ## Enabling and disabling {#aktivieren-und-abschalten}
 

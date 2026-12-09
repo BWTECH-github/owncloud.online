@@ -7,7 +7,7 @@ Dateien, Freigaben, Tags und Kommentaren des angemeldeten Nutzers — mit
 exakt dessen Berechtigungen, standardmäßig **nur lesend**.
 
 Die App liegt unter `apps/oco_mcp/` im Server-Repository und gehört zum Kern;
-owncloud.online 11.1.1 bringt Version 1.1.2 mit. Eine Kurzfassung mit
+owncloud.online 11.1.2 bringt Version 1.1.2 mit. Eine Kurzfassung mit
 Einrichtung steht unter [MCP Connector](apps/oco_mcp.md).
 
 ---

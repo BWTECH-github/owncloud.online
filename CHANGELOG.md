@@ -1,6 +1,6 @@
 # Table of Contents
 
-* [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-08)
+* [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-09)
 * [Changelog for owncloud.online 11.1.1](#changelog-for-owncloudonline-1111-2026-12-07)
 * [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
 * [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
@@ -53,13 +53,14 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
-# Changelog for owncloud.online [11.1.2] (2026-12-08)
+# Changelog for owncloud.online [11.1.2] (2026-12-09)
 
 The following sections list the changes in owncloud.online 11.1.2 relevant to
 admins and users. On instances on your own server, "occ upgrade" now brings the
 apps from the marketplace to their 11.1 versions, also on instances that are
 already on 11.1.1. The new user interface gets fixes for keyboard operation and
-for the storage display.
+for the storage display; tabbing through the share field no longer shares the
+file, and the details sidebar no longer rebuilds itself while it is open.
 
 [11.1.2]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.2
 
@@ -67,6 +68,7 @@ for the storage display.
 
 * Bugfix - Keyboard order in the file list, quota display, group names: [#81f311d](https://github.com/BWTECH-github/owncloud.online/commit/81f311d)
 * Bugfix - Reach the details sidebar with the keyboard: [#813491d](https://github.com/BWTECH-github/owncloud.online/commit/813491d)
+* Bugfix - Details sidebar no longer loops, Tab no longer shares: [#09ee964](https://github.com/BWTECH-github/owncloud.online/commit/09ee964)
 * Bugfix - Update marketplace apps when moving from 11.0 to 11.1: [#11e20ee](https://github.com/BWTECH-github/owncloud.online/commit/11e20ee)
 
 ## Details
@@ -100,6 +102,20 @@ for the storage display.
    sidebar.
 
    https://github.com/BWTECH-github/owncloud.online/commit/813491d
+
+* Bugfix - Details sidebar no longer loops, Tab no longer shares
+
+   While the details sidebar was open, it rebuilt part of itself every 60 ms
+   without any input. The close button lost the focus each time, so the Tab
+   key got stuck on it. The sidebar now only changes when something changed.
+
+   Tabbing into the share field opens the suggestions. The next Tab press
+   shared the file with the first suggested account, with all permissions.
+   This came with 11.1.1. With an empty field (or only spaces), Tab now only
+   closes the suggestions. A typed name is taken over with Enter or Tab as
+   before.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/09ee964
 
 * Bugfix - Update marketplace apps when moving from 11.0 to 11.1
 

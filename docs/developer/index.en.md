@@ -9,7 +9,7 @@ checks the CI runs as well, and how to submit a change.
 The source code is at <https://github.com/BWTECH-github/owncloud.online>, the
 release packages at
 <https://github.com/BWTECH-github/owncloud.online/releases>. The current
-version is 11.1.1 (`version.php`).
+version is 11.1.2 (`version.php`).
 
 ## Repository layout
 
@@ -353,7 +353,7 @@ it stops. It then produces these files, available at
 
 | File | Contents |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | The distribution, about 62 MB in 11.1.1 |
+| `owncloud-online-<version>.tar.gz` | The distribution, about 62 MB in 11.1.2 |
 | `owncloud-online-<version>.zip` | The same distribution as a ZIP file, about 70 MB |
 | `SHA256SUMS.txt` | Checksums of the artifacts |
 | `sbom-owncloud-online-<version>.cdx.json` | Software bill of materials in CycloneDX format |

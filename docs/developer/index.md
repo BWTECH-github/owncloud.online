@@ -10,7 +10,7 @@ ausführt, und der Weg, auf dem eine Änderung eingereicht wird.
 Der Quelltext liegt unter
 <https://github.com/BWTECH-github/owncloud.online>, fertige Pakete unter
 <https://github.com/BWTECH-github/owncloud.online/releases>. Aktuelle Fassung
-ist 11.1.1 (`version.php`).
+ist 11.1.2 (`version.php`).
 
 ## Aufbau des Repositorys
 

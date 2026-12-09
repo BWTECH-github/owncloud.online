@@ -60,14 +60,14 @@ planen Sie von vornherein einen Server mit Kommandozeilenzugang ein, siehe
 
 Alle Fassungen liegen unter
 <https://github.com/BWTECH-github/owncloud.online/releases>. Aktuell ist
-**11.1.1**. Ein Release enthält:
+**11.1.2**. Ein Release enthält:
 
 | Datei | Inhalt |
 | --- | --- |
-| `owncloud-online-11.1.1.zip` | vollständige Installation, rund 70 MB — **diese Datei brauchen Sie** |
-| `owncloud-online-11.1.1.tar.gz` | derselbe Inhalt als tar-Archiv, rund 62 MB |
+| `owncloud-online-11.1.2.zip` | vollständige Installation, rund 70 MB — **diese Datei brauchen Sie** |
+| `owncloud-online-11.1.2.tar.gz` | derselbe Inhalt als tar-Archiv, rund 62 MB |
 | `SHA256SUMS.txt` | Prüfsummen der Archive |
-| `sbom-owncloud-online-11.1.1.cdx.json` | Stückliste der enthaltenen Komponenten (CycloneDX) |
+| `sbom-owncloud-online-11.1.2.cdx.json` | Stückliste der enthaltenen Komponenten (CycloneDX) |
 | `release-manifest.json` | Fassung, Commit und PHP-Version des Bauvorgangs |
 | `removed-release-files.txt` | Liste der beim Bau entfernten Entwicklungsdateien |
 
@@ -83,12 +83,12 @@ Vergleichen Sie die Prüfsumme auf Ihrem eigenen Rechner, bevor Sie hochladen.
 Unter Linux und macOS:
 
 ```bash
-sha256sum owncloud-online-11.1.1.zip
-grep 'owncloud-online-11.1.1.zip' SHA256SUMS.txt
+sha256sum owncloud-online-11.1.2.zip
+grep 'owncloud-online-11.1.2.zip' SHA256SUMS.txt
 ```
 
 Beide Zeilen müssen denselben Wert zeigen. Unter Windows liefert
-`certutil -hashfile owncloud-online-11.1.1.zip SHA256` dieselbe Prüfsumme.
+`certutil -hashfile owncloud-online-11.1.2.zip SHA256` dieselbe Prüfsumme.
 
 Weicht der Wert ab, ist der Download unvollständig oder verändert — laden Sie
 ihn erneut und laden Sie ihn nicht hoch.
@@ -195,8 +195,8 @@ JSON-Objekt und enthält unter anderem diese Felder:
   "installed": true,
   "maintenance": false,
   "needsDbUpgrade": false,
-  "version": "11.1.1",
-  "versionstring": "11.1.1",
+  "version": "11.1.2",
+  "versionstring": "11.1.2",
   "productname": "owncloud.online",
   "product": "owncloud.online"
 }

@@ -7,7 +7,7 @@ hand: a Git tag triggers the workflow
 checksums, a software bill of materials (SBOM), and a manifest, and publishes
 everything as a GitHub release. Finished releases are at
 <https://github.com/BWTECH-github/owncloud.online/releases>; the current
-version is 11.1.1.
+version is 11.1.2.
 
 This page describes the way from the version in the repository to the verified
 archive on the server. If you do not build anything and only want to verify a
@@ -23,7 +23,7 @@ archives when the build is started without a tag.
 | Field | Meaning |
 | --- | --- |
 | `$OC_Version` | Four-part version number, for example `[11, 1, 1, 0]`. According to the comment in the file, the fourth part is explicitly **not** part of the public version number; it triggers database updates between pre-releases |
-| `$OC_VersionString` | The human-readable version, for example `11.1.1`. The release workflow reads this value when it is not given a version |
+| `$OC_VersionString` | The human-readable version, for example `11.1.2`. The release workflow reads this value when it is not given a version |
 | `$OC_VersionCanBeUpgradedFrom` | The oldest versions from which an upgrade is allowed |
 | `$OC_Channel` | Release channel, `bwtech` in the repository. The build overwrites it with the value of `RELEASE_CHANNEL` |
 | `$OC_Build` | Empty in the repository. The build writes the timestamp and commit here |
@@ -86,8 +86,8 @@ for the result.
 The workflow reacts to every tag that starts with `v`:
 
 ```bash
-git tag -a v11.1.1 -m "owncloud.online 11.1.1"
-git push origin v11.1.1
+git tag -a v11.1.2 -m "owncloud.online 11.1.2"
+git push origin v11.1.2
 ```
 
 This starts the build. The workflow takes the version from the tag name
@@ -120,7 +120,7 @@ as `phpunit.xml`, `phpstan.neon`, `phpcs.xml`, `package-lock.json`, or
 `yarn.lock`.
 
 Only the second step is recorded: `removed-release-files.txt` lists only its
-paths. In 11.1.1 that is 20 entries, starting with `README.md` and
+paths. In 11.1.2 that is 20 entries, starting with `README.md` and
 `CHANGELOG.md`. Anything that `make dist-dir` already leaves out does not
 appear there, so the file does not answer every question about a missing file.
 
@@ -133,7 +133,7 @@ repository. The build also rewrites `$OC_Channel`, but with
 
 | File | Contents |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | The server as a tar archive, about 62 MB in 11.1.1 |
+| `owncloud-online-<version>.tar.gz` | The server as a tar archive, about 62 MB in 11.1.2 |
 | `owncloud-online-<version>.zip` | The same content as a ZIP file, about 70 MB, for environments without tar |
 | `SHA256SUMS.txt` | SHA256 checksums of the two archives and the JSON files |
 | `sbom-owncloud-online-<version>.cdx.json` | Bill of materials of all shipped components in CycloneDX format |
@@ -164,7 +164,7 @@ For the origin, there is the build provenance attestation (Sigstore, keyless
 through OIDC), which the workflow issues for the archives and the SBOM:
 
 ```bash
-gh attestation verify owncloud-online-11.1.1.tar.gz \
+gh attestation verify owncloud-online-11.1.2.tar.gz \
   --repo BWTECH-github/owncloud.online
 ```
 

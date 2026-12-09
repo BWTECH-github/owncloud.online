@@ -7,7 +7,7 @@ comments of the logged-in user, with exactly that user's permissions and
 **read-only** by default.
 
 The app lives in `apps/oco_mcp/` in the server repository and is part of the
-core; owncloud.online 11.1.1 ships version 1.1.2. A short version with the setup
+core; owncloud.online 11.1.2 ships version 1.1.2. A short version with the setup
 is under [MCP Connector](apps/oco_mcp.en.md).
 
 ---

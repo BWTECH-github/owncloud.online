@@ -40,8 +40,8 @@ In the browser, `/status.php` must report owncloud.online:
 {
   "installed": true,
   "maintenance": false,
-  "version": "11.1.1",
-  "versionstring": "11.1.1",
+  "version": "11.1.2",
+  "versionstring": "11.1.2",
   "productname": "owncloud.online",
   "product": "owncloud.online"
 }

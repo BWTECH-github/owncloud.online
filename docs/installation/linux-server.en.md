@@ -119,7 +119,7 @@ breaks down under several simultaneous accesses. More under
 
 The releases are at
 <https://github.com/BWTECH-github/owncloud.online/releases>. The tag of a
-release is `v<version>`, currently **11.1.1**.
+release is `v<version>`, currently **11.1.2**.
 
 A release contains:
 
@@ -136,8 +136,8 @@ Download the archive and the checksum file:
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.1/owncloud-online-11.1.1.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.1/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/owncloud-online-11.1.2.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/SHA256SUMS.txt
 ```
 
 Verify the checksum. The command must print `OK`:
@@ -158,7 +158,7 @@ below the target path, and it is renamed afterwards:
 
 ```bash
 sudo mkdir -p /var/www
-sudo tar -xzf /tmp/owncloud-online-11.1.1.tar.gz -C /var/www
+sudo tar -xzf /tmp/owncloud-online-11.1.2.tar.gz -C /var/www
 sudo mv /var/www/owncloud /var/www/owncloud.online
 ```
 

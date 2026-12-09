@@ -60,14 +60,14 @@ server with command line access from the start, see
 
 All versions are at
 <https://github.com/BWTECH-github/owncloud.online/releases>. The current
-version is **11.1.1**. A release contains:
+version is **11.1.2**. A release contains:
 
 | File | Contents |
 | --- | --- |
-| `owncloud-online-11.1.1.zip` | complete installation, about 70 MB. **This is the file you need** |
-| `owncloud-online-11.1.1.tar.gz` | the same contents as a tar archive, about 62 MB |
+| `owncloud-online-11.1.2.zip` | complete installation, about 70 MB. **This is the file you need** |
+| `owncloud-online-11.1.2.tar.gz` | the same contents as a tar archive, about 62 MB |
 | `SHA256SUMS.txt` | checksums of the archives |
-| `sbom-owncloud-online-11.1.1.cdx.json` | bill of materials of the included components (CycloneDX) |
+| `sbom-owncloud-online-11.1.2.cdx.json` | bill of materials of the included components (CycloneDX) |
 | `release-manifest.json` | version, commit, and PHP version of the build |
 | `removed-release-files.txt` | list of the development files removed during the build |
 
@@ -83,12 +83,12 @@ Verify the checksum on your own computer before you upload. On Linux and
 macOS:
 
 ```bash
-sha256sum owncloud-online-11.1.1.zip
-grep 'owncloud-online-11.1.1.zip' SHA256SUMS.txt
+sha256sum owncloud-online-11.1.2.zip
+grep 'owncloud-online-11.1.2.zip' SHA256SUMS.txt
 ```
 
 Both lines must show the same value. On Windows,
-`certutil -hashfile owncloud-online-11.1.1.zip SHA256` returns the same
+`certutil -hashfile owncloud-online-11.1.2.zip SHA256` returns the same
 checksum.
 
 If the value differs, the download is incomplete or has been modified.
@@ -193,8 +193,8 @@ that contains these fields, among others:
   "installed": true,
   "maintenance": false,
   "needsDbUpgrade": false,
-  "version": "11.1.1",
-  "versionstring": "11.1.1",
+  "version": "11.1.2",
+  "versionstring": "11.1.2",
   "productname": "owncloud.online",
   "product": "owncloud.online"
 }
