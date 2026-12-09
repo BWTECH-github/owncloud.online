@@ -14,12 +14,12 @@ Es gibt zwei Sorten von Apps:
   abschalten, aber nicht entfernen. Drei davon, `files`, `dav` und
   `federatedfilesharing`, lassen sich nicht einmal abschalten; `occ
   app:disable` bricht bei ihnen mit „can't be disabled.“ ab.
-* **Nachinstallierte Apps** kommen aus dem Marketplace oder als Paket und
+* **Nachinstallierte Apps** kommen aus dem Marktplatz oder als Paket und
   liegen normalerweise in `apps-external/`. Nur sie lassen sich wieder löschen.
 
 Die Liste in `core/shipped.json` und das Release-Archiv decken sich nicht ganz:
 `encryption` und `configreport` stehen in der Liste, liegen aber nicht im
-Archiv, sondern kommen aus dem Marketplace. Sie gelten trotzdem als
+Archiv, sondern kommen aus dem Marktplatz. Sie gelten trotzdem als
 mitgeliefert und lassen sich nur abschalten. Umgekehrt liegen `comments`,
 `dashboard` (die Startseite), `systemtags` und `oco_mcp` im Archiv unter
 `apps/`, stehen aber nicht in der Liste. Die Markt-App `market` liegt im
@@ -52,7 +52,11 @@ sudo -u www-data php8.4 occ app:getpath files_external
 In der Weboberfläche zeigt **Einstellungen → Administration → Apps** dieselbe
 Liste unter der Überschrift **Verwaltung der Apps**.
 
+![Administration, Apps: Verwaltung der Apps mit den Filtern Alle, Aktiviert und Deaktiviert, je App Version, Autor und Zustand](../assets/screenshots/de/admin-apps.png)
+
 ## Weg 1: über den Markt in der Weboberfläche
+
+![Markt, Ansicht Entdecken mit App-Karten, links Installierte Apps, App-Bundles, Updates, die Kategorien und die Einstellungen](../assets/screenshots/de/market.png)
 
 Der Markt ist selbst eine App (`market`). Ist sie aktiv, erscheint für
 Administratoren in der Seitenleiste unter **Menü** der Eintrag **Markt**. Unter
@@ -94,8 +98,10 @@ Katalog-Servers behandelt.
 
 ## Apps mit API-Schlüssel (Support-Vertrag) {#apps-mit-api-schlussel}
 
+![Markt, Dialog Support-Vertrag mit dem Feld für den Schlüssel, dem Zustand Kein Schlüssel hinterlegt und den Knöpfen Status prüfen und Speichern](../assets/screenshots/de/market-support.png)
+
 Einige Apps gibt es nur mit einem Support-Vertrag der BW-Tech GmbH. Der
-Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace; Vertrag und
+Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz; Vertrag und
 Schlüssel erhalten Sie auf Anfrage von der BW-Tech GmbH. Der Markt zeigt diese
 Apps mit einem Schloss. Ohne gültigen Vertrag steht auf ihrer Detailseite
 **Support-Vertrag anfragen** statt **Installieren**, und auch
@@ -126,7 +132,7 @@ Schlüssel in der Weboberfläche eintragen:
 3. Den Schlüssel in das Feld **Schlüssel des Support-Vertrags** einfügen und
    **Speichern** klicken.
 
-Einen Schlüssel, den der Marketplace nicht kennt, speichert der Markt nicht.
+Einen Schlüssel, den der Marktplatz nicht kennt, speichert der Markt nicht.
 **Status prüfen** im selben Dialog zeigt, ob der Vertrag aktiv ist, bis wann er
 gilt und ob dieses System freigeschaltet ist. Nach dem Speichern lädt der Markt
 den Katalog neu. Tragen die Apps danach noch ein Schloss, hilft *Cache leeren*.
@@ -469,7 +475,7 @@ Drei Fälle, in denen das Entfernen abgelehnt wird:
 | Kein Eintrag *Markt* in der Seitenleiste | Markt-App abgeschaltet, oder das Konto ist kein Administrator | `occ app:enable market`; der Eintrag ist Administratoren vorbehalten |
 | `occ market:…` meldet „Command … is not defined“ | Die Markt-App ist abgeschaltet und bringt ihre Befehle deshalb nicht mit | `occ app:enable market` |
 | Auf der Detailseite einer App steht **Support-Vertrag anfragen** statt **Installieren** | Die App gibt es nur mit Support-Vertrag, und für dieses System ist kein gültiger Vertrag eingetragen | Schlüssel eintragen, siehe [Apps mit API-Schlüssel](#apps-mit-api-schlussel); **Status prüfen** nennt den Grund |
-| „Ungültigen API-Key für den Marktplatz eingegeben“ | Der Marketplace lehnt den hinterlegten Schlüssel ab | Schlüssel prüfen, im Dialog **Support-Vertrag** **Status prüfen** aufrufen oder bei der BW-Tech GmbH nachfragen |
+| „Ungültigen API-Key für den Marktplatz eingegeben“ | Der Marktplatz lehnt den hinterlegten Schlüssel ab | Schlüssel prüfen, im Dialog **Support-Vertrag** **Status prüfen** aufrufen oder bei der BW-Tech GmbH nachfragen |
 | Der Schlüssel lässt sich in der Oberfläche nicht ändern | Er steht als `marketplace.key` in `config/config.php` | Den Wert in der `config.php` ändern |
 | Entpackte App erscheint nicht in `app:list` | Verzeichnisname weicht von der `<id>` in `appinfo/info.xml` ab, oder `info.xml` fehlt | Verzeichnis exakt auf den Bezeichner umbenennen |
 | `occ app:enable` antwortet „&lt;app_id&gt; not found“ | Die App liegt in keinem der Verzeichnisse aus `apps_paths` | Ablageort prüfen, `occ app:getpath <app_id>` nutzen |

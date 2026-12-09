@@ -29,21 +29,21 @@ Einrichtung. Apps, zu denen es noch keine eigene Seite gibt, nennt die
 
 | App | Wofür | Verfügbarkeit |
 | --- | --- | --- |
-| [Zwei-Faktor-Anmeldung (TOTP)](apps/twofactor_totp.md) | Mit dieser App fragt owncloud.online bei der Anmeldung im Browser nach dem Passwort zusätzlich einen sechsstelligen Code ab. | Marketplace |
-| [Passwortrichtlinie](apps/password_policy.md) | Die App legt fest, wie Passwörter aussehen müssen: für Benutzerkonten und für Passwörter öffentlicher Links. | Marketplace |
-| [Brute-Force-Schutz](apps/brute_force_protection.md) | Die App sperrt die Anmeldung vorübergehend, wenn von einer IP-Adresse zu viele Fehlversuche für ein Konto kommen. | Marketplace |
-| [OAuth2](apps/oauth2.md) | Die App macht owncloud.online zum OAuth-2.0-Autorisierungsserver. | Marketplace |
-| [OpenID Connect](apps/openidconnect.md) | Die App meldet Personen über einen externen Identitätsanbieter an, der OpenID Connect spricht, zum Beispiel Keycloak, AD FS oder Microsoft Entra ID. Passwörter, Mehr-Faktor-Regeln und Kontosperren verwaltet dann der Anbieter; owncloud.online prüft nur dessen Token. | Marketplace |
+| [Zwei-Faktor-Anmeldung (TOTP)](apps/twofactor_totp.md) | Mit dieser App fragt owncloud.online bei der Anmeldung im Browser nach dem Passwort zusätzlich einen sechsstelligen Code ab. | Marktplatz |
+| [Passwortrichtlinie](apps/password_policy.md) | Die App legt fest, wie Passwörter aussehen müssen: für Benutzerkonten und für Passwörter öffentlicher Links. | Marktplatz |
+| [Brute-Force-Schutz](apps/brute_force_protection.md) | Die App sperrt die Anmeldung vorübergehend, wenn von einer IP-Adresse zu viele Fehlversuche für ein Konto kommen. | Marktplatz |
+| [OAuth2](apps/oauth2.md) | Die App macht owncloud.online zum OAuth-2.0-Autorisierungsserver. | Marktplatz |
+| [OpenID Connect](apps/openidconnect.md) | Die App meldet Personen über einen externen Identitätsanbieter an, der OpenID Connect spricht, zum Beispiel Keycloak, AD FS oder Microsoft Entra ID. Passwörter, Mehr-Faktor-Regeln und Kontosperren verwaltet dann der Anbieter; owncloud.online prüft nur dessen Token. | Marktplatz |
 | [SAML/SSO-Integration](apps/user_shibboleth.md) | Mit dieser App melden sich Personen per Single Sign-on über einen SAML-2.0-Identitätsanbieter (IdP) an, etwa den einer Hochschule oder eines Unternehmens. | Support-Vertrag |
-| [LDAP-Integration](apps/user_ldap.md) | Die App bindet owncloud.online an ein LDAP-Verzeichnis oder ein Active Directory an. | Marketplace |
-| [Als Benutzer anmelden](apps/impersonate.md) | Mit dieser App melden sich Administratoren, auf Wunsch auch Gruppenadministratoren, vorübergehend als ein anderes Konto an. | Marketplace |
+| [LDAP-Integration](apps/user_ldap.md) | Die App bindet owncloud.online an ein LDAP-Verzeichnis oder ein Active Directory an. | Marktplatz |
+| [Als Benutzer anmelden](apps/impersonate.md) | Mit dieser App melden sich Administratoren, auf Wunsch auch Gruppenadministratoren, vorübergehend als ein anderes Konto an. | Marktplatz |
 
 ### Daten schützen
 
 | App | Wofür | Verfügbarkeit |
 | --- | --- | --- |
-| [Standard-Verschlüsselungs-Modul](apps/encryption.md) | Die App `encryption` verschlüsselt den Inhalt jeder Datei, bevor owncloud.online sie auf den Speicher schreibt, und entschlüsselt ihn beim Lesen. | Marketplace |
-| [Anti-Virus](apps/files_antivirus.md) | Die App `files_antivirus` lässt jede hochgeladene Datei von einem Virenscanner prüfen, bevor owncloud.online sie speichert. | Marketplace |
+| [Standard-Verschlüsselungs-Modul](apps/encryption.md) | Die App `encryption` verschlüsselt den Inhalt jeder Datei, bevor owncloud.online sie auf den Speicher schreibt, und entschlüsselt ihn beim Lesen. | Marktplatz |
+| [Anti-Virus](apps/files_antivirus.md) | Die App `files_antivirus` lässt jede hochgeladene Datei von einem Virenscanner prüfen, bevor owncloud.online sie speichert. | Marktplatz |
 | [BW-Tech File Firewall](apps/file_firewall.md) | Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen: nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der Anfrage. | Support-Vertrag |
 | [Audit Log](apps/audit_log.md) | Die App `audit_log` schreibt mit, wer wann was getan hat: Anmeldungen, Dateizugriffe, Freigaben, Änderungen an Konten und Gruppen, Tags, Kommentare, das Ein- und Ausschalten von Apps und jeden `occ`-Befehl. | Support-Vertrag |
 
@@ -52,38 +52,38 @@ Einrichtung. Apps, zu denen es noch keine eigene Seite gibt, nennt die
 | App | Wofür | Verfügbarkeit |
 | --- | --- | --- |
 | [Windows-Netzlaufwerk](apps/wnd.md) | Die App bindet Freigaben von Windows- und Samba-Dateiservern als externen Speicher in owncloud.online ein. | Support-Vertrag |
-| [External Storage: S3](apps/files_external_s3.md) | Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen Objektspeicher als Ordner in die Dateiansicht ein. | Marketplace |
-| [S3 Primary Object Storage](apps/files_primary_s3.md) | Mit dieser App legt owncloud.online die Inhalte aller Dateien in einem S3-Bucket ab statt im Datenverzeichnis. | Marketplace |
-| [Auto Expire](apps/oco_expire.md) | Auto Expire räumt alte Dateien automatisch weg. | Marketplace |
+| [External Storage: S3](apps/files_external_s3.md) | Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen Objektspeicher als Ordner in die Dateiansicht ein. | Marktplatz |
+| [S3 Primary Object Storage](apps/files_primary_s3.md) | Mit dieser App legt owncloud.online die Inhalte aller Dateien in einem S3-Bucket ab statt im Datenverzeichnis. | Marktplatz |
+| [Auto Expire](apps/oco_expire.md) | Auto Expire räumt alte Dateien automatisch weg. | Marktplatz |
 | [Workflow](apps/workflow.md) | Workflow vergibt beim Hochladen nach Regeln automatisch Tags und löscht Dateien mit einem bestimmten Tag nach einer Frist. | Support-Vertrag |
-| [Texteditor](apps/files_texteditor.md) | Der Texteditor öffnet Textdateien direkt im Browser und speichert Änderungen in die Datei zurück. | Marketplace |
-| [PDF-Ansicht](apps/files_pdfviewer.md) | Die PDF-Ansicht zeigt PDF-Dateien im Browser an, statt sie herunterzuladen. | Marketplace |
-| [Media Viewer](apps/files_mediaviewer.md) | Der Media Viewer zeigt Bilder und Videos im Browser an, als Vollbild mit Blättern, Drehen, Zoomen und Video-Steuerung. | Marketplace |
-| [Galerie](apps/gallery.md) | Die Galerie zeigt die Bilder eines Ordners als Album in einer Rasteransicht. | Marketplace |
+| [Texteditor](apps/files_texteditor.md) | Der Texteditor öffnet Textdateien direkt im Browser und speichert Änderungen in die Datei zurück. | Marktplatz |
+| [PDF-Ansicht](apps/files_pdfviewer.md) | Die PDF-Ansicht zeigt PDF-Dateien im Browser an, statt sie herunterzuladen. | Marktplatz |
+| [Media Viewer](apps/files_mediaviewer.md) | Der Media Viewer zeigt Bilder und Videos im Browser an, als Vollbild mit Blättern, Drehen, Zoomen und Video-Steuerung. | Marktplatz |
+| [Galerie](apps/gallery.md) | Die Galerie zeigt die Bilder eines Ordners als Album in einer Rasteransicht. | Marktplatz |
 
 ### Zusammenarbeit und Office
 
 | App | Wofür | Verfügbarkeit |
 | --- | --- | --- |
 | [Office (Collabora Online)](apps/oco_office.md) | Office (Collabora Online) verbindet owncloud.online mit einem Collabora-Online-Server. | Support-Vertrag |
-| [ONLYOFFICE](apps/onlyoffice.md) | Mit ONLYOFFICE erstellen und bearbeiten Anwender Dokumente, Tabellen, Präsentationen und PDF-Formulare im Browser, auch gleichzeitig mit anderen. | Marketplace |
-| [Collabora Online](apps/richdocuments.md) | Mit dieser App bearbeiten Anwender Texte, Tabellen und Präsentationen im Browser. | Marketplace |
+| [ONLYOFFICE](apps/onlyoffice.md) | Mit ONLYOFFICE erstellen und bearbeiten Anwender Dokumente, Tabellen, Präsentationen und PDF-Formulare im Browser, auch gleichzeitig mit anderen. | Marktplatz |
+| [Collabora Online](apps/richdocuments.md) | Mit dieser App bearbeiten Anwender Texte, Tabellen und Präsentationen im Browser. | Marktplatz |
 | [Kalender](apps/calendar.md) | Der Kalender ist die Weboberfläche für den CalDAV-Server, der in owncloud.online eingebaut ist. | Support-Vertrag |
-| [Guests](apps/guests.md) | Mit Guests teilen Anwender Dateien und Ordner mit Personen außerhalb der Organisation, ohne dass vorher jemand ein Konto anlegt. | Marketplace |
-| [Benutzerdefinierte Gruppen](apps/customgroups.md) | Mit dieser App legen Anwender selbst Gruppen an, etwa für ein Projekt oder ein Team, und teilen Dateien mit allen Mitgliedern auf einmal. | Marketplace |
+| [Guests](apps/guests.md) | Mit Guests teilen Anwender Dateien und Ordner mit Personen außerhalb der Organisation, ohne dass vorher jemand ein Konto anlegt. | Marktplatz |
+| [Benutzerdefinierte Gruppen](apps/customgroups.md) | Mit dieser App legen Anwender selbst Gruppen an, etwa für ein Projekt oder ein Team, und teilen Dateien mit allen Mitgliedern auf einmal. | Marktplatz |
 
 ### Verwaltung und Werkzeuge
 
 | App | Wofür | Verfügbarkeit |
 | --- | --- | --- |
 | [Markt](apps/market.md) | Mit dem Markt installieren, aktualisieren und entfernen Administratoren Apps in der Weboberfläche. | im Kern enthalten |
-| [Konfigurationsbericht](apps/configreport.md) | Die App fasst die Konfiguration einer Instanz in einer JSON-Datei zusammen: Version, Apps, Datenbank, PHP, externe Speicher und den Inhalt der `config.php`. | Marketplace |
+| [Konfigurationsbericht](apps/configreport.md) | Die App fasst die Konfiguration einer Instanz in einer JSON-Datei zusammen: Version, Apps, Datenbank, PHP, externe Speicher und den Inhalt der `config.php`. | Marktplatz |
 | [owncloud.online Theme](apps/theme-owncloudonline.md) | Das Theme bestimmt das Aussehen von owncloud.online: Farben, Eckenform, Logo, Anmeldeseite und den Kopf der E-Mails. | Support-Vertrag |
-| [Willkommensfenster](apps/firstrunwizard.md) | Die App zeigt jedem Konto nach der ersten Anmeldung ein Begrüßungsfenster auf der Startseite. | Marketplace |
-| [Ankündigungen](apps/announcementcenter.md) | Mit der App schreiben Administratoren Mitteilungen an alle Konten, etwa zu einem Wartungsfenster oder zu geänderten Abläufen. | Marketplace |
-| [Aktivität](apps/activity.md) | Die App zeichnet auf, was mit Dateien und Ordnern geschieht: Anlegen, Ändern, Löschen und Wiederherstellen, Freigaben, Kommentare, Tags und Downloads über öffentliche Links. | Marketplace |
-| [Benachrichtigungen](apps/notifications.md) | Die App nimmt Meldungen anderer Apps entgegen, zeigt sie unter der Glocke oben rechts an und gibt sie an die Desktop- und Mobil-Clients weiter. | Marketplace |
-| [AI Documents](apps/ai_documents.md) | AI Documents analysiert Dokumente mit einem KI-Dienst, den Sie selbst festlegen. | Marketplace |
+| [Willkommensfenster](apps/firstrunwizard.md) | Die App zeigt jedem Konto nach der ersten Anmeldung ein Begrüßungsfenster auf der Startseite. | Marktplatz |
+| [Ankündigungen](apps/announcementcenter.md) | Mit der App schreiben Administratoren Mitteilungen an alle Konten, etwa zu einem Wartungsfenster oder zu geänderten Abläufen. | Marktplatz |
+| [Aktivität](apps/activity.md) | Die App zeichnet auf, was mit Dateien und Ordnern geschieht: Anlegen, Ändern, Löschen und Wiederherstellen, Freigaben, Kommentare, Tags und Downloads über öffentliche Links. | Marktplatz |
+| [Benachrichtigungen](apps/notifications.md) | Die App nimmt Meldungen anderer Apps entgegen, zeigt sie unter der Glocke oben rechts an und gibt sie an die Desktop- und Mobil-Clients weiter. | Marktplatz |
+| [AI Documents](apps/ai_documents.md) | AI Documents analysiert Dokumente mit einem KI-Dienst, den Sie selbst festlegen. | Marktplatz |
 | [MCP Connector](apps/oco_mcp.md) | Der MCP Connector macht eine owncloud.online-Instanz zum Server für das Model Context Protocol (MCP); ausführlich unter [MCP Connector (KI-Anbindung)](mcp-connector.md). | im Kern enthalten |
 
 ## Was ein Plugin ist
@@ -138,7 +138,7 @@ im Server-Repository selbst gepflegt werden, zeigen beide Felder auf
 `https://github.com/BWTECH-github/owncloud.online`.
 
 Verteilt werden die Plugins nicht über die Repositories, sondern über einen
-eigenen Markt. Welchen, legt der Schlüssel `appstoreurl` fest; ohne Eintrag ist
+eigenen Marktplatz. Welchen, legt der Schlüssel `appstoreurl` fest; ohne Eintrag ist
 das `https://marketplace.owncloud.online`.
 
 ## Versionen und Verträglichkeit
@@ -180,7 +180,7 @@ führt durch:
 
 | Eintrag | Zweck |
 | --- | --- |
-| *Entdecken* | alle Apps des Marktes |
+| *Entdecken* | alle Apps des Marktplatzes |
 | *Installierte Apps* | was in dieser Instanz vorhanden ist, mit Fassung und Status |
 | *App-Bundles* | zusammengefasste Gruppen von Apps |
 | *Updates* | Apps, für die eine neuere Fassung vorliegt |
@@ -201,7 +201,7 @@ Verfügung, solange diese aktiviert ist — `app:list` und die übrigen
 Servers und immer unter dem Benutzer des Webservers aufgerufen.
 
 ```bash
-# Was bietet der Markt an?
+# Was bietet der Marktplatz an?
 sudo -u www-data php8.4 occ market:list
 
 # App installieren (wird dabei zugleich aktiviert)
@@ -336,10 +336,10 @@ Zwei Dinge, die beim Update leicht übersehen werden:
 
 | Schlüssel | Vorgabe | Bedeutung |
 | --- | --- | --- |
-| `appstoreurl` | `https://marketplace.owncloud.online` | Adresse des Marktes. Der Wert `local` oder eine `file://`-Adresse schaltet auf einen Katalog um, der ohne Internet auskommt |
+| `appstoreurl` | `https://marketplace.owncloud.online` | Adresse des Marktplatzes. Der Wert `local` oder eine `file://`-Adresse schaltet auf einen Katalog um, der ohne Internet auskommt |
 | `apps_paths` | nicht gesetzt | Liste der App-Verzeichnisse. Der erste Eintrag mit `'writable' => true` nimmt alle Neuinstallationen auf. Ohne den Schlüssel ist das `apps/` |
 | `has_internet_connection` | `true` | Auf `false` verweigert der Markt jeden Zugriff („Die Internetverbindung ist deaktiviert."), und beim Serverupdate wird die Markt-App abgeschaltet |
-| `upgrade.automatic-app-update` | `true` | Auf `false` spricht `occ upgrade` den Markt nicht an. Die Apps bleiben unverändert; Updates spielen Sie danach von Hand ein |
+| `upgrade.automatic-app-update` | `true` | Auf `false` spricht `occ upgrade` den Marktplatz nicht an. Die Apps bleiben unverändert; Updates spielen Sie danach von Hand ein |
 | `operation.mode` | `single-instance` | Jeder andere Wert verbietet das Installieren von Apps über die Oberfläche und über `occ` |
 | `appstoreenabled` | nicht gesetzt | Wirkt nur beim Update von einer Fassung bis einschließlich 10.0.0: Steht der Schlüssel dort auf `false`, wird die Markt-App abgeschaltet. Bei Updates innerhalb von 11.x hat er keine Wirkung — dafür ist `upgrade.automatic-app-update` zuständig |
 | `marketplace.key` | nicht gesetzt | Schlüssel des Support-Vertrags (API-Schlüssel). Steht er hier, lässt er sich im Markt nicht mehr ändern |
@@ -358,7 +358,7 @@ sudo -u www-data php8.4 occ config:system:get appstoreurl
 | --- | --- | --- |
 | Markt meldet „Installieren und Updaten von Apps nicht unterstützt!" mit dem Zusatz „Dies ist ein geclustertes Setup oder der Web-Server hat keine Berechtigung in das apps Verzeichnis zu schreiben." | Kein App-Verzeichnis ist beschreibbar, oder `operation.mode` steht nicht auf `single-instance` | Eintrag mit `'writable' => true` in `apps_paths` ergänzen; Verzeichnis dem Benutzer des Webservers übertragen; `operation.mode` prüfen |
 | `occ market:install` bricht mit „Installing apps is not supported because the app folder is not writable." ab | dieselbe Ursache | dieselbe Abhilfe |
-| „Unbekannte App (%s)" | Die Kennung steht nicht im Katalog des eingestellten Marktes | Kennung mit `occ market:list` prüfen, `appstoreurl` prüfen |
+| „Unbekannte App (%s)" | Die Kennung steht nicht im Katalog des eingestellten Marktplatzes | Kennung mit `occ market:list` prüfen, `appstoreurl` prüfen |
 | „Keine kompatible Version für %s gefunden" | Keine Fassung der App passt zur laufenden Serverfassung | Serverfassung mit `occ status` prüfen; das Paket von Hand einspielen ist keine Lösung — die App würde beim nächsten `occ upgrade` das Update anhalten |
 | Der Markt meldet ein Update, `market:upgrade` tut nichts | Es ist ein großes Update; ohne `--major` wird es übergangen | `occ market:upgrade <app_id> --major` |
 | Eine neue Fassung erscheint nicht im Markt | Der Katalog-Server bietet keine Abfrage auf Änderungen; dann bleibt der Katalog bis zu 30 Minuten im Zwischenspeicher | Im Markt *Einstellungen → Cache leeren* wählen und die Seite neu laden |

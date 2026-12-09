@@ -11,10 +11,10 @@ Tag mit Aufbewahrungsfrist tragen. Dateien nur nach ihrem Alter löscht die App
 !!! info "Nur mit API-Schlüssel"
     `file_firewall` und `workflow` gibt es mit einem Support-Vertrag der
     BW-Tech GmbH; der Schlüssel des Vertrags ist der API-Schlüssel für den
-    Marketplace. Ohne ihn zeigt der Markt die Apps mit einem Schloss. Wie Sie
+    Marktplatz. Ohne ihn zeigt der Markt die Apps mit einem Schloss. Wie Sie
     den Schlüssel im Markt eintragen, steht unter
-    [Apps und Marketplace](apps-market.md#apps-mit-api-schlussel). `oco_expire`
-    steht ohne Schlüssel im Marketplace.
+    [Apps verwalten](apps-market.md#apps-mit-api-schlussel). `oco_expire`
+    steht ohne Schlüssel im Marktplatz.
 
 ## Die beiden Ebenen im Vergleich
 

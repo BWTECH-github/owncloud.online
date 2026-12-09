@@ -8,7 +8,7 @@ Backup zeigt dann nur AES-256-Chiffrat. Gegen einen Angreifer auf dem laufenden
 Server hilft sie nicht, denn dort liegt der Schlüssel.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `encryption`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `encryption`,
     Version 3.0.4. Name im Markt: „Default encryption module“.
 
 !!! warning "Vor dem Einschalten lesen"

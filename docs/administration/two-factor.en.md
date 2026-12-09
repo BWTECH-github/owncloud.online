@@ -10,7 +10,7 @@ ask for a second factor, even when enforcement is switched on.
 
 The app does not ship with the core. It is publicly available in the
 Marketplace (no API key needed) and is installed like any other app through the
-Market app, see [Apps and Marketplace](apps-market.en.md). On the command line,
+Market app, see [Managing apps](apps-market.en.md). On the command line,
 one command installs and enables it:
 
 ```bash
@@ -39,6 +39,8 @@ sudo -u www-data php8.4 occ app:list
 
 ## Set up the second factor in an account
 
+![Personal settings, Security: TOTP Second-factor Auth activated, with the new TOTP secret, the QR code, and the Authentication code field](../assets/screenshots/en/personal-2fa.png)
+
 Go to **Settings → Personal → Security**, section **TOTP Second-factor Auth**:
 
 1. Check **Activate TOTP**. The server then creates a new secret and shows it
@@ -61,6 +63,8 @@ accepted is not accepted a second time; the server stores the last verified code
 for this purpose.
 
 ## Enforce the second factor
+
+![Admin settings, Security: Two-factor Authentication section with the requirements, the switch for all users, and the field for exempt groups](../assets/screenshots/en/admin-2fa.png)
 
 Enforcement is under **Settings → Admin → Security**, section **Two-factor
 Authentication**. It has two controls:
@@ -115,6 +119,8 @@ list and asks for the code right away. Until the code is correct, the server
 does not let you reach any other page; only **Cancel login** leads out.
 
 ## App passwords and client sync
+
+![Personal settings, Security: app passwords with two connected apps, the field for a new app passcode, and the sessions below](../assets/screenshots/en/personal-security.png)
 
 When an account uses a second factor, the server rejects every client login
 that sends the account password. Requests with an app password (device token)

@@ -5,7 +5,7 @@ It runs on PHP 8.4. This documentation covers installation, operation, and
 updates. It also describes the plugins, how to get them from the Marketplace,
 and the desktop client.
 
-![owncloud.online login page with fields for username or email and password](img/redesign/00-anmeldung.png)
+![owncloud.online login page with fields for username or email and password](assets/screenshots/en/login.png)
 
 ## About this documentation
 

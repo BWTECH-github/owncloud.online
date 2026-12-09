@@ -6,7 +6,7 @@ Löschen und Wiederherstellen, Freigaben, Kommentare, Tags und Downloads über
 mit ihm geteilten Dateien. Auf Wunsch kommt eine Zusammenfassung per E-Mail.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `activity`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `activity`,
     Version 3.0.10. Name im Markt: „Activity“.
 
 ## Voraussetzungen
@@ -29,7 +29,7 @@ Auf der Kommandozeile:
 sudo -u www-data php8.4 occ market:install activity
 ```
 
-Der Befehl lädt das Paket aus dem Marketplace, installiert die App und schaltet
+Der Befehl lädt das Paket aus dem Marktplatz, installiert die App und schaltet
 sie ein. Ist die App schon vorhanden und nur abgeschaltet:
 
 ```bash

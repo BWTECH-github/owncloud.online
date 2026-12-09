@@ -7,7 +7,7 @@ Hinweise auf neue Ankündigungen, auf App-Updates und auf Freigaben, die
 angenommen werden müssen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `notifications`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `notifications`,
     Version 1.0.5. Name im Markt: „Notifications“.
 
 ## Voraussetzungen

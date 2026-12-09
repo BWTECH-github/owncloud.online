@@ -135,7 +135,7 @@ beim ersten Fehler ab:
    schreiben, beide Archive packen und `SHA256SUMS.txt` anlegen.
 6. Das fertige Archiv prüfen: Es enthält nur das Verzeichnis `owncloud/` und
    alle Pflichtdateien wie `version.php`, `occ`, `.htaccess`, den Autoloader
-   und die Market-App, aber weder `config/config.php` noch Inhalte unter
+   und die Markt-App, aber weder `config/config.php` noch Inhalte unter
    `data/`; `version.php` im Archiv nennt die gebaute Version, und die
    Prüfsummen stimmen.
 
@@ -146,7 +146,7 @@ Danach erzeugt der Workflow die SBOM, ergänzt ihre Prüfsumme in
 
 Beide Archive enthalten ein einziges Verzeichnis `owncloud/` mit allem, was
 die Installation braucht: dem Kern samt PHP-Abhängigkeiten, den mitgelieferten
-Kern-Apps unter `apps/` und der Market-App unter `apps-external/market/`.
+Kern-Apps unter `apps/` und der Markt-App unter `apps-external/market/`.
 Weitere Apps sind nicht enthalten; das Manifest vermerkt das.
 
 Test- und Entwicklungsbestandteile fallen in zwei Schritten weg:
@@ -263,7 +263,7 @@ Sicherung, Reihenfolge und Rückweg stehen unter
 
 ## Apps kommen nicht aus dem Release
 
-Da das Archiv nur Kern-Apps und die Market-App enthält, spielen Sie alle
+Da das Archiv nur Kern-Apps und die Markt-App enthält, spielen Sie alle
 übrigen Apps danach ein: in der Weboberfläche in der Seitenleiste unter
 **Menü** → **Markt** (der Eintrag erscheint nur für Administratoren) oder auf
 der Kommandozeile.
@@ -288,12 +288,12 @@ unter **Einstellungen** → **Support-Vertrag**, siehe
 [Markt: Support-Vertrag](../plugins/apps/market.md#api-schluessel).
 
 Bei einem Update bestehender Installationen holt `occ upgrade` über die
-Market-App passende Versionen der installierten Apps aus dem Marktplatz, sofern
+Markt-App passende Versionen der installierten Apps aus dem Marktplatz, sofern
 der Server den Marktplatz erreicht und `upgrade.automatic-app-update` nicht auf
 `false` steht. Prüfen Sie danach die Apps: `occ app:list` zeigt aktivierte und
 deaktivierte, `occ market:upgrade --list` die noch verfügbaren
 Aktualisierungen. Näheres unter
-[Apps und Marketplace](../administration/apps-market.md).
+[Apps verwalten](../administration/apps-market.md).
 
 ## Lokal nachbauen
 
@@ -343,5 +343,5 @@ bekommt den Vorgabewert `git` in `version.php`.
 | Bau-Bescheinigung fehlt im Release | Der Schritt darf fehlschlagen, ohne den Bau abzubrechen | Prüfsummen verwenden; für eine Bescheinigung den Bau erneut anstoßen |
 | Nach dem Austausch meldet `occ`: „owncloud.online or one of the apps require upgrade - only a limited number of commands are available“ | Der Code ist neu, die Datenbank noch alt | `occ upgrade` ausführen; der Befehl steht in dieser Lage zur Verfügung, siehe [Backups und Updates](../administration/backups-updates.md) |
 | `occ integrity:check-core` gibt nichts aus | Releases dieses Workflows sind nicht signiert; für den Kanal `bwtech` erzwingt der Kern die Prüfung deshalb nicht und überspringt sie | Erwartetes Verhalten, kein Beleg für das Archiv. Echtheit über `SHA256SUMS.txt` und die Bau-Bescheinigung prüfen |
-| Nach dem Update fehlen Apps | Das Release liefert nur Kern-Apps und die Market-App aus | Apps über den Marktplatz nachinstallieren, siehe oben |
+| Nach dem Update fehlen Apps | Das Release liefert nur Kern-Apps und die Markt-App aus | Apps über den Marktplatz nachinstallieren, siehe oben |
 | `occ market:install` meldet „Installing apps is not supported because the app folder is not writable.“ | Das App-Verzeichnis ist für den Webserver-Benutzer nicht beschreibbar | Rechte des App-Verzeichnisses korrigieren |

@@ -13,6 +13,8 @@ ausgeführt, zum Beispiel nach `cd /var/www/owncloud.online`.
 
 ## Wo die Einstellungen liegen
 
+![Administration, Teilen: Schalter für die Share-API, öffentliche Links, Passwortzwang und Ablaufdaten](../assets/screenshots/de/admin-sharing.png)
+
 Menüpfad: **Einstellungen → Administration → Teilen**.
 
 Der Abschnitt wird aus mehreren Panels zusammengesetzt. Welche davon erscheinen,

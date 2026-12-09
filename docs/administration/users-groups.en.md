@@ -9,6 +9,8 @@ example after `cd /var/www/owncloud.online`.
 
 ## The user management page
 
+![User management: the groups Everyone, Admins, and Team on the left, the form for new accounts and four accounts with group, quota, and used storage on the right](../assets/screenshots/en/admin-users.png)
+
 The *Users* menu entry (`/settings/users`) is shown to admins and to group
 admins (`lib/private/legacy/app.php`). The left column holds the group list
 with *Add Group*, *Everyone*, *Admins*, and the existing groups. Click a group

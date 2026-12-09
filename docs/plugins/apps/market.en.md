@@ -34,6 +34,8 @@ While the app is disabled, the **Market** entry in the sidebar and all
 
 ## Install and update apps
 
+![Market, Discover view with app cards, with Installed Apps, App Bundles, Updates, the categories, and the settings on the left](../../assets/screenshots/en/market.png)
+
 Admins open the **Market** in the sidebar under **Menu** → **Market**. Other
 accounts do not see the entry.
 
@@ -77,9 +79,11 @@ The same steps on the command line:
 
 All commands run as the web server user, for example
 `sudo -u www-data php8.4 occ market:list`. What happens to the data of a removed
-app is described in [Apps and Marketplace](../../administration/apps-market.en.md).
+app is described in [Managing apps](../../administration/apps-market.en.md).
 
 ## Support contract {#api-schluessel}
+
+![Market, Support contract dialog with the key field, the state No key saved, and the Check status and Save buttons](../../assets/screenshots/en/market-support.png)
 
 Some apps come with a support contract from BW-Tech GmbH. Their pages in this
 documentation start with the box "API key required": the key of the contract is
@@ -234,7 +238,7 @@ that directory. It contains a single sample entry and serves as a template.
   newer than the installed one and match the server version.
 - If the app directory is not writable or `operation.mode` is set to
   `clustered-instance`, the Market installs nothing. Installing a package by
-  hand is described in [Apps and Marketplace](../../administration/apps-market.en.md).
+  hand is described in [Managing apps](../../administration/apps-market.en.md).
 - `occ market:uninstall` never deletes an app directory that contains `.git`.
 
 ## Troubleshooting

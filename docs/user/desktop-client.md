@@ -28,8 +28,8 @@ sudo -u www-data php8.4 occ app:list
 sudo -u www-data php8.4 occ app:enable oauth2
 ```
 
-Gehört die App noch nicht zur Installation, kommt sie über den Marketplace dazu
-(siehe [Apps und Marketplace](../administration/apps-market.md)). Die
+Gehört die App noch nicht zur Installation, kommt sie über den Marktplatz dazu
+(siehe [Apps verwalten](../administration/apps-market.md)). Die
 Einrichtung der Anmeldung selbst beschreibt
 [Anmeldung über OAuth2 und OpenID Connect](../administration/single-sign-on.md).
 
@@ -158,7 +158,7 @@ gleichen beide Programme dieselben Ordner ab.
 
 ## Konto einrichten
 
-![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/owncloud-online-login.png)
+![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/de/login.png)
 
 1. Client starten. Es erscheint *Willkommen bei owncloud.online* mit dem Hinweis
    „Geben Sie Ihre Serveradresse ein, um zu beginnen.“
@@ -378,6 +378,8 @@ solche Anmeldung mit dem Kontopasswort ab. Legen Sie dafür ein App-Passwort an:
 3. Der Server zeigt einmalig *Benutzername* und *Passwort / Token* an. Tragen
    Sie beides in das Programm ein; danach ist das Passwort nicht mehr
    abrufbar. Auf derselben Seite steht auch die WebDAV-Adresse Ihrer Instanz.
+
+![Persönliche Einstellungen, Sicherheit: App-Passwörter mit zwei verbundenen Programmen, das Feld für ein neues App-Passwort und die WebDAV-Adresse, darunter die Sitzungen](../assets/screenshots/de/personal-security.png)
 
 Ein gelöschtes App-Passwort gilt nicht mehr; das betroffene Programm muss neu
 eingerichtet werden. Im Abschnitt *Sitzungen* stehen die Browser, in denen Sie

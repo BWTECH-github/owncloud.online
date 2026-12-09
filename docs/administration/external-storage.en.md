@@ -375,4 +375,4 @@ If you leave out the password, the command asks for it without echoing it.
 Connection errors and their causes are in the log, see
 [Server log and error messages](logging.en.md). All `occ` commands are listed in
 the [occ reference](occ-reference.en.md); how to install the additional apps is
-described in [Apps and Marketplace](apps-market.en.md).
+described in [Managing apps](apps-market.en.md).

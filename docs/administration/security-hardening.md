@@ -129,7 +129,7 @@ Release-Paket, bevor Sie es auspacken:
       --repo BWTECH-github/owncloud.online
     ```
 
-Apps aus dem Marktplatz installiert die Market-App nur, wenn das
+Apps aus dem Marktplatz installiert die Markt-App nur, wenn das
 heruntergeladene Paket zur SHA-256-Prüfsumme aus dem Katalog passt und zur
 gewählten App und Version gehört. Nennt der Katalog keine Prüfsumme,
 installiert sie nichts; ohne Prüfsumme kommt nur ein eigener Katalog im

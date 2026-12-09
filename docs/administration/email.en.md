@@ -36,6 +36,8 @@ sudo -u www-data php8.4 occ activity:send-emails
 
 ## Setting up email in the web interface {#einrichtung-oberflaeche}
 
+![Admin settings, General: Email server card with send mode SMTP, encryption STARTTLS, from address, server address, and port, next to the Version card](../assets/screenshots/en/admin-general.png)
+
 The **Email server** card is under *Settings → Admin → General*
 (`settings/Panels/Admin/Mail.php`, section `general`).
 

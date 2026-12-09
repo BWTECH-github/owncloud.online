@@ -186,7 +186,7 @@ sudo -u www-data php8.4 occ market:install <app_id>
 The Marketplace shows some apps only with the key of a support contract (API
 key). You get the key from BW-Tech GmbH;
 [Market: support contract](../plugins/apps/market.en.md#api-schluessel)
-explains where to enter it. [Apps and Marketplace](../administration/apps-market.en.md)
+explains where to enter it. [Managing apps](../administration/apps-market.en.md)
 covers app management in general.
 
 ## Tests {#tests}
@@ -354,7 +354,7 @@ which are listed in the *Plugins* section.
 | English version | `<page>.en.md` next to the German page. Links in it point to the `.en.md` counterparts |
 | English navigation titles | `mkdocs.yml`, block `extra.i18n.nav_en` (German title → English title). MkDocs ignores `extra` |
 | Fixed anchors | Sections that are linked to get an anchor that is the same in both languages: `## Datei hochladen {#datei-hochladen}` in the German version, `## Upload a file {#datei-hochladen}` in the English version |
-| Screenshots | In `docs/assets/screenshots/` and `docs/img/` |
+| Screenshots | `docs/assets/screenshots/de/<name>.png` and `docs/assets/screenshots/en/<name>.png`, same name, interface in the respective language |
 | Plugin pages | `docs/plugins/apps/<app-id>.md` and `.en.md`. Apps that the Marketplace shows only with an API key start with `!!! info "Nur mit API-Schlüssel"` or `!!! info "API key required"` |
 
 Build and check:

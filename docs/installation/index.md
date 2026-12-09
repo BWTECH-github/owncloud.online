@@ -52,7 +52,7 @@ kompiliert wird nichts.
 
 Beide Archive enthalten einen einzigen Ordner `owncloud/` mit dem Server, den
 mitgelieferten Apps und der App „Markt“, über die Sie weitere Apps aus dem
-Marketplace installieren. Eine `config/config.php` ist nicht enthalten, die
+Marktplatz installieren. Eine `config/config.php` ist nicht enthalten, die
 schreibt die Installation.
 
 ??? note "Weitere Dateien im Release"
@@ -73,7 +73,7 @@ schreibt die Installation.
    [Backups und Updates](../administration/backups-updates.md). Dort steht
    auch, wie Sie owncloud.online aktualisieren.
 4. Installieren Sie weitere Apps, siehe
-   [Apps und Marketplace](../administration/apps-market.md).
+   [Apps verwalten](../administration/apps-market.md).
 5. Legen Sie Konten und Gruppen an, siehe
    [Benutzer und Gruppen](../administration/users-groups.md).
 6. Verteilen Sie den [Desktop-Client](../user/desktop-client.md).

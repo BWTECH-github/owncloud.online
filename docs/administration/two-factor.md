@@ -10,8 +10,8 @@ eingeschaltet ist.
 ## Provider-App bereitstellen
 
 Die App gehört nicht zum Lieferumfang des Kerns. Sie steht öffentlich im
-Marketplace (ohne API-Schlüssel) und wird wie andere Apps über den Markt
-installiert, siehe [Apps und Marketplace](apps-market.md). Auf der
+Marktplatz (ohne API-Schlüssel) und wird wie andere Apps über den Markt
+installiert, siehe [Apps verwalten](apps-market.md). Auf der
 Kommandozeile installiert und aktiviert ein Befehl die App:
 
 ```bash
@@ -40,6 +40,8 @@ sudo -u www-data php8.4 occ app:list
 
 ## Zweiten Faktor im Konto einrichten
 
+![Persönliche Einstellungen, Sicherheit: TOTP-Zweifaktorauthentifizierung eingeschaltet, mit neuem TOTP-Schlüssel, QR-Code und Feld für den Authentifizierungscode](../assets/screenshots/de/personal-2fa.png)
+
 Der Weg führt über **Einstellungen → Persönlich → Sicherheit**, Abschnitt
 **TOTP-Zweifaktorauthentifizierung**:
 
@@ -66,6 +68,8 @@ Abweichung zwischen Server- und Geräteuhr. Ein bereits angenommener Code wird
 kein zweites Mal akzeptiert; der zuletzt geprüfte Code wird dafür gespeichert.
 
 ## Zweiten Faktor erzwingen
+
+![Administration, Sicherheit: Abschnitt Zwei-Faktor-Authentifizierung mit den Voraussetzungen, dem Schalter für alle Nutzer und dem Feld für ausgenommene Gruppen](../assets/screenshots/de/admin-2fa.png)
 
 Der Zwang steht unter **Einstellungen → Administration → Sicherheit**, Abschnitt
 **Zwei-Faktor-Authentifizierung**. Dort gibt es zwei Bedienelemente:
@@ -125,6 +129,8 @@ geht es direkt zur Code-Eingabe. Bis der Code stimmt, gibt der Server keine
 andere Seite frei; nur **Anmelden abbrechen** führt hinaus.
 
 ## App-Passwörter und Client-Abgleich
+
+![Persönliche Einstellungen, Sicherheit: App-Passwörter mit zwei verbundenen Programmen, das Feld für ein neues App-Passwort, darunter die Sitzungen](../assets/screenshots/de/personal-security.png)
 
 Gilt für ein Konto ein zweiter Faktor, weist der Server jede Client-Anmeldung
 ab, die das Kontopasswort mitsendet. Anfragen mit einem App-Passwort

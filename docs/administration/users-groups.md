@@ -10,6 +10,8 @@ ausgeführt, zum Beispiel nach `cd /var/www/owncloud.online`.
 
 ## Die Verwaltungsseite
 
+![Benutzerverwaltung: links die Gruppen Jeder, Administratoren und Team, rechts das Formular für neue Konten und vier Konten mit Gruppe, Kontingent und belegtem Speicher](../assets/screenshots/de/admin-users.png)
+
 Der Menüpunkt *Benutzer* (`/settings/users`) erscheint für Administratoren und
 für Gruppen-Administratoren (`lib/private/legacy/app.php`). Links steht die
 Gruppenliste mit *Gruppe hinzufügen*, *Jeder*, *Administratoren* und den

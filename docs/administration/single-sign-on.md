@@ -340,7 +340,7 @@ Service-Provider an PHP übergibt, und ordnet die Person einem Konto zu.
 
 !!! info "Nur mit API-Schlüssel"
     `user_shibboleth` gibt es mit einem Support-Vertrag der BW-Tech GmbH; der
-    Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace. Ohne ihn
+    Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz. Ohne ihn
     zeigt der Markt die App mit einem Schloss. Eingetragen wird der Schlüssel im
     **Markt** unter **Einstellungen** → **Support-Vertrag**, siehe
     [Apps mit API-Schlüssel](apps-market.md#apps-mit-api-schlussel).

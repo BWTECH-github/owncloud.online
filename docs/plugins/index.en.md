@@ -357,7 +357,7 @@ sudo -u www-data php8.4 occ config:system:get appstoreurl
 | "The Internet connection is disabled." | `has_internet_connection` is `false` | Change the key, or switch to a local catalog with `appstoreurl` and install packages with `--local` |
 | "Shipped apps cannot be uninstalled" | The app ships with the server | `occ app:disable <app_id>` instead of `market:uninstall` |
 | "Market app can not uninstall itself." | The Market app is supposed to remove itself | Not possible; only `occ app:disable market` |
-| `occ upgrade` stops with "Upgrade is not possible" | Incompatible or missing apps that the Marketplace could not fix | Run the `occ app:disable` commands from the output, then run `occ upgrade` again |
+| `occ upgrade` stops with "Upgrade is not possible" | Incompatible or missing apps that the Market app could not fix | Run the `occ app:disable` commands from the output, then run `occ upgrade` again |
 | During the update: "Market app is unavailable for updating of apps." | The Market app is disabled | `occ app:enable market`, then `occ market:upgrade --all` |
 | After the update, an app is missing from the list | It was disabled as incompatible | `occ app:list --disabled` shows it with its version; enable it again after updating the app |
 | No notification about new app versions | The check runs as a background job | Check cron, see [Background jobs (cron)](../administration/background-jobs.en.md) |

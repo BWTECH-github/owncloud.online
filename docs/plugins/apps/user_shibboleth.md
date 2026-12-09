@@ -2,7 +2,7 @@
 
 !!! info "Nur mit API-Schlüssel"
     Diese App gibt es mit einem Support-Vertrag der BW-Tech GmbH; der
-    Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace. Der
+    Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz. Der
     Markt zeigt die App mit einem Schloss. Installieren und aktualisieren
     lässt sie sich erst, wenn der Schlüssel eingetragen ist: im **Markt** in
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
@@ -26,7 +26,7 @@ einem anderen Benutzer-Backend wie LDAP.
 | PHP | 8.4, als PHP-FPM oder `mod_php` |
 | Webserver | Apache 2.4 mit Shibboleth-Service-Provider 3 (Paket `libapache2-mod-shib`, Dienst `shibd`) |
 | Identitätsanbieter | SAML 2.0, liefert eine eindeutige Kennung; empfohlen `eduPersonPrincipalName` (Variable `eppn`) oder `subject-id` |
-| Marketplace | gültiger Support-Vertrag, siehe Kasten oben |
+| Marktplatz | gültiger Support-Vertrag, siehe Kasten oben |
 
 ## Installation
 

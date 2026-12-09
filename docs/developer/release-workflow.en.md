@@ -288,7 +288,7 @@ fetch matching versions of the installed apps from the Marketplace, provided
 the server can reach the Marketplace and `upgrade.automatic-app-update` is not
 set to `false`. Check the apps afterwards: `occ app:list` shows enabled and
 disabled apps, `occ market:upgrade --list` the updates still available. See
-[Apps and Marketplace](../administration/apps-market.en.md) for details.
+[Managing apps](../administration/apps-market.en.md) for details.
 
 ## Building locally
 

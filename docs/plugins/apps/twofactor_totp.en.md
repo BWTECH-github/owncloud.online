@@ -36,9 +36,11 @@ present but disabled, this is enough:
 sudo -u www-data php8.4 occ app:enable twofactor_totp
 ```
 
-For servers without internet access, see [Apps and Marketplace](../../administration/apps-market.en.md).
+For servers without internet access, see [Managing apps](../../administration/apps-market.en.md).
 
 ## Set up the second factor for your own account
+
+![Personal settings, Security: TOTP Second-factor Auth activated, with the new TOTP secret, the QR code, and the Authentication code field](../../assets/screenshots/en/personal-2fa.png)
 
 Each account sets up its own second factor under
 **Settings → Personal → Security**, section **TOTP Second-factor Auth**:
@@ -55,6 +57,8 @@ works as before. From the next login on, owncloud.online asks for the code after
 the password.
 
 ## Enforce it for all accounts
+
+![Admin settings, Security: Two-factor Authentication section with the requirements, the switch for all users, and the field for exempt groups](../../assets/screenshots/en/admin-2fa.png)
 
 The owncloud.online server decides whether the second factor is mandatory, not
 the app. The setting is under **Settings → Admin → Security**, section

@@ -37,7 +37,7 @@ present but disabled, this is enough:
 sudo -u www-data php8.4 occ app:enable brute_force_protection
 ```
 
-For servers without internet access, see [Apps and Marketplace](../../administration/apps-market.en.md).
+For servers without internet access, see [Managing apps](../../administration/apps-market.en.md).
 
 ## How the block works
 

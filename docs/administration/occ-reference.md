@@ -353,7 +353,7 @@ siehe [Serverprotokoll und Fehlermeldungen](logging.md).
 
 Die vier `market:`-Befehle stammen aus der Markt-App und stehen nur zur
 Verfügung, wenn diese aktiviert ist. Katalog und Konfiguration beschreibt
-[Apps und Marketplace](apps-market.md).
+[Apps verwalten](apps-market.md).
 
 Allgemein gilt: Eine App bringt ihre Befehle nur mit, solange sie
 aktiviert ist. Nach `app:disable files_external` verschwinden alle

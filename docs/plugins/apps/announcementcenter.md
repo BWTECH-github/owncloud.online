@@ -7,7 +7,7 @@ Glocke, im Aktivitätenstrom und per E-Mail an. Gastkonten bekommen keine
 Ankündigungen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `announcementcenter`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `announcementcenter`,
     Version 2.0.8. Name im Markt: „Announcement Center“.
 
 ## Voraussetzungen

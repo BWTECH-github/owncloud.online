@@ -7,7 +7,7 @@ sieht in ihren Einstellungen, welche Anwendungen Zugriff haben, und kann ihn
 einzeln entziehen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `oauth2`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `oauth2`,
     Version 1.1.0. Name im Markt: „OAuth2“.
 
 ## Voraussetzungen

@@ -2,10 +2,10 @@
 
 owncloud.online ist Dateiablage, Freigabe und Zusammenarbeit auf dem eigenen
 Server und läuft mit PHP 8.4. Diese Dokumentation beschreibt Installation,
-Betrieb und Updates, die Plugins und ihren Bezug über den Marketplace sowie den
+Betrieb und Updates, die Plugins und ihren Bezug über den Marktplatz sowie den
 Desktop-Client.
 
-![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](assets/screenshots/owncloud-online-login.png)
+![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](assets/screenshots/de/login.png)
 
 ## Stand dieser Dokumentation
 
@@ -24,7 +24,7 @@ Desktop-Client.
 | [Installation](installation/index.md) | [Linux-Server](installation/linux-server.md), [Webhosting mit Plesk](installation/webhosting.md), [Windows mit WSL zum Testen](installation/local-wsl.md) |
 | [Administration](administration/index.md) | Sicherheit, Cron, Zwischenspeicher, Apps, Sicherungen, Updates und Fehlersuche |
 | [Benutzer](user/index.md) | Dateien, Freigaben, Weboberfläche und Desktop-Client |
-| [Plugins](plugins/index.md) | Geprüfte Apps mit je einer eigenen Seite, Installation über den Marketplace und Updates |
+| [Plugins](plugins/index.md) | Geprüfte Apps mit je einer eigenen Seite, Installation über den Marktplatz und Updates |
 | [Entwickler](developer/index.md) | Release-Ablauf, PHP-8.4-Regeln und Tests |
 
 Wer owncloud.online zum ersten Mal aufsetzt, beginnt mit
@@ -38,7 +38,7 @@ Varianten gedacht ist.
 Browser, Desktop-Client und WebDAV-Programme sprechen über HTTPS mit dem
 Webserver. Der owncloud.online-Server legt Konten, Freigaben und Dateiinformationen
 in der Datenbank ab und die Dateien selbst im Speicher. Weitere Apps installiert
-die App *Markt* aus dem Marketplace.
+die App *Markt* aus dem Marktplatz.
 
 ## Geltungsbereich
 
@@ -48,7 +48,7 @@ wurde an ihm geprüft.
 
 - Quellcode des Servers: <https://github.com/BWTECH-github/owncloud.online>
 - Desktop-Client: <https://github.com/BWTECH-github/client/releases>
-- Marketplace: <https://marketplace.owncloud.online>
+- Marktplatz: <https://marketplace.owncloud.online>
 
 ## Das erste Administratorkonto
 

@@ -1,7 +1,7 @@
 # Auto Expire
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `oco_expire`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `oco_expire`,
     Version 2.0.2. Name im Markt: „Auto Expire“.
 
 Auto Expire räumt alte Dateien automatisch weg. Einmal am Tag prüft die App

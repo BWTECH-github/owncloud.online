@@ -51,7 +51,7 @@ des Servers auf.
 Ein Update tauscht das Programmverzeichnis gegen das neue Release-Paket aus und
 passt danach mit `occ upgrade` die Datenbank an. Aus dem alten Verzeichnis
 übernehmen Sie nur `config/config.php` und die Apps aus dem Marktplatz unter
-`apps-external/`. Das Paket selbst enthält nur die Kern-Apps und die Market-App.
+`apps-external/`. Das Paket selbst enthält nur die Kern-Apps und die Markt-App.
 
 Ohne SSH-Zugang beschreibt [Webhosting](../installation/webhosting.md) den Weg
 über FTP und die Update-Seite im Browser.
@@ -88,7 +88,7 @@ chown -R www-data:www-data /var/www/owncloud.online
 
 `*config.php` erfasst `config.php` und weitere Dateien der Form
 `<name>.config.php`. `rsync` (gleichnamiges Paket) kopiert alle Apps aus dem
-Marktplatz, nur die Market-App selbst kommt aus dem neuen Paket. Liegt das
+Marktplatz, nur die Markt-App selbst kommt aus dem neuen Paket. Liegt das
 Datenverzeichnis ausnahmsweise im Programmverzeichnis (`data/`), verschieben
 Sie es vor dem Start ebenfalls in das neue Verzeichnis.
 

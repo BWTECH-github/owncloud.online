@@ -29,7 +29,7 @@ sudo -u www-data php8.4 occ app:enable oauth2
 ```
 
 If the app isn't part of the installation yet, add it from the Marketplace (see
-[Apps and Marketplace](../administration/apps-market.en.md)).
+[Managing apps](../administration/apps-market.en.md)).
 [Login with OAuth2 and OpenID Connect](../administration/single-sign-on.en.md)
 explains how to set up the login itself.
 
@@ -154,7 +154,7 @@ sync the same folders.
 
 ## Set up an account
 
-![owncloud.online login page with fields for username or email and password](../img/redesign/00-anmeldung.png)
+![owncloud.online login page with fields for username or email and password](../assets/screenshots/en/login.png)
 
 1. Start the client. *Welcome to owncloud.online* appears with the note "Enter
    your server address to get started."
@@ -359,6 +359,8 @@ login with the account password. Create an app password for these:
 3. The server shows *Username* and *Password / Token* once. Enter both in the
    program; after that, the password can't be retrieved again. The same page
    also shows the WebDAV address of your instance.
+
+![Personal settings, Security: app passwords with two connected apps, the field for a new app passcode, and the WebDAV address, with the sessions below](../assets/screenshots/en/personal-security.png)
 
 A deleted app password stops working, and the program that used it has to be
 set up again. The *Sessions* section lists the browsers where you are logged

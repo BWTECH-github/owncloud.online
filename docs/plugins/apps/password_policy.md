@@ -6,7 +6,7 @@ mit Erinnerung und eine Höchstlaufzeit für öffentliche Links. Sie ist für
 Instanzen gedacht, die Mindestanforderungen an Passwörter durchsetzen müssen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `password_policy`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `password_policy`,
     Version 3.0.4. Name im Markt: „Password Policy“.
 
 ## Voraussetzungen
@@ -36,7 +36,7 @@ schon vorhanden und nur abgeschaltet, genügt:
 sudo -u www-data php8.4 occ app:enable password_policy
 ```
 
-Für Server ohne Internetzugang siehe [Apps und Marketplace](../../administration/apps-market.md).
+Für Server ohne Internetzugang siehe [Apps verwalten](../../administration/apps-market.md).
 
 ## Einrichtung
 

@@ -8,6 +8,8 @@ instance looks normal at first, but it grows without limit and sends no email.
 
 ## Execution modes {#ausfuehrungsarten}
 
+![Admin settings, General: Cron card with the AJAX, Webcron, and Cron modes and the last run, the Updater next to it, and the Log below](../assets/screenshots/en/admin-background-jobs.png)
+
 | Mode | Trigger | Assessment |
 | --- | --- | --- |
 | **Cron** | System cron calls `cron.php` | **recommended**, the only reliable option |

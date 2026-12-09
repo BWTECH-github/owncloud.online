@@ -61,6 +61,8 @@ tail -n 200 /var/oco-data/owncloud.log | jq 'select(.level >= 3) | {time, app, m
 
 ## Protokoll in der Weboberfläche
 
+![Administration, Allgemein: Karte Log mit der Protokollstufe und der Ansicht der Protokolleinträge, darüber die Karten Updater und Cron](../assets/screenshots/de/admin-background-jobs.png)
+
 Seit 11.0.24 zeigt **Einstellungen → Administration → Allgemein** auf der Karte
 „Log“ die neuesten Einträge an, neueste zuerst. Oben wählen Sie unter „Was für
 ein Protokoll“ die Protokollstufe und laden die Datei über „Logdatei (…)

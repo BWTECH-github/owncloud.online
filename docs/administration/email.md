@@ -37,6 +37,8 @@ sudo -u www-data php8.4 occ activity:send-emails
 
 ## Einrichtung über die Oberfläche
 
+![Administration, Allgemein: Karte E-Mail-Server mit Sendemodus SMTP, Verschlüsselung STARTTLS, Absenderadresse, Serveradresse und Port, daneben die Karte Version](../assets/screenshots/de/admin-general.png)
+
 Die Karte **E-Mail-Server** liegt unter *Einstellungen → Administration →
 Allgemein* (`settings/Panels/Admin/Mail.php`, Abschnitt `general`).
 

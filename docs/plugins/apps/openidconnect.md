@@ -7,7 +7,7 @@ owncloud.online prüft nur dessen Token. Desktop- und Mobil-Clients können sich
 ebenfalls über den Anbieter anmelden.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `openidconnect`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `openidconnect`,
     Version 3.1.2. Name im Markt: „OpenID Connect“.
 
 ## Voraussetzungen

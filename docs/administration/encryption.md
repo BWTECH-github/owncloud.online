@@ -28,11 +28,11 @@ Server kann Inhalte lesen.
 ## Aktivieren
 
 Die App `encryption` heißt im Markt „Default encryption module“. Sie liegt nicht
-im Release-Archiv des Servers, sondern kommt aus dem Marketplace (öffentlich,
+im Release-Archiv des Servers, sondern kommt aus dem Marktplatz (öffentlich,
 ohne API-Schlüssel). `market:install` lädt, installiert und aktiviert sie:
 
 ```bash
-# App aus dem Marketplace installieren und aktivieren
+# App aus dem Marktplatz installieren und aktivieren
 sudo -u www-data php8.4 /var/www/owncloud.online/occ market:install encryption
 
 # Betriebsart Hauptschlüssel festlegen

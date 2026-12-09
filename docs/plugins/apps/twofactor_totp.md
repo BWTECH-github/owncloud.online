@@ -7,7 +7,7 @@ wechselt alle 30 Sekunden. Wer nur das Passwort kennt, kommt damit nicht mehr in
 das Konto.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `twofactor_totp`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `twofactor_totp`,
     Version 1.0.8. Name im Markt: „2-Factor Authentication“.
 
 ## Voraussetzungen
@@ -37,9 +37,11 @@ schon vorhanden und nur abgeschaltet, genügt:
 sudo -u www-data php8.4 occ app:enable twofactor_totp
 ```
 
-Für Server ohne Internetzugang siehe [Apps und Marketplace](../../administration/apps-market.md).
+Für Server ohne Internetzugang siehe [Apps verwalten](../../administration/apps-market.md).
 
 ## Zweiten Faktor im eigenen Konto einrichten
+
+![Persönliche Einstellungen, Sicherheit: TOTP-Zweifaktorauthentifizierung eingeschaltet, mit neuem TOTP-Schlüssel, QR-Code und Feld für den Authentifizierungscode](../../assets/screenshots/de/personal-2fa.png)
 
 Jedes Konto richtet seinen zweiten Faktor selbst ein, unter
 **Einstellungen → Persönlich → Sicherheit**, Abschnitt
@@ -62,6 +64,8 @@ bleibt die Anmeldung wie bisher. Ab der nächsten Anmeldung fragt
 owncloud.online nach dem Passwort den Code ab.
 
 ## Für alle Konten erzwingen
+
+![Administration, Sicherheit: Abschnitt Zwei-Faktor-Authentifizierung mit den Voraussetzungen, dem Schalter für alle Nutzer und dem Feld für ausgenommene Gruppen](../../assets/screenshots/de/admin-2fa.png)
 
 Ob der zweite Faktor Pflicht ist, legt owncloud.online selbst fest, nicht die
 App. Die Einstellung steht unter **Einstellungen → Administration →

@@ -12,7 +12,7 @@ dieser beiden Apps stehen auf ihren Plugin-Seiten
 !!! info "Nur mit API-Schlüssel"
     Die App `wnd` (Windows-Netzlaufwerk) gibt es mit einem Support-Vertrag der
     BW-Tech GmbH; der Schlüssel des Vertrags ist der API-Schlüssel für den
-    Marketplace. Der Markt zeigt die App mit einem Schloss. Installieren lässt
+    Marktplatz. Der Markt zeigt die App mit einem Schloss. Installieren lässt
     sie sich erst, wenn der Schlüssel eingetragen ist: im **Markt** in der
     Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. `files_external_s3` steht ohne Schlüssel im
@@ -390,4 +390,4 @@ Wird das Passwort weggelassen, fragt der Befehl es verdeckt ab.
 Verbindungsfehler stehen mit Ursache im Protokoll, siehe
 [Serverprotokoll und Fehlermeldungen](logging.md). Eine Übersicht aller
 `occ`-Befehle steht in der [occ-Referenz](occ-reference.md), Hinweise zur
-Installation der Zusatz-Apps unter [Apps und Marketplace](apps-market.md).
+Installation der Zusatz-Apps unter [Apps verwalten](apps-market.md).

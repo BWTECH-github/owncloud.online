@@ -7,7 +7,7 @@ eine Datei an den Support. Passwörter und andere Geheimnisse ersetzt die App
 vorher durch einen Platzhalter.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `configreport`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `configreport`,
     Version 1.0.2. Name im Markt: „Admin Config Report“.
 
 ## Voraussetzungen

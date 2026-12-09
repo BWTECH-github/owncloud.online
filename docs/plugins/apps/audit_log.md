@@ -2,7 +2,7 @@
 
 !!! info "Nur mit API-Schlüssel"
     Diese App gibt es mit einem Support-Vertrag der BW-Tech GmbH; der
-    Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace. Der
+    Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz. Der
     Markt zeigt die App mit einem Schloss. Installieren und aktualisieren
     lässt sie sich erst, wenn der Schlüssel eingetragen ist: im **Markt** in
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
@@ -31,7 +31,7 @@ JSON-Zeile, die SIEM-Systeme wie Splunk, ELK oder Graylog direkt einlesen.
 2. In der Seitenleiste unter **Menü** den **Markt** öffnen und dort in der
    Seitenleiste des Markts auf **Support-Vertrag** klicken.
 3. Den Schlüssel in das Feld **Schlüssel des Support-Vertrags** einfügen und
-   **Speichern** klicken. Einen Schlüssel, den der Marketplace nicht kennt,
+   **Speichern** klicken. Einen Schlüssel, den der Marktplatz nicht kennt,
    speichert der Markt nicht. **Status prüfen** zeigt, ob der Vertrag gilt.
 4. Die App „Audit Log“ aufrufen und **Installieren** klicken.
 

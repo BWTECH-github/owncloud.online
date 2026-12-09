@@ -59,6 +59,8 @@ tail -n 200 /var/oco-data/owncloud.log | jq 'select(.level >= 3) | {time, app, m
 
 ## The log in the web interface {#protokoll-in-der-weboberflaeche}
 
+![Admin settings, General: Log card with the log level and the log entries view, with the Updater and Cron cards above](../assets/screenshots/en/admin-background-jobs.png)
+
 Since 11.0.24, **Settings → Admin → General** shows the latest entries on the
 "Log" card, newest first. At the top, you choose the log level under "What to
 log" and download the file with "Download logfile (…)". Under "Log entries",

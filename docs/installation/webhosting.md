@@ -31,7 +31,7 @@ Installation sonst später.
 | Ordner außerhalb der Website | für das Datenverzeichnis | Dateimanager: Heimatverzeichnis mit `httpdocs` darin |
 | *Geplante Aufgaben* | für die Hintergrund-Jobs | Menüpunkt im Kundenmenü |
 | Let's Encrypt | für HTTPS | *SSL/TLS-Zertifikate* |
-| ausgehende HTTPS-Verbindungen | für Apps aus dem Marketplace, nicht zwingend | beim Hoster erfragen |
+| ausgehende HTTPS-Verbindungen | für Apps aus dem Marktplatz, nicht zwingend | beim Hoster erfragen |
 
 owncloud.online prüft beim Start außerdem diese PHP-Erweiterungen: zip, dom,
 XMLWriter, XMLReader, intl, libxml, mbstring, ctype, JSON, GD, zlib, iconv,
@@ -190,7 +190,7 @@ Startseite oder die Anmeldeseite.
     | `trusted_domains` | die Adresse, unter der Sie den Assistenten aufgerufen haben |
     | `overwrite.cli.url` | dieselbe Adresse mit `https://` |
     | `passwordsalt`, `secret` | zufällig erzeugt |
-    | `apps_paths` | `apps/` (fest) und `apps-external/` (für Apps aus dem Marketplace) |
+    | `apps_paths` | `apps/` (fest) und `apps-external/` (für Apps aus dem Marktplatz) |
 
     Im Programmordner bleibt ein fast leerer Ordner `data` zurück. Der
     Assistent legt ihn an, um den Schutz durch die `.htaccess` zu prüfen.
@@ -314,7 +314,7 @@ und mit `/opt/plesk/php/8.4/bin/php owncloud/occ` statt `php8.4 occ`.
 
 Das Release enthält den Server mit den Grundfunktionen und die App „Markt“.
 Weitere Apps wie Aktivität, Galerie, Texteditor oder Gäste installieren Sie aus
-dem Marketplace. Für Administratorkonten erscheint dazu in der Seitenleiste
+dem Marktplatz. Für Administratorkonten erscheint dazu in der Seitenleiste
 unter *Menü* der Eintrag *Markt*. Zwei Voraussetzungen:
 
 - Der Server darf `https://marketplace.owncloud.online` erreichen. Sperrt der
@@ -322,11 +322,11 @@ unter *Menü* der Eintrag *Markt*. Zwei Voraussetzungen:
 - Der Ordner `owncloud/apps-external` ist beschreibbar, was in Plesk der Fall
   ist.
 
-Ohne Marketplace geht es von Hand: App-Paket herunterladen, auf dem eigenen
+Ohne Marktplatz geht es von Hand: App-Paket herunterladen, auf dem eigenen
 Rechner entpacken, den Ordner nach `owncloud/apps-external` hochladen und die
 App unter *Einstellungen → Administration → Apps* einschalten. Der Ordner muss
 so heißen wie die App-ID, die in `appinfo/info.xml` unter `<id>` steht.
-Einzelheiten unter [Apps und Marketplace](../administration/apps-market.md).
+Einzelheiten unter [Apps verwalten](../administration/apps-market.md).
 
 ## Aktualisieren {#aktualisieren}
 
@@ -353,7 +353,7 @@ Datenverzeichnis und Datenbank bleiben, wo sie sind.
    Klicken Sie auf *Aktualisierung starten*.
 
 Beim Wechsel von 11.0 auf 11.1 holt die Aktualisierung für die Apps aus dem
-Marketplace die passenden 11.1-Versionen, sofern der Server den Marketplace
+Marktplatz die passenden 11.1-Versionen, sofern der Server den Marktplatz
 erreicht.
 
 Läuft alles, löschen Sie `owncloud-alt`. Klappt die Aktualisierung nicht,
@@ -377,6 +377,6 @@ Die Anfragekennung von der Fehlerseite führt zum passenden Eintrag, siehe
 | „Ihr Daten-Verzeichnis ist ungültig“ (bei Du-Anrede „Dein …“) | Die Datei `.ocdata` im Datenverzeichnis fehlt, etwa nach einem Verschieben | leere Datei `.ocdata` in `oco-data` anlegen |
 | „Sie greifen auf den Server über eine nicht vertrauenswürdige Domain zu.“ (bei Du-Anrede „Du greifst …“) | Aufruf über eine Adresse, die nicht in `trusted_domains` steht, etwa eine Vorschau-Adresse des Hosters | Adresse in `config/config.php` unter `trusted_domains` ergänzen |
 | Weiße Seite oder Fehler 500 ohne Meldung | PHP-Fehler | Protokoll lesen, siehe oben |
-| Der *Markt* zeigt keine Apps | Keine ausgehende Verbindung zum Marketplace | Hoster fragen, ob ausgehendes HTTPS erlaubt ist |
+| Der *Markt* zeigt keine Apps | Keine ausgehende Verbindung zum Marktplatz | Hoster fragen, ob ausgehendes HTTPS erlaubt ist |
 | Die Aktualisierung im Browser verlangt `occ upgrade` | mehr als 50 Konten oder `user_ldap` bzw. `user_shibboleth` installiert | SSH-Zugang nutzen oder auf einen [Linux-Server](linux-server.md) umziehen |
 | Nach dem Update fehlen `.htaccess` oder `.user.ini` | Dateien mit Punkt am Anfang wurden nicht mitkopiert | ZIP-Datei auf dem Server entpacken statt einzelne Dateien hochzuladen |

@@ -10,7 +10,7 @@ as *Favourites*.
 
 ## Logging in
 
-![owncloud.online login page with fields for username or email and password](../img/redesign/00-anmeldung.png)
+![owncloud.online login page with fields for username or email and password](../assets/screenshots/en/login.png)
 
 1. Open the address of your instance in the browser.
 2. Under *Username or email*, enter your username or email address.
@@ -47,7 +47,11 @@ On narrow screens, the sidebar is collapsed; the menu icon at the top left
 opens it. A bar at the bottom then holds *Start*, *All files*, *Shared with
 you*, and *Deleted files*, and *New* floats as a button above that bar.
 
+![File list on a narrow screen: the menu icon at the top, the bar with Start, All files, Shared with you, and Deleted files at the bottom, and the New button above it](../assets/screenshots/en/mobile.png)
+
 ## Start page {#startseite}
+
+![Start page with tiles under Recently used, the sections Newly shared with you, Pinned, and My files, and the activity on the right](../assets/screenshots/en/start.png)
 
 *Start* shows on one page what you have been working on:
 
@@ -65,6 +69,8 @@ files*. Files you drag onto the start page are uploaded to your top-level
 folder.
 
 ## Files {#dateien}
+
+![All files view with folders and files, size, and modification date; shared entries carry the Shared label, favorites a star](../assets/screenshots/en/files-list.png)
 
 The file views are in the sidebar:
 
@@ -84,6 +90,8 @@ folders, use the details sidebar and the keyboard, and restore deleted files.
 
 ## Sharing
 
+![Details sidebar on the Sharing tab: shares with Ben Weber and the Team group, with expiration date and permissions expanded for Ben Weber, and the public links below](../assets/screenshots/en/files-sharing-users.png)
+
 Click the share icon in a row of the file list to open the details sidebar on
 the right with the *Sharing* tab. It offers two options, one below the other:
 
@@ -101,6 +109,8 @@ them. For step-by-step instructions, see
 [Public links](files-sharing.en.md#oeffentlicher-link).
 
 ## Personal settings
+
+![Personal settings, Profile: profile picture, full name, email address, username, and groups](../assets/screenshots/en/personal-general.png)
 
 To open your personal settings, click your name at the bottom of the sidebar
 and then *Settings*. The sections are listed on the left under *Personal*:
@@ -129,6 +139,8 @@ To keep your account safe:
 
 ### Set up two-factor authentication
 
+![Personal settings, Security: TOTP Second-factor Auth activated, with QR code and the Authentication code field](../assets/screenshots/en/personal-2fa.png)
+
 You need an authenticator app on your phone. Your instance must also have the
 app for two-factor authentication installed.
 
@@ -146,6 +158,8 @@ From then on, programs that log in with a username and password need an app
 password. The desktop client doesn't, because it logs in through the browser.
 
 ### Sessions and app passwords
+
+![Personal settings, Security: app passwords with two connected apps, the field for a new app passcode, and the sessions below](../assets/screenshots/en/personal-security.png)
 
 *Settings → Security* also has these sections:
 

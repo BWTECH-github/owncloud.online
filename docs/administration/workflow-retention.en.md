@@ -12,7 +12,7 @@ files on a schedule when they carry a tag with a retention period. The
     GmbH; the key of the contract is the API key for the Marketplace. Without
     it, the Market shows the apps with a lock. How to enter the key in the
     Market is described in
-    [Apps and Marketplace](apps-market.en.md#apps-that-require-an-api-key).
+    [Managing apps](apps-market.en.md#apps-that-require-an-api-key).
     `oco_expire` is available in the Marketplace without a key.
 
 ## The two layers compared

@@ -29,7 +29,7 @@ sich beim Umzug **nicht** ändern:
 | `secret` | Schlüssel, mit dem `OC\Security\Crypto` gespeicherte Zugangsdaten (Tabelle `credentials`, etwa für externen Speicher) und Anmelde-Token (Tabelle `authtoken`) ver- und entschlüsselt | App-Passwörter werden mit HTTP 401 abgewiesen, die Zwei-Faktor-Anmeldung per TOTP bricht mit HTTP 500 („HMAC does not match“) ab, externer Speicher meldet Anmeldefehler |
 | `passwordsalt` | Prüfung älterer Passwort-Hashes | Konten mit solchen Hashes können sich nicht mehr anmelden |
 | `instanceid` | Name des Ordners `appdata_<instanceid>` im Datenverzeichnis (Vorschaubilder, hochgeladene Theme-Bilder) und des Sitzungs-Cookies | hochgeladenes Logo und Anmelde-Hintergrund liefern HTTP 404, die Seiten verweisen aber weiter darauf; Vorschaubilder werden neu erzeugt |
-| `version` | daran erkennt `occ upgrade`, von welcher Fassung die Datenbank kommt | bei einem Versionswechsel laufen Reparaturschritte, die nur beim Update von älteren Fassungen greifen, nicht mit, und der Markt wird nicht nach passenden App-Fassungen gefragt |
+| `version` | daran erkennt `occ upgrade`, von welcher Fassung die Datenbank kommt | bei einem Versionswechsel laufen Reparaturschritte, die nur beim Update von älteren Fassungen greifen, nicht mit, und der Marktplatz wird nicht nach passenden App-Fassungen gefragt |
 
 Eine frisch installierte oder neu bereitgestellte Instanz hat für alle vier
 eigene Werte. Ihre `config.php` ist deshalb für einen Umzug unbrauchbar, auch
@@ -462,7 +462,7 @@ Gegenüber dem Umzug ohne Versionswechsel kommt es auf diese Punkte an:
 Das Upgrade holt über den Markt passende Fassungen der Apps, deren Code fehlt.
 Dafür braucht es eine Internetverbindung und den alten Wert von `version` in
 `config.php`. Nur dann erkennt der Reparaturschritt „Upgrade app code from the
-marketplace“ ein Kern-Update und fragt den Markt. Was der Markt nicht liefern
+marketplace“ ein Kern-Update und fragt den Marktplatz. Was der Marktplatz nicht liefern
 kann, war bis 11.0.18 ein Abbruchgrund: „Upgrade is not possible“, die Instanz
 blieb im Wartungsmodus, und für jede App war ein `occ app:disable` von Hand
 fällig.
@@ -472,7 +472,7 @@ ohnehin nichts tun; von ihr ist nur der Eintrag „eingeschaltet“ übrig. Der
 Reparaturschritt schaltet sie ab, nennt jede so abgeschaltete App in der
 Ausgabe und läuft weiter. Ihre Daten (Einstellungen, Tabellen,
 `installed_version`) bleiben in der Datenbank. Seit 11.0.21 richtet sich der
-Hinweis danach, was der Markt zu der App gemeldet hat:
+Hinweis danach, was der Marktplatz zu der App gemeldet hat:
 
 ```
 Repair warning: The following apps were enabled but have no code on this
@@ -483,16 +483,16 @@ use one of them again, put its code into an app directory, then run occ
 app:enable <app> and occ upgrade.
 ```
 
-| Antwort des Markts | Hinweis in der Ausgabe | Weg zurück |
+| Antwort des Marktplatzes | Hinweis in der Ausgabe | Weg zurück |
 | --- | --- | --- |
 | führt die App nicht (etwa `admin_audit` oder `diagnostics`) | „Not offered by the marketplace“ | Code in ein App-Verzeichnis legen, `occ app:enable <app>`, dann `occ upgrade` |
 | führt die App, hat aber keine Fassung für diesen Server | „Offered by the marketplace, but without a version for this server“ | sobald es eine passende Fassung gibt, aus dem Markt installieren, dann `occ upgrade` |
 | nicht gefragt (kein Kern-Update, `upgrade.automatic-app-update` aus, keine Verbindung) | „The marketplace was not consulted for, or could not provide“ | wie in der ersten Zeile |
 
 Im Serverprotokoll steht dieselbe Aussage für jede App einzeln, bei fehlender
-Fassung samt dem Grund, den der Markt genannt hat. 11.0.19 und 11.0.20
+Fassung samt dem Grund, den der Marktplatz genannt hat. 11.0.19 und 11.0.20
 schreiben stattdessen pauschal „install them from the marketplace if you still
-need them“, auch für Apps, die der Markt gar nicht anbietet.
+need them“, auch für Apps, die der Marktplatz gar nicht anbietet.
 
 Nach `occ app:enable` bleibt die ganze Instanz im Zustand „Upgrade nötig“, bis
 `occ upgrade` gelaufen ist, weil `installed_version` noch auf der alten Fassung
@@ -534,8 +534,8 @@ Passwortregeln.
 | `windows_network_drive` | `wnd` | Einhängungen mit ihren Anmeldearten, auch SFTP, WebDAV und SMB mit gespeicherten oder globalen Zugangsdaten (siehe [Externe Speicher aus Zusatz-Apps](#externe-speicher-zusatz-apps)) |
 
 `brute_force_protection` und `password_policy` stehen ohne API-Schlüssel im
-Markt, `wnd` gibt es nur mit Support-Vertrag (siehe
-[Marktzugang der alten Instanz](#marktzugang)). `occ market:install` lädt eine
+Marktplatz, `wnd` gibt es nur mit Support-Vertrag (siehe
+[Zugang der alten Instanz zum Marktplatz](#marktzugang)). `occ market:install` lädt eine
 App herunter und schaltet sie ein. Der Befehl gehört zur Markt-App und steht
 erst zur Verfügung, wenn der Wartungsmodus aus ist, also in
 [Schritt 8](#schritt-dateien-einlesen) nach `maintenance:mode --off` und vor
@@ -679,16 +679,16 @@ lassen. Muss sich die Adresse ändern, die Partner vorher informieren und
 föderierte Freigaben neu anlegen. Ob Partnerserver einer Weiterleitung von der
 alten Adresse folgen, wurde nicht getestet.
 
-### Marktzugang der alten Instanz {#marktzugang}
+### Zugang der alten Instanz zum Marktplatz {#marktzugang}
 
 `upgrade.automatic-app-update` steht ohne Eintrag in `config.php` auf `true`.
 Dann fragt der Reparaturschritt „Upgrade app code from the marketplace“
-während `occ upgrade` den Markt unter `appstoreurl` ab und schickt den
+während `occ upgrade` den Marktplatz unter `appstoreurl` ab und schickt den
 übernommenen API-Schlüssel mit (App-Wert `market`/`key` oder
 `marketplace.key` aus `config.php`, als Kopfzeile `Authorization: apikey: …`).
-Steht in der alten `config.php` noch die Adresse des früheren Markts, geht die
+Steht in der alten `config.php` noch die Adresse des früheren Marktplatzes, geht die
 Anfrage samt Schlüssel dorthin. Ohne `appstoreurl` geht sie an
-marketplace.owncloud.online. Einen Schlüssel des früheren Markts deshalb vor
+marketplace.owncloud.online. Einen Schlüssel des früheren Marktplatzes deshalb vor
 dem Upgrade entfernen und `appstoreurl` prüfen. Die Befehle stehen auch im
 Upgrade-Zustand zur Verfügung:
 
@@ -701,14 +701,14 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:get appstoreu
 Apps mit Support-Vertrag, etwa `wnd`, installiert der Markt nur mit dem
 Schlüssel eines Support-Vertrags der BW-Tech GmbH; Sie erhalten ihn auf
 Anfrage. Eingetragen wird er in der Markt-App unter
-**Einstellungen → Support-Vertrag**. Einen Schlüssel, den der Marketplace nicht
+**Einstellungen → Support-Vertrag**. Einen Schlüssel, den der Marktplatz nicht
 kennt, speichert der Markt nicht; nach dem Speichern lädt er den Katalog neu.
 Auf der Kommandozeile geht es mit
 `occ config:app:set market key --value=<schlüssel>`, danach im Markt
 **Cache leeren** wählen. Einzelheiten stehen unter
 [Support-Vertrag](../plugins/apps/market.md#api-schluessel).
 
-Schlägt die Abfrage beim Markt fehl, steht der genaue Grund im
+Schlägt die Abfrage beim Marktplatz fehl, steht der genaue Grund im
 Serverprotokoll, siehe [Serverprotokoll und Fehlermeldungen](logging.md). Der
 vollständige Ablauf für Sicherung und Rückweg ist unter
 [Backups und Updates](backups-updates.md) beschrieben.
@@ -723,7 +723,7 @@ vollständige Ablauf für Sicherung und Rückweg ist unter
 | „Dein Daten-Verzeichnis ist von anderen Benutzern lesbar“ | Rechte zu offen, und der Webserver-Benutzer kann sie nicht selbst ändern, weil ihm das Verzeichnis nicht gehört | `chown -R www-data:www-data` und `chmod 0770` auf das Datenverzeichnis ([Schritt 5](#schritt-rechte)) |
 | `occ` bricht mit Datenbankfehler ab | `dbhost`/`dbname`/`dbuser` zeigen noch auf den alten Server | Werte in `config/config.php` korrigieren, dann erneut aufrufen |
 | „There are no commands defined in the "files" namespace.“ bei `files:scan` | Wartungsmodus ist noch an, `occ` lädt dann keine Apps | `occ maintenance:mode --off`, dann `files:scan` wiederholen |
-| `occ app:enable wnd` meldet „wnd not found“ | Der Code der App liegt in keinem App-Verzeichnis | `occ market:install wnd`; `wnd` gibt es nur mit Support-Vertrag, den Schlüssel also vorher eintragen ([Marktzugang](#marktzugang)) |
+| `occ app:enable wnd` meldet „wnd not found“ | Der Code der App liegt in keinem App-Verzeichnis | `occ market:install wnd`; `wnd` gibt es nur mit Support-Vertrag, den Schlüssel also vorher eintragen ([Zugang zum Marktplatz](#marktzugang)) |
 | Konten vorhanden, aber ohne Dateien | Gespeicherte Home-Pfade zeigen auf das alte Datenverzeichnis | `occ user:home:list-dirs` prüfen; `occ user:move-home` nur, solange die Dateien noch am alten Pfad liegen, danach `occ files:scan --all`. Liegen sie schon am neuen Pfad, siehe [Datenverzeichnis unter neuem Pfad](#neuer-datenpfad) |
 | Dateien liegen auf der Platte, fehlen aber in der Oberfläche | Dateicache kennt sie nicht | `occ files:scan --all`, bei abgehängten Einträgen `--repair` ergänzen |
 | App-Passwörter mit HTTP 401 abgewiesen, TOTP-Anmeldung mit HTTP 500 „HMAC does not match“ | `secret`/`passwordsalt` stammen nicht aus der alten `config.php` | Ursprüngliche Werte eintragen; ohne sie müssen App-Passwörter und TOTP neu eingerichtet werden |

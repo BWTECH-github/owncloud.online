@@ -7,7 +7,7 @@ owncloud.online speichert die Verzeichnis-Passwörter nicht. Mehrere
 Verzeichnisse lassen sich nebeneinander anbinden.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `user_ldap`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `user_ldap`,
     Version 1.1.7. Name im Markt: „LDAP Integration“.
 
 ## Voraussetzungen

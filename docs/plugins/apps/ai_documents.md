@@ -8,7 +8,7 @@ eine Analyse je Datei hinzu. Ein Ergebnis sieht nur, wer die Ursprungsdatei
 lesen darf.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `ai_documents`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `ai_documents`,
     Version 2.3.15. Name im Markt: „AI Documents“.
 
 !!! warning "Datenschutz"
@@ -57,7 +57,7 @@ Einrichtung wieder ein:
 # 1. Analyse vorerst aus. Der Wert lässt sich schon vor der Installation setzen.
 sudo -u www-data php8.4 occ config:app:set ai_documents ai_enabled --value false
 
-# 2. App aus dem Marketplace installieren und einschalten
+# 2. App aus dem Marktplatz installieren und einschalten
 sudo -u www-data php8.4 occ market:install ai_documents
 ```
 

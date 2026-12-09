@@ -12,7 +12,7 @@ gewählt, lauten einzelne Beschriftungen anders, etwa *Mit Ihnen geteilt* statt
 
 ## Anmeldung
 
-![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/owncloud-online-login.png)
+![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/de/login.png)
 
 1. Adresse Ihrer Instanz im Browser öffnen.
 2. Unter *Benutzername oder E-Mail* Ihren Benutzernamen oder Ihre
@@ -52,7 +52,11 @@ links öffnet sie. Unten steht dann eine Leiste mit *Start*, *Alle Dateien*,
 *Mit dir geteilt* und *Gelöschte Dateien*, und *Neu* schwebt als Knopf über
 dieser Leiste.
 
+![Dateiliste auf einem schmalen Bildschirm: oben das Menüsymbol, unten die Leiste mit Start, Alle Dateien, Mit dir geteilt und Gelöschte Dateien, darüber der Knopf Neu](../assets/screenshots/de/mobile.png)
+
 ## Startseite {#startseite}
+
+![Startseite mit den Kacheln unter Zuletzt verwendet, den Abschnitten Neu mit dir geteilt, Angeheftet und Meine Dateien, rechts die Aktivität](../assets/screenshots/de/start.png)
 
 *Start* zeigt auf einer Seite, woran Sie zuletzt gearbeitet haben:
 
@@ -70,6 +74,8 @@ einem Verweis auf *Gelöschte Dateien*. Dateien, die Sie auf die Startseite
 ziehen, lädt owncloud.online in den obersten Ordner hoch.
 
 ## Dateien {#dateien}
+
+![Ansicht Alle Dateien mit Ordnern und Dateien, Größe und Änderungsdatum; geteilte Einträge tragen den Hinweis Geteilt, Favoriten einen Stern](../assets/screenshots/de/files-list.png)
 
 Die Ansichten der Dateien stehen in der Seitenleiste:
 
@@ -90,6 +96,8 @@ das Zurückholen gelöschter Dateien beschreibt
 
 ## Teilen
 
+![Detailleiste mit dem Reiter Freigabe: Freigaben an Ben Weber und die Gruppe Team, bei Ben Weber sind Ablaufdatum und Rechte aufgeklappt, darunter die öffentlichen Links](../assets/screenshots/de/files-sharing-users.png)
+
 Ein Klick auf das Teilen-Symbol in einer Zeile der Dateiliste öffnet rechts die
 Detailleiste mit dem Reiter *Freigabe*. Dort gibt es untereinander zwei Wege:
 
@@ -107,6 +115,8 @@ oder zurücknehmen. Die einzelnen Schritte stehen unter
 [Öffentlicher Link](files-sharing.md#oeffentlicher-link).
 
 ## Persönliche Einstellungen
+
+![Persönliche Einstellungen, Profil: Profilbild, vollständiger Name, E-Mail-Adresse, Benutzername und Gruppen](../assets/screenshots/de/personal-general.png)
 
 Ihre persönlichen Einstellungen öffnen Sie über Ihren Namen unten in der
 Seitenleiste und *Einstellungen*. Links stehen unter *Persönlich* die Bereiche:
@@ -136,6 +146,8 @@ Für ein sicheres Konto:
 
 ### Zwei-Faktor-Anmeldung einrichten
 
+![Persönliche Einstellungen, Sicherheit: TOTP-Zweifaktorauthentifizierung eingeschaltet, mit QR-Code und Feld für den Authentifizierungscode](../assets/screenshots/de/personal-2fa.png)
+
 Sie brauchen dafür eine Authenticator-App auf dem Telefon. Auf der Instanz muss
 die App für die Zwei-Faktor-Anmeldung installiert sein.
 
@@ -154,6 +166,8 @@ Programme, die sich mit Benutzername und Passwort anmelden, brauchen danach ein
 App-Passwort. Der Desktop-Client braucht keins, er meldet sich im Browser an.
 
 ### Sitzungen und App-Passwörter
+
+![Persönliche Einstellungen, Sicherheit: App-Passwörter mit zwei verbundenen Programmen, das Feld für ein neues App-Passwort, darunter die Sitzungen](../assets/screenshots/de/personal-security.png)
 
 Unter *Einstellungen → Sicherheit* stehen außerdem:
 

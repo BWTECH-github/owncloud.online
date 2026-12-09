@@ -348,7 +348,7 @@ sudo -u www-data php8.4 occ log:owncloud --enable --rotate-size 100M
 
 The four `market:` commands come from the Market app and are only available
 while it is enabled. The catalog and its configuration are described in
-[Apps and Marketplace](apps-market.en.md).
+[Managing apps](apps-market.en.md).
 
 In general, an app provides its commands only while it is enabled.
 After `app:disable files_external`, all `files_external:*` commands disappear

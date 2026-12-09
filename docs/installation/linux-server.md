@@ -5,8 +5,16 @@ Sie brauchen dafür nur einen SSH-Zugang mit Administratorrechten. Jeder Befehl
 lässt sich kopieren und einfügen.
 
 Die Befehle gelten für **Ubuntu 24.04 LTS**. Wo **Debian 12** abweicht, steht
-ein Hinweis. Geprüft wurde die Anleitung mit owncloud.online 11.0.25 auf
-frischen Installationen beider Systeme.
+ein Hinweis. Geprüft wurde die Anleitung mit owncloud.online 11.1.2 auf
+frischem Ubuntu 24.04 und Debian 12, jeweils mit Apache und mit nginx
+(Dezember 2026). Die Server liefen dafür in Containern. Den DNS-Eintrag und
+Let's Encrypt ersetzten ein Testnetz und ein ACME-Testserver, ein echtes
+Zertifikat ist also nicht mitgeprüft.
+
+Die Ausgaben der Befehle zeigt diese Anleitung auf Englisch. Ist auf dem
+Server Deutsch als Systemsprache eingestellt, erscheinen manche Meldungen von
+`apt` und der Shell auf Deutsch, etwa `Installationskandidat:` statt
+`Candidate:` oder `Kommando nicht gefunden` statt `command not found`.
 
 Ersetzen Sie in den Befehlen diese Platzhalter:
 
@@ -46,9 +54,13 @@ Zeitpunkt offen im Internet erreichbar.
     danach ab- und wieder anmelden:
 
     ```bash
+    apt update
     apt install -y sudo
     usermod -aG sudo IHR_BENUTZER
     ```
+
+    `apt update` lädt zuerst die Paketlisten. Ohne sie meldet `apt` auf
+    manchen Servern `Unable to locate package sudo`.
 
 ### Updates einspielen
 
@@ -229,6 +241,7 @@ aus.
     | Was Sie sehen | Ursache | Lösung |
     | --- | --- | --- |
     | `Unable to locate package php8.4-fpm` oder `Candidate: (none)` | Paketquelle fehlt | ersten Teil dieses Schritts wiederholen, dann `sudo apt update` |
+    | `404 Not Found` und am Ende `Unable to fetch some archives` | Paketquelle wurde gerade aktualisiert, die geladenen Paketlisten passen nicht mehr dazu | `sudo apt update`, dann den Befehl wiederholen |
     | Ein Dienst meldet `failed` oder `inactive` statt `active` | Start fehlgeschlagen | `sudo systemctl status <dienst>` zeigt den Grund, etwa einen belegten Port |
 
 ## 3. PHP einstellen {#php-einstellen}
@@ -386,7 +399,7 @@ Die Liste enthält unter anderem `apps`, `config`, `core`, `index.php` und
     | Ort | Grund |
     | --- | --- |
     | `config/` | die Installation schreibt `config/config.php` |
-    | `apps-external/` | hier landen Apps aus dem Marketplace |
+    | `apps-external/` | hier landen Apps aus dem Marktplatz |
     | `/var/oco-data` | hochgeladene Dateien, Protokoll, Vorschaubilder |
 
     Läge das Datenverzeichnis im Programmverzeichnis, hinge sein Schutz allein
@@ -485,8 +498,9 @@ Jeder `config:system:set`-Befehl bestätigt mit einer Zeile, die mit
 
     Ein Klick auf *Installation abschließen* startet die Einrichtung. Der
     Assistent trägt die aufgerufene Adresse selbst in `trusted_domains` und
-    `overwrite.cli.url` ein. Für Adressen ohne `index.php` führen Sie danach
-    die letzten beiden Befehle von oben aus.
+    `overwrite.cli.url` ein. Für Adressen ohne `index.php` wechseln Sie danach
+    mit `cd /var/www/owncloud.online` ins Programmverzeichnis und führen die
+    letzten beiden Befehle von oben aus.
 
     Bis Sie auf *Installation abschließen* klicken, kann jeder, der die Adresse
     aufruft, die Installation übernehmen. Richten Sie die Instanz deshalb
@@ -652,9 +666,8 @@ neuen Server gibt es keinen. Prüfen Sie den Eintrag:
 sudo crontab -u www-data -l
 ```
 
-Nach spätestens 15 Minuten zeigt *Einstellungen → Administration → Allgemein*
-im Abschnitt *Cron* die Zeile „Letzte Cron-Job-Ausführung: …“ mit einem grünen
-Punkt.
+Nach spätestens 15 Minuten zeigt *Einstellungen → Allgemein* im Abschnitt
+*Cron* die Zeile „Letzte Cron-Job-Ausführung: …“ mit einem grünen Punkt.
 
 Darunter ist von den Optionen *AJAX*, *Webcron* und *Cron* die Option *Cron*
 ausgewählt. Sie bedeutet, dass der Cron-Dienst des Systems die
@@ -723,10 +736,10 @@ Die Antwort lautet `PONG`.
 *Benutzername oder E-Mail* den Namen des Administratorkontos aus Schritt 7 ein,
 darunter das *Passwort*, und klicken Sie auf *Anmelden*.
 
-![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/owncloud-online-login.png)
+![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/de/login.png)
 
 Öffnen Sie danach unten in der Seitenleiste über Ihren Namen *Einstellungen*
-und links unter *Administration* den Bereich *Allgemein*. Im Abschnitt
+und links den Bereich *Allgemein*. Im Abschnitt
 *Sicherheits- & Einrichtungswarnungen* steht nach dieser Anleitung keine
 Warnung, sondern nur „Alle Checks bestanden.“ oder, bei der Anrede mit Du,
 „Alle Überprüfungen bestanden.“ Was eine andere Meldung bedeutet, steht unter
@@ -775,7 +788,7 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ status
 | --- | --- |
 | Mailversand einrichten, damit Passwort-Links und Einladungen ankommen | [E-Mail-Versand](../administration/email.md) |
 | Sicherung einrichten und owncloud.online aktualisieren | [Backups und Updates](../administration/backups-updates.md) |
-| Apps aus dem Marketplace installieren | [Apps verwalten](../administration/apps-market.md) |
+| Apps aus dem Marktplatz installieren | [Apps verwalten](../administration/apps-market.md) |
 | Konten und Gruppen anlegen | [Benutzer und Gruppen](../administration/users-groups.md) |
 | Den Desktop-Client verteilen | [Der Client für den Arbeitsplatz](../user/desktop-client.md) |
 | Fehlermeldungen lesen | [Serverprotokoll und Fehlermeldungen](../administration/logging.md) |
@@ -786,7 +799,9 @@ nginx liest keine `.htaccess`. Alles, was dort steht, muss deshalb in der
 Konfiguration von nginx stehen. Der Ablauf weicht an vier Stellen ab:
 
 1. **Schritt 2:** Installieren Sie `nginx` statt `apache2` und
-   `python3-certbot-nginx` statt `python3-certbot-apache`.
+   `python3-certbot-nginx` statt `python3-certbot-apache`. Auch die Prüfung
+   danach fragt `nginx` statt `apache2` ab:
+   `systemctl is-active nginx mariadb redis-server php8.4-fpm`.
 2. **Schritt 7:** Die letzten beiden Befehle zu `htaccess.RewriteBase` und
    `maintenance:update:htaccess` entfallen. Kurze Adressen schaltet unter nginx
    die Zeile `fastcgi_param front_controller_active true;` ein.
@@ -909,9 +924,9 @@ Konfiguration von nginx stehen. Der Ablauf weicht an vier Stellen ab:
       direkt aus und gibt alles andere an `index.php`. Ein zusätzliches
       `$uri/` wäre falsch: Adressen wie `/apps/files/` sind zugleich echte
       Ordner, nginx antwortete dort mit 403 statt mit der App.
-    - `fastcgi_param HTTP_AUTHORIZATION` reicht die Anmeldedaten an PHP
-      weiter. Fehlt die Zeile, erhalten WebDAV-Programme und der
-      Desktop-Client trotz richtiger Zugangsdaten den Fehler 401.
+    - `fastcgi_param HTTP_AUTHORIZATION` reicht die Anmeldedaten von
+      WebDAV-Programmen und Desktop-Client ausdrücklich an PHP weiter. nginx
+      gibt die Kopfzeile `Authorization` aber auch ohne diese Zeile weiter.
     - `fastcgi_param PATH` gibt PHP einen Suchpfad für Programme. Fehlt er,
       meldet die Einstellungsseite, dass PHP keine Umgebungsvariablen
       abfragen kann.
@@ -924,13 +939,14 @@ Konfiguration von nginx stehen. Der Ablauf weicht an vier Stellen ab:
       Stelle mit `.php`. Eine gierige Variante ohne `?` bricht Routen von Apps,
       deren Pfad selbst `.php` enthält.
     - Die Sperren für `vendor/` und `tests/` gelten auch für
-      `apps-external/`, wo die Apps aus dem Marketplace liegen.
+      `apps-external/`, wo die Apps aus dem Marktplatz liegen.
 
 ## Fehlersuche {#fehlersuche}
 
 Die meisten Fehler stehen mit Ursache im Protokoll
 `/var/oco-data/owncloud.log`, Fehler des Webservers in
-`/var/log/apache2/owncloud-online-error.log`. Mehr unter
+`/var/log/apache2/owncloud-online-error.log`, unter nginx in
+`/var/log/nginx/error.log`. Mehr unter
 [Serverprotokoll und Fehlermeldungen](../administration/logging.md).
 
 | Was Sie sehen | Ursache | Lösung |
@@ -941,7 +957,6 @@ Die meisten Fehler stehen mit Ursache im Protokoll
 | Alle Adressen enthalten `index.php` | `htaccess.RewriteBase` fehlt (Apache) oder `front_controller_active` (nginx) | Schritt 7 bzw. Abschnitt nginx prüfen |
 | `occ maintenance:update:htaccess` ändert nichts | `overwrite.cli.url` ist leer | erst `overwrite.cli.url` setzen, dann erneut ausführen |
 | Sicherheits-Kopfzeilen fehlen unter Apache | `AllowOverride All` fehlt | im `<Directory>`-Block ergänzen, `sudo systemctl reload apache2` |
-| Desktop-Client oder WebDAV erhält 401 trotz richtiger Daten (nginx) | `HTTP_AUTHORIZATION` wird nicht weitergereicht | Zeile aus der nginx-Konfiguration übernehmen |
 | „Letzte Cron-Job-Ausführung: … Möglicherweise liegt ein Fehler vor.“ | Zeitplan fehlt oder läuft als falscher Benutzer | Schritt 10 wiederholen |
 | Dateinamen mit Emojis schlagen fehl | Datenbank nicht auf `utf8mb4` | siehe [Datenbank](../administration/database.md) |
 | Großer Upload bricht kurz vor dem Ende ab | Das Zusammensetzen der Teile überschreitet eine Zeitgrenze | `TimeOut` (Apache) bzw. `fastcgi_read_timeout` (nginx) erhöhen |

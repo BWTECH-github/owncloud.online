@@ -12,6 +12,8 @@ example after `cd /var/www/owncloud.online`.
 
 ## Where the settings are
 
+![Admin settings, Sharing: switches for the share API, public links, enforced passwords, and expiration dates](../assets/screenshots/en/admin-sharing.png)
+
 Menu path: **Settings → Admin → Sharing**.
 
 The page is built from several panels. Which ones appear depends on the enabled

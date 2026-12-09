@@ -1,7 +1,7 @@
 # Markt
 
 Mit dem Markt installieren, aktualisieren und entfernen Administratoren Apps in
-der Weboberfläche. Die Apps kommen aus dem Marketplace unter
+der Weboberfläche. Die Apps kommen aus dem Marktplatz unter
 `https://marketplace.owncloud.online`. Für Server ohne Internetzugang lässt sich
 stattdessen ein Katalog im Dateisystem einrichten. Die App bringt außerdem die
 `occ`-Befehle `market:*` mit.
@@ -9,7 +9,7 @@ stattdessen ein Katalog im Dateisystem einrichten. Die App bringt außerdem die
 !!! note "Verfügbarkeit"
     Im Kern enthalten. Das Serverarchiv bringt die App mit und schaltet sie bei
     der Installation ein. App-ID `market`, Version 1.2.3 in owncloud.online
-    11.1.2. Der Marketplace führt sie zusätzlich als öffentliche App.
+    11.1.2. Der Marktplatz führt sie zusätzlich als öffentliche App.
 
 ## Voraussetzungen
 
@@ -34,6 +34,8 @@ alle Befehle `occ market:*`.
 
 ## Apps installieren und aktualisieren
 
+![Markt, Ansicht Entdecken mit App-Karten, links Installierte Apps, App-Bundles, Updates, die Kategorien und die Einstellungen](../../assets/screenshots/de/market.png)
+
 Den Markt öffnen Administratoren in der Seitenleiste unter **Menü** → **Markt**.
 Andere Konten sehen den Eintrag nicht.
 
@@ -54,7 +56,7 @@ So installieren Sie eine App:
 2. **Installieren** klicken.
 
 Der Markt lädt das Paket, entpackt es in das beschreibbare App-Verzeichnis und
-schaltet die App ein. Pakete aus dem Marketplace installiert er nur, wenn ihre
+schaltet die App ein. Pakete aus dem Marktplatz installiert er nur, wenn ihre
 SHA-256-Prüfsumme zum Katalog passt und das Paket zur gewählten App und Version
 gehört. Scheitert das Einschalten, löscht er das entpackte Verzeichnis wieder.
 
@@ -79,13 +81,15 @@ Dieselben Schritte auf der Kommandozeile:
 Alle Befehle laufen als Benutzer des Webservers, zum Beispiel
 `sudo -u www-data php8.4 occ market:list`. Was beim Entfernen mit den Daten
 einer App geschieht, steht unter
-[Apps und Marketplace](../../administration/apps-market.md).
+[Apps verwalten](../../administration/apps-market.md).
 
 ## Support-Vertrag {#api-schluessel}
 
+![Markt, Dialog Support-Vertrag mit dem Feld für den Schlüssel, dem Zustand Kein Schlüssel hinterlegt und den Knöpfen Status prüfen und Speichern](../../assets/screenshots/de/market-support.png)
+
 Manche Apps gibt es mit einem Support-Vertrag der BW-Tech GmbH. Ihre Seiten in
 dieser Dokumentation beginnen mit dem Kasten „Nur mit API-Schlüssel“: Der
-Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace. Der Markt
+Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz. Der Markt
 zeigt diese Apps mit einem Schloss. Installieren und aktualisieren lassen sie
 sich erst mit einem gültigen Vertrag.
 
@@ -95,8 +99,8 @@ sich erst mit einem gültigen Vertrag.
 3. Den Schlüssel in das Feld **Schlüssel des Support-Vertrags** einfügen und
    **Speichern** klicken.
 
-Einen Schlüssel, den der Marketplace nicht kennt, speichert der Markt nicht.
-**Status prüfen** fragt beim Marketplace nach und zeigt, ob der Vertrag aktiv
+Einen Schlüssel, den der Marktplatz nicht kennt, speichert der Markt nicht.
+**Status prüfen** fragt beim Marktplatz nach und zeigt, ob der Vertrag aktiv
 ist, bis wann er gilt, wie viele Systeme ihn nutzen und ob dieses System
 freigeschaltet ist. Schaltet der Vertrag eine App nicht frei, steht der Grund
 dort und auf der Detailseite der App.
@@ -118,10 +122,10 @@ Schlüssel nur noch dort; **Status prüfen** funktioniert weiter.
 
 ### Was der Markt dabei übermittelt
 
-Jede Anfrage an den Marketplace nennt die Version der Markt-App. Ist ein
+Jede Anfrage an den Marktplatz nennt die Version der Markt-App. Ist ein
 Schlüssel eingetragen, schickt der Markt außerdem die `instanceid` aus
 `config/config.php`, den Hostnamen der Instanz und die Serverversion mit. Daran
-unterscheidet der Marketplace die Systeme eines Vertrags. Den Hostnamen lassen
+unterscheidet der Marktplatz die Systeme eines Vertrags. Den Hostnamen lassen
 Sie mit `'marketplace.send_host' => false,` weg. Schlüssel und diese Angaben
 gehen nur an die Adresse aus `appstoreurl`, nur über HTTPS und nicht an andere
 Server, auch nicht bei einer Weiterleitung.
@@ -136,7 +140,7 @@ Neue Versionen dieser Apps erscheinen jeweils für eine Linie von
 owncloud.online, etwa 11.1 mit allen ihren Updates (`max-version` in der
 `appinfo/info.xml` der App). Für die nächste Linie braucht es eine neue Version
 der App. Mit laufendem Vertrag holt das Update von owncloud.online sie aus dem
-Marketplace. Ohne Vertrag bricht `occ upgrade` mit „Upgrade is not possible“ ab,
+Marktplatz. Ohne Vertrag bricht `occ upgrade` mit „Upgrade is not possible“ ab,
 bis die App mit `occ app:disable <app-id>` abgeschaltet ist; ihre Daten bleiben
 erhalten.
 
@@ -144,11 +148,11 @@ erhalten.
 
 | Schlüssel | Vorgabe | Wirkung |
 | --- | --- | --- |
-| `appstoreurl` | `https://marketplace.owncloud.online` | Adresse des Marketplace. `file:///pfad` schaltet auf einen eigenen Katalog im Dateisystem um, `local` auf den Beispielkatalog in der App. |
+| `appstoreurl` | `https://marketplace.owncloud.online` | Adresse des Marktplatzes. `file:///pfad` schaltet auf einen eigenen Katalog im Dateisystem um, `local` auf den Beispielkatalog in der App. |
 | `marketplace.key` | nicht gesetzt | Schlüssel des Support-Vertrags (API-Schlüssel). Hat Vorrang vor dem Schlüssel aus der Oberfläche. |
-| `marketplace.send_host` | `true` | `false` lässt den Hostnamen der Instanz in den Anfragen an den Marketplace weg. |
-| `marketplace.ca` | nicht gesetzt | Pfad zu einer CA-Datei, mit der der Markt das TLS-Zertifikat des Marketplace prüft, etwa hinter einem Proxy mit eigener CA |
-| `has_internet_connection` | `true` | `false` sperrt Katalog und Downloads vom Marketplace. Ein Katalog im Dateisystem funktioniert weiter. Der Markt erkennt nur den Wahrheitswert `true`; mit `occ config:system:set` deshalb immer `--type boolean` angeben. |
+| `marketplace.send_host` | `true` | `false` lässt den Hostnamen der Instanz in den Anfragen an den Marktplatz weg. |
+| `marketplace.ca` | nicht gesetzt | Pfad zu einer CA-Datei, mit der der Markt das TLS-Zertifikat des Marktplatzes prüft, etwa hinter einem Proxy mit eigener CA |
+| `has_internet_connection` | `true` | `false` sperrt Katalog und Downloads vom Marktplatz. Ein Katalog im Dateisystem funktioniert weiter. Der Markt erkennt nur den Wahrheitswert `true`; mit `occ config:system:set` deshalb immer `--type boolean` angeben. |
 
 Geht der Server über einen Proxy ins Internet, nutzt der Markt die Einträge
 `proxy` und `proxyuserpwd` aus derselben Datei.
@@ -156,7 +160,7 @@ Geht der Server über einen Proxy ins Internet, nutzt der Markt die Einträge
 ## Benachrichtigung über Updates
 
 Ein Hintergrund-Job sieht alle 15 Minuten nach, ob sich der Katalog des
-Marketplace geändert hat, und prüft dann die installierten Apps auf neuere
+Marktplatz geändert hat, und prüft dann die installierten Apps auf neuere
 Versionen. Hat sich nichts geändert, prüft er sie einmal am Tag. Gemeldet werden nur Versionen, die zur laufenden
 Serverversion passen. Jedes Mitglied der Gruppe `admin` bekommt dazu eine
 Benachrichtigung: „Ein Update für … auf Version … ist verfügbar.“
@@ -232,7 +236,7 @@ als Vorlage.
 - Den Markt sehen nur Administratoren.
 - Die App kann sich nicht selbst entfernen („Market app can not uninstall
   itself.“). Mitgelieferte Apps lassen sich nur abschalten.
-- Vor jedem Abruf fragt der Markt beim Marketplace nach, ob sich der Katalog
+- Vor jedem Abruf fragt der Markt beim Marktplatz nach, ob sich der Katalog
   geändert hat, und holt ihn nur dann neu. Neue Apps und Versionen erscheinen
   deshalb sofort; die geöffnete Seite prüft alle 30 Sekunden. Bei einem
   Katalog-Server, der diese Abfrage nicht anbietet, gilt weiter ein
@@ -242,7 +246,7 @@ als Vorlage.
   höher als die installierte sind und zur Serverversion passen.
 - Ist das App-Verzeichnis nicht beschreibbar oder steht `operation.mode` auf
   `clustered-instance`, installiert der Markt nichts. Den Weg über ein Paket von
-  Hand beschreibt [Apps und Marketplace](../../administration/apps-market.md).
+  Hand beschreibt [Apps verwalten](../../administration/apps-market.md).
 - Ein App-Verzeichnis mit `.git` löscht `occ market:uninstall` nie.
 
 ## Fehlersuche
@@ -251,8 +255,8 @@ als Vorlage.
 | --- | --- | --- |
 | „Unbekannte App (…)“ | Die App-ID steht nicht im Katalog: Tippfehler, falscher Katalog in `appstoreurl` oder der Katalog liegt noch im Zwischenspeicher | `occ market:list` prüfen, `appstoreurl` prüfen, **Cache leeren** |
 | Auf der Detailseite steht **Support-Vertrag anfragen** statt **Installieren** | Die App gibt es mit einem Support-Vertrag, und für dieses System ist kein gültiger Vertrag eingetragen | [Support-Vertrag](#api-schluessel) eintragen, **Status prüfen** nennt den Grund |
-| „Ungültigen API-Key für den Marktplatz eingegeben“ | Der Marketplace lehnt den hinterlegten Schlüssel ab | Schlüssel prüfen, **Status prüfen** im Dialog **Support-Vertrag** aufrufen oder bei der BW-Tech GmbH nachfragen |
-| „No marketplace connection: …“ (nur englisch) | Der Server erreicht den Marketplace nicht: DNS, Firewall, Proxy oder TLS-Prüfung | Verbindung vom Server aus testen, siehe unten. Bei eigener CA `marketplace.ca` setzen. |
+| „Ungültigen API-Key für den Marktplatz eingegeben“ | Der Marktplatz lehnt den hinterlegten Schlüssel ab | Schlüssel prüfen, **Status prüfen** im Dialog **Support-Vertrag** aufrufen oder bei der BW-Tech GmbH nachfragen |
+| „No marketplace connection: …“ (nur englisch) | Der Server erreicht den Marktplatz nicht: DNS, Firewall, Proxy oder TLS-Prüfung | Verbindung vom Server aus testen, siehe unten. Bei eigener CA `marketplace.ca` setzen. |
 | „Die Internetverbindung ist deaktiviert.“ | `has_internet_connection` steht auf `false` oder wurde ohne `--type boolean` gesetzt | `occ config:system:set has_internet_connection --value true --type boolean` oder einen eigenen Katalog nutzen |
 | „Downloaded package for … failed the sha256 checksum verification.“ (nur englisch) | Das geladene Paket passt nicht zur Prüfsumme im Katalog | Erneut versuchen. Bleibt der Fehler, der BW-Tech GmbH melden. |
 | „Keine kompatible Version für … gefunden“ | Keine Version der App passt zur laufenden Serverversion | Serverversion mit `occ status` prüfen |

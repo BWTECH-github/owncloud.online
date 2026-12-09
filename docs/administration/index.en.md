@@ -31,6 +31,8 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:get datadirec
 
 ## The admin interface {#verwaltungsoberflaeche}
 
+![Settings, Admin → General: the sections under Personal and Admin on the left, the Version and Email server cards on the right](../assets/screenshots/en/admin-general.png)
+
 Open it with *Settings* in the account menu at the bottom of the sidebar (your
 name with the gear icon). The left column separates personal settings
 (*Personal*) from the admin settings (*Admin*). Everything under *Admin*
@@ -45,6 +47,8 @@ Under *Admin → Apps* you enable and disable installed apps. Some apps can be
 limited to specific groups with *Enable only for specific groups*.
 
 ## Apps and the Market {#apps-und-markt}
+
+![Market, Discover view with app cards, with Installed Apps, App Bundles, Updates, and the categories on the left](../assets/screenshots/en/market.png)
 
 Administrators open the Market in the sidebar under *Menu* → *Market* or in
 the settings under *Admin → Market*. Under *Installed Apps*, it lists

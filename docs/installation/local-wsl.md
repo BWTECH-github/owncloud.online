@@ -208,7 +208,7 @@ sudo -u www-data php8.4 occ config:system:set redis port --value 6379 --type int
 *Benutzername oder E-Mail* `admin` ein, darunter das *Passwort* aus dem
 Installationsschritt, und klicken Sie auf *Anmelden*.
 
-![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/owncloud-online-login.png)
+![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/de/login.png)
 
 ## Starten und stoppen {#starten-stoppen}
 

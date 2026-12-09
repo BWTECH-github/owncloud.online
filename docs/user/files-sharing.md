@@ -6,6 +6,8 @@ Ansichten der Dateien. Wie die Oberfläche aufgebaut ist, steht im
 
 ## Datei hochladen {#datei-hochladen}
 
+![Geöffnetes Menü Neu oben in der Seitenleiste mit Hochladen und Ordner](../assets/screenshots/de/files-new-menu.png)
+
 1. In der Seitenleiste *Alle Dateien* öffnen und in den Zielordner wechseln.
 2. Oben in der Seitenleiste auf *Neu* klicken und *Hochladen* wählen.
 3. Eine oder mehrere Dateien auswählen.
@@ -47,6 +49,8 @@ dem Löschen fragt owncloud.online nach (*In „Gelöschte Dateien“ verschiebe
 und nennt dabei alle betroffenen Dateien.
 
 ## Die Detailleiste {#detailleiste}
+
+![Detailleiste von Bürogebäude.jpg mit Vorschau, Größe und Datum, darunter die Reiter Freigabe, Kommentare und Versionen](../assets/screenshots/de/files-details.png)
 
 Rechts neben der Liste zeigt die Detailleiste eine Datei mit Vorschau, Name und
 Angaben. Sie öffnet sich
@@ -93,6 +97,8 @@ Eingabefelder in einer Zeile behalten ihre eigenen Tasten.
 
 ## Freigabe erstellen {#freigabe-erstellen}
 
+![Reiter Freigabe für Protokoll Jour fixe.docx: Freigaben an Ben Weber und die Gruppe Team, bei Ben Weber sind Ablaufdatum und Rechte aufgeklappt](../assets/screenshots/de/files-sharing-users.png)
+
 1. In der Dateiliste beim Ordner oder bei der Datei auf das Teilen-Symbol
    klicken. Rechts öffnet sich die Detailleiste mit dem Reiter *Freigabe*, der
    Fokus steht im Feld für Personen und Gruppen.
@@ -128,6 +134,8 @@ legt Ihre Administration fest; lässt sie die Wahl, stellen Sie es unter
 *Einstellungen → Teilen* ein.
 
 ## Öffentlicher Link {#oeffentlicher-link}
+
+![Dialog Geteilten Link bearbeiten für den Ordner Angebote: Name des Links, Rechte, Passwort und Ablaufdatum](../assets/screenshots/de/files-sharing-public-link.png)
 
 Ein öffentlicher Link gibt eine Datei oder einen Ordner für Personen ohne Konto
 frei.
@@ -171,6 +179,8 @@ mit *Herunterladen*. Ist der Link mit einem Passwort geschützt, fragt die Seite
 zuerst danach. Bei *Nur hochladen (Dateiablage)* sehen Empfänger nur das Feld
 *Dateien auswählen oder Datei zum Hochladen hereinziehen*.
 
+![Öffentliche Linkseite des Ordners Angebote mit drei PDF-Dateien und dem Knopf Herunterladen](../assets/screenshots/de/public-link-page.png)
+
 ## Versionen und Papierkorb
 
 Gelöschte Dateien liegen im Papierkorb, der Ansicht *Gelöschte Dateien*.
@@ -179,6 +189,8 @@ Versionen (`files_versions`) aktiv ist. In der Grundeinstellung ist sie das,
 ebenso der Papierkorb.
 
 ### Ältere Version wiederherstellen {#version-wiederherstellen}
+
+![Reiter Versionen für Budget 2027.xlsx: der aktuelle Stand und zwei ältere Versionen](../assets/screenshots/de/files-versions.png)
 
 1. Die Datei in der Detailleiste zeigen, etwa über *Details* im Menü *…*.
 2. Den Reiter *Versionen* öffnen. Die oberste Zeile mit *aktuell* ist der
@@ -206,6 +218,8 @@ freien Platzes. Wird es knapp, löscht owncloud.online ältere Versionen früher
 Ihre Administration kann andere Aufbewahrungszeiten einstellen.
 
 ### Gelöschte Dateien wiederherstellen
+
+![Ansicht Gelöschte Dateien mit drei Dateien, ihrem ursprünglichen Ort und der Aktion Wiederherstellen](../assets/screenshots/de/files-deleted.png)
 
 1. In der Seitenleiste *Gelöschte Dateien* öffnen.
 2. Bei der Datei auf *Wiederherstellen* klicken. Sie kehrt an ihren alten Ort

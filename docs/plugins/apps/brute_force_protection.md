@@ -6,7 +6,7 @@ läuft damit nach wenigen Versuchen ins Leere. Dasselbe gilt für Passwörter
 öffentlicher Links.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID
     `brute_force_protection`, Version 2.0.0. Name im Markt:
     „Brute-Force Protection“.
 
@@ -37,7 +37,7 @@ schon vorhanden und nur abgeschaltet, genügt:
 sudo -u www-data php8.4 occ app:enable brute_force_protection
 ```
 
-Für Server ohne Internetzugang siehe [Apps und Marketplace](../../administration/apps-market.md).
+Für Server ohne Internetzugang siehe [Apps verwalten](../../administration/apps-market.md).
 
 ## Wie die Sperre wirkt
 

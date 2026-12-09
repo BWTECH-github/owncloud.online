@@ -9,6 +9,8 @@ normal, wächst aber unbegrenzt und verschickt keine Mails.
 
 ## Ausführungsarten
 
+![Administration, Allgemein: Karte Cron mit den Ausführungsarten AJAX, Webcron und Cron und der letzten Ausführung, daneben der Updater, darunter das Log](../assets/screenshots/de/admin-background-jobs.png)
+
 | Modus | Auslöser | Bewertung |
 | --- | --- | --- |
 | **Cron** | System-Cron ruft `cron.php` auf | **empfohlen**, einzige zuverlässige Variante |

@@ -2,7 +2,7 @@
 
 !!! info "Nur mit API-Schlüssel"
     Diese App gibt es mit einem Support-Vertrag der BW-Tech GmbH; der
-    Schlüssel des Vertrags ist der API-Schlüssel für den Marketplace. Der
+    Schlüssel des Vertrags ist der API-Schlüssel für den Marktplatz. Der
     Markt zeigt die App mit einem Schloss. Installieren und aktualisieren
     lässt sie sich erst, wenn der Schlüssel eingetragen ist: im **Markt** in
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und

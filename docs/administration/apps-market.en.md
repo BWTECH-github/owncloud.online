@@ -49,7 +49,11 @@ sudo -u www-data php8.4 occ app:getpath files_external
 In the web interface, **Settings → Admin → Apps** shows the same list under the
 heading **Apps Management**.
 
+![Admin settings, Apps: Apps Management with the All, Enabled, and Disabled filters, with version, author, and state for each app](../assets/screenshots/en/admin-apps.png)
+
 ## Option 1: the Market app in the web interface {#weg-1-ueber-den-markt}
+
+![Market, Discover view with app cards, with Installed Apps, App Bundles, Updates, the categories, and the settings on the left](../assets/screenshots/en/market.png)
 
 The Market is an app itself (`market`). When it is enabled, administrators see
 the **Market** entry in the sidebar under **Menu**. In **Settings**, it also
@@ -89,6 +93,8 @@ A `file://` path or the keyword `local` switches the Market app to a local
 catalog; any other value is treated as the address of a catalog server.
 
 ## Apps that require an API key (support contract) {#apps-that-require-an-api-key}
+
+![Market, Support contract dialog with the key field, the state No key saved, and the Check status and Save buttons](../assets/screenshots/en/market-support.png)
 
 Some apps are only available with a support contract from BW-Tech GmbH. The
 key of the contract is the API key for the Marketplace; you can request the

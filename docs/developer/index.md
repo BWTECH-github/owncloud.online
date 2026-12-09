@@ -18,7 +18,7 @@ Version ist 11.1.2 (`version.php`).
 | `lib/private/OCO/` | Ergänzungen von owncloud.online, Namensraum `OCO\` (in `composer.json` registriert) |
 | `settings/` | persönliche Einstellungen und Verwaltungsseiten |
 | `apps/` | mitgelieferte Apps: `comments`, `dashboard` (die Startseite), `dav`, `federatedfilesharing`, `federation`, `files`, `files_external`, `files_sharing`, `files_trashbin`, `files_versions`, `oco_mcp`, `provisioning_api`, `systemtags`, `updatenotification`. Eigene `occ`-Befehle einer App liegen unter `apps/<id>/lib/Command` |
-| `apps-external/market/` | die Market-App, über die Apps aus dem Marktplatz installiert werden. Sie hat ein eigenes Repository, [BWTECH-github/market](https://github.com/BWTECH-github/market), und gehört ins Release-Paket |
+| `apps-external/market/` | die Markt-App, über die Apps aus dem Marktplatz installiert werden. Sie hat ein eigenes Repository, [BWTECH-github/market](https://github.com/BWTECH-github/market), und gehört ins Release-Paket |
 | `ocs/`, `ocs-provider/`, `ocm-provider/` | OCS-Schnittstelle und die Endpunkte für Verbund-Freigaben |
 | `config/` | `config.sample.php` mit allen Schlüsseln samt Erklärung. Die eigene `config.php` entsteht bei der Installation und ist nicht versioniert |
 | `core/l10n/`, `settings/l10n/` | Übersetzungen als `.json` und `.js`, direkt im Repository gepflegt. Unter `l10n/` liegen nur die Hilfsskripte dazu |
@@ -192,7 +192,7 @@ Manche Apps zeigt der Marktplatz nur mit dem Schlüssel eines Support-Vertrags
 (API-Schlüssel). Den Schlüssel erhalten Sie von der BW-Tech GmbH; wie Sie ihn
 eintragen, steht unter [Markt: Support-Vertrag](../plugins/apps/market.md#api-schluessel).
 Näheres zur Verwaltung von Apps steht unter
-[Apps und Marketplace](../administration/apps-market.md).
+[Apps verwalten](../administration/apps-market.md).
 
 ## Tests {#tests}
 
@@ -238,7 +238,7 @@ Sie stehen im Baustein `.github/workflows/security-net.yml`, den `ci.yml` und
   Abhängigkeit mit bekanntem Sicherheitshinweis (Advisory) bringt die CI zu
   Fall.
 * `node build/pruefe-js-abhaengigkeiten.js` gleicht die ausgelieferten
-  JavaScript-Bibliotheken unter `core/vendor`, das Bündel der Market-App und
+  JavaScript-Bibliotheken unter `core/vendor`, das Bündel der Markt-App und
   `build/yarn.lock` mit der OSV-Datenbank ab. Ein Fund in einer ausgelieferten
   Bibliothek lässt den Lauf scheitern, es sei denn, er steht mit Begründung in
   `build/js-advisories-ausnahmen.json`; Funde in Entwicklungswerkzeugen
@@ -363,7 +363,7 @@ Bereich *Plugins* stehen.
 | Englische Fassung | `<seite>.en.md` neben der deutschen Seite. Links darin zeigen auf die `.en.md`-Gegenstücke |
 | Englische Navigationstitel | `mkdocs.yml`, Block `extra.i18n.nav_en` (deutscher Titel → englischer Titel). MkDocs ignoriert `extra` |
 | Feste Anker | Abschnitte, auf die verlinkt wird, bekommen einen Anker, der in beiden Sprachen gleich ist: `## Datei hochladen {#datei-hochladen}` in der deutschen, `## Upload a file {#datei-hochladen}` in der englischen Fassung |
-| Bildschirmfotos | unter `docs/assets/screenshots/` und `docs/img/` |
+| Bildschirmfotos | `docs/assets/screenshots/de/<name>.png` und `docs/assets/screenshots/en/<name>.png`, gleicher Name, Oberfläche in der jeweiligen Sprache |
 | Plugin-Seiten | `docs/plugins/apps/<app-id>.md` und `.en.md`. Apps, die der Marktplatz nur mit API-Schlüssel zeigt, beginnen mit `!!! info "Nur mit API-Schlüssel"` bzw. `!!! info "API key required"` |
 
 Bauen und prüfen:
@@ -420,7 +420,7 @@ Ein vollständiger Prüflauf umfasst diese Jobs:
 | *JS Unit* | `ci.yml` | die JavaScript-Tests |
 | *PHP Code Style* | `lint-and-codestyle.yml` | PHP-Codestil, PHPStan und Phan |
 | *mkdocs build (strict)* | `docs.yml` | den Bau dieser Dokumentation |
-| *js/market.bundle.js reproducible from src/* | `market-bundle.yml` | das JavaScript-Bündel der Market-App |
+| *js/market.bundle.js reproducible from src/* | `market-bundle.yml` | das JavaScript-Bündel der Markt-App |
 | *Sprachdateien und Build-Stempel prüfen* | `l10n.yml` | Sprachdateien, App-Texte und den Build-Stempel |
 
 ## Was ein Release enthält

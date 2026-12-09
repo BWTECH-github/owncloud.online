@@ -7,7 +7,7 @@ schon gespeichert sind. Sinnvoll ist das überall, wo Dateien aus fremden Quelle
 ankommen, etwa über öffentliche Links oder von Gästen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `files_antivirus`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `files_antivirus`,
     Version 2.0.2. Name im Markt: „Anti-Virus“.
 
 ## Voraussetzungen

@@ -8,7 +8,7 @@ Dateien nach.
 
 ## App installieren und aktivieren
 
-Die App steht öffentlich im Marketplace (ohne API-Schlüssel). `market:install`
+Die App steht öffentlich im Marktplatz (ohne API-Schlüssel). `market:install`
 lädt, installiert und aktiviert sie; liegt sie schon in der Instanz, genügt
 `app:enable`:
 

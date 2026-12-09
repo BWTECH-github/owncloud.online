@@ -206,7 +206,7 @@ Open `http://localhost` in a browser on Windows. Under *Username or email*,
 enter `admin`, below it the *Password* from the installation step, and click
 *Login*.
 
-![owncloud.online login page with fields for username or email and password](../img/redesign/00-anmeldung.png)
+![owncloud.online login page with fields for username or email and password](../assets/screenshots/en/login.png)
 
 ## Starting and stopping {#starten-stoppen}
 

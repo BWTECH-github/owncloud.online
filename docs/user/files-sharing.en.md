@@ -5,6 +5,8 @@ All steps on this page take place in the web interface, in the file views. The
 
 ## Upload a file {#datei-hochladen}
 
+![Open New menu at the top of the sidebar with Upload and Folder](../assets/screenshots/en/files-new-menu.png)
+
 1. Open *All files* in the sidebar and go to the target folder.
 2. Click *New* at the top of the sidebar and choose *Upload*.
 3. Select one or more files.
@@ -44,6 +46,8 @@ The *…* menu of a row holds more actions, including *Details*, *Download*,
 for confirmation (*Move to the trash?*) and lists all affected files.
 
 ## The details sidebar {#detailleiste}
+
+![Details sidebar of Office building.jpg with preview, size, and date, and the Sharing, Comments, and Versions tabs below](../assets/screenshots/en/files-details.png)
 
 To the right of the list, the details sidebar shows a file with a preview, its
 name, and details. It opens
@@ -89,6 +93,8 @@ Menus, renaming, and input fields in a row keep their own keys.
 
 ## Share with people and groups {#freigabe-erstellen}
 
+![Sharing tab for Weekly meeting minutes.docx: shares with Ben Weber and the Team group, with expiration date and permissions expanded for Ben Weber](../assets/screenshots/en/files-sharing-users.png)
+
 1. In the file list, click the share icon next to the folder or file. The
    details sidebar opens on the right with the *Sharing* tab, and the focus is
    in the field for people and groups.
@@ -121,6 +127,8 @@ directly. Your administrator decides whether new shares are accepted without
 asking; if you are given the choice, set it under *Settings → Sharing*.
 
 ## Public links {#oeffentlicher-link}
+
+![Edit link share dialog for the Proposals folder: link name, permissions, password, and expiration date](../assets/screenshots/en/files-sharing-public-link.png)
 
 A public link shares a file or folder with people who don't have an account.
 
@@ -162,6 +170,8 @@ the page asks for the password first. With *Upload only (File Drop)*,
 recipients only see the field *Click to select files or use drag & drop to
 upload*.
 
+![Public link page of the Proposals folder with three PDF files and the Download button](../assets/screenshots/en/public-link-page.png)
+
 ## Versions and deleted files
 
 Deleted files go to the trash bin, the *Deleted files* view. If the Versions
@@ -169,6 +179,8 @@ app (`files_versions`) is enabled, you can restore earlier versions of changed
 files. It is enabled by default, and so is the trash bin.
 
 ### Restore an older version {#version-wiederherstellen}
+
+![Versions tab for Budget 2027.xlsx: the current version and two older versions](../assets/screenshots/en/files-versions.png)
 
 1. Show the file in the details sidebar, for example with *Details* in the
    *…* menu.
@@ -196,6 +208,8 @@ space. When space runs low, owncloud.online deletes older versions sooner. Your
 administrator can set different retention times.
 
 ### Restore deleted files
+
+![Deleted files view with three files, their original location, and the Restore action](../assets/screenshots/en/files-deleted.png)
 
 1. Open *Deleted files* in the sidebar.
 2. Click *Restore* next to the file. It goes back to its original folder.

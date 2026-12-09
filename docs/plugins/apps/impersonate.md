@@ -6,7 +6,7 @@ genau, was dieses Konto sieht. Das hilft bei Support-Anfragen, bei denen die
 Beschreibung allein nicht weiterführt.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `impersonate`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `impersonate`,
     Version 1.0.2. Name im Markt: „Impersonate“.
 
 ## Voraussetzungen

@@ -7,7 +7,7 @@ in den persönlichen Einstellungen erneut öffnen. Gastkonten bekommen es nicht 
 sehen.
 
 !!! note "Verfügbarkeit"
-    Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `firstrunwizard`,
+    Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `firstrunwizard`,
     Version 2.0.5. Name im Markt: „First run wizard“.
 
 ## Voraussetzungen

@@ -32,6 +32,8 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:get datadirec
 
 ## Die Verwaltungsoberfläche
 
+![Einstellungen, Administration → Allgemein: links die Bereiche unter Persönlich und Administration, rechts die Karten Version und E-Mail-Server](../assets/screenshots/de/admin-general.png)
+
 Sie öffnen sie über das Kontomenü unten in der Seitenleiste (Ihr Name mit dem
 Zahnrad) unter *Einstellungen*. Die linke Spalte trennt persönliche
 Einstellungen (*Persönlich*) von der *Administration*; alles unterhalb von
@@ -48,6 +50,8 @@ Apps lassen sich mit *Nur für bestimmte Gruppen aktivieren* auf einzelne
 Gruppen beschränken.
 
 ## Apps und Markt
+
+![Markt, Ansicht Entdecken mit App-Karten, links Installierte Apps, App-Bundles, Updates und die Kategorien](../assets/screenshots/de/market.png)
 
 Den Markt öffnen Administratoren in der Seitenleiste unter *Menü* → *Markt*
 oder in den Einstellungen unter *Administration → Markt*. Er zeigt unter
