@@ -1,0 +1,10 @@
+Bugfix: Details sidebar no longer loops, Tab no longer shares
+
+While the details sidebar was open, it rebuilt part of itself every 60 ms
+without any input. The close button lost the focus each time, so the Tab
+key got stuck on it. The sidebar now only changes when something changed.
+
+Tabbing into the share field opens the suggestions. The next Tab press
+shared the file with the first suggested account, with all permissions.
+With an empty field (or only spaces), Tab now only closes the suggestions.
+A typed name is taken over with Enter or Tab as before.

@@ -663,6 +663,21 @@
 						vorschlagen();
 					}
 				});
+				// Wer nur durch das Feld tabbt, gibt nichts frei. jQuery UI 1.10
+				// übernimmt beim Tabulator den markierten Vorschlag, und
+				// autoFocus markiert den ersten. Seit die Liste schon beim
+				// Hineintabben und beim Klick aufgeht, legte der nächste
+				// Tabulator eine Freigabe an das erste vorgeschlagene Konto an,
+				// mit allen Rechten (gemessen auf testoo, 09.12.2026). Bei leerem
+				// Feld schließt der Tabulator deshalb nur die Liste. Getippt wird
+				// wie bisher: Enter oder Tabulator übernehmen den Vorschlag.
+				// Einfangphase, damit das vor dem keydown der Autovervollständigung
+				// läuft.
+				$shareField[0].addEventListener('keydown', function(ereignis) {
+					if (ereignis.key === 'Tab' && !$.trim($shareField.val()) && $menue.is(':visible')) {
+						$shareField.autocomplete('close');
+					}
+				}, true);
 				// An den Listenenden bleibt die Markierung stehen: jQuery UI
 				// hob sie dort auf, und Enter tat danach nichts mehr.
 				var autocomplete = $shareField.data('ui-autocomplete');

@@ -3659,18 +3659,23 @@
 		// und wurde angeschnitten. Die Ansicht kennzeichnet diesen Fall am
 		// Behälter mit 'oco-ohne-vorschau'; daran hängt sich die
 		// Unterscheidung.
+		//
+		// Nur schreiben, was sich ändert: classList.add/remove und
+		// style.setProperty schreiben das Attribut auch bei gleichem Wert neu.
+		// Der Beobachter in watchDetailPanel hört auf class und style und rief
+		// diese Funktion dann alle 60 ms wieder auf, solange die Leiste offen
+		// war (gemessen auf testoo, 09.12.2026). toggle() mit zweitem Argument
+		// fasst das Attribut nur an, wenn sich etwas ändert.
 		var behaelter = panel.querySelector('.thumbnailContainer');
 		var vorschau = behaelter ? behaelter.querySelector('.thumbnail') : null;
 		if (vorschau) {
 			var bild = vorschau.style.backgroundImage;
-			var echt = bild && bild !== 'none' && bild.indexOf('url(') === 0
-				&& !behaelter.classList.contains('oco-ohne-vorschau');
-			if (echt) {
+			var echt = !!(bild && bild !== 'none' && bild.indexOf('url(') === 0
+				&& !behaelter.classList.contains('oco-ohne-vorschau'));
+			if (echt && vorschau.style.getPropertyValue('--oco-preview') !== bild) {
 				vorschau.style.setProperty('--oco-preview', bild);
-				vorschau.classList.add('oco-has-preview');
-			} else {
-				vorschau.classList.remove('oco-has-preview');
 			}
+			vorschau.classList.toggle('oco-has-preview', echt);
 		}
 
 		S.segmentZustand(panel, kopf);
@@ -3721,7 +3726,18 @@
 		// Zweig konnte nie laufen.
 		var zeile = panel.querySelector('.detailFileInfoContainer');
 		var kreuz = panel.querySelector('.close');
-		if (zeile && kreuz && kreuz.parentNode !== zeile) {
+		var leiste = zeile && zeile.querySelector('.oco-detail-bar');
+		// Nur umhängen, solange das Kreuz noch nicht in der Leiste sitzt.
+		// Früher stand hier „parentNode !== zeile“ - das Kreuz hängt aber in
+		// der Leiste, nicht direkt in der Zeile, die Bedingung galt also
+		// immer. appendChild nimmt ein schon eingehängtes Kind heraus und
+		// setzt es neu ein; der Beobachter in watchDetailPanel sah die
+		// Änderung und rief diese Funktion 60 ms später wieder auf. Gemessen
+		// auf testoo (09.12.2026): bei offener Leiste ohne jede Eingabe gut
+		// 600 Änderungen je Sekunde, und das Kreuz verlor nach dem Tabulator
+		// jedes Mal sofort den Fokus - der nächste Tabulator landete wieder
+		// darauf, eine Schleife ohne Ausweg.
+		if (zeile && kreuz && (!leiste || kreuz.parentNode !== leiste)) {
 			// 'alt' an einem Anker ist ungültig und liefert keinen
 			// Vorlesenamen; die Vorlage setzt jetzt aria-label, ältere
 			// Zwischenstände brachten nur alt mit.
@@ -3733,7 +3749,6 @@
 			// das Kreuz ist der erste Halt in der Leiste. Der Zurueck-Pfeil
 			// schmaler Fenster bleibt davor.
 			var zurueckPfeil = zeile.querySelector('.oco-panel-back');
-			var leiste = zeile.querySelector('.oco-detail-bar');
 			if (!leiste) {
 				leiste = el('div', 'oco-detail-bar');
 				zeile.insertBefore(leiste, zurueckPfeil ? zurueckPfeil.nextSibling : zeile.firstChild);

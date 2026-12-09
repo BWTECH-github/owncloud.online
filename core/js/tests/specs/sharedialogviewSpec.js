@@ -1030,6 +1030,73 @@ describe('OC.Share.ShareDialogView', function() {
 			addShareStub.restore();
 		});
 
+		describe('tab key in the share field', function() {
+			var addShareStub;
+			var $field;
+			var $menu;
+
+			// Tastendruck wie vom Browser: der Schutz im Dialog hört nativ in der
+			// Einfangphase, jQuery UI liest keyCode.
+			function tab($el) {
+				var ereignis = document.createEvent('Event');
+				ereignis.initEvent('keydown', true, true);
+				ereignis.key = 'Tab';
+				ereignis.keyCode = 9;
+				ereignis.which = 9;
+				$el[0].dispatchEvent(ereignis);
+			}
+
+			beforeEach(function() {
+				// Hier zählt das echte Verhalten der Autovervollständigung.
+				autocompleteStub.restore();
+				autocompleteStub = sinon.spy($.fn, 'autocomplete');
+				addShareStub = sinon.stub(shareModel, 'addShare');
+				dialog.render();
+				$field = dialog.$el.find('.shareWithField');
+				$field.autocomplete('option', {
+					delay: 0,
+					autoFocus: true,
+					source: function(request, response) {
+						response([{
+							label: 'User One',
+							value: {shareType: OC.Share.SHARE_TYPE_USER, shareWith: 'user1'}
+						}]);
+					}
+				});
+				$menu = $field.autocomplete('widget');
+			});
+
+			afterEach(function() {
+				// Das Menü hängt am Dokument, nicht am Dialog.
+				$field.autocomplete('destroy');
+				addShareStub.restore();
+			});
+
+			it('closes the suggestions without sharing when nothing was typed', function() {
+				$field.autocomplete('search', '');
+				expect($menu.is(':visible')).toEqual(true);
+
+				tab($field);
+
+				expect($menu.is(':visible')).toEqual(false);
+				expect(addShareStub.called).toEqual(false);
+			});
+
+			it('still takes the suggestion for a typed name', function() {
+				$field.val('Us');
+				$field.autocomplete('search', 'Us');
+				expect($menu.is(':visible')).toEqual(true);
+
+				tab($field);
+
+				expect(addShareStub.calledOnce).toEqual(true);
+				expect(addShareStub.firstCall.args[0]).toEqual({
+					shareType: OC.Share.SHARE_TYPE_USER,
+					shareWith: 'user1'
+				});
+			});
+		});
+
 		it('calls addShare after selection and fail to share', function() {
 			dialog.render();
 
