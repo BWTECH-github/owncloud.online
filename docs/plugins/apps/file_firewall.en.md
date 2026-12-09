@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `file_firewall`,
-    version 3.0.17.
+    version 3.0.18.
 
 The `file_firewall` app blocks file access according to rules you define: by
 IP range, group, device, time of day, file size, file type, tag, or type of
@@ -108,6 +108,14 @@ cross midnight, for example 18:00 to 06:00.
 Write regular expressions with delimiters (`/secret/i`) or without
 (`secret\.txt$`, then matched case-insensitively).
 
+Tag rules that block reading also apply to copying and moving: if a blocked
+file would be readable at the target afterwards, for example because a copy
+carries no tags, the app refuses the operation; WebDAV answers with HTTP 403.
+This also applies to older versions of a file and to public links with write
+permission. If the source cannot be determined, it counts as blocked as long
+as a tag rule could block it. Copying and moving within the blocked area and
+restoring a version remain allowed.
+
 | Request type | Value | Covers |
 | --- | --- | --- |
 | File Upload (PUT/MKCOL/MOVE/COPY) | `upload` | WebDAV requests that write |
@@ -115,7 +123,7 @@ Write regular expressions with delimiters (`/secret/i`) or without
 | File Download (GET) | `download` | every read of file content: downloads, also as ZIP, previews, versions, trash bin, text editor, gallery |
 | WebDAV Browse (PROPFIND) | `webdav` | folder listings (PROPFIND) and other WebDAV requests without file content, such as OPTIONS; not DELETE |
 | WebDAV, any method (remote.php) | `webdav_any` | every file access through `remote.php` |
-| Public Link Share | `public` | access through public links, including previews and WebDAV |
+| Public Link Share | `public` | access through public links, including previews and WebDAV; a user who is logged in in the same browser counts as a visitor of the link |
 | API Request | `api` | file access during an OCS or API call |
 | Other | `other` | everything else, for example DELETE |
 
@@ -233,7 +241,10 @@ an error of the app concerned.
   renamed. If the tag is deleted or its name is used more than once, the admin
   page and `occ firewall:list` mark the rule. Before relying on tag rules, test
   them in test mode on the paths that matter to you, for example ZIP downloads
-  of several files and public links.
+  of several files and public links. Known limit: if a file is restored from
+  the trash bin to a different place, a tag that it only inherited from its
+  former folder no longer applies there. If the file carries the tag itself or
+  returns to its former place, it stays blocked.
 - **IP rules behind a reverse proxy** need `trusted_proxies`; otherwise every
   request appears to come from the proxy's address.
 - **Rule group names** are visible to blocked users in the error message.

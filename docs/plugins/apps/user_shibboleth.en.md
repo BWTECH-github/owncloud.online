@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `user_shibboleth`,
-    version 5.0.3.
+    version 5.0.4.
 
 With this app, people log in with single sign-on through a SAML 2.0 identity
 provider (IdP), for example a university's or a company's. The Shibboleth
@@ -134,7 +134,10 @@ Then restart `shibd` and reload the identity provider's metadata.
 Optional fields are marked "(optional)". At the top, the **This request** box checks the current request: if you open the
 page through the SSO path, it shows the session, the user ID, and the account the
 app would use. Below it, the page shows the server environment of the request,
-with cookies, credentials, keys, and tokens hidden.
+with cookies, credentials, keys, and tokens hidden. This includes credentials
+that the web server or PHP-FPM passes as environment variables: variables with
+`PWD` or `DSN` in their name and addresses with user name and password, for
+example in `DATABASE_URL`.
 
 ### Mode
 

@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `file_firewall`,
-    Version 3.0.17.
+    Version 3.0.18.
 
 Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen:
 nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der
@@ -111,6 +111,14 @@ Bürozeiten wählen Sie eine Zeitzone, etwa `Europe/Berlin`. Ein Zeitfenster dar
 Reguläre Ausdrücke schreiben Sie mit Begrenzern (`/geheim/i`) oder ohne
 (`geheim\.txt$`, dann ohne Unterscheidung von Groß- und Kleinschreibung).
 
+Tag-Regeln, die das Lesen sperren, gelten auch für Kopieren und Verschieben:
+Wäre eine gesperrte Datei danach am Ziel lesbar, etwa weil eine Kopie keine
+Tags trägt, lehnt die App den Vorgang ab; WebDAV antwortet mit HTTP 403. Das
+gilt auch für ältere Versionen einer Datei und für öffentliche Links mit
+Schreibrecht. Lässt sich die Quelle nicht bestimmen, gilt sie als gesperrt,
+sofern eine Tag-Regel sie sperren könnte. Kopieren und Verschieben innerhalb
+des gesperrten Bereichs und das Wiederherstellen einer Version bleiben erlaubt.
+
 | Anfragetyp | Wert | Erfasst |
 | --- | --- | --- |
 | Datei-Upload (PUT/MKCOL/MOVE/COPY) | `upload` | schreibende WebDAV-Anfragen |
@@ -118,7 +126,7 @@ Reguläre Ausdrücke schreiben Sie mit Begrenzern (`/geheim/i`) oder ohne
 | Datei-Download (GET) | `download` | jedes Lesen von Dateiinhalt: Downloads, auch als ZIP, Vorschaubilder, Versionen, Papierkorb, Texteditor, Galerie |
 | WebDAV-Durchsuchen (PROPFIND) | `webdav` | Verzeichnislisten (PROPFIND) und andere WebDAV-Anfragen ohne Dateiinhalt, etwa OPTIONS; nicht DELETE |
 | WebDAV, jede Methode (remote.php) | `webdav_any` | jeden Dateizugriff über `remote.php` |
-| Öffentliche Linkfreigabe | `public` | Zugriffe über öffentliche Links, auch Vorschau und WebDAV |
+| Öffentliche Linkfreigabe | `public` | Zugriffe über öffentliche Links, auch Vorschau und WebDAV; wer im selben Browser angemeldet ist, gilt dabei als Besucher des Links |
 | API-Anfrage | `api` | Dateizugriffe während eines OCS- oder API-Aufrufs |
 | Andere | `other` | alles Übrige, etwa DELETE |
 
@@ -240,7 +248,11 @@ Texteditor, endet mit einem Fehler der jeweiligen App.
   umbenannt wird. Ist der Tag gelöscht oder sein Name mehrfach vergeben,
   markieren die Verwaltung und `occ firewall:list` die Regel. Prüfen Sie
   Tag-Regeln vor dem Einsatz im Testmodus auf den Wegen, die für Sie zählen,
-  etwa ZIP-Downloads mehrerer Dateien und öffentliche Links.
+  etwa ZIP-Downloads mehrerer Dateien und öffentliche Links. Bekannte Grenze:
+  Wird eine Datei aus dem Papierkorb an einem anderen Ort wiederhergestellt,
+  gilt dort ein Tag nicht mehr, den sie nur von ihrem früheren Ordner geerbt
+  hat. Trägt sie den Tag selbst oder kommt sie an ihren früheren Ort zurück,
+  bleibt sie gesperrt.
 - **IP-Regeln hinter einem Reverse-Proxy** brauchen `trusted_proxies`, sonst
   zählt für alle Anfragen die Adresse des Proxys.
 - **Namen der Regelgruppen** sehen gesperrte Anwender in der Fehlermeldung.

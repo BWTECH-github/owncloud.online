@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `wnd`,
-    version 2.0.19.
+    version 2.0.20.
 
 The app mounts shares from Windows and Samba file servers as external storage
 in owncloud.online. Users open and edit the files in the browser, the desktop
@@ -337,9 +337,14 @@ In the mount, enter the name of the entry in the *Config key* field, here
 
 In *Share* and *Remote subfolder*, the app replaces `$user` with the user ID.
 This way, a single mount gives each user their own folder, for example with
-the share `home` and the subfolder `/$user`. In collaborative mode, `$user` is
-allowed only in the subfolder. For such mounts, the listener has
-[restrictions](#lauscher-grenzen).
+the share `home` and the subfolder `/$user`. If all users of a *Windows Network
+Drive* log in with the same account (*Username and password*, *Global
+credentials*), they share one file cache and see file names from the other
+users' folders. For such home drives, use the users' own credentials, for
+example *Log-in credentials, saved in database*, or *Kerberos*. In
+collaborative mode, `$user` is allowed only in the subfolder. With `$user` in
+the *Share* field, `wnd:process-queue` does not find the mount, see
+[Listener limits](#lauscher-grenzen).
 
 ### Collaborative mode {#kollaborativ}
 
@@ -446,9 +451,9 @@ the file. This is how the listener behaves:
 * If the account is locked, it exits without contacting the server.
   `Restart=always` starts it again; once the lock expires, it reconnects.
 
-**4. Process the queue regularly.** The app's background jobs do not empty the
-queue; only `wnd:process-queue` does. Set up the command as a cron job of the
-web server user:
+**4. Process the queue regularly.** The app's background jobs do not process
+the queue; only `wnd:process-queue` does. Set up the command as a cron job of
+the web server user:
 
 ```bash
 sudo crontab -u www-data -e
@@ -460,8 +465,10 @@ sudo crontab -u www-data -e
 
 `flock -n` prevents a new run from starting while the previous one is still
 working. An hourly background job of the app deletes processed notifications
-older than 24 hours. For it to run, cron must be set up for owncloud.online,
-see [Background jobs](../../administration/background-jobs.en.md).
+older than 24 hours. Another background job deletes unprocessed notifications
+after 30 days without processing them. For these jobs to run, cron must be set
+up for owncloud.online, see
+[Background jobs](../../administration/background-jobs.en.md).
 
 **5. Check.** The following command shows pending notifications per host and
 share. In the web interface, they are listed in the *Notification Queue Status*
@@ -508,13 +515,16 @@ path in the share.
 * Write host and share for `wnd:listen` and `wnd:process-queue` exactly as in
   the mount, so not the name in one place and the IP address in the other.
   Otherwise, `wnd:process-queue` reports "No storages found for …".
-* `wnd:process-queue` looks for the changed folders relative to the share. For
-  mounts with a *Remote subfolder* or with `$user` in the *Share* field, the
-  command does not find them. These mounts rely on the check when a folder is
-  opened.
-* The command rescans for every user of the mount. If the mount is available
-  to all users, a run takes correspondingly long on instances with many
-  accounts.
+* `wnd:process-queue` rescans changed folders for each user relative to the
+  *Remote subfolder* of their mount, also with `$user` in it. For that user,
+  the command skips changes outside this subfolder. It does not find mounts
+  with `$user` in the *Share* field; these mounts rely on the check when a
+  folder is opened.
+* If all users log in with the same account and no field of the mount
+  contains `$user`, the command rescans each changed folder only once.
+  Otherwise, it rescans it for every user of the mount; if the mount is
+  available to all users, a run takes correspondingly long on instances with
+  many accounts.
 * It needs credentials that are available without a session. With *Log-in
   credentials, save in session*, it cannot rescan the users' folders.
 * Do not use it for mounts with ACL evaluation, see [ACL limits](#acl-grenzen).
@@ -579,7 +589,17 @@ mounts only.
   public links, the permissions of the user the drive is set up for apply.
 * If all users log in with the same Windows account (*Username and password*,
   *Global credentials*), the drive itself checks reading, writing, deleting,
-  renaming, and creating against the ACL of the logged-in user.
+  renaming, and creating against the ACL: with a login, against the ACL of the
+  logged-in user; for public links, including previews, and for federated
+  shares, against the ACL of the user the drive is set up for. For background
+  jobs in every mode (Cron, Webcron, AJAX), `occ`, and `wnd:process-queue`, the
+  drive does not check this itself; there it accesses the files with the
+  permissions of the shared account.
+* A public link to such a drive answers requests for files without read
+  permission with error 403. A ZIP download through the link breaks off as soon
+  as the folder contains such a file. For a link to a folder that was shared
+  with the permission to reshare, the ACL of the owner of that share applies,
+  not that of the user who created the link.
 * Groups created with the [Custom Groups](customgroups.en.md) app do not count
   for group permissions of the ACL.
 
@@ -670,6 +690,10 @@ Notes:
   and deleted at the end of the request.
 * Kerberos mounts cannot be shared. They do not count toward password lockout
   prevention.
+* The app reads the keytab, the ticket cache, the user mapping, and the other
+  values only from the entry in `wnd.kerberos.servers`. The mount only selects
+  the entry, through the *Kerberos Server ID* or the host; the app ignores any
+  other Kerberos settings in a mount.
 
 ### Password lockout prevention {#sperrschutz}
 
@@ -679,16 +703,36 @@ prevention stops that.
 
 | Rule | Value |
 | --- | --- |
-| Counted per SMB account | host, share, and user name, case-insensitive, across all owncloud.online users |
+| Counted per SMB account | host, share, and user name, case-insensitive; with admin credentials across all owncloud.online users together, with own credentials separately for each user |
 | Lock after | 3 rejected logins in a row (`wnd.lockout.max_attempts`) |
 | Lock duration | 1800 seconds (`wnd.lockout.duration`); `0` means until reset |
 | Counter back to zero | on every successful login |
 | After the lock expires | exactly one new attempt; if it fails, the lock applies again at once |
 
+Admin credentials are *Username and password* in a mount created by an admin,
+*Global credentials*, and *Credentials hardcoded in config file*: the failed
+attempts of all users count together, and the lock applies to everyone. Own
+credentials are *Log-in credentials, save in session*, *Log-in credentials,
+saved in database*, *User entered, stored in database*, and every personal
+mount: the app counts and locks only for the user concerned. This way, nobody
+can lock someone else's drive with a wrong password.
+
+For drives with a *Remote subfolder*, the server's answer at the subfolder
+sometimes leaves open whether the password is wrong or only permissions are
+missing. The app then logs in once at the root of the share. If that works,
+only the subfolder lacks permissions: this does not count as a failed attempt,
+and the app denies access to the drive, see [Limits and notes](#grenzen). If
+the root of the share rejects the login as well, both logins count, just as the
+Active Directory counts them. If the account's counter is already above zero,
+the app does not log in at the root of the share in addition and counts the
+rejection as a failed attempt. Therefore, give the account read permissions on
+the root of the share and on every subfolder that a mount uses.
+
 Locked accounts are listed under **Settings → Admin → Storage** in the
 *Invalid Credentials* section, with the columns *User*, *Host*, *Share*, *SMB
-account*, and *Failed Attempts*. *Reset* releases the account for all users who
-use it. While the lock is active, the server log reports "Password lockout
+account*, and *Failed Attempts*. With admin credentials, *Reset* releases the
+account for all users who use it; with own credentials, it releases only the
+user concerned. While the lock is active, the server log reports "Password lockout
 prevention: logons for … are paused …" with the end of the lock, and so does
 `occ files_external:verify`.
 
@@ -707,7 +751,8 @@ What password lockout prevention does not cover:
 
 * Parallel requests can each log in with the wrong password once before the
   first rejection is counted.
-* The same Windows account on different shares is counted separately. The
+* The same Windows account on different shares is counted separately, and
+  with own credentials also separately for each owncloud.online user. The
   Active Directory adds the failed attempts up.
 * Kerberos logins are not counted.
 * An unreachable server counts neither as a failed attempt nor as a success.
@@ -715,9 +760,9 @@ What password lockout prevention does not cover:
 
 ### Activities {#aktivitaeten}
 
-With the `activity` app, `wnd:process-queue` creates an entry in the activity
-stream of all users of the mount for every change the [listener](#lauscher)
-reported. Turn this on with *Enable activity notifications* in the
+With the `activity` app, `wnd:process-queue` creates an entry for every change
+the [listener](#lauscher) reported in the activity stream of each user of the
+mount whose mount contains the file and who may read it. Turn this on with *Enable activity notifications* in the
 [basic settings](#grundeinstellungen), or run:
 
 ```bash
@@ -729,6 +774,11 @@ default, new, changed, deleted, and renamed files appear in the stream, and
 only deleted files are sent by email. Each user changes this under
 **Settings → Personal → Notifications**, section *Activity*. Changes that do not go
 through the listener and queue create no entries from this app.
+
+If `wnd:process-queue` cannot read a drive on which all users log in with the
+same account, for example because [password lockout prevention](#sperrschutz)
+has locked the account or the server is unreachable, nobody gets an entry for
+these changes. The notifications in the queue still count as processed.
 
 ### More keys in config.php {#config-php}
 
@@ -860,7 +910,16 @@ For the complete move, see
 * With *Windows Network Drive*, the file list depends on host, share, and
   Windows account, not on the subfolder. Do not mount the same share twice with
   the same account and different subfolders, or both mounts share one file
-  list.
+  list. The same applies to `$user` in the subfolder, see
+  [The `$user` placeholder](#platzhalter-user).
+* If the Windows account cannot read the root of a drive with a *Remote
+  subfolder*, for example a user's home folder, or if the subfolder no longer
+  exists on the file server, the app denies access to the whole drive with
+  error 403, including folders below it that the account has permissions for.
+  The file cache stays unchanged, so shares, public links, tags, and comments
+  are preserved. As soon as the root can be read again, the drive is available
+  again. Folders that the background scan cannot read stay incomplete; the scan
+  reads them once access works again.
 * A file can be shared if *Enable sharing* is set on the mount and the
   [authentication method](#anmeldearten) allows sharing. Whatever a user may
   read, they can then share, also with ACL evaluation. For the file attributes
@@ -901,8 +960,11 @@ For more about the log, see
 | `wnd:listen` exits with "stdbuf is required for usage of the notify command" | the `stdbuf` program is missing | install the `coreutils` package |
 | `wnd:listen` exits with "smbclient not found in path for notify command" | only the PHP extension is installed | install the `smbclient` or `samba-client` package |
 | `wnd:process-queue` reports "No storages found for …" | host or share spelled differently than in the mount | use exactly the same spelling |
-| Changes from the file server do not show up | the listener is not running, the cron job is missing, or the mount has a subfolder | `systemctl status wnd-listen-projects.service`, `occ wnd:notifications`, [Listener limits](#lauscher-grenzen) |
+| Changes from the file server do not show up | the listener is not running, the cron job is missing, or the mount has `$user` in the *Share* field | `systemctl status wnd-listen-projects.service`, `occ wnd:notifications`, [Listener limits](#lauscher-grenzen) |
+| A drive with a subfolder answers with error 403, and the log says "No access for … to the root …" | the login works, but the Windows account has no permissions on the subfolder, for example on a user's home folder | give the account read permissions on the subfolder on the file server, see [Limits and notes](#grenzen) |
+| A drive with a subfolder answers with error 403, and the log says "The root … does not exist …" | the subfolder was renamed or deleted on the file server | restore the folder or correct the *Remote subfolder* of the mount |
 | ACLs have no effect | the permission manager is set to *Null*, the mount to `nullPermissionManager`, `user_ldap` is disabled, the internal user name is not the `sAMAccountName`, or `smbcacls` is missing | check the points under [ACL evaluation with LDAP](#acl) |
+| A public link to a drive with ACL evaluation answers with error 403 for some files, or its ZIP download breaks off | without a login, the ACL of the user the drive is set up for applies, see [ACL limits](#acl-grenzen) | adjust the ACL on the file server, or link only folders that this user may read |
 | "Kerberos authentication failed: Kerberos ticket initialization (kinit) failed for user …" | wrong keytab or principal | `sudo klist -k <keytab>`; copy `service` exactly from the output |
 | "… Kerberos service ticket acquisition (kvno) failed for user … on host …" | the Active Directory does not issue a ticket on behalf of the user, or the host does not match the file server | [test the flow by hand](#kerberos); use the fully qualified DNS name as host |
 | "Kerberos user mapping failed for user …" | the mapping produces no principal | check `usermapping`; with `EALdapAttr`, the attribute must have a value |

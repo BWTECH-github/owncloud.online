@@ -331,13 +331,16 @@ sudo -u www-data php8.4 occ user:list --attributes uid --attributes quota
 
 Die App `customgroups` ergänzt die zentral gepflegten Gruppen um Gruppen, die
 Konten selbst anlegen — gedacht zum Teilen, nicht zur Rechtevergabe. Sie liegen
-unter *Einstellungen → Benutzerdefinierte Gruppe*; im Freigabedialog erscheinen
-sie wie normale Gruppen.
+unter *Einstellungen → Persönlich → Teilen* auf der Karte „Benutzerdefinierte
+Gruppen“; im Freigabedialog erscheinen sie wie normale Gruppen. Bedienung und
+Einzelheiten beschreibt die Seite der App
+[Benutzerdefinierte Gruppen](../plugins/apps/customgroups.md).
 
 Innerhalb einer solchen Gruppe gibt es zwei Rollen: *Gruppenbesitzer* darf
 Mitglieder aufnehmen und entfernen, umbenennen, löschen und Rollen vergeben;
 *Mitglied* darf mit der Gruppe teilen, die Mitgliederliste sehen und die Gruppe
-verlassen. Administratoren sehen und ändern alle benutzerdefinierten Gruppen.
+verlassen. Administratoren sehen und ändern alle benutzerdefinierten Gruppen,
+solange `customgroups.disallow-admin-access-all` nicht gesetzt ist.
 
 Zwei Schalter unter *Einstellungen → Administration → Teilen* (im SaaS-Bundle
 ist dieses Admin-Panel ausgeblendet, dort führt nur der `occ`-Weg zum Ziel):
@@ -350,6 +353,27 @@ ist dieses Admin-Panel ausgeblendet, dort führt nur der `occ`-Weg zum Ziel):
 ```bash
 sudo -u www-data php8.4 occ config:app:set customgroups only_subadmin_can_create --value true
 ```
+
+Ist `allow_duplicate_names` aus, darf eine neue oder umbenannte Gruppe nicht so
+heißen wie eine andere Gruppe, auch nicht wie eine aus der Benutzerverwaltung
+oder LDAP. Groß- und Kleinschreibung, Art und Anzahl der Leerzeichen,
+unsichtbare Zeichen und Unicode-Varianten wie Vollbreite zählen beim Vergleich
+nicht; gleich aussehende Buchstaben anderer Schriften, etwa ein kyrillisches
+„а“, erkennt die Prüfung nicht. Unabhängig vom Schalter ist ein Gruppenname 2
+bis 64 Zeichen lang, beginnt und endet nicht mit Leerraum oder einem
+unsichtbaren Zeichen und enthält keine Steuerzeichen und keine Zeichen, die die
+Leserichtung umschalten. Per WebDAV lehnt der Server einen unzulässigen Namen
+mit dem Status 422 ab.
+
+Zwei weitere Schlüssel stehen in `config/config.php`:
+
+| Schlüssel | Wirkung |
+| --- | --- |
+| `customgroups.disallowed-groups` | Mitglieder dieser Gruppen sehen die Karte nicht und legen keine Gruppen an, auch nicht per WebDAV |
+| `customgroups.disallow-admin-access-all` | Mit `true` sehen Administratoren nur Gruppen, in denen sie Mitglied sind, und ändern nur die, deren Gruppenbesitzer sie sind |
+
+Gäste legen keine benutzerdefinierten Gruppen an. Wird das Konto des letzten
+Mitglieds gelöscht, verschwindet die Gruppe samt aller Freigaben an sie.
 
 Ist `shareapi_only_share_with_group_members` der App `core` aktiv, kann ein
 Mitglied nur Konten aufnehmen, mit denen es mindestens eine Gruppe teilt
@@ -414,7 +438,7 @@ Backend fehlen — im Zweifel `disable` wählen und die Liste erst prüfen.
 | Anmeldename mit Umlaut oder anderem Sonderzeichen wird abgewiesen | Zeichenprüfung in `lib/private/User/Manager.php` | nur `a-z`, `A-Z`, `0-9`, `+_.@-'`, 3 bis 64 Zeichen verwenden |
 | Neues Konto bekommt keine Einladungsmail | bei gesetztem *Passwort für neue Nutzer anlegen* wird das E-Mail-Feld ausgeblendet — oder der Mailversand ist nicht eingerichtet | Ankreuzfeld abwählen; SMTP prüfen, siehe [Linux-Server](../installation/linux-server.md) |
 | Konto gelöscht, Dateien und Freigaben sind weg | `user:delete` entfernt Home-Verzeichnis, Papierkorb, Versionen und alle Freigaben | vorher `files:transfer-ownership`; Wiederherstellung nur aus dem Backup |
-| Benutzerdefinierte Gruppe fehlt in `occ group:list` und `occ user:list-groups` | das Backend ist nur für den Bereich „sharing" sichtbar | über *Einstellungen → Benutzerdefinierte Gruppe* prüfen |
+| Benutzerdefinierte Gruppe fehlt in `occ group:list` und `occ user:list-groups` | das Backend ist nur für den Bereich „sharing" sichtbar | unter *Einstellungen → Persönlich → Teilen* auf der Karte „Benutzerdefinierte Gruppen“ prüfen |
 | Gruppe soll umbenannt werden | Gruppenname ist die Kennung, es gibt keine Umbenennung | neue Gruppe anlegen, Mitglieder und Freigaben umziehen, alte löschen |
 | `occ group:delete admin` schlägt fehl | die Gruppe `admin` ist fest geschützt | Mitglieder einzeln entfernen |
 | Spalte *Gruppenadministrator für* fehlt | die Spalte wird nur für echte Administratoren gerendert (`settings/users.php`, `part.userlist.php`) | als Administrator anmelden |

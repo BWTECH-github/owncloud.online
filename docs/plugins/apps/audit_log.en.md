@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `audit_log`,
-    version 2.0.12.
+    version 2.0.13.
 
 The `audit_log` app records who did what and when: logins, file access,
 shares, changes to accounts and groups, tags, comments, enabling and disabling
@@ -75,14 +75,16 @@ If `log.conditions` already has entries, use the next free number instead of
 
 The entries carry the ID `admin_audit`. With a separate file, the app writes
 there directly, and the server's log level does not matter. If the file does
-not exist, the app creates it with permissions `0640`.
+not exist, the app creates it with permissions `0640`. In this file, the app
+writes `<` and `>` as `\u003C` and `\u003E`. Anything that reads the lines as
+JSON, such as a SIEM system, gets the same values.
 
 ### Options
 
 | Value | Where | Default | Effect |
 | --- | --- | --- | --- |
 | `log.conditions` with `apps` and `logfile` | `config/config.php` | empty | separate log file |
-| `logfile` | app value of `audit_log` | empty | separate log file if `log.conditions` does not name one |
+| `logfile` | app value of `audit_log` | empty | separate log file if `log.conditions` does not name one; if the value points to a PHP file, `.htaccess`, or `.user.ini`, the app ignores it and writes to the server log |
 | `log_rotate_size` | app value of `audit_log` | `52428800` (50 MB) | from this size on, the background job rotates the separate file |
 | `log_rotate_max_files` | app value of `audit_log` | `5` | number of old files kept (`.1` to `.5`); the oldest is deleted |
 | `ignore_cli_events` | app value of `audit_log` | `no` | `yes`: no entries from `occ` and cron |
@@ -131,13 +133,23 @@ A date without a time covers the whole day, in the time zone from
 | Login | `user_login` (successful and failed, see the `success` field), `user_logout` |
 | Files | `file_create`, `file_read`, `file_update`, `file_delete`, `file_rename`, `file_copy`, `file_trash_delete`, `file_trash_restore`, `file_version_restore`, `file_version_delete` |
 | Shares | `file_shared`, `file_unshared`, `share_permission_update`, `share_password_updated`, `share_expiration_date_updated`, `share_name_updated`, `share_accepted`, `share_declined`, `public_link_removed` |
-| Public links | `public_link_accessed` (link page and download, including failed attempts, see the `success` field), `public_link_accessed_webdav` (access over WebDAV) |
-| Accounts and groups | `user_created`, `user_deleted`, `user_password_reset`, `user_state_changed`, `group_created`, `group_deleted`, `group_member_added`, `group_member_removed` |
+| Public links | `public_link_accessed` (link page and download, including failed attempts, see the `success` field; wrong passwords also for access over WebDAV), `public_link_accessed_webdav` (access over WebDAV) |
+| Accounts and groups | `user_created`, `user_deleted`, `user_password_reset`, `user_state_changed`, `user_feature_changed` (email address, display name, quota), `group_created`, `group_deleted`, `group_member_added`, `group_member_removed` |
+| [Custom groups](customgroups.en.md) | `custom_group_created`, `custom_group_renamed`, `custom_group_deleted`, `custom_group_member_added`, `custom_group_member_removed`, `custom_group_user_left`, `custom_group_user_role_changed` |
 | Personal settings | `user_preference_set`, `remove_user_preference_key`, `remove_preferences_of_user`, `delete_all_user_preference_of_app` |
+| Settings | `config_set`, `config_delete` (app values and `config/config.php`) |
 | Tags | `tag_created`, `tag_updated`, `tag_deleted`, `tag_assigned`, `tag_unassigned` |
 | Comments | `comment_created`, `comment_updated`, `comment_deleted` |
 | Apps | `app_enabled`, `app_disabled` |
 | Command line | `command_executed` with the complete command line |
+
+File actions are recorded for all folders of an account, including folders
+named like "uploads" or "cache". The internal folders of the data directory,
+for example for app data and chunked uploads, and files that are still being
+transferred (ending `.part`) are left out. Renaming and copying are recorded
+as soon as the source or the target is in an account's files. A change to an
+account's quota creates two entries: `user_feature_changed` and
+`user_preference_set` for the `quota` setting of the `files` app.
 
 One entry, wrapped here for readability:
 
@@ -167,9 +179,9 @@ One entry, wrapped here for readability:
 | `reqId` | ID of the request; entries from the same request share it |
 | `time` | time according to `logtimezone` and `logdateformat` |
 | `remoteAddr` | IP address of the client; `127.0.0.1` for `occ` and cron |
-| `user` | acting account; `CLI` for `occ` and cron, `--` without a login |
+| `user` | acting account; `CLI` for `occ` and cron on the command line, `--` without a login |
 | `action`, `message` | the action as an ID and as text |
-| `auditUsers`, `auditGroups` | accounts involved and their groups |
+| `auditUsers`, `auditGroups` | accounts involved and their groups; without a login, the acting account is `CLI` (`occ` and cron on the command line) or `unknown` (web, for example when resetting a password through "Forgot your password?" or in Webcron), and the same applies to `message` |
 | other fields | depending on the action, for example `path`, `owner`, and `fileId` for files |
 
 ## Rotation
@@ -199,20 +211,27 @@ Users do not see the app.
 - **Retention.** With the defaults, rotation deletes older entries. If you
   must keep entries longer, raise `log_rotate_max_files` or forward the file
   to a SIEM system.
-- **Secrets on the command line.** `command_executed` contains the complete
-  command line. The app replaces the values of options whose name points to a
-  password, key, or token with `***`, and does the same for changes to
-  settings. Still, do not pass secrets as arguments when there is another way,
-  for example a file.
+- **Secrets.** `command_executed` contains the complete command line. The app
+  replaces the values of options whose name points to a password, key, or
+  token with `***`, and does the same for changes to settings, including those
+  in `config/config.php` such as `proxyuserpwd`. In compound values, for
+  example JSON with `occ config:system:set --type=json` or system values such
+  as `objectstore` and `redis`, it masks the individual fields with such names.
+  It masks secret parameters of the request address (field `url`), such as
+  `access_token`, and the token in the password reset link the same way as the
+  server log. Still, do not pass secrets as arguments when there is another
+  way, for example a file.
 - **Switching to another account.** When an administrator logs in as another
   account with [Impersonate](impersonate.en.md), this is recorded
   (`impersonated`, `impersonate_logout`). Whatever happens afterwards is
   recorded under the other account.
 - **Check for gaps.** Not every operation appears as an action of its own.
   Before relying on the log, run a test to check that the operations that
-  matter to you are recorded, for example changes to settings in the web
-  interface, two-factor authentication, and changes to
-  [custom groups](customgroups.en.md).
+  matter to you are recorded, for example two-factor authentication. The app
+  does not record changes to [external storage](../../administration/external-storage.en.md)
+  mounts as an action of their own: changes made with `occ files_external:…`
+  appear only as `command_executed`, changes made in the web interface not at
+  all.
 - **Personal data.** The log contains accounts, IP addresses, and file paths.
   Restrict access to the file and agree on a retention period with your data
   protection officer.
@@ -231,5 +250,6 @@ How the general server log works is described in
 | No entries appear. | No separate file set up, log level 2 | Set up a separate file (see above) |
 | Entries are in the server log, not in the separate file | `log.conditions` has the wrong structure: `apps` must contain `admin_audit`, `logfile` the path. | Check `occ config:system:get log.conditions` |
 | The separate file stays empty or is missing, the PHP error log shows "[audit_log] Failed to write to …" | The web server user cannot write to the folder. | Create the folder and make `www-data` its owner, see above |
+| The separate file stays empty or is missing, the server log shows "audit_log: logfile app value ignored …" | The `logfile` app value points to a PHP file, `.htaccess`, or `.user.ini`; the app then ignores it. | Choose a different file name, for example `/var/log/owncloud.online/audit.log`, or set up the file with `log.conditions`, see above |
 | `audit:rotate` reports "Nothing to rotate: no dedicated audit log file configured …" | No separate file; owncloud.online rotates the server log itself. | Set up a separate file, or do nothing |
 | No entries from `occ` and cron | `ignore_cli_events` is `yes`. | `occ config:app:set audit_log ignore_cli_events --value no` |

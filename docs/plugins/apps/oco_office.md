@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `oco_office`,
-    Version 1.0.3.
+    Version 1.0.4.
 
 Office (Collabora Online) verbindet owncloud.online mit einem Collabora-Online-Server.
 Anwender öffnen Texte, Tabellen und Präsentationen mit „Mit Collabora öffnen“ im Browser.
@@ -23,7 +23,7 @@ Instanzen gedacht, in denen vertrauliche Dokumente intern geteilt werden.
 | owncloud.online | 11.1.x. Für eine spätere Linie von owncloud.online braucht es eine neue Version der App. |
 | PHP | 8.4 |
 | Collabora Online | ein Server, der diesen Server als WOPI-Host zulässt. Geprüft mit Collabora Online CODE 26.04 |
-| Gemeinsamer Cache | Redis (alternativ Memcached) als `memcache.distributed`. Ohne ihn arbeiten WOPI-Sperren, die Sperre nach Fehlversuchen und die Versionsbehandlung beim automatischen Speichern nicht zuverlässig |
+| Gemeinsamer Cache | Redis (alternativ Memcached) als `memcache.distributed`. Ohne ihn arbeiten WOPI-Sperren und die Versionsbehandlung beim automatischen Speichern nicht zuverlässig |
 | Andere Office-Apps | keine. [ONLYOFFICE](onlyoffice.md), [Collabora Online](richdocuments.md) und andere WOPI-Anbindungen lesen Dateien mit den Rechten des Besitzers und umgehen damit SecureView |
 | Hintergrund-Jobs | System-Cron, damit der Job `CleanupTokens` abgelaufene Tokens löscht |
 
@@ -45,7 +45,7 @@ sudo -u www-data php8.4 occ market:install oco_office
 Der Befehl lädt das Paket und schaltet die App ein. Ihre Tabelle, den Hintergrund-Job, die
 Dateiaktion und die Karte in den Einstellungen legt die App dabei selbst an. Liegt das Paket
 bereits auf dem Server, spielen Sie es mit
-`sudo -u www-data php8.4 occ market:install --local /pfad/oco_office-1.0.3.tar.gz` ein.
+`sudo -u www-data php8.4 occ market:install --local /pfad/oco_office-1.0.4.tar.gz` ein.
 
 ## Einrichtung
 
@@ -140,10 +140,12 @@ Empfänger öffnen die Datei über „Mit Collabora öffnen“ im Menü der Date
 * Herunterladen über WebDAV, also auch über die Desktop- und Mobil-Clients. Sync-Clients
   melden für solche Dateien den Fehler 403.
 * Einzel-, Ordner- und ZIP-Download in der Dateiliste
-* Kopieren und Verschieben aus der Freigabe heraus. Verschieben innerhalb der Freigabe
-  bleibt möglich.
+* Kopieren und Verschieben aus der Freigabe heraus, auch wenn ein Objektspeicher wie
+  [S3 Primary Object Storage](files_primary_s3.md) der Primärspeicher ist. Verschieben
+  innerhalb der Freigabe bleibt möglich.
 * Vorschaubilder. Beim Einschalten löscht die App Vorschauen, die Empfänger schon im
-  Zwischenspeicher hatten.
+  Zwischenspeicher hatten. Bei einem Ordner, auch dem Ordner eines externen Speichers,
+  gilt das für alle Dateien darin.
 * Versionen der Datei
 * Die Kopie im Papierkorb des Empfängers, wenn er eine Datei mit Löschrecht löscht. Der
   Papierkorb des Besitzers behält die Datei.
@@ -200,8 +202,8 @@ beim Schließen legt jeweils eine Version an.
   Freigabe widerrufen die Tokens. Gesperrte Konten und entzogene Rechte wirken beim
   nächsten Aufruf.
 * Jeder WOPI-Aufruf braucht eine gültige Proof-Signatur von Collabora und muss von einer
-  erlaubten Adresse kommen. Nach 20 falschen Signaturen ist die absendende IP-Adresse für
-  5 Minuten gesperrt.
+  erlaubten Adresse kommen. Aufrufe mit falscher Signatur lehnt die App ab und hält sie im
+  Audit-Protokoll fest (`wopi.rejected`). Die absendende Adresse sperrt sie dabei nicht.
 * Der Hintergrund-Job `CleanupTokens` löscht abgelaufene Tokens.
 
 ### Dateifirewall und Audit Log
@@ -326,8 +328,12 @@ sudo -u www-data php8.4 occ config:app:set oco_office wopi_allowlist --value="19
   über den Ordner also die freiere.
 * Kopien, die Empfänger vor dem Einschalten heruntergeladen oder synchronisiert haben,
   bleiben bei ihnen.
-* Bei Gruppen mit sehr vielen Mitgliedern dauert das Speichern der Freigabe länger, weil
-  die App dabei Vorschauen löscht.
+* Weiterfreigaben und Links, die ein Empfänger angelegt hat, bevor SecureView für seine
+  Freigabe eingeschaltet wurde, bleiben bestehen und unterliegen SecureView nicht. Prüfen
+  Sie vor dem Einschalten im Freigabedialog, ob ein Empfänger mit Teilen-Recht
+  weitergeteilt hat, und entfernen Sie solche Freigaben.
+* Bei Gruppen mit sehr vielen Mitgliedern dauert das Einschalten von SecureView und jede
+  Änderung seiner Optionen länger, weil die App dabei Vorschauen löscht.
 * Gäste der App [Guests](guests.md) öffnen Dokumente nur, wenn `oco_office` in der
   App-Whitelist für Gäste steht.
 * Abschalten mit `occ app:disable oco_office` hebt SecureView auf. Übrig bleibt nur das

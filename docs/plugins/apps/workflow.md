@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `workflow`,
-    Version 2.0.4.
+    Version 2.0.5.
 
 Workflow vergibt beim Hochladen nach Regeln automatisch Tags und löscht
 Dateien mit einem bestimmten Tag nach einer Frist. Die Regeln legen
@@ -104,6 +104,10 @@ sudo -u www-data php8.4 occ config:app:set workflow record_upload_time --value y
 
 Fehlt der Zeitpunkt, bleibt die Datei liegen, und im Serverprotokoll steht
 `No upload time stored for file id …`.
+
+Den Hochladezeitpunkt schreibt nur der Server. Per WebDAV lässt er sich weder
+setzen noch löschen; die Frist einer Datei lässt sich darüber also nicht
+verkürzen oder verlängern.
 
 Eigene Clients für die Bedingung *Gerätetyp* tragen Sie so ein:
 

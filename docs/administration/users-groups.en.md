@@ -326,13 +326,16 @@ sudo -u www-data php8.4 occ user:list --attributes uid --attributes quota
 
 The app `customgroups` adds groups that accounts create themselves to the
 centrally maintained groups; they are meant for sharing, not for assigning
-permissions. They are under *Settings → Custom Groups*; in the share dialog,
-they appear like ordinary groups.
+permissions. They are under *Settings → Personal → Sharing* on the "Custom
+Groups" card; in the share dialog, they appear like ordinary groups. Usage and
+details are described on the page of the app
+[Custom Groups](../plugins/apps/customgroups.en.md).
 
 Within such a group, there are two roles: a *Group owner* may add and remove
 members, rename, delete, and assign roles; a *Member* may share with the
 group, see the member list, and leave the group. Administrators see and change
-all custom groups.
+all custom groups as long as `customgroups.disallow-admin-access-all` is not
+set.
 
 Two switches under *Settings → Admin → Sharing* (in the SaaS bundle, this
 admin panel is hidden, and only the `occ` way works there):
@@ -345,6 +348,26 @@ admin panel is hidden, and only the `occ` way works there):
 ```bash
 sudo -u www-data php8.4 occ config:app:set customgroups only_subadmin_can_create --value true
 ```
+
+If `allow_duplicate_names` is off, a new or renamed group must not have the
+same name as another group, including one from user management or LDAP. The
+comparison ignores upper and lower case, the kind and number of spaces,
+invisible characters, and Unicode variants such as full width; look-alike
+letters from other scripts, for example a Cyrillic "а", are not detected.
+Regardless of the switch, a group name is 2 to 64 characters long, does not
+start or end with whitespace or an invisible character, and contains no control
+characters and no characters that switch the reading direction. Over WebDAV,
+the server rejects a name that is not allowed with status 422.
+
+Two more keys are in `config/config.php`:
+
+| Key | Effect |
+| --- | --- |
+| `customgroups.disallowed-groups` | Members of these groups do not see the card and cannot create groups, not even over WebDAV |
+| `customgroups.disallow-admin-access-all` | With `true`, administrators only see groups they are members of and only change groups in which they are group owner |
+
+Guests cannot create custom groups. When the account of the last member is
+deleted, the group disappears together with all shares with it.
 
 If `shareapi_only_share_with_group_members` of the app `core` is active, a
 member can only add accounts with which it shares at least one group
@@ -410,7 +433,7 @@ check the list first.
 | A login name with an umlaut or another special character is rejected | character check in `lib/private/User/Manager.php` | only use `a-z`, `A-Z`, `0-9`, `+_.@-'`, 3 to 64 characters |
 | A new account gets no invitation email | with *Set password for new users* checked, the email field is hidden, or email is not set up | uncheck the box; check SMTP, see [Linux server](../installation/linux-server.en.md) |
 | Account deleted, files and shares are gone | `user:delete` removes the home directory, trash bin, versions, and all shares | run `files:transfer-ownership` first; restoring is only possible from a backup |
-| A custom group is missing from `occ group:list` and `occ user:list-groups` | the backend is only visible for the "sharing" scope | check under *Settings → Custom Groups* |
+| A custom group is missing from `occ group:list` and `occ user:list-groups` | the backend is only visible for the "sharing" scope | check under *Settings → Personal → Sharing* on the "Custom Groups" card |
 | A group is to be renamed | the group name is the ID; there is no renaming | create a new group, move members and shares, delete the old one |
 | `occ group:delete admin` fails | the group `admin` is permanently protected | remove members one by one |
 | The column *Group Admin for* is missing | the column is only rendered for real administrators (`settings/users.php`, `part.userlist.php`) | log in as an administrator |

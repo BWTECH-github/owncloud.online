@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `workflow`,
-    version 2.0.4.
+    version 2.0.5.
 
 Workflow assigns tags automatically on upload, based on rules, and deletes
 files with a certain tag after a set period. Admins define the rules. Users
@@ -101,6 +101,9 @@ sudo -u www-data php8.4 occ config:app:set workflow record_upload_time --value y
 
 Files without an upload time are kept, and the server log shows
 `No upload time stored for file id …`.
+
+Only the server writes the upload time. It cannot be set or removed over
+WebDAV, so nobody can shorten or extend the period of a file that way.
 
 Add your own clients for the *Device type* condition like this:
 

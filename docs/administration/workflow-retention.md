@@ -357,6 +357,10 @@ Dieser Schalter wirkt nur für Dateien, für die überhaupt eine Upload-Zeit
 gespeichert ist. Fehlt sie, wird die Datei nicht gelöscht, und im Protokoll
 steht eine Warnung `No upload time stored for file id …`.
 
+Die Upload-Zeit schreibt nur der Server. Per WebDAV lässt sie sich weder setzen
+noch löschen, auch nicht über das ältere `remote.php/webdav`; die Frist einer
+Datei lässt sich darüber also nicht verkürzen oder verlängern.
+
 ### Die beiden Motoren
 
 Welcher Motor die Aufbewahrung ausführt, steuert ein Systemschlüssel:

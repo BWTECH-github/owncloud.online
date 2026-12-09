@@ -109,7 +109,8 @@ in seiner Dateiliste.
   verschickt werden, nimmt die App die Freigabe zurück und meldet den Fehler.
 * Gäste können keine weiteren Gäste einladen.
 * Gäste lassen sich wie andere Konten in
-  [Benutzerdefinierte Gruppen](customgroups.md) aufnehmen.
+  [Benutzerdefinierte Gruppen](customgroups.md) aufnehmen. Selbst anlegen können
+  Gäste solche Gruppen nicht.
 
 ## Fehlersuche
 

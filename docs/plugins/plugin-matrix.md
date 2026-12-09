@@ -1,7 +1,7 @@
 # Plugin-Matrix
 
 Apps, die mit owncloud.online 11.1 als eigenes Paket ausgeliefert werden, mit der
-aktuellen Version im Marketplace (Stand 08.12.2026). `market` (1.2.3) und
+aktuellen Version im Marketplace (Stand 09.12.2026). `market` (1.2.3) und
 `oco_mcp` (1.1.2) kommen mit dem Kern. Welche Apps in einer Instanz eingeschaltet
 sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 „Verfügbarkeit“ gekennzeichnet, siehe [Markt: Support-Vertrag](apps/market.md#api-schluessel).
@@ -14,16 +14,16 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | AI Documents | `ai_documents` | 2.3.15 | tools | Marketplace |
 | Announcement Center | `announcementcenter` | 2.0.8 | tools | Marketplace |
 | Anti-Virus | `files_antivirus` | 2.0.2 | security | Marketplace |
-| Audit Log | `audit_log` | 2.0.12 | security | Support-Vertrag |
-| Auto Expire | `oco_expire` | 2.0.1 | tools | Marketplace |
+| Audit Log | `audit_log` | 2.0.13 | security | Support-Vertrag |
+| Auto Expire | `oco_expire` | 2.0.2 | tools | Marketplace |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marketplace |
-| BW-Tech File Firewall | `file_firewall` | 3.0.17 | security | Support-Vertrag |
+| BW-Tech File Firewall | `file_firewall` | 3.0.18 | security | Support-Vertrag |
 | Calendar | `calendar` | 3.0.11 | productivity | Support-Vertrag |
 | Collabora Online | `richdocuments` | 5.0.3 | office | Marketplace |
-| Custom Groups | `customgroups` | 1.0.11 | collaboration | Marketplace |
+| Custom Groups | `customgroups` | 1.0.14 | collaboration | Marketplace |
 | Default encryption module | `encryption` | 3.0.4 | security | Marketplace |
-| E2EE Share | `e2eeshare` | 4.0.3 | security | Marketplace |
-| External Storage: S3 | `files_external_s3` | 3.0.3 | storage | Marketplace |
+| E2EE Share | `e2eeshare` | 4.0.4 | security | Marketplace |
+| External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marketplace |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marketplace |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marketplace |
 | Guests | `guests` | 1.0.9 | collaboration | Marketplace |
@@ -32,15 +32,15 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marketplace |
 | Notifications | `notifications` | 1.0.5 | tools | Marketplace |
 | OAuth2 | `oauth2` | 1.1.0 | security | Marketplace |
-| Office (Collabora Online) | `oco_office` | 1.0.3 | office | Support-Vertrag |
+| Office (Collabora Online) | `oco_office` | 1.0.4 | office | Support-Vertrag |
 | ONLYOFFICE | `onlyoffice` | 10.0.12 | tools | Marketplace |
-| OpenID Connect | `openidconnect` | 3.1.1 | integration | Marketplace |
+| OpenID Connect | `openidconnect` | 3.1.2 | integration | Marketplace |
 | owncloud.online Theme | `theme-owncloudonline` | 3.1.17 | – | Support-Vertrag |
 | Password Policy | `password_policy` | 3.0.4 | security | Marketplace |
 | PDF Viewer | `files_pdfviewer` | 2.0.13 | productivity | Marketplace |
 | S3 Primary Object Storage | `files_primary_s3` | 2.1.0 | storage | Marketplace |
-| SAML/SSO Integration | `user_shibboleth` | 5.0.3 | integration | Support-Vertrag |
+| SAML/SSO Integration | `user_shibboleth` | 5.0.4 | integration | Support-Vertrag |
 | Text Editor | `files_texteditor` | 3.0.4 | productivity | Marketplace |
-| Web tools | `oco_webtools` | 1.0.1 | integration | Support-Vertrag |
-| Windows Network Drive | `wnd` | 2.0.19 | storage | Support-Vertrag |
-| Workflow | `workflow` | 2.0.4 | automation | Support-Vertrag |
+| Web tools | `oco_webtools` | 1.0.2 | integration | Support-Vertrag |
+| Windows Network Drive | `wnd` | 2.0.20 | storage | Support-Vertrag |
+| Workflow | `workflow` | 2.0.5 | automation | Support-Vertrag |

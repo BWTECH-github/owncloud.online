@@ -2,7 +2,7 @@
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `oco_expire`,
-    Version 2.0.1. Name im Markt: „Auto Expire“.
+    Version 2.0.2. Name im Markt: „Auto Expire“.
 
 Auto Expire räumt alte Dateien automatisch weg. Einmal am Tag prüft die App
 die eigenen Ordner der Konten und verschiebt alte Dateien in den Papierkorb.
@@ -177,6 +177,12 @@ Aktion des Kontos.
   `trashbin_skip_size_threshold` gesetzt, landen passende Dateien nicht im
   Papierkorb, sondern werden sofort gelöscht. Das gilt auch für Auto Expire.
 - Konten, die sich noch nie angemeldet haben, prüft die App nicht.
+- Der tägliche Lauf geht die Konten nach Kennung sortiert durch. Bricht er ab,
+  etwa am Zeitlimit des Web-Crons oder durch einen Neustart des Servers, macht
+  der nächste Lauf beim folgenden Konto weiter; das Konto, bei dem er abbrach,
+  kommt zuletzt an die Reihe. Den Stand merkt sich die App im verteilten Cache
+  (`memcache.distributed`, etwa Redis). Ohne ihn kann jeder Lauf wieder beim
+  ersten Konto beginnen.
 - Löscht die App eine geteilte Datei beim Besitzer, verschwindet sie auch bei
   den Empfängern.
 - Für Fristen, die nur für Dateien mit einem bestimmten Tag gelten, gibt es die

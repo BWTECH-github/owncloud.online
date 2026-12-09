@@ -2,7 +2,7 @@
 
 !!! note "Öffentlich im Marktplatz"
     Die App ist ohne API-Schlüssel im Marktplatz sichtbar und lässt sich direkt
-    über den Markt installieren. Diese Seite beschreibt Version 3.0.3.
+    über den Markt installieren. Diese Seite beschreibt Version 3.0.5.
 
 Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen
 Objektspeicher als Ordner in die Dateiansicht ein. Die Dateien bleiben im
@@ -150,6 +150,8 @@ Teilen geht nur, wenn der Administrator *Freigaben einschalten* gesetzt hat.
 - Für Vorschaubilder lädt der Server die Datei aus dem Bucket. Bei vielen
   großen Bildern kann es sinnvoll sein, *Vorschau aktivieren* in den
   erweiterten Einstellungen abzuschalten.
+- Die Angaben `test` und `timeout` in der Konfiguration einer Einhängung,
+  etwa mit `files_external:config` gesetzt, haben keine Wirkung.
 
 ## Fehlersuche {#fehlersuche}
 

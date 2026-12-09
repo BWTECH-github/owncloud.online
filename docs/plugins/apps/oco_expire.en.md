@@ -2,7 +2,7 @@
 
 !!! note "Availability"
     Public in the Marketplace, no API key needed. App ID `oco_expire`,
-    version 2.0.1. Name in the Market: "Auto Expire".
+    version 2.0.2. Name in the Market: "Auto Expire".
 
 Auto Expire cleans up old files automatically. Once a day, the app checks the
 accounts' own folders and moves old files to the trash bin. A file counts as
@@ -173,6 +173,12 @@ account.
   `trashbin_skip_size_threshold` is set, matching files skip the trash bin and
   are deleted right away. This applies to Auto Expire too.
 - The app does not check accounts that have never logged in.
+- The daily run goes through the accounts sorted by user ID. If it stops early,
+  for example at the time limit of web cron or because the server restarts, the
+  next run continues with the following account; the account at which it
+  stopped comes last. The app keeps track of this in the distributed cache
+  (`memcache.distributed`, for example Redis). Without it, every run can start
+  again with the first account.
 - When the app deletes a shared file at the owner's side, it disappears for
   the recipients as well.
 - For retention periods that apply only to files with a certain tag, use the

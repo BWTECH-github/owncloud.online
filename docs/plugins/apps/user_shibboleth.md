@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `user_shibboleth`,
-    Version 5.0.3.
+    Version 5.0.4.
 
 Mit dieser App melden sich Personen per Single Sign-on über einen
 SAML-2.0-Identitätsanbieter (IdP) an, etwa den einer Hochschule oder eines
@@ -138,7 +138,9 @@ prüft der Kasten **Diese Anfrage** die
 aktuelle Anfrage: Öffnen Sie die Seite über den SSO-Pfad, zeigt er Sitzung,
 Kennung und das Konto, das die App verwenden würde. Darunter folgt die
 Serverumgebung der Anfrage; Cookies, Zugangsdaten, Schlüssel und Tokens sind
-dort ausgeblendet.
+dort ausgeblendet. Das gilt auch für Zugangsdaten, die der Webserver oder
+PHP-FPM als Umgebungsvariablen übergibt: Variablen mit `PWD` oder `DSN` im Namen
+und Adressen mit Benutzer und Kennwort, etwa in `DATABASE_URL`.
 
 ### Betriebsart
 

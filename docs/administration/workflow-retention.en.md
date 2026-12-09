@@ -343,6 +343,10 @@ This switch only works for files for which an upload time is stored at all.
 If it is missing, the file is not deleted, and the log shows a warning
 `No upload time stored for file id …`.
 
+Only the server writes the upload time. It cannot be set or removed over
+WebDAV, not even through the older `remote.php/webdav`, so nobody can shorten or
+extend the period of a file that way.
+
 ### The two engines {#motoren}
 
 A system key controls which engine carries out the retention:

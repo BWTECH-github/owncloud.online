@@ -8,7 +8,7 @@ ebenfalls über den Anbieter anmelden.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marketplace, ohne API-Schlüssel. App-ID `openidconnect`,
-    Version 3.1.1. Name im Markt: „OpenID Connect“.
+    Version 3.1.2. Name im Markt: „OpenID Connect“.
 
 ## Voraussetzungen
 
@@ -78,6 +78,7 @@ wieder `config/config.php`.
 | Anmeldeseite automatisch zum Anbieter weiterleiten | `autoRedirectOnLoginPage` | Die Anmeldeseite leitet sofort zum Anbieter weiter. |
 | Fehlende Konten bei der ersten Anmeldung anlegen | `auto-provision` → `enabled` | Unbekannte Personen bekommen bei der ersten Anmeldung ein Konto. |
 | Gruppen | `auto-provision` → `groups` | Gruppen für neu angelegte Konten |
+| Claim für das Profilbild | `auto-provision` → `picture-claim` | Claim mit der Adresse des Profilbilds, etwa `picture`. Die App lädt das Bild beim automatischen Anlegen eines Kontos, höchstens 5 MB. Scheitert das, entsteht das Konto ohne Bild. |
 | E-Mail-Adresse und Anzeigenamen bei jeder Anmeldung aktualisieren | `auto-provision` → `update` → `enabled` | übernimmt E-Mail-Adresse und Anzeigenamen bei jeder Anmeldung |
 
 Mit den Vorgaben vergleicht die App den Claim `email` mit der Benutzerkennung.
@@ -131,6 +132,11 @@ das im Formular unter **Gruppen vom Anbieter** oder in `config/config.php`:
 - Verwaltet werden nur die Gruppen aus `map`: Ein passender Wert nimmt das Konto
   auf, ein fehlender entfernt es. Andere Gruppen bleiben unberührt, angelegt
   wird keine.
+- Im Formular steht jede Zuordnung als Zeile „Wert = Gruppe“. Getrennt wird am
+  letzten „ = “ mit Leerzeichen, fehlt es, am letzten „=“. So bleiben
+  Gruppennamen mit „=“ wie „Klasse=5a“ und Werte mit „=“ wie
+  `CN=Lehrer,OU=Schule` erhalten. Zeilen, die Sie nicht ändern, behalten beim
+  Speichern ihre Zuordnung.
 - Fehlt der Claim bei der Anmeldung im Browser, gilt das als „keine Rolle“.
   Scheitert der Abgleich, wird die Anmeldung abgewiesen.
 - Nehmen Sie nur Werte, die allein Administratoren des Anbieters vergeben, etwa
@@ -144,8 +150,9 @@ Anfragen an den Anbieter prüfen das TLS-Zertifikat immer. Die frühere Option
 Sie mit `occ security:certificates:import <datei>`.
 
 Mit `'openid-connect.restrict-outbound' => true,` in `config/config.php`
-erreichen Anfragen an den Anbieter nur öffentliche Adressen. Einzelne Hosts oder
-Netze im eigenen Rechenzentrum erlauben Sie dann mit
+erreichen Anfragen an den Anbieter nur öffentliche Adressen, auch das Laden des
+Profilbilds. Die Verbindung geht dabei nur an die geprüften Adressen. Einzelne
+Hosts oder Netze im eigenen Rechenzentrum erlauben Sie dann mit
 `'openid-connect.outbound-allow' => ['idp.intern.example', '10.20.0.0/16'],`.
 Ohne diese Einstellung ist die Begrenzung aus, ein Anbieter im eigenen Netz
 funktioniert also.

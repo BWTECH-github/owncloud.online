@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `audit_log`,
-    Version 2.0.12.
+    Version 2.0.13.
 
 Die App `audit_log` schreibt mit, wer wann was getan hat: Anmeldungen,
 Dateizugriffe, Freigaben, Änderungen an Konten und Gruppen, Tags, Kommentare,
@@ -76,14 +76,16 @@ freie Nummer. Derselbe Eintrag direkt in `config/config.php`:
 
 Die Einträge tragen die Kennung `admin_audit`. Mit eigener Datei schreibt die
 App direkt dorthin; die Protokollstufe des Servers spielt dann keine Rolle.
-Fehlt die Datei, legt die App sie mit den Rechten `0640` an.
+Fehlt die Datei, legt die App sie mit den Rechten `0640` an. In dieser Datei
+schreibt die App `<` und `>` als `\u003C` und `\u003E`. Wer die Zeilen als JSON
+einliest, etwa ein SIEM-System, erhält dieselben Werte.
 
 ### Optionen
 
 | Wert | Ort | Vorgabe | Wirkung |
 | --- | --- | --- | --- |
 | `log.conditions` mit `apps` und `logfile` | `config/config.php` | leer | eigene Protokolldatei |
-| `logfile` | App-Wert `audit_log` | leer | eigene Protokolldatei, wenn `log.conditions` keine nennt |
+| `logfile` | App-Wert `audit_log` | leer | eigene Protokolldatei, wenn `log.conditions` keine nennt; zeigt der Wert auf eine PHP-Datei, `.htaccess` oder `.user.ini`, nimmt die App ihn nicht und schreibt ins Serverprotokoll |
 | `log_rotate_size` | App-Wert `audit_log` | `52428800` (50 MB) | ab dieser Größe rotiert der Hintergrund-Job die eigene Datei |
 | `log_rotate_max_files` | App-Wert `audit_log` | `5` | so viele alte Dateien (`.1` bis `.5`) bleiben, die älteste wird gelöscht |
 | `ignore_cli_events` | App-Wert `audit_log` | `no` | `yes`: keine Einträge aus `occ` und Cron |
@@ -133,13 +135,23 @@ Ein Datum ohne Uhrzeit gilt für den ganzen Tag, in der Zeitzone aus
 | Anmeldung | `user_login` (erfolgreich und fehlgeschlagen, siehe Feld `success`), `user_logout` |
 | Dateien | `file_create`, `file_read`, `file_update`, `file_delete`, `file_rename`, `file_copy`, `file_trash_delete`, `file_trash_restore`, `file_version_restore`, `file_version_delete` |
 | Freigaben | `file_shared`, `file_unshared`, `share_permission_update`, `share_password_updated`, `share_expiration_date_updated`, `share_name_updated`, `share_accepted`, `share_declined`, `public_link_removed` |
-| Öffentliche Links | `public_link_accessed` (Linkseite und Download, auch erfolglose Aufrufe, siehe Feld `success`), `public_link_accessed_webdav` (Zugriff über WebDAV) |
-| Konten und Gruppen | `user_created`, `user_deleted`, `user_password_reset`, `user_state_changed`, `group_created`, `group_deleted`, `group_member_added`, `group_member_removed` |
+| Öffentliche Links | `public_link_accessed` (Linkseite und Download, auch erfolglose Aufrufe, siehe Feld `success`; falsche Passwörter auch beim Zugriff über WebDAV), `public_link_accessed_webdav` (Zugriff über WebDAV) |
+| Konten und Gruppen | `user_created`, `user_deleted`, `user_password_reset`, `user_state_changed`, `user_feature_changed` (E-Mail-Adresse, Anzeigename, Kontingent), `group_created`, `group_deleted`, `group_member_added`, `group_member_removed` |
+| [Benutzerdefinierte Gruppen](customgroups.md) | `custom_group_created`, `custom_group_renamed`, `custom_group_deleted`, `custom_group_member_added`, `custom_group_member_removed`, `custom_group_user_left`, `custom_group_user_role_changed` |
 | Persönliche Einstellungen | `user_preference_set`, `remove_user_preference_key`, `remove_preferences_of_user`, `delete_all_user_preference_of_app` |
+| Einstellungen | `config_set`, `config_delete` (App-Werte und `config/config.php`) |
 | Tags | `tag_created`, `tag_updated`, `tag_deleted`, `tag_assigned`, `tag_unassigned` |
 | Kommentare | `comment_created`, `comment_updated`, `comment_deleted` |
 | Apps | `app_enabled`, `app_disabled` |
 | Kommandozeile | `command_executed` mit der vollständigen Befehlszeile |
+
+Dateiaktionen stehen für alle Ordner eines Kontos im Protokoll, auch für Ordner
+mit Namen wie „uploads“ oder „cache“. Ausgelassen werden die internen Ordner
+des Datenverzeichnisses, etwa für App-Daten und Chunk-Uploads, und Dateien
+während der Übertragung (Endung `.part`). Umbenennen und Kopieren stehen im
+Protokoll, sobald Quelle oder Ziel in den Dateien eines Kontos liegt. Ändert
+sich das Kontingent eines Kontos, entstehen zwei Einträge: `user_feature_changed`
+und `user_preference_set` für die Einstellung `quota` der App `files`.
 
 Ein Eintrag, hier zur besseren Lesbarkeit umbrochen:
 
@@ -169,9 +181,9 @@ Ein Eintrag, hier zur besseren Lesbarkeit umbrochen:
 | `reqId` | Kennung der Anfrage; Einträge aus derselben Anfrage teilen sie |
 | `time` | Zeitpunkt nach `logtimezone` und `logdateformat` |
 | `remoteAddr` | IP-Adresse des Clients; bei `occ` und Cron `127.0.0.1` |
-| `user` | handelndes Konto; `CLI` bei `occ` und Cron, `--` ohne Anmeldung |
+| `user` | handelndes Konto; `CLI` bei `occ` und Cron auf der Kommandozeile, `--` ohne Anmeldung |
 | `action`, `message` | Aktion als Kennung und als Text |
-| `auditUsers`, `auditGroups` | beteiligte Konten und deren Gruppen |
+| `auditUsers`, `auditGroups` | beteiligte Konten und deren Gruppen; ohne Anmeldung steht für das handelnde Konto `CLI` (`occ` und Cron auf der Kommandozeile) oder `unknown` (Web, etwa beim Zurücksetzen des Passworts über „Passwort vergessen?“ oder im Webcron), ebenso in `message` |
 | weitere Felder | je nach Aktion, etwa `path`, `owner` und `fileId` bei Dateien |
 
 ## Rotation
@@ -201,20 +213,27 @@ Anwender sehen von der App nichts.
 - **Aufbewahrung.** Mit den Vorgaben löscht die Rotation ältere Einträge. Wer
   Einträge länger aufbewahren muss, erhöht `log_rotate_max_files` oder leitet
   die Datei an ein SIEM-System weiter.
-- **Geheimnisse auf der Kommandozeile.** `command_executed` enthält die
-  vollständige Befehlszeile. Werte von Optionen, deren Name auf ein Kennwort,
-  einen Schlüssel oder ein Token hindeutet, ersetzt die App durch `***`, ebenso
-  bei Änderungen an Einstellungen. Geben Sie Geheimnisse trotzdem nicht als
-  Argument mit, wenn es einen anderen Weg gibt, etwa eine Datei.
+- **Geheimnisse.** `command_executed` enthält die vollständige Befehlszeile.
+  Werte von Optionen, deren Name auf ein Kennwort, einen Schlüssel oder ein
+  Token hindeutet, ersetzt die App durch `***`, ebenso bei Änderungen an
+  Einstellungen, auch in `config/config.php`, etwa `proxyuserpwd`. In
+  zusammengesetzten Werten, etwa JSON bei `occ config:system:set --type=json`
+  oder Systemwerten wie `objectstore` und `redis`, maskiert sie die einzelnen
+  Felder mit solchen Namen. Geheime Parameter der Anfrageadresse
+  (Feld `url`), etwa `access_token`, und das Token im Link zum Zurücksetzen
+  des Passworts maskiert sie wie das Serverprotokoll. Geben Sie Geheimnisse
+  trotzdem nicht als Argument mit, wenn es einen anderen Weg gibt, etwa eine
+  Datei.
 - **Wechsel in ein fremdes Konto.** Meldet sich ein Administrator mit
   [Als Benutzer anmelden](impersonate.md) als ein anderes Konto an, steht das
   im Protokoll (`impersonated`, `impersonate_logout`). Was danach geschieht,
   steht unter dem fremden Konto.
 - **Lücken prüfen.** Nicht jeder Vorgang erscheint als eigene Aktion. Prüfen
   Sie vor dem Einsatz mit einer Probe, ob die für Sie wichtigen Vorgänge im
-  Protokoll stehen, etwa Änderungen an Einstellungen über die Weboberfläche,
-  die Zwei-Faktor-Anmeldung und Änderungen an
-  [benutzerdefinierten Gruppen](customgroups.md).
+  Protokoll stehen, etwa die Zwei-Faktor-Anmeldung. Änderungen an Einhängungen
+  [externer Speicher](../../administration/external-storage.md) protokolliert
+  die App nicht als eigene Aktion: Über `occ files_external:…` stehen sie nur
+  als `command_executed` im Protokoll, über die Weboberfläche gar nicht.
 - **Personenbezogene Daten.** Das Protokoll enthält Konten, IP-Adressen und
   Dateipfade. Beschränken Sie den Zugriff auf die Datei und stimmen Sie die
   Aufbewahrungsfrist mit Ihrem Datenschutzbeauftragten ab.
@@ -233,5 +252,6 @@ Wie das allgemeine Serverprotokoll funktioniert, steht unter
 | Es erscheinen keine Einträge. | Keine eigene Datei eingerichtet, Protokollstufe 2 | Eigene Datei einrichten (siehe oben) |
 | Einträge stehen im Serverprotokoll, nicht in der eigenen Datei | `log.conditions` ist falsch aufgebaut: `apps` muss `admin_audit` enthalten, `logfile` den Pfad. | `occ config:system:get log.conditions` prüfen |
 | Die eigene Datei bleibt leer oder fehlt, im PHP-Fehlerprotokoll steht „[audit_log] Failed to write to …“ | Der Webserver-Benutzer darf im Verzeichnis nicht schreiben. | Verzeichnis anlegen und `www-data` als Eigentümer eintragen, siehe oben |
+| Die eigene Datei bleibt leer oder fehlt, im Serverprotokoll steht „audit_log: logfile app value ignored …“ | Der App-Wert `logfile` zeigt auf eine PHP-Datei, `.htaccess` oder `.user.ini`; die App nimmt ihn dann nicht. | Einen anderen Dateinamen wählen, etwa `/var/log/owncloud.online/audit.log`, oder die Datei über `log.conditions` einrichten, siehe oben |
 | `audit:rotate` meldet „Nothing to rotate: no dedicated audit log file configured …“ | Keine eigene Datei; das Serverprotokoll rotiert owncloud.online selbst. | Eigene Datei einrichten oder nichts tun |
 | Keine Einträge aus `occ` und Cron | `ignore_cli_events` steht auf `yes`. | `occ config:app:set audit_log ignore_cli_events --value no` |

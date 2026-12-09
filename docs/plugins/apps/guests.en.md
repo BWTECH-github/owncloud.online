@@ -105,6 +105,7 @@ in.
   withdraws the share and reports the error.
 * Guests cannot invite other guests.
 * Like other accounts, guests can be added to [Custom Groups](customgroups.en.md).
+  Guests cannot create such groups themselves.
 
 ## Troubleshooting
 

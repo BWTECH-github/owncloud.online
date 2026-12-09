@@ -8,7 +8,7 @@ log in through the provider as well.
 
 !!! note "Availability"
     Public in the Marketplace, no API key required. App ID `openidconnect`,
-    version 3.1.1. Name in the Market: "OpenID Connect".
+    version 3.1.2. Name in the Market: "OpenID Connect".
 
 ## Requirements
 
@@ -78,6 +78,7 @@ applies again.
 | Redirect login page automatically | `autoRedirectOnLoginPage` | The login page forwards to the provider right away. |
 | Create missing users on first login | `auto-provision` → `enabled` | Unknown people get an account at their first login. |
 | Groups | `auto-provision` → `groups` | Groups for newly created accounts |
+| Picture claim | `auto-provision` → `picture-claim` | Claim with the address of the profile picture, for example `picture`. The app loads the picture when it creates an account automatically, at most 5 MB. If that fails, the account is created without a picture. |
 | Update email and display name on login | `auto-provision` → `update` → `enabled` | Takes over the email address and display name at every login |
 
 With the defaults, the app compares the `email` claim with the user ID. This
@@ -129,6 +130,11 @@ form under **Groups from the provider** or in `config/config.php`:
 
 - Only the groups in `map` are managed: a matching value adds the account, a
   missing one removes it. Other groups stay untouched, and no group is created.
+- In the form, each mapping is a line "value = group". The line is split at the
+  last " = " with spaces, or at the last "=" if there is none. This keeps group
+  names with "=" such as "Class=5a" and values with "=" such as
+  `CN=Teacher,OU=School`. Lines you do not change keep their mapping when you
+  save.
 - If the claim is missing at a browser login, this counts as "no role". If the
   sync fails, the login is refused.
 - Use only values that only administrators of the provider can assign, for
@@ -142,8 +148,9 @@ Requests to the provider always check the TLS certificate. The former option
 `occ security:certificates:import <file>`.
 
 With `'openid-connect.restrict-outbound' => true,` in `config/config.php`,
-requests to the provider only reach public addresses. You then allow single
-hosts or networks in your own data center with
+requests to the provider only reach public addresses, and so does loading the
+profile picture. Connections go only to the addresses that were checked. You
+then allow single hosts or networks in your own data center with
 `'openid-connect.outbound-allow' => ['idp.internal.example', '10.20.0.0/16'],`.
 Without this setting, the restriction is off, so a provider in your own network
 works.

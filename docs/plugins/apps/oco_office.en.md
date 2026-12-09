@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `oco_office`,
-    version 1.0.3.
+    version 1.0.4.
 
 Office (Collabora Online) connects owncloud.online to a Collabora Online server. Users
 open text documents, spreadsheets, and presentations in the browser with
@@ -23,7 +23,7 @@ internally.
 | owncloud.online | 11.1.x. A later release line of owncloud.online needs a new version of the app. |
 | PHP | 8.4 |
 | Collabora Online | a server that allows this server as a WOPI host. Tested with Collabora Online CODE 26.04 |
-| Shared cache | Redis (Memcached also works) as `memcache.distributed`. Without it, WOPI locks, the lockout after failed requests, and the version handling of autosaves do not work reliably |
+| Shared cache | Redis (Memcached also works) as `memcache.distributed`. Without it, WOPI locks and the version handling of autosaves do not work reliably |
 | Other office apps | none. [ONLYOFFICE](onlyoffice.en.md), [Collabora Online](richdocuments.en.md), and other WOPI integrations read files with the owner's rights and so bypass SecureView |
 | Background jobs | system cron, so that the `CleanupTokens` job deletes expired tokens |
 
@@ -44,7 +44,7 @@ sudo -u www-data php8.4 occ market:install oco_office
 The command downloads the package and enables the app. The app creates its table,
 background job, file action, and settings card on its own. If the package is already
 on the server, install it with
-`sudo -u www-data php8.4 occ market:install --local /path/oco_office-1.0.3.tar.gz`.
+`sudo -u www-data php8.4 occ market:install --local /path/oco_office-1.0.4.tar.gz`.
 
 ## Configuration
 
@@ -138,9 +138,12 @@ a new tab.
 * Downloads over WebDAV, which includes the desktop and mobile clients. Sync clients
   report error 403 for such files.
 * Single, folder, and ZIP downloads in the file list
-* Copying and moving out of the share. Moving within the share still works.
+* Copying and moving out of the share, also when an object store such as
+  [S3 Primary Object Storage](files_primary_s3.en.md) is the primary storage. Moving
+  within the share still works.
 * Preview images. When SecureView is turned on, the app deletes previews that recipients
-  already had in the cache.
+  already had in the cache. For a folder, including the folder of an external storage,
+  this applies to all files in it.
 * Versions of the file
 * The copy in the recipient's trash bin when they delete a file with delete permission.
   The owner's trash bin keeps the file.
@@ -195,8 +198,8 @@ edit is kept. Saving with the button and on closing creates one version each.
   share revoke the tokens. Disabled accounts and withdrawn permissions take effect on the
   next request.
 * Every WOPI request needs a valid proof signature from Collabora and must come from an
-  allowed address. After 20 invalid signatures, the sending IP address is blocked for
-  5 minutes.
+  allowed address. The app rejects requests with an invalid signature and records them in
+  the audit log (`wopi.rejected`). It does not block the sending address.
 * The `CleanupTokens` background job deletes expired tokens.
 
 ### File firewall and Audit Log
@@ -317,8 +320,12 @@ sudo -u www-data php8.4 occ config:app:set oco_office wopi_allowlist --value="19
   its own share, so the less restrictive one applies through the folder.
 * Copies that recipients downloaded or synced before SecureView was turned on stay with
   them.
-* For groups with very many members, saving the share takes longer, because the app
-  deletes previews at the same time.
+* Reshares and links that a recipient created before SecureView was turned on for their
+  share remain and are not subject to SecureView. Before you turn it on, check in the
+  share dialog whether a recipient with the share permission has created reshares or
+  links, and remove them.
+* For groups with very many members, turning on SecureView and every change of its
+  options take longer, because the app deletes previews at the same time.
 * Guest users of the [Guests](guests.en.md) app can open documents only if `oco_office`
   is on the app whitelist for guests.
 * Disabling the app with `occ app:disable oco_office` lifts SecureView. Only the core

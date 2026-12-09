@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `wnd`,
-    Version 2.0.19.
+    Version 2.0.20.
 
 Die App bindet Freigaben von Windows- und Samba-Dateiservern als externen
 Speicher in owncloud.online ein. Benutzer öffnen und bearbeiten die Dateien im
@@ -350,9 +350,15 @@ hier `gruppiert#abteilung1`.
 
 In *Freigabe* und *Entfernter Unterordner* ersetzt die App `$user` durch die
 Benutzer-ID. So bekommt jeder Benutzer mit einer einzigen Einhängung seinen
-eigenen Ordner, etwa mit der Freigabe `home` und dem Unterordner `/$user`. Im
-kollaborativen Modus ist `$user` nur im Unterordner erlaubt. Für den Listener
-gelten bei solchen Einhängungen [Einschränkungen](#lauscher-grenzen).
+eigenen Ordner, etwa mit der Freigabe `home` und dem Unterordner `/$user`.
+Melden sich bei *Windows-Netzlaufwerk* alle Benutzer mit demselben Konto an
+(*Benutzername und Passwort*, *Globale Anmeldedaten*), teilen sie sich dabei
+einen Dateicache und sehen Dateinamen aus den Ordnern der anderen. Verwenden Sie für
+solche Home-Laufwerke die eigenen Anmeldedaten der Benutzer, etwa *Anmeldedaten,
+in der Datenbank gespeichert*, oder *Kerberos*. Im kollaborativen Modus ist
+`$user` nur im Unterordner erlaubt. Mit `$user` im Feld *Freigabe* findet
+`wnd:process-queue` die Einhängung nicht, siehe
+[Listener: Grenzen](#lauscher-grenzen).
 
 ### Kollaborativer Modus {#kollaborativ}
 
@@ -462,9 +468,9 @@ schreibt. So verhält sich der Listener:
   `Restart=always` startet ihn danach erneut; nach Ablauf der Sperre verbindet
   er sich wieder.
 
-**4. Warteschlange regelmäßig abarbeiten.** Die Hintergrund-Jobs der App leeren
-die Warteschlange nicht, das erledigt nur `wnd:process-queue`. Richten Sie den
-Befehl als Cron-Eintrag des Webserver-Benutzers ein:
+**4. Warteschlange regelmäßig abarbeiten.** Die Hintergrund-Jobs der App
+arbeiten die Warteschlange nicht ab, das erledigt nur `wnd:process-queue`.
+Richten Sie den Befehl als Cron-Eintrag des Webserver-Benutzers ein:
 
 ```bash
 sudo crontab -u www-data -e
@@ -476,8 +482,9 @@ sudo crontab -u www-data -e
 
 `flock -n` verhindert, dass ein neuer Lauf startet, solange der vorige noch
 arbeitet. Verarbeitete Meldungen, die älter als 24 Stunden sind, löscht ein
-stündlicher Hintergrund-Job der App. Damit dieser läuft, muss Cron für
-owncloud.online eingerichtet sein, siehe
+stündlicher Hintergrund-Job der App. Unverarbeitete Meldungen löscht ein
+weiterer Hintergrund-Job nach 30 Tagen, ohne sie zu verarbeiten. Damit diese
+Jobs laufen, muss Cron für owncloud.online eingerichtet sein, siehe
 [Hintergrund-Jobs](../../administration/background-jobs.md).
 
 **5. Kontrollieren.** Offene Meldungen je Host und Freigabe zeigt der folgende
@@ -525,11 +532,14 @@ wählt einen Pfad in der Freigabe.
 * Schreiben Sie Host und Freigabe bei `wnd:listen` und `wnd:process-queue`
   genau so wie in der Einhängung, also nicht einmal den Namen und einmal die
   IP-Adresse. Sonst meldet `wnd:process-queue` „No storages found for …“.
-* `wnd:process-queue` sucht die geänderten Ordner relativ zur Freigabe. Bei
-  Einhängungen mit *Entferntem Unterordner* oder mit `$user` im Feld *Freigabe*
-  findet der Befehl sie nicht. Dort bleibt es bei der Prüfung beim Öffnen
-  eines Ordners.
-* Der Befehl liest für jeden Benutzer der Einhängung neu ein. Gilt die
+* `wnd:process-queue` liest geänderte Ordner je Benutzer relativ zum
+  *Entfernten Unterordner* seiner Einhängung ein, auch mit `$user` darin.
+  Änderungen außerhalb dieses Unterordners übergeht der Befehl für diesen
+  Benutzer. Einhängungen mit `$user` im Feld *Freigabe* findet er nicht; dort
+  bleibt es bei der Prüfung beim Öffnen eines Ordners.
+* Melden sich alle Benutzer mit demselben Konto an und enthält kein Feld der
+  Einhängung `$user`, liest der Befehl jeden geänderten Ordner nur einmal ein.
+  Sonst liest er ihn für jeden Benutzer der Einhängung neu ein; gilt die
   Einhängung für alle Benutzer, dauert ein Lauf bei vielen Konten entsprechend
   lange.
 * Er braucht Anmeldedaten, die ohne Sitzung vorliegen. Bei *Anmeldedaten in
@@ -599,8 +609,17 @@ einzelne Einhängungen einschalten lässt sich die Auswertung nicht.
   eingerichtet ist.
 * Melden sich alle Benutzer mit demselben Windows-Konto an (*Benutzername und
   Passwort*, *Globale Anmeldedaten*), prüft das Laufwerk Lesen, Schreiben,
-  Löschen, Umbenennen und Anlegen selbst gegen die ACL des angemeldeten
-  Benutzers.
+  Löschen, Umbenennen und Anlegen selbst gegen die ACL: mit Anmeldung gegen die
+  des angemeldeten Benutzers, bei öffentlichen Links samt Vorschau und bei
+  föderierten Freigaben gegen die des Benutzers, für den das Laufwerk
+  eingerichtet ist. Bei Hintergrund-Jobs in jedem Modus (Cron, Webcron, AJAX),
+  `occ` und `wnd:process-queue` prüft das Laufwerk nicht selbst; dort greift es
+  mit den Rechten des gemeinsamen Kontos zu.
+* Ein öffentlicher Link auf ein solches Laufwerk beantwortet Zugriffe auf
+  Dateien ohne Leserecht mit Fehler 403. Ein ZIP-Download über den Link bricht
+  ab, sobald der Ordner eine solche Datei enthält. Bei einem Link auf einen
+  Ordner, der mit dem Recht zum Weiterteilen freigegeben wurde, gilt die ACL des
+  Besitzers dieser Freigabe, nicht die des Erstellers des Links.
 * Selbst angelegte Gruppen der App
   [Benutzerdefinierte Gruppen](customgroups.md) zählen nicht für Gruppenrechte
   der ACL.
@@ -692,6 +711,10 @@ Hinweise:
   Dateien 0600) und werden am Ende der Anfrage gelöscht.
 * Kerberos-Einhängungen lassen sich nicht teilen. Sie zählen nicht für den
   Sperrschutz.
+* Keytab, Ticket-Cache, Zuordnung der Konten und die übrigen Werte liest die
+  App nur aus dem Eintrag in `wnd.kerberos.servers`. Die Einhängung wählt ihn
+  nur aus, über die *Kerberos-Server-ID* oder den Host; weitere
+  Kerberos-Angaben in einer Einhängung beachtet die App nicht.
 
 ### Sperrschutz {#sperrschutz}
 
@@ -701,16 +724,39 @@ Sperrschutz verhindert das.
 
 | Regel | Wert |
 | --- | --- |
-| Gezählt wird je SMB-Konto | Host, Freigabe und Benutzername, ohne Unterscheidung von Groß- und Kleinschreibung, über alle owncloud.online-Benutzer zusammen |
+| Gezählt wird je SMB-Konto | Host, Freigabe und Benutzername, ohne Unterscheidung von Groß- und Kleinschreibung; bei Anmeldedaten der Verwaltung über alle owncloud.online-Benutzer zusammen, bei eigenen Anmeldedaten für jeden Benutzer getrennt |
 | Sperre nach | 3 abgewiesenen Anmeldungen in Folge (`wnd.lockout.max_attempts`) |
 | Dauer der Sperre | 1800 Sekunden (`wnd.lockout.duration`); `0` heißt: bis zum Zurücksetzen |
 | Zähler auf null | bei jeder erfolgreichen Anmeldung |
 | Nach Ablauf der Sperre | genau ein neuer Versuch; scheitert er, greift die Sperre sofort wieder |
 
+Anmeldedaten der Verwaltung sind *Benutzername und Passwort* in einer
+Einhängung der Verwaltung, *Globale Anmeldedaten* und *Fest in der
+Konfigurationsdatei hinterlegte Anmeldedaten*: Die Fehlversuche aller Benutzer
+zählen zusammen, und die Sperre gilt für alle. Eigene Anmeldedaten sind
+*Anmeldedaten in Sitzung speichern*, *Anmeldedaten, in der Datenbank
+gespeichert*, *Vom Benutzer eingegeben, in der Datenbank gespeichert* und jede
+persönliche Einhängung: Gezählt und gesperrt wird nur für den jeweiligen
+Benutzer. So kann niemand mit einem falschen Passwort das Laufwerk eines anderen
+sperren.
+
+Bei Laufwerken mit *Entferntem Unterordner* lässt die Antwort des Servers am
+Unterordner manchmal offen, ob das Passwort falsch ist oder nur Rechte fehlen.
+Dann meldet sich die App einmal an der Freigabewurzel an. Gelingt das, fehlen
+nur am Unterordner Rechte: Das zählt nicht als Fehlversuch, und die App
+verweigert den Zugriff auf das Laufwerk, siehe [Grenzen und Hinweise](#grenzen).
+Lehnt auch die Freigabewurzel ab, zählen beide Anmeldungen, so wie das Active
+Directory sie zählt. Steht der Zähler des Kontos schon über null, meldet sich
+die App nicht zusätzlich an der Freigabewurzel an und zählt die Ablehnung als
+Fehlversuch. Geben Sie dem Konto deshalb Leserechte auf der Freigabewurzel und
+auf jedem Unterordner, den eine Einhängung verwendet.
+
 Gesperrte Konten stehen unter **Einstellungen → Administration → Speicher** im
 Abschnitt *Ungültige Anmeldedaten* mit den Spalten *Benutzer*, *Host*,
 *Freigabe*, *SMB-Konto* und *Fehlgeschlagene Versuche*. *Zurücksetzen* gibt
-das Konto für alle Benutzer frei, die es verwenden. Solange die Sperre gilt,
+bei Anmeldedaten der Verwaltung das Konto für alle Benutzer frei, die es
+verwenden, bei eigenen Anmeldedaten nur den betroffenen Benutzer. Solange die
+Sperre gilt,
 meldet das Serverprotokoll „Password lockout prevention: logons for … are
 paused …“ mit dem Ende der Sperre, ebenso `occ files_external:verify`.
 
@@ -729,7 +775,8 @@ Was der Sperrschutz nicht abdeckt:
 
 * Parallele Anfragen können sich je einmal falsch anmelden, bevor die erste
   Ablehnung gezählt ist.
-* Dasselbe Windows-Konto auf verschiedenen Freigaben zählt getrennt. Das
+* Dasselbe Windows-Konto auf verschiedenen Freigaben zählt getrennt, bei
+  eigenen Anmeldedaten auch für jeden owncloud.online-Benutzer getrennt. Das
   Active Directory zählt die Fehlversuche zusammen.
 * Kerberos-Anmeldungen zählen nicht.
 * Ein nicht erreichbarer Server zählt weder als Fehlversuch noch als Erfolg.
@@ -738,8 +785,9 @@ Was der Sperrschutz nicht abdeckt:
 ### Aktivitäten {#aktivitaeten}
 
 Mit der App `activity` legt `wnd:process-queue` für jede Änderung, die der
-[Listener](#lauscher) gemeldet hat, einen Eintrag im Aktivitätsstrom aller
-Benutzer der Einhängung an. Eingeschaltet wird das mit *Aktivitätsbenachrichtigungen
+[Listener](#lauscher) gemeldet hat, einen Eintrag im Aktivitätsstrom jedes
+Benutzers der Einhängung an, in dessen Einhängung die Datei liegt und der sie
+lesen darf. Eingeschaltet wird das mit *Aktivitätsbenachrichtigungen
 aktivieren* in den [Grundeinstellungen](#grundeinstellungen) oder:
 
 ```bash
@@ -752,6 +800,12 @@ Dateien im Strom, per Mail nur gelöschte. Jeder Benutzer ändert das unter
 **Einstellungen → Persönlich → Benachrichtigungen**, Abschnitt *Aktivität*. Änderungen,
 die nicht über Listener und Warteschlange laufen, erzeugen keine Einträge
 dieser App.
+
+Kann `wnd:process-queue` ein Laufwerk, an dem sich alle Benutzer mit demselben
+Konto anmelden, nicht lesen, etwa weil der [Sperrschutz](#sperrschutz) das
+Konto gesperrt hat oder der Server nicht erreichbar ist, bekommt für diese
+Änderungen niemand einen Eintrag. Die Meldungen der Warteschlange gelten
+trotzdem als verarbeitet.
 
 ### Weitere Schlüssel in config.php {#config-php}
 
@@ -891,7 +945,17 @@ Den ganzen Umzug beschreibt
 * Bei *Windows-Netzlaufwerk* hängt die Dateiliste an Host, Freigabe und
   Windows-Konto, nicht am Unterordner. Binden Sie dieselbe Freigabe nicht
   zweimal mit demselben Konto und verschiedenen Unterordnern ein, sonst teilen
-  sich beide Einhängungen eine Dateiliste.
+  sich beide Einhängungen eine Dateiliste. Dasselbe gilt für `$user` im
+  Unterordner, siehe [Platzhalter `$user`](#platzhalter-user).
+* Kann das Windows-Konto die Wurzel eines Laufwerks mit *Entferntem
+  Unterordner* nicht lesen, etwa den Home-Ordner eines Benutzers, oder fehlt
+  der Unterordner auf dem Dateiserver, verweigert die App den Zugriff auf das
+  ganze Laufwerk mit Fehler 403, auch auf Ordner darunter, auf die das Konto
+  Rechte hat. Der Dateicache bleibt unverändert, Freigaben, öffentliche Links,
+  Tags und Kommentare bleiben erhalten. Sobald die Wurzel wieder lesbar ist, ist
+  das Laufwerk wieder verfügbar. Ordner, die der Hintergrund-Scan nicht lesen
+  kann, lässt er unvollständig und liest sie ein, sobald der Zugriff wieder
+  gelingt.
 * Teilen lässt sich eine Datei, wenn in der Einhängung *Freigaben einschalten*
   gesetzt ist und die [Anmeldeart](#anmeldearten) Teilen erlaubt. Was ein
   Benutzer lesen darf, kann er dann teilen, auch bei ACL-Auswertung. Für die
@@ -933,8 +997,11 @@ Mehr zum Protokoll steht unter
 | `wnd:listen` endet mit „stdbuf is required for usage of the notify command“ | Programm `stdbuf` fehlt | Paket `coreutils` installieren |
 | `wnd:listen` endet mit „smbclient not found in path for notify command“ | nur die PHP-Erweiterung ist installiert | Paket `smbclient` bzw. `samba-client` installieren |
 | `wnd:process-queue` meldet „No storages found for …“ | Host oder Freigabe anders geschrieben als in der Einhängung | genau dieselbe Schreibweise verwenden |
-| Änderungen vom Dateiserver erscheinen nicht | Listener läuft nicht, Cron-Eintrag fehlt oder die Einhängung hat einen Unterordner | `systemctl status wnd-listen-projekte.service`, `occ wnd:notifications`, [Listener: Grenzen](#lauscher-grenzen) |
+| Änderungen vom Dateiserver erscheinen nicht | Listener läuft nicht, Cron-Eintrag fehlt oder die Einhängung hat `$user` im Feld *Freigabe* | `systemctl status wnd-listen-projekte.service`, `occ wnd:notifications`, [Listener: Grenzen](#lauscher-grenzen) |
+| Ein Laufwerk mit Unterordner antwortet mit Fehler 403, im Protokoll steht „No access for … to the root …“ | die Anmeldung gelingt, dem Windows-Konto fehlen aber die Rechte am Unterordner, etwa am Home-Ordner eines Benutzers | dem Konto auf dem Dateiserver Leserechte auf den Unterordner geben, siehe [Grenzen und Hinweise](#grenzen) |
+| Ein Laufwerk mit Unterordner antwortet mit Fehler 403, im Protokoll steht „The root … does not exist …“ | der Unterordner wurde auf dem Dateiserver umbenannt oder gelöscht | Ordner wiederherstellen oder *Entfernter Unterordner* in der Einhängung berichtigen |
 | ACL wirkt nicht | Berechtigungsmanager steht auf *Null*, die Einhängung auf `nullPermissionManager`, `user_ldap` ist aus, der interne Benutzername ist nicht der `sAMAccountName` oder `smbcacls` fehlt | Punkte unter [ACL-Auswertung mit LDAP](#acl) prüfen |
+| Ein öffentlicher Link auf ein Laufwerk mit ACL-Auswertung antwortet bei einzelnen Dateien mit Fehler 403, oder sein ZIP-Download bricht ab | ohne Anmeldung gilt die ACL des Benutzers, für den das Laufwerk eingerichtet ist, siehe [Grenzen der ACL-Auswertung](#acl-grenzen) | ACL auf dem Dateiserver anpassen oder nur Ordner verlinken, die dieser Benutzer lesen darf |
 | „Kerberos authentication failed: Kerberos ticket initialization (kinit) failed for user …“ | Keytab oder Principal falsch | `sudo klist -k <keytab>`; `service` exakt aus der Ausgabe übernehmen |
 | „… Kerberos service ticket acquisition (kvno) failed for user … on host …“ | das Active Directory stellt kein Ticket im Namen des Benutzers aus, oder der Host passt nicht zum Dateiserver | Ablauf [von Hand prüfen](#kerberos); vollständigen DNS-Namen als Host |
 | „Kerberos user mapping failed for user …“ | die Zuordnung liefert keinen Principal | `usermapping` prüfen; bei `EALdapAttr` muss das Attribut gefüllt sein |
