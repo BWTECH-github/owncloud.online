@@ -12,8 +12,8 @@ because the key lives there.
     version 3.0.4. Name in the Market: "Default encryption module".
 
 !!! warning "Read before you switch it on"
-    You can only switch encryption off again if you delete all file versions
-    and empty every trash bin (see "Switching encryption off"). Back up the
+    The only way back is a complete decryption run (see "Switching encryption
+    off"), which takes a long time with large amounts of data. Back up the
     data directory, the database, and `config/config.php` first. Without the
     key storage and the `secret` value, encrypted files are lost for good.
 
@@ -144,19 +144,24 @@ versions, the trash bin, and the clients work as they do without encryption.
 
 ```bash
 sudo -u www-data php8.4 occ encryption:decrypt-all
-sudo -u www-data php8.4 occ versions:cleanup
-sudo -u www-data php8.4 occ trashbin:cleanup
 sudo -u www-data php8.4 occ encryption:disable
 sudo -u www-data php8.4 occ app:disable encryption
 ```
 
-`encryption:decrypt-all` decrypts only the current files. Versions and the
-trash bin stay encrypted, and `encryption:disable` refuses as long as any
-encrypted file remains: "The system still has encrypted files. Please decrypt
-them all before disabling encryption." Going back therefore costs all file
-versions and the content of every trash bin. Like `encrypt-all`,
-`decrypt-all` switches on single-user mode and disables the trash bin while it
-runs; if the run is killed, reset both as described above.
+`encryption:decrypt-all` decrypts the files of all accounts, and since 11.0.27
+also file versions and the trash bin. You no longer have to delete versions or
+empty trash bins for this. The run skips files that an account reaches only
+through a share; they are decrypted in the owner's account. Like
+`encrypt-all`, `decrypt-all` switches on single-user mode and disables the
+trash bin while it runs; if the run is killed, reset both as described above.
+
+`encryption:disable` refuses as long as the file cache still knows an
+encrypted file: "The system still has encrypted files. Please decrypt them all
+before disabling encryption." Below that, the command lists up to 20 of the
+affected paths. Decrypt these leftovers for the account in question with
+`occ encryption:decrypt-all <account>`. If the command only answers "Server
+side encryption not enabled. Nothing to do.", switch encryption on again first
+with `occ encryption:enable`.
 
 Disable the app only at the very end. Without it, encrypted leftovers can no
 longer be read.

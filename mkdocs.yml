@@ -40,9 +40,9 @@ nav:
   - Start: index.md
   - Installation:
       - installation/index.md
-      - Leerer Linux-Server: installation/linux-server.md
-      - Webhosting: installation/webhosting.md
-      - Lokale Entwicklung mit WSL: installation/local-wsl.md
+      - Linux-Server: installation/linux-server.md
+      - Webhosting mit Plesk: installation/webhosting.md
+      - Windows mit WSL (zum Testen): installation/local-wsl.md
   - Administration:
       - administration/index.md
       - Benutzer und Gruppen: administration/users-groups.md
@@ -50,7 +50,7 @@ nav:
       - E-Mail-Versand: administration/email.md
       - Hintergrund-Jobs (Cron): administration/background-jobs.md
       - Konfiguration (config.php): administration/config-reference.md
-      - occ - die Kommandozeile: administration/occ-reference.md
+      - occ – die Kommandozeile: administration/occ-reference.md
       - Datenbank: administration/database.md
       - Externe Speicher: administration/external-storage.md
       - Verzeichnisdienst (LDAP): administration/ldap.md
@@ -59,10 +59,10 @@ nav:
       - Verschlüsselung: administration/encryption.md
       - Virenprüfung: administration/antivirus.md
       - Regeln und Aufbewahrung: administration/workflow-retention.md
-      - Apps und Marketplace: administration/apps-market.md
+      - Apps verwalten: administration/apps-market.md
       - Reverse-Proxy und TLS: administration/reverse-proxy.md
       - Sicherheit und Setup-Warnungen: administration/security-hardening.md
-      - Upstream-CVE-Status: administration/upstream-cve-status.md
+      - CVE-Status und Sicherheitskorrekturen: administration/upstream-cve-status.md
       - Performance: administration/performance.md
       - Backups und Updates: administration/backups-updates.md
       - Umzug auf einen anderen Server: administration/migration.md
@@ -71,7 +71,7 @@ nav:
   - Benutzer:
       - user/index.md
       - Dateien und Freigaben: user/files-sharing.md
-      - Desktop Client: user/desktop-client.md
+      - Der Client für den Arbeitsplatz: user/desktop-client.md
   - Plugins:
       - plugins/index.md
       - Plugin-Matrix: plugins/plugin-matrix.md
@@ -119,8 +119,8 @@ nav:
       - MCP Connector (KI-Anbindung): plugins/mcp-connector.md
   - Entwickler:
       - developer/index.md
-      - Release Workflow: developer/release-workflow.md
-      - PHP 8.4 Kompatibilität: developer/php84-compat.md
+      - Ein Release bauen: developer/release-workflow.md
+      - Kompatibilität mit PHP 8.4: developer/php84-compat.md
 
 extra:
   i18n:
@@ -129,28 +129,28 @@ extra:
     nav_en:
       "Start": "Home"
       "Installation": "Installation"
-      "Leerer Linux-Server": "Fresh Linux server"
-      "Webhosting": "Web hosting"
-      "Lokale Entwicklung mit WSL": "Local development with WSL"
+      "Linux-Server": "Linux server"
+      "Webhosting mit Plesk": "Web hosting with Plesk"
+      "Windows mit WSL (zum Testen)": "Windows with WSL (for testing)"
       "Administration": "Administration"
       "Benutzer und Gruppen": "Users and groups"
       "Freigaben steuern": "Sharing policies"
-      "E-Mail-Versand": "Email"
+      "E-Mail-Versand": "Sending email"
       "Hintergrund-Jobs (Cron)": "Background jobs (cron)"
       "Konfiguration (config.php)": "Configuration (config.php)"
-      "occ - die Kommandozeile": "occ command line"
+      "occ – die Kommandozeile": "occ: the command line"
       "Datenbank": "Database"
       "Externe Speicher": "External storage"
       "Verzeichnisdienst (LDAP)": "Directory service (LDAP)"
       "Anmeldung über OAuth2 und OpenID Connect": "Login with OAuth2 and OpenID Connect"
       "Zwei-Faktor-Anmeldung": "Two-factor authentication"
       "Verschlüsselung": "Encryption"
-      "Virenprüfung": "Antivirus"
+      "Virenprüfung": "Virus scanning"
       "Regeln und Aufbewahrung": "Rules and retention"
-      "Apps und Marketplace": "Apps and Marketplace"
+      "Apps verwalten": "Managing apps"
       "Reverse-Proxy und TLS": "Reverse proxy and TLS"
       "Sicherheit und Setup-Warnungen": "Security and setup warnings"
-      "Upstream-CVE-Status": "Upstream CVE status"
+      "CVE-Status und Sicherheitskorrekturen": "CVE status and security fixes"
       "Performance": "Performance"
       "Backups und Updates": "Backups and updates"
       "Umzug auf einen anderen Server": "Moving to another server"
@@ -158,7 +158,7 @@ extra:
       "Troubleshooting": "Troubleshooting"
       "Benutzer": "Users"
       "Dateien und Freigaben": "Files and sharing"
-      "Desktop Client": "Desktop client"
+      "Der Client für den Arbeitsplatz": "The desktop client"
       "Plugins": "Plugins"
       "Plugin-Matrix": "Plugin matrix"
       "Sicherheit und Anmeldung": "Security and login"
@@ -168,5 +168,5 @@ extra:
       "Verwaltung und Werkzeuge": "Administration and tools"
       "MCP Connector (KI-Anbindung)": "MCP Connector (AI integration)"
       "Entwickler": "Developers"
-      "Release Workflow": "Release workflow"
-      "PHP 8.4 Kompatibilität": "PHP 8.4 compatibility"
+      "Ein Release bauen": "Building a release"
+      "Kompatibilität mit PHP 8.4": "PHP 8.4 compatibility"

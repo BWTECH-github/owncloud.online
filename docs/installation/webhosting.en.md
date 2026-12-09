@@ -1,405 +1,369 @@
-# Installing on web hosting without root access
+# Installing on web hosting with Plesk
 
-This page describes how to install owncloud.online in an ordinary web hosting
-package: you have a control panel, a file manager or FTP access, and a
-database administration tool, but no root access, no SSH session, and no way
-to run Composer, npm, or `occ`.
+owncloud.online can also be installed in a hosting plan with the Plesk control
+panel. You need neither root access nor a command line: you upload a ZIP file,
+create a database, and finish the setup in your browser. Other control panels
+such as cPanel work the same way, only the menu items have different names.
 
-The way there is the finished release archive: download it, verify the
-checksum, upload it, unpack it, create the database in the control panel, and
-complete the setup in the browser. Nothing needs to be built.
+When you are done, your hosting plan's home directory contains two new folders
+next to `httpdocs`:
 
-Two things up front that set this option apart from a server of your own:
-
-* Without a command line, `occ` is not available. Some maintenance and repair
-  tasks cannot be carried out, see
-  [What works differently without SSH](#was-ohne-ssh-anders-lauft).
-* You cannot configure PHP yourself. Everything owncloud.online needs in terms
-  of PHP settings must be offered by your hosting provider, see
-  [PHP settings](#php-einstellungen-die-der-hoster-bereitstellen-muss).
-
-## Is the hosting package good enough? {#voraussetzungen}
-
-Check these points **before** you upload 64 MB. Each line is a condition that
-would otherwise make the installation fail later.
-
-| Requirement | Why | How to tell |
-| --- | --- | --- |
-| PHP **8.4.0** or later | `lib/versioncheck.php` aborts beforehand with "This version of owncloud.online requires at least PHP 8.4.0" | PHP selection in the control panel |
-| Linux server | the same check rejects Windows hosting with "owncloud.online does not support Microsoft Windows." | information from the hosting provider |
-| MySQL or MariaDB | the setup only offers MySQL/MariaDB if the PDO driver `mysql` is loaded | database administration in the control panel |
-| PHP extensions (list below) | if one is missing, the server reports "PHP module %s not installed." and does not start | `phpinfo()` or the hosting provider's PHP overview |
-| A writable directory outside the web root | the data directory does not belong in the web root | file manager: is there anything next to `htdocs`/`public_html`? |
-| `.htaccess` with `AllowOverride` in effect | protects the data directory and `config/` in case both end up in the web root after all | self-test after the setup, see below |
-| ZIP files can be unpacked in the file manager | uploading individual files over FTP takes hours | "Extract" function in the file manager |
-| Cron through the control panel | without cron, background jobs never run | "Cron jobs" menu item in the control panel |
-
-The server checks these PHP extensions at startup (`OC_Util::checkServer()`).
-If one of them is missing, no page is displayed:
-
-```text
-zip, dom, XMLWriter, XMLReader, intl, libxml, mbstring, ctype, JSON,
-GD, zlib, iconv, SimpleXML, hash, cURL, PDO
-```
-
-### Signs that a package is definitely too small {#grenzen}
-
-| Limit | Source | Consequence |
-| --- | --- | --- |
-| more than **50 accounts** | `lib/base.php`, `printUpgradePage()` | The update wizard in the browser refuses to work (HTTP 503) and asks for `occ upgrade`. Without a command line, the instance can then no longer be updated |
-| app `user_ldap` or `user_shibboleth` installed | same | the same refusal, regardless of the number of accounts |
-| no Redis, no APCu | `settings/Panels/Admin/SecurityWarning.php` (file locking), `core/js/setupchecks.js` (message) | File locking runs through the database, and the admin page also reports "No memory cache has been configured." |
-| SQLite instead of MySQL | `core/templates/installation.php` | The setup shows a "Performance warning"; it explicitly advises against using it with the desktop client |
-| low time limit for PHP | – | Large uploads and the update run in the browser stop halfway |
-
-If one of the first two points applies, or will foreseeably apply, plan for a
-server with command line access from the start, see
-[Empty Linux server](linux-server.en.md).
-
-## 1. Download the release {#herunterladen}
-
-All versions are at
-<https://github.com/BWTECH-github/owncloud.online/releases>. The current
-version is **11.1.2**. A release contains:
-
-| File | Contents |
+| Folder | Contents |
 | --- | --- |
-| `owncloud-online-11.1.2.zip` | complete installation, about 70 MB. **This is the file you need** |
-| `owncloud-online-11.1.2.tar.gz` | the same contents as a tar archive, about 62 MB |
-| `SHA256SUMS.txt` | checksums of the archives |
-| `sbom-owncloud-online-11.1.2.cdx.json` | bill of materials of the included components (CycloneDX) |
-| `release-manifest.json` | version, commit, and PHP version of the build |
-| `removed-release-files.txt` | list of the development files removed during the build |
+| `owncloud` | the program. The domain points to this folder. |
+| `oco-data` | the data directory with all uploaded files. It lies outside the website and cannot be reached from the internet. |
 
-Both archives contain a single directory `owncloud/`. It holds the server, the
-bundled apps under `apps/`, the Market app under `apps-external/market`, and
-`config/` with the two sample files `config.sample.php` and
-`config.apps.sample.php`. A finished `config/config.php` is **not** included.
-The setup writes it.
+In the examples, the domain is `cloud.example.com`. Use your own.
 
-## 2. Verify the checksum {#pruefsumme}
+## Check the requirements {#voraussetzungen}
 
-Verify the checksum on your own computer before you upload. On Linux and
-macOS:
+Check these points before you start. Otherwise, the installation will fail at
+one of them later.
 
-```bash
-sha256sum owncloud-online-11.1.2.zip
-grep 'owncloud-online-11.1.2.zip' SHA256SUMS.txt
+| Requirement | Why | Where to check |
+| --- | --- | --- |
+| PHP 8.4 | Older versions do not start, PHP 8.5 and later are not supported | *PHP Settings* of the domain |
+| Linux server | owncloud.online refuses hosting on Windows | ask your hosting provider |
+| MySQL or MariaDB | database for accounts, shares, and the file list | *Databases* |
+| PHP may use 512 MB of memory | previews and updates need it | *PHP Settings*, value `memory_limit` |
+| Folder outside the website | for the data directory | File Manager: home directory with `httpdocs` in it |
+| *Scheduled Tasks* | for the background jobs | menu item in the control panel |
+| Let's Encrypt | for HTTPS | *SSL/TLS Certificates* |
+| outgoing HTTPS connections | for apps from the Marketplace, optional | ask your hosting provider |
+
+On start, owncloud.online also checks these PHP extensions: zip, dom,
+XMLWriter, XMLReader, intl, libxml, mbstring, ctype, JSON, GD, zlib, iconv,
+SimpleXML, hash, cURL, and PDO with the MySQL driver. Plesk usually provides
+them.
+
+## Limits of web hosting {#grenzen}
+
+Web hosting usually lacks a command line with the `occ` command, and Redis.
+This means:
+
+| Limit | Consequence |
+| --- | --- |
+| more than 50 accounts | The update in the browser refuses to run and asks for the `occ upgrade` command. |
+| `user_ldap` or `user_shibboleth` app installed | the same block, regardless of the number of accounts |
+| no Redis | File locking runs through the database. The settings page permanently shows a warning about it. |
+| maintenance tasks | Rescanning files, transferring files between accounts, and repair steps only work with `occ`. |
+
+For more than 50 accounts or an LDAP connection, plan a
+[Linux server](linux-server.en.md) or a plan with SSH access from the start,
+see [With SSH access](#ssh).
+
+## 1. Prepare the domain and HTTPS {#domain}
+
+1. In Plesk, under *Websites & Domains*, add the domain or subdomain
+   `cloud.example.com` if it does not exist yet.
+2. Under *SSL/TLS Certificates*, issue a free certificate from Let's Encrypt
+   for the domain.
+3. In the domain's *Hosting Settings*, turn on *Permanent SEO-safe 301
+   redirect from HTTP to HTTPS*.
+
+Open `https://cloud.example.com`. The browser shows the page without a
+certificate warning.
+
+## 2. Configure PHP {#php}
+
+Open the domain's *PHP Settings*:
+
+| Setting | Value |
+| --- | --- |
+| PHP version | 8.4, as an FPM application served by Apache. With the variant served by nginx, the bundled `.htaccess` file does not apply. |
+| `memory_limit` | `512M` or more |
+| `max_execution_time` | `3600` |
+| `open_basedir` | must include the whole home directory. The Plesk default `{WEBSPACEROOT}{/}{:}{TMP}{/}` does. |
+
+Save the settings.
+
+??? note "Background: values from .user.ini"
+    The release includes a `.user.ini` file that PHP reads on every request
+    when it runs as an FPM application. It sets `upload_max_filesize` and
+    `post_max_size` to `513M`, `memory_limit` to `512M`, `default_charset` to
+    `UTF-8`, and `output_buffering` to `0`. These values take precedence over
+    the PHP settings in Plesk, unless the hosting provider explicitly locks
+    them.
+
+    The 513 MB limit applies to a single request. The web interface and the
+    desktop client upload large files in chunks and are not affected.
+
+## 3. Download and verify {#herunterladen}
+
+From <https://github.com/BWTECH-github/owncloud.online/releases>, download to
+your own computer:
+
+- `owncloud-online-11.1.2.zip`, about 70 MB, or the newer version offered
+  there,
+- `SHA256SUMS.txt` with the checksums.
+
+Check that the ZIP file arrived unchanged. On Windows, open PowerShell in your
+download folder and enter:
+
+```powershell
+(Get-FileHash .\owncloud-online-11.1.2.zip -Algorithm SHA256).Hash -eq ((Select-String 'owncloud-online-11.1.2.zip' .\SHA256SUMS.txt).Line -split '\s+')[0]
 ```
 
-Both lines must show the same value. On Windows,
-`certutil -hashfile owncloud-online-11.1.2.zip SHA256` returns the same
-checksum.
+The answer is `True`. On Linux, the command is
+`sha256sum --ignore-missing -c SHA256SUMS.txt`, and the answer is
+`owncloud-online-11.1.2.zip: OK`. On macOS,
+`shasum -a 256 owncloud-online-11.1.2.zip` shows the checksum. Compare it with
+the line for the ZIP file in `SHA256SUMS.txt`.
 
-If the value differs, the download is incomplete or has been modified.
-Download it again, and do not upload it.
+If the answer is `False` or the checksum differs, the file is damaged or has
+been modified. Download it again and do not upload it.
 
-## 3. Upload and unpack {#hochladen}
+## 4. Upload and unpack {#hochladen}
 
-1. Upload **the ZIP file** to your web space, not the unpacked files. The
-   installation consists of several tens of thousands of individual files.
-   Uploading them over FTP takes hours and regularly breaks off.
-2. Unpack the archive in your hosting provider's file manager.
-3. Move the **contents** of `owncloud/` into the directory that your domain
-   serves, or point the domain directly to `owncloud/`.
-4. Check that the files whose names start with a dot came along: `.htaccess`
-   and `.user.ini` must be in the root directory of the installation. Many file
-   managers hide them; there is usually a setting such as "show hidden
-   files".
+1. Open the File Manager in Plesk. It shows the home directory with the
+   `httpdocs` folder.
+2. Upload the ZIP file to this home directory, not to `httpdocs`. Upload the
+   ZIP file, not the unpacked files. The program consists of more than 11,000
+   files, and uploading them one by one takes hours.
+3. Extract the ZIP file from its menu in the File Manager. This creates the
+   `owncloud` folder.
+4. Next to it, create an empty folder named `oco-data`.
+5. Delete the ZIP file.
 
-Without `.htaccess`, the protection rules for `config/` and `lib/` and the
-error pages are missing. Without `.user.ini`, your hosting provider's PHP
-defaults apply instead of the values that owncloud.online brings along.
+Open the `owncloud` folder. It contains the `apps`, `config`, and `core`
+folders and the `.htaccess` and `.user.ini` files, among others.
 
-Delete the ZIP file from your web space after unpacking it.
+## 5. Create the database {#datenbank}
 
-## 4. Create the database in the control panel {#datenbank}
-
-In the control panel, create an empty database and a database user. Write down
-four values. The setup asks for exactly these:
+Under *Databases*, use *Add Database* to create a new, empty database, for
+example `owncloud_online`, along with a database user with its own random
+password. Write down four values:
 
 | Value | Note |
 | --- | --- |
-| Database name | often with a fixed prefix, for example `d0123456_owncloud` |
-| Database user | often cannot be chosen freely |
-| Database password | assigned by the control panel or set by you |
-| Database host | with many hosting providers **not** `localhost`, but a name of its own such as `db1234.hoster.example` |
+| Database name | sometimes with a fixed prefix, for example `p123_owncloud_online` |
+| Database user | |
+| Password | |
+| Database server | usually `localhost`. If Plesk shows a different name or a port such as `localhost:3306`, write it down exactly like that. |
 
-If the port differs from the default, append it to the host with a colon
-(`db1234.hoster.example:3307`). The setup form points this out explicitly.
+The database must be empty. Tables from another application cause errors
+during setup.
 
-The database must be empty. A database that already contains tables of another
-application leads to errors when the schema is created.
+## 6. Point the domain to the program folder {#programmordner}
 
-## 5. Choose the data directory {#datenverzeichnis}
+In the *Hosting Settings* of `cloud.example.com`, set the *Document root* to
+the `owncloud` folder. Save.
 
-The data directory contains all uploaded files and the server log. Create it
-**outside** the web root, for example:
+Open `https://cloud.example.com`. The owncloud.online setup wizard appears.
 
-```text
-/home/customernumber/owncloud-data
-```
+!!! warning "Finish the setup right away"
+    Until you complete the next step, anyone who opens the address can take
+    over the installation. Continue without a break.
 
-The path must be absolute. A relative path is rejected with "Your Data
-directory must be an absolute path". The file manager or your FTP access shows
-you the absolute path.
+## 7. Setup in the browser {#einrichtung}
 
-If a directory outside the web root is not possible, `data/` stays inside the
-installation. Its protection then depends on the `.htaccess` file alone: during
-the setup and on every update, the server creates a `data/.htaccess` with
-`Require all denied`. If `.htaccess` files have no effect with your hosting
-provider, your files can be downloaded by anyone. The self-test for this is in
-[Check after the setup](#nach-der-einrichtung-prufen). If it fails, the
-package is not suitable for owncloud.online.
-
-## 6. Setup in the browser {#einrichtung}
-
-Open your domain. The setup form appears:
+Fill in the form:
 
 | Field | Entry |
 | --- | --- |
-| **Create an admin account**: username, password | your future administrator account. A password of your own, randomly generated; a password printed in a guide is no password |
-| **Storage & database → Data folder** | the absolute path from step 5 |
-| **Configure the database** | select `MySQL/MariaDB` |
-| Database user, database password, database name, database host | the four values from step 4 |
+| *Create an admin account*: *Username* and *Password* | your future administrator account. A long password of its own that you use nowhere else. |
+| *Storage & database* | Click to expand. |
+| *Data folder* | The suggestion is a `data` folder inside the program folder, for example `/var/www/vhosts/example.com/owncloud/data`. Replace `owncloud/data` with `oco-data`, in this example `/var/www/vhosts/example.com/oco-data`. |
+| *Configure the database* | If several databases are offered, choose *MySQL/MariaDB*. |
+| *Database user*, *Database password*, *Database name*, *Database host* | the four values from step 5 |
 
-The *Storage & database* section is collapsed at first. *Finish setup* starts
-the process. Depending on the hosting provider, it takes one to two minutes
-and must not be interrupted.
+Click *Finish setup*. Depending on the hosting provider, the setup takes up to
+two minutes. Do not interrupt it. Afterwards, the start page or the login page
+appears.
 
-During this, the setup writes `config/config.php` and sets, among others:
+??? note "Background: what the wizard enters"
+    The wizard writes `config/config.php`. For that, the `config` folder must
+    be writable, which it is in Plesk.
 
-| Key | Value |
+    | Key | Value |
+    | --- | --- |
+    | `datadirectory` | the path to `oco-data` |
+    | `dbtype`, `dbname`, `dbuser`, `dbpassword`, `dbhost` | your database values |
+    | `trusted_domains` | the address you opened the wizard with |
+    | `overwrite.cli.url` | the same address with `https://` |
+    | `passwordsalt`, `secret` | randomly generated |
+    | `apps_paths` | `apps/` (fixed) and `apps-external/` (for apps from the Marketplace) |
+
+    An almost empty `data` folder stays behind in the program folder. The
+    wizard creates it to test the protection by the `.htaccess` file.
+
+## 8. Set up background jobs {#cron}
+
+Every 15 minutes, owncloud.online does work in the background: it cleans up
+deleted files and old versions, removes expired shares, and sends
+notifications and emails. Create a new task for it under *Scheduled Tasks*:
+
+| Field | Entry |
 | --- | --- |
-| `datadirectory` | your path from step 5 |
-| `dbtype`, `dbname`, `dbuser`, `dbpassword`, `dbhost` | your database details |
-| `trusted_domains` | the host name under which you opened the form |
-| `overwrite.cli.url` | the same address, including protocol and subdirectory |
-| `passwordsalt`, `secret` | randomly generated |
-| `apps_paths` | `apps/` (not writable) and `apps-external/` (writable) |
+| Task type | *Run a PHP script* |
+| Script path | `owncloud/cron.php`, selected with the folder icon |
+| PHP version | 8.4 |
+| Run | every 15 minutes, in cron format `*/15 * * * *` |
 
-For this to work, `config/` must be writable for PHP. Otherwise, the setup
-aborts with "Cannot write into "config" directory".
+Then, in owncloud.online, select the *Cron* option in the *Cron* section under
+*Settings → Admin → General*. The other two options there are *AJAX* and
+*Webcron*.
 
-![owncloud.online login page](../assets/screenshots/owncloud-online-login.png)
+The *Cron* option matches a scheduled task that runs `cron.php` with PHP.
+Within 15 minutes, the section shows "Last cron job execution: …" with a green
+dot.
 
-## Check after the setup {#nach-der-einrichtung-prufen}
+??? note "If your hosting provider can only fetch URLs"
+    Some plans only offer tasks of the type *Fetch a URL*. In that case, enter
+    this address, every 5 minutes if possible:
 
-Open `https://your-domain.example/status.php`. The answer is a JSON object
-that contains these fields, among others:
+    ```text
+    https://cloud.example.com/index.php/cron
+    ```
 
-```json
-{
-  "installed": true,
-  "maintenance": false,
-  "needsDbUpgrade": false,
-  "version": "11.1.2",
-  "versionstring": "11.1.2",
-  "productname": "owncloud.online",
-  "product": "owncloud.online"
-}
-```
+    Select the *Webcron* option in owncloud.online. With the *Cron* option, the
+    address only answers `Background jobs are using system cron!` and does
+    nothing. Each call processes exactly one job, which is why the short
+    interval matters.
 
-If `installed` is `false`, the setup did not complete. If `needsDbUpgrade` is
-`true`, an update run is still pending.
+    The settings page names the `cron.php` file. Over the web, it only
+    redirects to the address above.
 
-Then log in and open *Settings → Admin → General*. This page runs several
-self-tests when it is opened. If it shows
+??? warning "If it doesn't work"
+    | What you see | Cause | Fix |
+    | --- | --- | --- |
+    | "Cron was not executed yet!" stays | task missing, running with a different PHP version, or the option does not match the task | check the task and PHP version; *Run a PHP script* goes with *Cron*, *Fetch a URL* with *Webcron* |
+    | The task runs, but nothing happens | the hosting provider blocks the PHP function `system()`, which `cron.php` uses to start the actual run | switch to *Fetch a URL* and *Webcron* |
+    | The list of jobs does not get shorter | *Webcron* processes only one job per call | shorten the interval or use *Run a PHP script* |
+
+## 9. Log in and check {#pruefen}
+
+Open `https://cloud.example.com/status.php`. The answer contains
+`"installed":true` and `"maintenance":false`.
+
+Log in and open *Settings → Admin → General*. You find *Settings* under your
+name at the bottom of the sidebar. The page checks the setup when it opens and
+shows problems in the *Security & setup warnings* section. If it shows
 
 > Your data directory and your files are probably accessible from the
 > Internet. The .htaccess file is not working.
 
-then `.htaccess` has no effect. Move the data directory out of the web root,
-or change your hosting provider. This warning must not be left standing. Other
-messages on the same page concern a missing internet connection of the
-server, a missing memory cache, and a broken WebDAV interface. What is behind
-them is explained under
+the data directory is inside the program folder, and the `.htaccess` file
+does not protect it. This warning must not stay. On a fresh installation
+without data, start over: delete `owncloud/config/config.php`, create the
+database again in Plesk, and repeat step 7 with `oco-data`. For what
+the other messages mean, see
 [Security and setup warnings](../administration/security-hardening.en.md).
 
-## Set up cron {#cron}
+Then set up email, see [Sending email](../administration/email.en.md). Enter
+the SMTP access of your mailbox there. Without it, no password reset emails
+and no invitations arrive.
 
-Without background jobs, the trash bin and old file versions are never
-emptied, shares do not expire, and no notification emails go out. Which tasks
-these are in detail is listed under
-[Background jobs (cron)](../administration/background-jobs.en.md).
+## Caching {#zwischenspeicher}
 
-The operating mode is under *Settings → Admin → General* in the **Cron**
-section. You can choose between AJAX, Webcron, and Cron. Which one you need
-depends on what your hosting provider offers.
+Without a cache, owncloud.online reads all language and app files again on
+every request. If your hosting provider offers the APCu PHP extension, turn it
+on as a cache. To do so, open `owncloud/config/config.php` in the File Manager
+and add this line before the last line `);`:
 
-### Case A: the hosting provider can only call URLs {#fall-a}
-
-This is the most common case. In the hosting provider's cron menu, enter this
-address:
-
-```text
-https://your-domain.example/cron.php
+```php
+  'memcache.local' => '\OC\Memcache\APCu',
 ```
 
-Set the mode in owncloud.online to **Webcron**. This is mandatory: if the mode
-is set to *Cron*, a call over HTTP only answers "Background jobs are using
-system cron!" and does nothing.
+If the error page `Memcache \OC\Memcache\APCu not available for local cache`
+appears afterwards, APCu is missing. Remove the line again.
 
-A call over HTTP processes exactly **one** job
-(`core/Controller/CronController.php`). Therefore, choose a short interval,
-five minutes if your hosting provider allows it. With a 15-minute interval, a
-queue that has built up once is worked off only very slowly.
+!!! warning "Edit config.php carefully"
+    A typo in `config/config.php` makes the instance unreachable. Download the
+    file before every change so that you can put it back.
 
-### Case B: the hosting provider can run PHP files {#fall-b}
+## With SSH access {#ssh}
 
-Some packages offer a cron job that runs a PHP file with the command line PHP,
-without you having SSH. Enter the `cron.php` of your installation there, with
-an interval of 15 minutes. This way processes as many jobs per run as fit into
-14 minutes and is therefore clearly better than calling the URL.
+If your plan allows SSH access with a full shell, `occ` is available as well.
+Log in and run it with the PHP from Plesk:
 
-Two peculiarities: on the command line, `cron.php` internally calls `occ`
-through the PHP function `system()`. If your hosting provider blocks this
-function, nothing happens. And the first successful run switches the mode to
-**Cron** on its own. If you later go back to calling the URL, you have to set
-the mode back to *Webcron* by hand.
-
-### Whether it runs {#cron-pruefen}
-
-The same **Cron** section shows "Last cron job execution: …". If it says
-"Cron was not executed yet!" or the time is more than an hour ago, the display
-turns red.
-
-## What works differently without SSH {#was-ohne-ssh-anders-lauft}
-
-The other pages of this documentation write maintenance commands in the form
-`sudo -u www-data php8.4 occ …` (see
-[occ command line](../administration/occ-reference.en.md)). That requires a
-Linux server of your own. On web hosting, there is neither `sudo` nor the user
-`www-data`, and as a rule no command line at all. This rules out a number of
-tasks:
-
-| Task | Command | Substitute on web hosting |
-| --- | --- | --- |
-| Query the state of the instance | `sudo -u www-data php8.4 occ status` | `status.php` in the browser |
-| Run an update | `sudo -u www-data php8.4 occ upgrade` | update wizard in the browser, up to 50 accounts |
-| Switch maintenance mode | `sudo -u www-data php8.4 occ maintenance:mode --on` | `'maintenance' => true` by hand in `config/config.php` |
-| Change settings | `sudo -u www-data php8.4 occ config:system:set …` | entry by hand in `config/config.php` |
-| Enable apps | `sudo -u www-data php8.4 occ app:enable <app_id>` | *Settings → Admin → Apps* |
-| Install apps | `sudo -u www-data php8.4 occ market:install <app_id>` | Market in the web interface |
-| Rescan the files | `sudo -u www-data php8.4 occ files:scan --all` | **no substitute** |
-| Transfer the files of an account | `sudo -u www-data php8.4 occ files:transfer-ownership …` | **no substitute** |
-| Empty the trash bin early | `sudo -u www-data php8.4 occ trashbin:expire` | **no substitute**, the cron run takes care of it |
-| Run repair steps | `sudo -u www-data php8.4 occ maintenance:repair` | **no substitute** |
-
-Two more differences:
-
-* **Addresses with `index.php`.** The rules that remove `index.php` from the
-  addresses are only created from the key `htaccess.RewriteBase` during the
-  setup and during updates. Triggering this afterwards would only be possible
-  with `sudo -u www-data php8.4 occ maintenance:update:htaccess`. Therefore,
-  leave the key untouched.
-* **Sending email.** The default `mail_smtpmode => 'php'` calls a local
-  `sendmail`, which usually does not exist on web hosting. Enter your hosting
-  provider's SMTP access under *Settings → Admin → General → Email server*,
-  see [Sending email](../administration/email.en.md).
-
-What you enter by hand in `config/config.php` instead is described in
-[Configuration (config.php)](../administration/config-reference.en.md). Only
-edit the file while operation is paused, and make a copy beforehand. A syntax
-error in it makes the instance unreachable.
-
-## PHP settings that the hosting provider must provide {#php-einstellungen-die-der-hoster-bereitstellen-muss}
-
-owncloud.online ships a `.user.ini`. If your hosting provider evaluates this
-file, which is the rule with PHP as FPM or CGI, the most important values are
-already set by it:
-
-```text
-upload_max_filesize=513M
-post_max_size=513M
-memory_limit=512M
-default_charset='UTF-8'
-output_buffering=0
+```bash
+/opt/plesk/php/8.4/bin/php owncloud/occ status
 ```
 
-Otherwise, set the same values in the PHP menu of the control panel. The rules
-in detail:
+This removes the [limits of web hosting](#grenzen) that depend on `occ`.
+Write the commands from
+the other pages of this documentation without `sudo -u www-data` and with
+`/opt/plesk/php/8.4/bin/php owncloud/occ` instead of `php8.4 occ`.
 
-| Setting | Value | Why |
-| --- | --- | --- |
-| `memory_limit` | at least 512M | previews and the update run need the memory |
-| `upload_max_filesize` | as high as the largest file | the **smaller** of the two values `upload_max_filesize` and `post_max_size` counts (`OC_Helper::uploadLimit()`) |
-| `post_max_size` | the same value | same |
-| `max_execution_time` | generous | otherwise, uploads and the update run in the browser are cut off |
-| `default_charset` | `UTF-8` | the server reports a different value as "PHP setting "default_charset" is not set to "UTF-8"." and does not start |
-| `output_buffering` | `0` | this is what the bundled `.user.ini` sets: the server streams files, and buffering would keep each file completely in memory |
-| `mbstring.func_overload` | `0` | any other value is reported as an error |
-| OPcache with comments | `opcache.save_comments=1` | if doc blocks are stripped, the server reports "PHP is apparently set up to strip inline doc blocks" and several apps can no longer be reached |
-| `open_basedir` | must include the data directory | otherwise "Cannot create "data" directory" |
-
-The `.htaccess` **cannot** set these values on PHP 8.4: its `php_value` lines
-are in blocks for `mod_php5` and `mod_php7` and only take effect if PHP runs as
-an Apache module of those generations.
+??? note "What is different without a command line"
+    | Task | With `occ` | Replacement on web hosting |
+    | --- | --- | --- |
+    | Check the state | `occ status` | `status.php` in the browser |
+    | Update | `occ upgrade` | update in the browser, up to 50 accounts |
+    | Turn maintenance mode on or off | `occ maintenance:mode --on` | `'maintenance' => true,` in `config/config.php` |
+    | Change settings | `occ config:system:set …` | entry in `config/config.php`, see [Configuration (config.php)](../administration/config-reference.en.md) |
+    | Enable and disable apps | `occ app:enable <app>` | *Settings → Admin → Apps* |
+    | Install apps | `occ market:install <app>` | "Market" app in the web interface |
+    | Rescan files | `occ files:scan --all` | no replacement |
+    | Transfer an account's files | `occ files:transfer-ownership …` | no replacement |
+    | Repair steps | `occ maintenance:repair` | no replacement |
 
 ## Installing more apps {#apps}
 
-The release contains the server, the bundled apps under `apps/`, and the
-Market app under `apps-external/market`. Everything else, such as Activity,
-Gallery, Text Editor, guest accounts, or custom groups, comes from the Market.
+The release contains the server with the basic functions and the "Market"
+app. You install other apps such as Activity, Gallery, Text Editor, or Guests
+from the Marketplace. For administrator accounts, the sidebar shows a *Market*
+entry for this under *Menu*. Two requirements:
 
-For administrator accounts, the sidebar shows the entry **Market** under
-**Menu**. That is where you search for and install apps. Two requirements:
+- The server may reach `https://marketplace.owncloud.online`. If the hosting
+  provider blocks outgoing connections, the list stays empty.
+- The `owncloud/apps-external` folder is writable, which it is in Plesk.
 
-* The server must be allowed to reach `https://marketplace.owncloud.online`. If
-  your hosting provider blocks outgoing connections, the catalog stays empty.
-* `apps-external/` must be writable for PHP. If it is not, the installation
-  aborts with "Installing apps is not supported because the app folder is not
-  writable."
-
-If the Market cannot be used, it also works by hand: get the app package as a
-`.tar.gz`, unpack it locally, upload the directory it contains to
-`apps-external/`, and enable the app under *Settings → Admin → Apps*. The
-directory name must match the `<id>` from `appinfo/info.xml`. Details in
+Without the Marketplace, you can do it by hand: download the app package,
+unpack it on your own computer, upload the folder to `owncloud/apps-external`,
+and enable the app under *Settings → Admin → Apps*. The folder must be named
+after the app ID that is in `appinfo/info.xml` under `<id>`. Details under
 [Managing apps](../administration/apps-market.en.md).
 
-## Updating without SSH {#aktualisieren}
+## Updating {#aktualisieren}
 
-1. Create a backup: export the database through the control panel, download
-   `config/` and the data directory.
-2. Turn on maintenance mode by adding `'maintenance' => true,` to
-   `config/config.php`.
-3. Download the new release, verify the checksum, upload it, and unpack it.
-4. Replace all directories from the archive (`apps/`, `core/`, `lib/`, `ocs/`,
-   `ocs-provider/`, `ocm-provider/`, `resources/`, `settings/`, and
-   `apps-external/market`) as well as the files in the root directory with the
-   new ones. `config/`, the data directory, and apps you installed yourself in
-   `apps-external/` remain untouched.
-5. Turn maintenance mode off again.
-6. Open your domain in the browser. A message appears saying that
-   owncloud.online will be updated to the new version, with the button
+For an update, you swap the program folder for the one from the new release.
+The data directory and the database stay where they are.
+
+1. **Back up.** Export the database under *Databases* and download
+   `owncloud/config/config.php` and the `oco-data` folder.
+2. **Turn on maintenance mode.** In `owncloud/config/config.php`, change the
+   line `'maintenance' => false,` to `'maintenance' => true,`. If the line is
+   missing, add it before the last line `);`.
+3. **Upload the new release.** Download the ZIP file of the new version,
+   verify it as in step 3, and rename the old `owncloud` folder to
+   `owncloud-old` in Plesk. Upload the ZIP file to the home directory through
+   the File Manager or over FTP, and extract it in the File Manager. This
+   creates a new `owncloud` folder.
+4. **Carry over your own files.** Copy `owncloud-old/config/config.php` to
+   `owncloud/config/`. Copy all folders except `market` from
+   `owncloud-old/apps-external` to `owncloud/apps-external`.
+5. **Turn off maintenance mode.** In the copied `config.php`, change the line
+   back to `'maintenance' => false,`.
+6. **Start the update.** Open `https://cloud.example.com`. The page reports
+   that owncloud.online will be updated to the new version. Click
    *Start update*.
 
-The wizard refuses to work with more than 50 accounts or with the app
-`user_ldap` installed. In that case, only `sudo -u www-data php8.4 occ upgrade`
-gets you further, which is ruled out without a command line. For the rest of
-the procedure, see [Backups and updates](../administration/backups-updates.en.md).
+When moving from 11.0 to 11.1, the update fetches the matching 11.1 versions
+of the apps from the Marketplace, provided the server can reach the
+Marketplace.
+
+If everything works, delete `owncloud-old`. If the update fails, rename the
+folders back and restore the database backup. More on backups under
+[Backups and updates](../administration/backups-updates.en.md).
 
 ## Troubleshooting {#fehlersuche}
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| "This version of owncloud.online requires at least PHP 8.4.0" | the hosting provider's PHP version is too old, or the selection only applies to another folder | select PHP 8.4 for this directory in the control panel |
-| "PHP module %s not installed." | an extension is missing | enable the extension in the PHP menu; if that is not possible, the package is not good enough |
-| "Cannot write into "config" directory" | `config/` belongs to a different user than the one PHP runs as | set the permissions to your own user in the file manager |
-| "Cannot create "data" directory" | wrong path, not writable, or blocked by `open_basedir` | check the absolute path; put the data directory into an area allowed by `open_basedir` |
-| "Your Data directory is readable by other users" | the server sets `0770` itself, but the file system does not apply it | set the permissions to `0770` in the file manager |
-| "Your Data directory is invalid" | the marker file `.ocdata` is missing, typically after moving the directory by hand | create an empty file `.ocdata` in the data directory |
-| "You are accessing the server through an untrusted domain." | access through an address that is not in `trusted_domains`, such as the hosting provider's preview address | add the address to `trusted_domains` in `config/config.php` |
-| "Your data directory and your files are probably accessible from the Internet." | `.htaccess` files are not evaluated | move the data directory out of the web root; if that is not possible, the package is not suitable |
-| White page, HTTP 500, no message | PHP error without output | read the log at `<datadirectory>/owncloud.log`, see [Server log](../administration/logging.en.md) |
-| "Cron was not executed yet!" does not go away | cron entry missing, or the mode does not match the way it is called | when calling the URL, set the mode to **Webcron**; with *Cron*, the HTTP call does nothing |
-| The queue does not get shorter | calling the URL only processes one job per call | shorten the interval or switch to case B (PHP cron job) |
-| Uploads of large files stop | `upload_max_filesize` or `post_max_size` too small; the smaller value counts | set both values to the same amount and raise `max_execution_time` |
-| The Market stays empty | no outgoing connection to the catalog | ask your hosting provider whether outgoing HTTPS is allowed |
-| An app cannot be installed: "app folder is not writable" | `apps-external/` is not writable | set the permissions in the file manager, otherwise upload apps by hand |
-| The update in the browser ends with HTTP 503 and a reference to `occ upgrade` | more than 50 accounts, or `user_ldap` installed | move to a server with command line access |
-| `.htaccess` or `.user.ini` missing after the update | the file manager did not copy the files whose names start with a dot | show hidden files and add both files |
+Most errors are logged with their cause in `oco-data/owncloud.log`. The request
+ID on the error page leads to the matching entry, see
+[Server log and error messages](../administration/logging.en.md).
 
-If you cannot find the cause, it is almost always in the log:
-`<datadirectory>/owncloud.log`, one line per event. The request ID from the
-error screen leads to the matching entry.
+| What you see | Cause | Fix |
+| --- | --- | --- |
+| `This version of owncloud.online requires at least PHP 8.4.0` | PHP version too old or set for a different domain | choose PHP 8.4 in the *PHP Settings* of this domain |
+| "PHP module … not installed." | an extension is missing | have the hosting provider enable the extension |
+| `Cannot write into "config" directory` | `config` belongs to a different user than PHP | check the permissions in the File Manager |
+| "Can't create or write into the data directory …" | wrong path or outside `open_basedir` | copy the path from the File Manager, check `open_basedir` |
+| "Your Data directory must be an absolute path" | the path does not start with `/` | enter the full path |
+| "Your Data directory is invalid" | the `.ocdata` file in the data directory is missing, for example after a move | create an empty `.ocdata` file in `oco-data` |
+| "You are accessing the server through an untrusted domain." | opened through an address that is not in `trusted_domains`, for example a preview address of the hosting provider | add the address under `trusted_domains` in `config/config.php` |
+| Blank page or error 500 without a message | PHP error | read the log, see above |
+| The "Market" app shows no apps | no outgoing connection to the Marketplace | ask your hosting provider whether outgoing HTTPS is allowed |
+| The update in the browser asks for `occ upgrade` | more than 50 accounts, or `user_ldap` or `user_shibboleth` installed | use SSH access or move to a [Linux server](linux-server.en.md) |
+| `.htaccess` or `.user.ini` missing after an update | files starting with a dot were not copied | extract the ZIP file on the server instead of uploading individual files |

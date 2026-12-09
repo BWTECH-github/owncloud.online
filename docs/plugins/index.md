@@ -295,7 +295,7 @@ endet mit „Mitgelieferte Apps können nicht deinstalliert werden". Für sie is
 entfernen und antwortet in diesem Fall mit der unübersetzten Meldung „Market
 app can not uninstall itself."
 
-## Plugins beim Serverupdate
+## Plugins beim Serverupdate {#plugins-beim-serverupdate}
 
 Beim Serverupdate ist nicht der Kern das Risiko, sondern die Plugins: Eine App,
 die zur neuen Serverfassung nicht mehr passt, hält das Update an. `occ upgrade`

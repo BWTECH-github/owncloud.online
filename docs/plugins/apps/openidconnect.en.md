@@ -192,10 +192,13 @@ also ends the session at the provider if the provider offers a logout endpoint
 ## Limitations and notes
 
 - **Local login with automatic redirect:** With **Redirect login page
-  automatically**, the local login form is no longer reachable. Make sure first
-  that an administrator can log in through the provider. To undo it on the
-  command line, `occ config:app:delete openidconnect openid-connect` discards
-  the form values. If the redirect is set in `config/config.php`, remove
+  automatically**, the login page leads straight to the provider. Login with a
+  password stays reachable at
+  `https://cloud.example.com/index.php/login?direct=1`, even if the provider is
+  down. **Back to login** on the app's error page leads there as well. To turn
+  the redirect off completely on the command line,
+  `occ config:app:delete openidconnect openid-connect` discards the form
+  values. If the redirect is set in `config/config.php`, remove
   `autoRedirectOnLoginPage` there.
 - **Encryption:** Logging in through the provider does not supply an account
   password. With [encryption](../../administration/encryption.en.md), only the
@@ -212,15 +215,16 @@ also ends the session at the provider if the provider offers a logout endpoint
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The admin page names a missing distributed memory cache and does not save | No `memcache.distributed` is set up | Configure Redis, Memcached, or APCu as `memcache.distributed` |
+| The admin page reports "OpenID Connect needs a distributed memory cache (memcache.distributed in config.php). …" and does not save | No `memcache.distributed` is set up; until then, login through OpenID Connect stays off | Configure Redis, Memcached, or APCu as `memcache.distributed` |
 | "Configuration issue in openidconnect app" during login | The configuration is missing or invalid | Check `occ config:app:get openidconnect openid-connect` and `occ config:list system` |
-| Page "Sign-in with the identity provider failed", log entry "OpenID Connect provider request failed: …" | The provider is unreachable, returns an error status, or has no usable discovery document. Requests to the provider time out after 60 seconds. | Check DNS, firewall, proxy, and TLS from the server, for example `curl https://idp.example.com/.well-known/openid-configuration` |
-| "Token cannot be verified" | Signature check failed: clock skew, wrong issuer, or the provider's keys are unreachable | Check time synchronization and that the provider's `jwks_uri` is reachable |
-| "User anna is not known." or "User with anna@example.com is not known." | No account matches the claim, and **Create missing users on first login** is off. | Check **Lookup mode** and **Search claim**, or let the app create accounts |
-| "anna@example.com is not unique." | `mode` is `email`, and several accounts share the address. | Switch to `userid` or clean up the accounts |
-| "User is from wrong user backend" | `allowed-user-backends` excludes the account's backend. | Add the backend or remove the restriction |
+| Page "Sign-in with the identity provider failed.", log entry "OpenID Connect provider request failed: …" | The provider is unreachable, returns an error status, or has no usable discovery document. Requests to the provider time out after 60 seconds. | Check DNS, firewall, proxy, and TLS from the server, for example `curl https://idp.example.com/.well-known/openid-configuration` |
+| Page "Sign-in with the identity provider failed.", log entry "Token cannot be verified" | Signature check failed: clock skew, wrong issuer, or the provider's keys are unreachable | Check time synchronization and that the provider's `jwks_uri` is reachable |
+| Page "The login with your external account did not work.", log entry "OpenID::login: no account matches the identity and auto provisioning is off" | No account matches the claim, and **Create missing users on first login** is off. | Check **Lookup mode** and **Search claim**, or let the app create accounts |
+| Same page, log entry "OpenID::login: several accounts match the identity" | `mode` is `email`, and several accounts share the address. | Switch to `userid` or clean up the accounts |
+| Same page, log entry "OpenID::login: the account belongs to a user backend that is not in allowed-user-backends (…)" | `allowed-user-backends` excludes the account's backend; the backend is named in brackets. | Add the backend or remove the restriction |
+| Same page, log entry "OpenID::login: the configured claim is missing in the user info (…)" | The provider does not send the claim set in **Search claim**; the claim is named in brackets. | Release the claim at the provider or choose a different claim |
 | Changes to `config.php` have no effect | Form values take precedence. | **Use system config** or `occ config:app:delete openidconnect openid-connect` |
-| Endless loop on the login page | Automatic redirect, and the provider sends the browser back without a session | Turn the redirect off while testing |
+| Endless loop between the login page and the provider | Automatic redirect, and the provider sends the browser back without a session | Log in with a password at `/index.php/login?direct=1` and turn the redirect off while testing |
 | The desktop client logs in locally | `/.well-known/openid-configuration` returns 404. | Set up the redirect in the web server |
 
 Detailed messages of the app are in the server log, see

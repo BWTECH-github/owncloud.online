@@ -15,13 +15,13 @@ Desktop-Client.
 | PHP | 8.4 |
 | Desktop-Client | `11.0.2` |
 | Repository | <https://github.com/BWTECH-github/owncloud.online> |
-| Aktualisiert | 8. Dezember 2026 |
+| Aktualisiert | 9. Dezember 2026 |
 
 ## Dokumentationsbereiche
 
 | Bereich | Inhalt |
 | --- | --- |
-| [Installation](installation/index.md) | [Leerer Linux-Server](installation/linux-server.md), [Webhosting ohne Root-Zugriff](installation/webhosting.md), [Lokale Entwicklung mit WSL](installation/local-wsl.md) |
+| [Installation](installation/index.md) | [Linux-Server](installation/linux-server.md), [Webhosting mit Plesk](installation/webhosting.md), [Windows mit WSL zum Testen](installation/local-wsl.md) |
 | [Administration](administration/index.md) | Sicherheit, Cron, Zwischenspeicher, Apps, Sicherungen, Updates und Fehlersuche |
 | [Benutzer](user/index.md) | Dateien, Freigaben, Weboberfläche und Desktop-Client |
 | [Plugins](plugins/index.md) | Geprüfte Apps mit je einer eigenen Seite, Installation über den Marketplace und Updates |
@@ -38,7 +38,7 @@ Varianten gedacht ist.
 Browser, Desktop-Client und WebDAV-Programme sprechen über HTTPS mit dem
 Webserver. Der owncloud.online-Server legt Konten, Freigaben und Dateiinformationen
 in der Datenbank ab und die Dateien selbst im Speicher. Weitere Apps installiert
-die App *Market* aus dem Marketplace.
+die App *Markt* aus dem Marketplace.
 
 ## Geltungsbereich
 

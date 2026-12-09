@@ -1,71 +1,77 @@
-# Beitragen zu owncloud.online
+# Contributing to owncloud.online
 
-Danke, dass Sie sich das ansehen. Dieses Dokument beschreibt, wie Fehler
-gemeldet und Änderungen eingebracht werden.
+Thank you for taking a look. This file explains how to report bugs and how to
+propose changes.
 
-## Fehler melden
+## Reporting bugs
 
-Fehler gehören in die
-[Issues](https://github.com/BWTECH-github/owncloud.online/issues) dieses
-Repositorys. Betrifft der Fehler ein Plugin, nutzen Sie bitte dessen eigenes
-Repository unter [BWTECH-github](https://github.com/BWTECH-github) — dort landet
-die Meldung bei denen, die den Code pflegen.
+Report bugs in the
+[issues](https://github.com/BWTECH-github/owncloud.online/issues) of this
+repository. If a plugin is affected, use that plugin's own repository under
+[BWTECH-github](https://github.com/BWTECH-github), where the report reaches the
+people who maintain the code. Please check first whether the bug has already
+been reported.
 
-Prüfen Sie vorher kurz, ob es die Meldung schon gibt. Doppelte Meldungen kosten
-alle Beteiligten Zeit.
+A helpful report contains:
 
-Hilfreich ist eine Meldung, wenn sie folgendes enthält:
+* **What you did:** the steps that reproduce the behavior, in order.
+* **What you expected** and **what happened instead**.
+* **Versions** of owncloud.online and PHP, the database, and the operating
+  system.
+* **A log excerpt** from `owncloud.log` in the data directory around that
+  time. Remove user names, paths, and tokens first.
 
-* **Was Sie getan haben** — die Schritte, mit denen sich das Verhalten erzeugen
-  lässt, in der Reihenfolge, in der Sie sie gegangen sind.
-* **Was Sie erwartet haben** und **was stattdessen passiert ist**.
-* **Version** von owncloud.online, PHP-Version, Datenbank, Betriebssystem.
-* **Auszug aus dem Protokoll** (`data/owncloud.log`) rund um den Zeitpunkt.
-  Bitte prüfen Sie den Auszug vorher auf Benutzernamen, Pfade und Token.
+For problems in the web interface, the messages from the browser console and a
+screenshot help as well.
 
-Bei Fehlern in der Weboberfläche helfen zusätzlich die Meldungen aus der
-Browser-Konsole und ein Bildschirmfoto.
+## Security issues
 
-## Sicherheitslücken
+Do **not** open an issue. Report security issues privately as described in
+[SECURITY.md](SECURITY.md), so that they can be fixed before they become
+public.
 
-**Nicht** als Issue melden. Sicherheitsrelevante Funde bitte vertraulich an
-[BW.Tech](https://bw.tech) — siehe [SECURITY.md](SECURITY.md). Wir brauchen die
-Gelegenheit, eine Lücke zu schließen, bevor sie öffentlich bekannt wird.
+## Proposing changes
 
-## Änderungen einbringen
+1. Branch off `main`.
+2. Keep the change small: one topic per pull request.
+3. Add or update tests where behavior changes.
+4. Add a changelog entry to `changelog/unreleased/`, structured like
+   `changelog/TEMPLATE`.
+5. Write commit messages in English and in the
+   [Conventional Commits](https://www.conventionalcommits.org/) format. The
+   accepted types are listed in the [README](../README.md#commit-nachrichten).
+6. Open the pull request and explain **why** the change is needed. The diff
+   shows what changed.
 
-1. Zweig von `main` abzweigen.
-2. Änderung möglichst klein halten — ein Thema pro Pull Request lässt sich
-   prüfen, ein Sammelpaket nicht.
-3. Tests ergänzen, wo Verhalten geändert wird.
-4. Commit-Nachrichten im Format
-   [Conventional Commits](https://www.conventionalcommits.org/) — ein CI-Job
-   prüft das, siehe [README](../README.md#commit-nachrichten).
-5. Pull Request öffnen und beschreiben, **warum** die Änderung nötig ist. Das
-   *was* steht im Diff.
+### Checks
 
-### Was die CI prüft
+Pull requests do not start any workflow. Run the checks that apply to your
+change locally, for example `make test-php-unit`, `make test-js`, and
+`make test-php-style`.
 
-Ein Pull Request muss durch: PHP-Syntax, Codestil (`php-cs-fixer` mit dem
-ownCloud-Standard), statische Analyse, Unit-Tests gegen MySQL, MariaDB,
-PostgreSQL und SQLite, ein Upgrade-Test über die letzten zwei Releases sowie die
-Prüfung, dass die minifizierten Geschwister der geänderten JS- und CSS-Dateien
-aktuell sind.
+The `CI` workflow (`.github/workflows/ci.yml`) runs when a maintainer starts
+it, for every release tag (`v*`), and once a week. It covers:
 
-Letzteres wird gern übersehen: Wer `core/js/*.js` oder `core/css/*.css` ändert,
-muss `make minify-assets` laufen lassen und das Ergebnis mit committen. Sonst
-liefert der Server weiter den alten Stand aus — `preferMinified` bevorzugt die
-`.min`-Datei.
+* commit messages (Conventional Commits),
+* PHP unit tests with PHP 8.4 on SQLite, MySQL 8.0, MariaDB 10.6 and 10.11, and
+  PostgreSQL 16,
+* an upgrade from each of the last two releases,
+* `composer audit` of the locked dependencies, known advisories of the
+  JavaScript dependencies, and the `oco_mcp` tests,
+* the JavaScript unit tests (Karma with headless Firefox).
 
-## Übersetzungen
+Code style and static analysis (`lint-and-codestyle.yml`) and the strict
+documentation build (`docs.yml`) run only on demand and for release tags.
 
-Übersetzungen liegen als JSON- und JS-Dateien unter `core/l10n/` und
-`settings/l10n/` und werden direkt im Repository gepflegt. Die Plural-Regel
-einer Sprache steht als `pluralForm` in der jeweiligen Datei.
+If you change a JavaScript or CSS file that has a `.min` sibling, run
+`make minify-assets` and commit the result, including `core/asset-stamp`,
+because the server prefers the `.min` file. Nothing checks this in a pull
+request; the release build stops on stale `.min` files.
 
-## Herkunft
+## Translations
 
-owncloud.online ist ein Fork von
-[ownCloud Core](https://github.com/owncloud/core). Beiträge, die auch das
-Ursprungsprojekt betreffen, sind dort ebenfalls willkommen — die beiden
-Projekte entwickeln sich unabhängig weiter.
+Translations are maintained in this repository as `.js` and `.json` files in
+the `l10n/` folders of `core`, `lib`, `settings`, and the apps. The plural rule
+of a language is the `pluralForm` in its file. `node build/pruefe-l10n.js`
+checks the files; the `l10n` workflow runs it when a push to this repository
+changes them.

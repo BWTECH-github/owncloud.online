@@ -221,7 +221,7 @@ client asks whether they should come to this computer.
 This selection is only available as long as virtual files are **not** turned
 on for the folder. Both methods solve the same problem in different ways.
 
-## Virtual files
+## Virtual files {#virtual-files}
 
 With virtual files, Explorer or the Finder shows everything, but disk space is
 only used for what you actually open. This is available on Windows and on macOS
@@ -352,7 +352,8 @@ folder mapped as a network drive, command-line tools, or older applications.
 As soon as a second factor applies to your account, the server rejects any such
 login with the account password. Create an app password for these:
 
-1. In the web interface, open *Settings → Security*.
+1. In the web interface, click your name at the bottom of the sidebar, choose
+   *Settings*, and open *Security*.
 2. In the *App passwords / tokens* section, enter a name for the device under
    *App name* and click *Create new app passcode*.
 3. The server shows *Username* and *Password / Token* once. Enter both in the

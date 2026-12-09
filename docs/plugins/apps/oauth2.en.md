@@ -153,5 +153,5 @@ a confirmation.
 | `invalid_grant: auth grant redirect uri mismatch` | The token request and the authorization use different redirection URIs. | Send the same URI in both requests |
 | `invalid_grant: code verifier invalid` | The PKCE verifier does not match the challenge. | Check the encoding in the client (`base64url(sha256(verifier))` without padding) |
 | Page "Request not valid" instead of the consent page | Unknown client ID or a different redirection URI | Register the client or align the URI |
-| `Cannot set localhost as trusted.` | `localhost` is supposed to be trusted. | Set `force-trust` to `true`, for tests only |
+| "Cannot set localhost as trusted." in the web interface or with `occ oauth2:add-client` | A client with `localhost`, `127.0.0.1`, or `[::1]` as redirection URI is supposed to be trusted. | Add it without **Trusted client**; for tests only, set `force-trust` to `true` on the command line |
 | Expired tokens stay in the database | The daily cleanup job is not running. | Check cron; the tokens are rejected anyway |

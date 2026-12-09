@@ -1,59 +1,58 @@
-# occ command line
+# occ: the command line
 
-`occ` is the command line administration tool of owncloud.online. It is the
-file `occ` in the root directory of the installation, starts the same
-environment as the web interface, and also loads the commands of the enabled
-apps. The set of commands is therefore not fixed: it depends on whether the
-instance is installed, whether it is in maintenance mode, and which apps are
-enabled.
+`occ` is the command-line administration tool of owncloud.online. The file `occ`
+sits in the root directory of the installation. It starts the same environment
+as the web interface and also loads the commands of all enabled apps. So the set
+of commands is not fixed: it depends on whether the instance is installed,
+whether it is in maintenance mode, and which apps are enabled.
 
-## Calling occ {#aufruf}
+## Running occ {#aufruf}
 
 ```bash
 # list all available commands
 sudo -u www-data php8.4 /var/www/owncloud.online/occ list
 
-# help for a single command with all options
+# help for a single command, with all options
 sudo -u www-data php8.4 /var/www/owncloud.online/occ user:add --help
 ```
 
-The call works from any working directory as long as the full path is given:
-`console.php` changes to the installation directory itself. For brevity, the
-examples on this page leave out the path.
+You can run `occ` from any working directory as long as you give the full path:
+`occ` changes to the installation directory by itself. The examples on this page
+leave out the path for brevity.
 
-The PHP extensions **posix** (hard requirement; without it, `occ` aborts
-immediately) and **pcntl** (soft requirement; without it, long-running
-commands cannot be interrupted cleanly, and a warning appears) are required.
+`occ` requires the PHP extension **posix** and should have **pcntl** as well.
+Without `posix`, `occ` stops immediately. Without `pcntl`, `occ` runs with a
+warning, but long-running commands cannot be interrupted cleanly.
 
 ## Permissions: always as the web server user {#rechte}
 
 Before every run, `occ` checks whether the calling user is the owner of
-`config/config.php`. If not, the call aborts:
+`config/config.php`. If not, it stops:
 
 ```text
 Console has to be executed with the user that owns the file config/config.php
 ```
 
-In the standard installation, that is `www-data`. Therefore, without
-exception:
+On a standard installation this user is `www-data`. So always run:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ status
 ```
 
-A call as `root` is wrong even if it runs through: files and directories
-created in the process (log file, previews, files in the data directory)
-belong to `root` afterwards and can no longer be written by the web server.
-The same applies to the cron entry, see [Background jobs](background-jobs.en.md).
+Running `occ` as `root` is wrong even when it works, for example because
+`config/config.php` belongs to `root` by mistake. Files and directories created
+during the run (log file, previews, files in the data directory) then belong to
+`root`, and the web server can no longer write to them. The same applies to the
+cron entry, see [Background jobs](background-jobs.en.md).
 
 ## Global options {#globale-optionen}
 
 | Option | Effect |
 | --- | --- |
-| `--help`, `-h` | help for the command instead of running it |
-| `-v`, `-vv`, `-vvv` | more detailed output |
-| `--no-warnings` | suppresses global notes and prints only the command output |
-| `--output=plain\|json\|json_pretty` | machine-readable output; only for commands based on `OC\Core\Command\Base`, among them `status`, `check`, `app:list`, `user:list`, `group:list`, `config:list` |
+| `--help`, `-h` | Show help for the command instead of running it |
+| `-v`, `-vv`, `-vvv` | More detailed output |
+| `--no-warnings` | Suppress global notices and print only the command output |
+| `--output` (`plain`, `json`, `json_pretty`) | Machine-readable output. Not every command has this option; `status`, `check`, `app:list`, `user:list`, `group:list`, and `config:list` are among those that do. `occ <command> --help` shows whether it is available. |
 
 ```bash
 sudo -u www-data php8.4 occ status --output=json_pretty
@@ -61,8 +60,8 @@ sudo -u www-data php8.4 occ status --output=json_pretty
 
 ## Maintenance mode {#wartungsmodus}
 
-Maintenance mode is set with `occ` and writes the system value `maintenance`
-to `config/config.php`:
+`occ` switches maintenance mode on and off. It writes the system value
+`maintenance` to `config/config.php`:
 
 ```bash
 sudo -u www-data php8.4 occ maintenance:mode --on
@@ -72,59 +71,58 @@ sudo -u www-data php8.4 occ maintenance:mode --off
 sudo -u www-data php8.4 occ maintenance:mode
 ```
 
-What matters in practice: **in maintenance mode, `occ` loads no apps.** Their
-commands disappear from the list as well. `occ` points this out at startup:
+**In maintenance mode, `occ` does not load any apps.** Their commands disappear
+from the list as well. `occ` prints this notice when it starts:
 
 ```text
 owncloud.online is in maintenance mode - no app have been loaded
 ```
 
-| Operation | In maintenance mode |
+| Action | In maintenance mode |
 | --- | --- |
 | Core commands (`user:*`, `group:*`, `config:*`, `db:*`, `migrations:*`, `maintenance:*`, `upgrade`, `log:*`) | available |
-| App commands (`files:*`, `trashbin:*`, `versions:*`, `dav:*`, `files_external:*`, `market:*`) | **not** available; the apps are not loaded |
-| `occ system:cron`, and with it `cron.php` on the command line, which only calls `occ system:cron` | aborts with "We are in maintenance mode, skipping cron" |
+| App commands (`files:*`, `trashbin:*`, `versions:*`, `dav:*`, `files_external:*`, `market:*`) | **not** available, the apps are not loaded |
+| `occ system:cron`, also through `cron.php` on the command line (it only calls `occ system:cron`) | stops with "We are in maintenance mode, skipping cron" |
 | Web interface (`index.php`) | HTTP 503 with `Retry-After: 120` and the maintenance page |
-| Sync clients (`remote.php`, WebDAV) | HTTP 503 "System in maintenance mode.", without `Retry-After` |
+| Sync clients (`remote.php`, WebDAV) | HTTP 503 "System in maintenance mode." without `Retry-After` |
 
 Two other states limit the set of commands in the same way:
 
-* **Not installed:** only `maintenance:install` is available, plus the few
-  commands that need no installation (`status`, `check`, `integrity:*`,
+* **Not installed:** Only `maintenance:install` is available, plus the few
+  commands that do not need an installation (`status`, `check`, `integrity:*`,
   `app:check-code`, `l10n:createjs`).
-* **Update pending:** if the instance reports "owncloud.online or one of the
-  apps require upgrade", the apps are not loaded. The set of commands is the
-  same as in maintenance mode, so the core commands remain available. The way
-  out is `occ upgrade`.
+* **Upgrade pending:** If the instance reports "owncloud.online or one of the
+  apps require upgrade", the apps are not loaded. You get the same commands as
+  in maintenance mode, so the core commands are still there. The way out is
+  `occ upgrade`.
 
 Single-user mode (`maintenance:singleuser`, system value `singleuser`) is
-different: it keeps the apps loaded. In this mode, `occ system:cron` aborts
-with "We are in admin only mode, skipping cron", the web interface answers
-accounts outside the group `admin` with HTTP 503, and the WebDAV endpoint
-refuses every request with "System in single user mode.", including those of
-administrators.
+different: the apps stay loaded. `occ system:cron` stops with "We are in admin
+only mode, skipping cron", the web interface returns HTTP 503 to accounts
+outside the `admin` group, and the WebDAV endpoint rejects every request with
+"System in single user mode.", including requests from administrators.
 
-## Maintenance and update {#wartung-und-update}
+## Maintenance and upgrades {#wartung-und-update}
 
 | Command | Purpose |
 | --- | --- |
-| `status` | print version, edition, and installation state |
-| `check` | check the dependencies of the server environment |
-| `upgrade` | run the update routines after installing a new version |
-| `maintenance:mode` | turn maintenance mode on or off, or query it |
-| `maintenance:singleuser` | turn single-user mode on or off, or query it |
-| `maintenance:repair` | run repair steps (`--list`, `--single`, `--include-expensive`) |
-| `maintenance:file-locks` | show and clean up transactional file locks |
-| `maintenance:data-fingerprint` | renew the data fingerprint after restoring a backup |
-| `maintenance:update:htaccess` | rewrite the `.htaccess` |
-| `maintenance:mimetype:update-db` | update MIME types in the database and the file cache |
-| `maintenance:mimetype:update-js` | regenerate `mimetypelist.js` |
-| `maintenance:install` | set up the instance (only available before the installation) |
-| `previews:cleanup` | remove previews without a matching file |
-| `integrity:check-core` | check the signature of the core code |
-| `integrity:check-app` | check the signature of an app |
+| `status` | Print version, edition, and installation state |
+| `check` | Check the dependencies of the server environment |
+| `upgrade` | Run the upgrade routines after installing a new version |
+| `maintenance:mode` | Turn maintenance mode on or off, or show its state |
+| `maintenance:singleuser` | Turn single-user mode on or off, or show its state |
+| `maintenance:repair` | Run repair steps (`--list`, `--single`, `--include-expensive`) |
+| `maintenance:file-locks` | Show and clean up transactional file locks |
+| `maintenance:data-fingerprint` | Renew the data fingerprint after restoring a backup |
+| `maintenance:update:htaccess` | Rewrite the `.htaccess` file |
+| `maintenance:mimetype:update-db` | Update MIME types in the database and the file cache |
+| `maintenance:mimetype:update-js` | Regenerate `mimetypelist.js` |
+| `maintenance:install` | Set up the instance (only available before installation) |
+| `previews:cleanup` | Remove previews whose file no longer exists |
+| `integrity:check-core` | Check the signature of the core code |
+| `integrity:check-app` | Check the signature of an app |
 
-An update first installs the code and then runs `occ upgrade`:
+To upgrade, install the new code first and then run `occ upgrade`:
 
 ```bash
 sudo -u www-data php8.4 occ maintenance:mode --on
@@ -132,53 +130,58 @@ sudo -u www-data php8.4 occ upgrade
 sudo -u www-data php8.4 occ maintenance:mode --off
 ```
 
-On the channel shipped, `integrity:check-core` gives no reliable result; the
-details are under [Security and setup warnings](security-hardening.en.md).
+In the shipped release, `integrity:check-core` and `integrity:check-app` check
+no files and always report success: the core does not enforce the check for the
+shipped channel, and the release package contains no signatures. How to verify a
+package instead is described under
+[Integrity check](security-hardening.en.md#integritaetspruefung).
 
-This command releases file locks left behind after a crash:
+This command releases file locks that were left behind after a crash:
 
 ```bash
-# safe during operation: expired locks only
+# safe while the instance is running: expired locks only
 sudo -u www-data php8.4 occ maintenance:file-locks --cleanup-expired
 
-# all locks; requires maintenance mode
+# all locks, requires maintenance mode
 sudo -u www-data php8.4 occ maintenance:file-locks --all
 ```
 
-With `--dry-run`, the command only shows what it would delete.
+With `--dry-run` the command only shows what it would delete. It works on the
+database table `file_locks`. If `memcache.locking` is set, for example to Redis,
+the locks live there and the command finds none.
 
 ## Accounts and groups {#konten-und-gruppen}
 
 | Command | Purpose |
 | --- | --- |
-| `user:add` | create an account |
-| `user:delete` | delete an account |
-| `user:modify` | change the details of an account |
-| `user:disable` | disable an account |
-| `user:enable` | enable a disabled account again |
-| `user:list` | list accounts with their attributes |
-| `user:list-groups` | list the groups of an account |
-| `user:lastseen` | show the last login of an account |
-| `user:inactive` | report accounts that have not logged in for N days |
-| `user:report` | print the number of accounts with access |
-| `user:resetpassword` | reset the password of an account |
-| `user:setting` | read and change the settings of an account |
-| `user:sync` | take over accounts from a backend into the accounts table |
-| `user:move-home` | move the home directory of an account |
-| `user:home:list-dirs` | list all root directories used for home directories |
-| `user:home:list-users` | list all accounts whose home is below a path |
-| `group:add` | create a group |
-| `group:delete` | delete a group |
-| `group:list` | list groups |
-| `group:add-member` | add members to a group |
-| `group:remove-member` | remove members from a group |
-| `group:list-members` | list the members of a group |
-| `twofactorauth:enable` | turn on two-factor authentication for an account |
-| `twofactorauth:disable` | turn off two-factor authentication for an account |
+| `user:add` | Create an account |
+| `user:delete` | Delete an account |
+| `user:modify` | Change the details of an account |
+| `user:disable` | Disable an account |
+| `user:enable` | Enable a disabled account again |
+| `user:list` | List accounts with their attributes |
+| `user:list-groups` | List the groups of an account |
+| `user:lastseen` | Show the last login of an account |
+| `user:inactive` | Report accounts that have not logged in for N days |
+| `user:report` | Print the number of accounts with access |
+| `user:resetpassword` | Reset the password of an account |
+| `user:setting` | Read and change the settings of an account |
+| `user:sync` | Copy accounts from a backend into the accounts table |
+| `user:move-home` | Move the home directory of an account |
+| `user:home:list-dirs` | List all root directories in use for home directories |
+| `user:home:list-users` | List all accounts whose home directory is below a path |
+| `group:add` | Create a group |
+| `group:delete` | Delete a group |
+| `group:list` | List groups |
+| `group:add-member` | Add members to a group |
+| `group:remove-member` | Remove members from a group |
+| `group:list-members` | List the members of a group |
+| `twofactorauth:enable` | Turn on two-factor authentication for an account |
+| `twofactorauth:disable` | Turn off two-factor authentication for an account |
 
-`user:sync` is the command for connected directory services. It accepts the
-short forms `ldap`, `samba`, and `shibboleth` instead of the full class name,
-and `--list` lists the active backends:
+`user:sync` is the command for connected directory services. Instead of the full
+class name it accepts the short forms `ldap`, `samba`, and `shibboleth`, and
+`--list` shows the active backends:
 
 ```bash
 sudo -u www-data php8.4 occ user:sync --list
@@ -186,43 +189,43 @@ sudo -u www-data php8.4 occ user:sync ldap --missing-account-action=disable
 ```
 
 `--missing-account-action` takes `disable` or `remove`. **`remove` deletes the
-account together with its data and files.** In regular operation, use
+account together with its data and files.** For regular operation, use
 `disable`.
 
 ## Files and file system {#dateien}
 
 | Command | Purpose |
 | --- | --- |
-| `files:scan` | check the file system for changes and update the file cache |
-| `files:cleanup` | remove orphaned entries from the file cache |
-| `files:check-cache` | check whether a file actually exists in primary storage |
-| `files:remove-storage` | remove a storage and its cache entries from the database |
-| `files:checksums:verify` | compare stored checksums with newly calculated ones |
-| `files:transfer-ownership` | transfer all files and folders of an account to another one, including shares |
-| `files:troubleshoot-transfer-ownership` | look for problems left by a previous transfer |
-| `trashbin:cleanup` | permanently remove deleted files |
-| `trashbin:expire` | let the trash bin expire according to the configured rules |
-| `versions:cleanup` | remove file versions |
-| `versions:expire` | let file versions expire according to the configured rules |
-| `files_external:list` | list configured external storages |
-| `files_external:create` | create an external storage |
-| `files_external:delete` | delete an external storage |
-| `files_external:config` | manage the backend configuration of a storage |
-| `files_external:option` | manage the mount options of a storage |
-| `files_external:applicable` | manage the applicable accounts and groups of a storage |
-| `files_external:backends` | show the available storage and authentication backends |
-| `files_external:verify` | check the configuration of a storage against the target |
-| `files_external:import` | import storage configurations |
-| `files_external:export` | export storage configurations |
+| `files:scan` | Check the file system for changes and update the file cache |
+| `files:cleanup` | Remove orphaned entries from the file cache |
+| `files:check-cache` | Check whether a file really exists in the primary storage |
+| `files:remove-storage` | Remove a storage and its cache entries from the database |
+| `files:checksums:verify` | Compare stored checksums with newly calculated ones |
+| `files:transfer-ownership` | Transfer all files and folders of one account to another, shares included |
+| `files:troubleshoot-transfer-ownership` | Look for problems left by an earlier transfer |
+| `trashbin:cleanup` | Permanently remove files from the trash bin |
+| `trashbin:expire` | Expire the trash bin according to the configured rules |
+| `versions:cleanup` | Delete file versions |
+| `versions:expire` | Expire file versions according to the configured rules |
+| `files_external:list` | List configured external storages |
+| `files_external:create` | Create an external storage |
+| `files_external:delete` | Delete an external storage |
+| `files_external:config` | Manage the backend configuration of a storage |
+| `files_external:option` | Manage the mount options of a storage |
+| `files_external:applicable` | Manage the accounts and groups a storage applies to |
+| `files_external:backends` | Show the available storage and authentication backends |
+| `files_external:verify` | Check the configuration of a storage against its target |
+| `files_external:import` | Import storage configurations |
+| `files_external:export` | Export storage configurations |
 
-`files:scan` is the command you need after every change made directly in the
-data directory; otherwise, the file cache does not know the new files:
+After every change made directly in the data directory you need `files:scan`.
+Otherwise the file cache does not know about the new files:
 
 ```bash
 # one account
 sudo -u www-data php8.4 occ files:scan alice
 
-# only one subpath
+# a subpath only
 sudo -u www-data php8.4 occ files:scan --path="/alice/files/Music"
 
 # all accounts
@@ -230,34 +233,35 @@ sudo -u www-data php8.4 occ files:scan --all
 ```
 
 There are also `--group`, `--unscanned` (only files that were not scanned
-completely), and `--repair` for detached cache entries. `--repair` is
-considerably slower and belongs in a maintenance window.
+completely), and `--repair` for detached cache entries. `--repair` is much
+slower; run it in a maintenance window.
 
 ## Shares {#freigaben}
 
 | Command | Purpose |
 | --- | --- |
-| `sharing:cleanup-remote-storages` | remove `shared::` storages for which no entry exists in `shares_external` anymore |
-| `incoming-shares:poll` | poll incoming federated shares for changes by hand |
-| `federation:trusted-servers:add` | add a trusted server |
-| `federation:trusted-servers:list` | list trusted servers |
-| `federation:trusted-servers:remove` | remove a trusted server |
+| `sharing:cleanup-remote-storages` | Remove `shared::` storages that no longer have an entry in `shares_external` |
+| `incoming-shares:poll` | Poll incoming federated shares for changes manually |
+| `federation:trusted-servers:add` | Add a trusted server |
+| `federation:trusted-servers:list` | List trusted servers |
+| `federation:trusted-servers:remove` | Remove a trusted server |
 
-When an account is transferred, its shares move along. `files:transfer-ownership`
-is responsible for that, see the previous section.
+When you transfer an account, its shares move along. `files:transfer-ownership`
+handles this, see the previous section.
 
 ## Configuration {#konfiguration}
 
 | Command | Purpose |
 | --- | --- |
-| `config:list` | print all values (`system`, an app name, or `all`) |
-| `config:system:get` | read a value from `config.php` |
-| `config:system:set` | set a value in `config.php` |
-| `config:system:delete` | remove a value from `config.php` |
-| `config:app:get` | read an app value from the database |
-| `config:app:set` | set an app value in the database |
-| `config:app:delete` | remove an app value from the database |
-| `config:import` | import a list of values |
+| `config:list` | Print all values (`system`, an app name, or `all`) |
+| `config:system:get` | Read a value from `config.php` |
+| `config:system:set` | Set a value in `config.php` |
+| `config:system:delete` | Remove a value from `config.php` |
+| `config:app:get` | Read an app value from the database |
+| `config:app:set` | Set an app value in the database |
+| `config:app:delete` | Remove an app value from the database |
+| `config:import` | Import a list of values |
+| `config:system:drop-default-language` | Remove `default_language` so that the browser language applies. Accounts without a language of their own keep the old one until their browser reports another; `--dry-run` only counts them |
 
 ```bash
 sudo -u www-data php8.4 occ config:list system
@@ -265,60 +269,59 @@ sudo -u www-data php8.4 occ config:system:set loglevel --value 2 --type integer
 ```
 
 `config:list` replaces a fixed set of confidential **system values** with
-`***REMOVED SENSITIVE VALUE***`, among them `dbpassword`, `passwordsalt`,
-`secret`, `mail_smtppassword`, `ldap_agent_password`, `license-key`, and the
-credentials under `redis` and `objectstore`. Only `--private` prints them in
-plain text. **The command does not filter the app values from the
-database**: with `config:list all` and `config:list <app>`, they appear
-unchanged in the output even without `--private`. The output therefore never
-belongs in a ticket or a repository unchecked. The individual keys are
-described in [Configuration (config.php)](config-reference.en.md).
+`***REMOVED SENSITIVE VALUE***`. Among them are `dbpassword`, `passwordsalt`,
+`secret`, `mail_smtppassword`, `ldap_agent_password`, `marketplace.key`,
+`license-key`, the client secret under `openid-connect`, and the credentials
+under `redis` and `objectstore`. Only `--private` prints them in plain text. **The command does
+not filter app values from the database.** They appear unchanged in the output
+of `config:list all` and `config:list <app>`, even without `--private`. Never
+paste the output into a ticket or a repository without checking it first. The
+individual keys are described in [Configuration (config.php)](config-reference.en.md).
 
 ## Background jobs {#hintergrundauftraege}
 
 | Command | Purpose |
 | --- | --- |
-| `background:cron` | set the execution mode to system cron |
-| `background:ajax` | set the execution mode to AJAX |
-| `background:webcron` | set the execution mode to Webcron |
-| `background:queue:status` | show the state of the queue |
-| `background:queue:execute` | run a single job from the queue |
-| `background:queue:delete` | delete a job from the queue |
-| `system:cron` | process the background jobs once, like a cron run |
+| `background:cron` | Set the execution mode to system cron |
+| `background:ajax` | Set the execution mode to AJAX |
+| `background:webcron` | Set the execution mode to webcron |
+| `background:queue:status` | Show the state of the job queue |
+| `background:queue:execute` | Run a single job from the queue |
+| `background:queue:delete` | Delete a job from the queue |
+| `system:cron` | Process the background jobs once, like a cron run |
 
-The three `background:` commands write the same app value `core` /
-`backgroundjobs_mode`; you can query it with
-`config:app:get core backgroundjobs_mode`. `cron` is recommended; setup and
-checks are under [Background jobs](background-jobs.en.md).
+The three `background:` commands write the same app value
+`core` / `backgroundjobs_mode`; you can read it with
+`config:app:get core backgroundjobs_mode`. The recommended mode is `cron`. Setup
+and checks are described in [Background jobs](background-jobs.en.md).
 
-`system:cron` aborts if an update is pending, if maintenance mode or
-single-user mode is active, or if the execution mode is `none`. With
-`--progress`, it shows a progress bar; this option explicitly does not belong
-in a crontab entry.
+`system:cron` stops if an upgrade is pending, if maintenance mode or single-user
+mode is on, or if the execution mode is `none`. With `--progress` it shows a
+progress bar. Never use this option in a crontab entry.
 
 ## Database {#datenbank}
 
 | Command | Purpose |
 | --- | --- |
-| `db:convert-mysql-charset` | switch the character set of a MySQL/MariaDB database to `utf8mb4` |
-| `db:restore-default-row-format` | restore the default row format of the MySQL/MariaDB tables |
-| `migrations:status` | show the state of the migrations |
-| `migrations:migrate` | run migrations up to a version or up to the latest one |
-| `migrations:execute` | run a single migration specifically |
+| `db:convert-mysql-charset` | Convert the character set of a MySQL/MariaDB database to `utf8mb4` |
+| `db:restore-default-row-format` | Restore the default row format of the MySQL/MariaDB tables |
+| `migrations:status` | Show the state of the migrations |
+| `migrations:migrate` | Run migrations up to a given version or the latest one |
+| `migrations:execute` | Run a single migration |
 
-Before each of these operations, create a database backup, see
-[Backups and updates](backups-updates.en.md). In regular operation, you do not
-call `migrations:*` directly; `occ upgrade` takes care of that.
+Back up the database before any of these operations, see
+[Backups and updates](backups-updates.en.md). In regular operation you do not
+call `migrations:*` directly; `occ upgrade` takes care of it.
 
-## Log {#protokoll}
+## Logging {#protokoll}
 
 | Command | Purpose |
 | --- | --- |
-| `log:manage` | set and show the backend, level, and time zone of logging |
-| `log:owncloud` | turn on the file-based backend, set path and rotation size |
+| `log:manage` | Set and show the logging backend, level, and time zone |
+| `log:owncloud` | Turn on the file-based backend, set its path and rotation size |
 
 ```bash
-# level warnings, output to a file
+# level warning, output to a file
 sudo -u www-data php8.4 occ log:manage --level warning
 sudo -u www-data php8.4 occ log:owncloud --enable --rotate-size 100M
 ```
@@ -326,77 +329,78 @@ sudo -u www-data php8.4 occ log:owncloud --enable --rotate-size 100M
 `log:manage` writes the system values `log_type` (`owncloud`, `syslog`, or
 `errorlog`), `loglevel` (`debug`, `info`, `warning`, `error`, `fatal`), and
 `logtimezone`. `log:owncloud` writes `logfile` and `log_rotate_size` (default
-`104857600`; `0` turns rotation off). For reading and analyzing the log, see
+`104857600`; `0` turns rotation off). To read and analyze the log, see
 [Server log and error messages](logging.en.md).
 
 ## Apps {#apps}
 
 | Command | Purpose |
 | --- | --- |
-| `app:list` | list all available apps with their state |
-| `app:enable` | enable an app |
-| `app:disable` | disable an app |
-| `app:getpath` | print the absolute path to the directory of an app |
-| `app:check-code` | check the code of an app for compliance with the rules |
-| `market:list` | list the apps available in the catalog |
-| `market:install` | install an app from the catalog, updating an existing one if needed |
-| `market:upgrade` | install new app versions from the catalog |
-| `market:uninstall` | remove an app |
+| `app:list` | List all installed apps with their state |
+| `app:enable` | Enable an app |
+| `app:disable` | Disable an app |
+| `app:getpath` | Print the absolute path of an app directory |
+| `app:check-code` | Check the code of an app against the coding rules |
+| `market:list` | List the apps available in the catalog |
+| `market:install` | Install an app from the catalog, update an installed one if needed |
+| `market:upgrade` | Install new app versions from the catalog |
+| `market:uninstall` | Remove an app |
 
 The four `market:` commands come from the Market app and are only available
-if it is enabled. The catalog and its configuration are described in
+while it is enabled. The catalog and its configuration are described in
 [Apps and Marketplace](apps-market.en.md).
 
-This applies in general: an app only provides its commands while it is
-enabled. After `app:disable files_external`, all `files_external:*` commands
-disappear from `occ list`.
+In general, an app provides its commands only while it is enabled.
+After `app:disable files_external`, all `files_external:*` commands disappear
+from `occ list`.
 
 ## Other registered command groups {#weitere-befehle}
 
 | Command | Purpose |
 | --- | --- |
-| `encryption:status` | show the state of server-side encryption |
-| `encryption:enable` | turn on encryption |
-| `encryption:disable` | turn off encryption |
-| `encryption:list-modules` | list the available encryption modules |
-| `encryption:set-default-module` | set the default module |
-| `encryption:encrypt-all` | encrypt all files of all accounts |
-| `encryption:decrypt-all` | turn off encryption and decrypt all files |
-| `encryption:show-key-storage-root` | show the current root directory of the key storage |
-| `encryption:change-key-storage-root` | change the root directory of the key storage |
-| `security:certificates` | list trusted certificates |
-| `security:certificates:import` | import a trusted certificate |
-| `security:certificates:remove` | remove a trusted certificate |
-| `security:routes` | list the routes in use |
-| `security:sign-key:create` | create or renew an account's signing key for signed URLs |
-| `dav:cleanup-chunks` | remove leftover upload chunks |
-| `dav:cleanup-orphaned-properties` | remove properties of deleted calendars, address books, events, and contacts (`--dry-run` only counts) |
-| `dav:create-addressbook` | create an address book |
-| `dav:create-calendar` | create a calendar |
-| `dav:sync-birthday-calendar` | sync the birthday calendar |
-| `dav:sync-system-addressbook` | take over accounts into the system address book |
-| `federation:sync-addressbooks` | sync the address books of all federated instances |
-| `integrity:sign-core` | sign the core with a private key |
-| `integrity:sign-app` | sign an app with a private key |
-| `l10n:createjs` | create the JavaScript translation files of an app |
-| `migrations:generate` | create the skeleton for a new migration (development) |
+| `encryption:status` | Show the state of server-side encryption |
+| `encryption:enable` | Turn encryption on |
+| `encryption:disable` | Turn encryption off |
+| `encryption:list-modules` | List the available encryption modules |
+| `encryption:set-default-module` | Set the default module |
+| `encryption:encrypt-all` | Encrypt all files of all accounts |
+| `encryption:decrypt-all` | Turn encryption off and decrypt all files |
+| `encryption:show-key-storage-root` | Show the current root directory of the key storage |
+| `encryption:change-key-storage-root` | Change the root directory of the key storage |
+| `security:certificates` | List trusted certificates |
+| `security:certificates:import` | Import a trusted certificate |
+| `security:certificates:remove` | Remove a trusted certificate |
+| `security:routes` | List the routes in use |
+| `security:sign-key:create` | Create or renew the signing key of an account for signed URLs |
+| `dav:cleanup-chunks` | Remove leftover upload chunks |
+| `dav:cleanup-orphaned-properties` | Remove properties of deleted calendars, address books, events and contacts (`--dry-run` only counts) |
+| `dav:create-addressbook` | Create an address book |
+| `dav:create-calendar` | Create a calendar |
+| `dav:sync-birthday-calendar` | Synchronize the birthday calendar |
+| `dav:sync-system-addressbook` | Copy accounts into the system address book |
+| `federation:sync-addressbooks` | Synchronize the address books of all federated instances |
+| `integrity:sign-core` | Sign the core with a private key |
+| `integrity:sign-app` | Sign an app with a private key |
+| `l10n:createjs` | Generate the JavaScript translation files of an app |
+| `migrations:generate` | Create the skeleton of a new migration (development) |
 
-The details on encryption are under [Encryption](encryption.en.md).
+Details on encryption are in [Encryption](encryption.en.md).
 
 ## Troubleshooting {#fehlersuche}
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "Console has to be executed with the user that owns the file config/config.php" | called as the wrong user, usually as `root` or as the logged-in administrator | repeat the call with `sudo -u www-data` |
-| "The posix extensions are required" | the PHP extension `posix` is missing from the CLI configuration | provide `posix` in the CLI `php.ini` |
-| Note about missing PCNTL | the PHP extension `pcntl` is missing | add the extension, or suppress the note with `--no-warnings` |
-| App commands such as `files:scan` are missing from `occ list` | maintenance mode is on, or the app is disabled | check `occ maintenance:mode`, otherwise `occ app:list` |
-| "owncloud.online or one of the apps require upgrade" | the code is newer than the database state | run `occ upgrade` |
-| "owncloud.online is not installed" | there is no installation yet | use `occ maintenance:install` |
-| "Environment not properly prepared." | `occ` found environment errors at startup and aborts | call `occ check`; this command bypasses the abort check and names the errors one by one |
-| "Refusing to delete all file locks while maintenance mode is disabled." | `maintenance:file-locks --all` without maintenance mode | first `occ maintenance:mode --on`, or use `--cleanup-expired` instead |
-| "We are in maintenance mode, skipping cron" | `system:cron` with maintenance mode on | end maintenance mode |
-| "We are in admin only mode, skipping cron" | single-user mode is on | `occ maintenance:singleuser --off` |
-| "Background Jobs are disabled!" | `backgroundjobs_mode` is `none` | set `occ background:cron` |
-| After `occ`, new files belong to `root` | an earlier call ran as `root` | reset the owner (`chown -R www-data:www-data`) and use `sudo -u www-data` from now on |
-| New files in the data directory do not appear in the web interface | the file cache does not know them | `occ files:scan` for the affected account or path |
+| "Console has to be executed with the user that owns the file config/config.php" | Run as the wrong user, usually `root` or your own user account on the server | Run again with `sudo -u www-data` |
+| "The posix extensions are required" | The PHP extension `posix` is missing from the CLI configuration | Enable `posix` in the CLI `php.ini` |
+| Notice about missing PCNTL | The PHP extension `pcntl` is missing | Install the extension, or suppress the notice with `--no-warnings` |
+| App commands such as `files:scan` are missing from `occ list` | Maintenance mode is on, or the app is disabled | Check `occ maintenance:mode`, otherwise `occ app:list` |
+| "owncloud.online or one of the apps require upgrade" | The code is newer than the database | Run `occ upgrade` |
+| "owncloud.online is not installed" | There is no installation yet | Use `occ maintenance:install` |
+| "Environment not properly prepared." | `occ` found environment errors at startup and stops | Run `occ check`. It skips this check and lists the errors one by one. |
+| "Refusing to delete all file locks while maintenance mode is disabled." | `maintenance:file-locks --all` without maintenance mode | Run `occ maintenance:mode --on` first, or use `--cleanup-expired` instead |
+| `maintenance:file-locks` finds no locks, files stay locked | The locks are in the cache (`memcache.locking`), not in the database | The locks expire by themselves after `filelocking.ttl` seconds (default 3600 or the higher PHP `max_execution_time`). |
+| "We are in maintenance mode, skipping cron" | `system:cron` while maintenance mode is on | Turn maintenance mode off |
+| "We are in admin only mode, skipping cron" | Single-user mode is on | `occ maintenance:singleuser --off` |
+| "Background Jobs are disabled!" | `backgroundjobs_mode` is set to `none` | Run `occ background:cron` |
+| After running `occ`, new files belong to `root` | An earlier run used `root` | Reset the owner (`chown -R www-data:www-data`) and use `sudo -u www-data` from now on |
+| New files in the data directory do not show up in the web interface | The file cache does not know them | `occ files:scan` for the affected account or path |

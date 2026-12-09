@@ -1,43 +1,46 @@
 # Directory service (LDAP)
 
-Connecting to LDAP or Active Directory is not a core feature but the app
-`user_ldap` (origin: ownCloud GmbH, continued for owncloud.online on PHP 8.4 at
-<https://github.com/BWTECH-github/user_ldap>). It registers a user backend and
-a group backend with the server (`Application::registerBackends()`), fetches
-accounts and groups from the directory, and checks logins directly against the
-directory server. Passwords are not stored in owncloud.online. An account only
-appears in the accounts table once it logs in or a sync runs.
+The connection to LDAP or Active Directory is not a core feature. It comes from
+the app `user_ldap` (*LDAP Integration*, version 1.1.7 in owncloud.online
+11.1.2, available in the Marketplace without an API key). The app registers a user backend and a group
+backend with the server, reads accounts and groups from the directory, and
+checks logins directly against the directory server. Passwords are not stored in
+owncloud.online. An account appears in the accounts table only when it logs in
+or when a sync runs. Installation and a short overview are on the plugin page
+[LDAP Integration](../plugins/apps/user_ldap.en.md); this page describes all
+fields, filters, and keys in detail.
 
 ## Enabling the app {#app-aktivieren}
 
 ```bash
-sudo -u www-data php8.4 occ app:enable user_ldap
+sudo -u www-data php8.4 occ market:install user_ldap
 ```
 
-The app requires the PHP module `ldap` in `appinfo/info.xml`
-(`<lib>ldap</lib>`). If it is missing, the settings page shows the warning
-"The PHP LDAP module is not installed, the backend will not work"
-(`templates/settings.php` checks `function_exists('ldap_connect')`). To check:
+`market:install` downloads the app from the Marketplace and enables it. If the
+app is already in the app directory, `occ app:enable user_ldap` is enough.
+
+The app needs the PHP module `ldap`. Without the module, `occ app:enable`
+refuses to enable the app; `occ market:install` does not check this and
+enables it anyway. If the module is missing, the settings page shows the
+warning "The PHP LDAP module is not installed, the backend will not work". To
+check:
 
 ```bash
 php8.4 -m | grep ldap
 ```
 
-The user interface is under **Settings → Admin → User Authentication**
-(`AdminPanel::getSectionID()` returns `authentication`).
-
-The page has four wizard tabs, *Server*, *Users*, *Login Attributes*, and
-*Groups* (`AdminPanel::getPanel()`), plus the two areas *Advanced* and
-*Expert*.
+The settings are under **Settings → Admin → User Authentication**, card
+**LDAP**. The card has four wizard tabs, *Server*, *Users*, *Login Attributes*,
+and *Groups*, plus the two areas *Advanced* and *Expert*.
 
 ## Multiple directories: configuration IDs {#konfigurations-ids}
 
-Each connection is stored under its own prefix in `oc_appconfig` for the app
-`user_ldap`. New prefixes are assigned consecutively as `s01`, `s02`, …
-(`Helper::nextPossibleConfigurationPrefix()`). This ID is the argument
-`configID` of the configuration commands `ldap:show-config`, `ldap:set-config`,
-`ldap:test-config`, `ldap:create-empty-config`, and `ldap:delete-config`;
-`ldap:search`, `ldap:check-user`, and `ldap:invalidate-cache` do not take it.
+Each connection is stored under its own prefix in `oc_appconfig` for the
+`user_ldap` app. New prefixes are assigned in sequence as `s01`, `s02`, and so
+on. This ID is the `configID` argument of the configuration commands
+`ldap:show-config`, `ldap:set-config`, `ldap:test-config`,
+`ldap:create-empty-config`, and `ldap:delete-config`. `ldap:search`,
+`ldap:check-user`, and `ldap:invalidate-cache` do not take it.
 
 ```bash
 # create a new, empty configuration (ID assigned automatically or given)
@@ -49,40 +52,41 @@ sudo -u www-data php8.4 occ ldap:show-config
 ```
 
 Only configurations with `ldap_configuration_active = 1` are used for logins
-and searches; `Connection::establishConnection()` silently skips all others.
+and searches. The app silently skips all others.
 
 ## Connection and credentials {#verbindung}
 
-*Server* tab. The key names in the table are the names that `ldap:set-config`
-and `ldap:show-config` use (`Configuration::getConfigTranslationArray()`).
+The first six fields are on the *Server* tab, the others in the *Advanced* area,
+section *Connection Settings*. The key names in the table are the names that
+`ldap:set-config` expects.
 
 | Key | Label | Default | Meaning |
 | --- | --- | --- | --- |
-| `ldap_host` | Host | empty | host name; the protocol is optional, use `ldaps://` for SSL |
-| `ldap_port` | Port | empty | port of the directory server |
+| `ldap_host` | Host | empty | Host name; the protocol is optional, use `ldaps://` for SSL |
+| `ldap_port` | Port | empty | Port of the directory server |
 | `ldap_dn` | User DN | empty | DN of the account used for the bind, for example `uid=agent,dc=example,dc=com` |
-| `ldap_agent_password` | Password | empty | its password; for anonymous access, leave both DN and password empty |
-| `ldap_base` | One Base DN per line | empty | search base, one per line |
+| `ldap_agent_password` | Password | empty | Its password; for anonymous access, leave both DN and password empty |
+| `ldap_base` | One Base DN per line | empty | Search base, one per line |
 | `ldap_tls` | Use StartTLS support | `0` | StartTLS on the existing connection |
-| `ldap_turn_off_cert_check` | Turn off SSL certificate validation. | `0` | sets `LDAPTLS_REQCERT=never`, for testing only |
-| `ldap_backup_host` | Backup (Replica) Host | empty | replica that takes over if the main server fails |
-| `ldap_backup_port` | Backup (Replica) Port | empty | if empty, `ldap_port` is used |
-| `ldap_override_main_server` | Disable Main Server | empty | connect to the backup host only |
-| `ldap_network_timeout` | Network Timeout | `15` | seconds for all LDAP network operations |
-| `ldap_cache_ttl` | Cache Time-To-Live | `600` | seconds; changing the value empties the cache |
-| `ldap_configuration_active` | Configuration Active | `0` | if the value is `0`, the connection is skipped |
+| `ldap_turn_off_cert_check` | Turn off SSL certificate validation. | `0` | Sets `LDAPTLS_REQCERT=never`, for testing only |
+| `ldap_backup_host` | Backup (Replica) Host | empty | Replica that takes over if the main server fails |
+| `ldap_backup_port` | Backup (Replica) Port | empty | If empty, `ldap_port` is used |
+| `ldap_override_main_server` | Disable Main Server | empty | Connect to the backup host only |
+| `ldap_network_timeout` | Network Timeout | `15` | Seconds for all LDAP network operations |
+| `ldap_cache_ttl` | Cache Time-To-Live | `600` | Seconds; changing the value empties the cache |
+| `ldap_configuration_active` | Configuration Active | `0` | If `0`, the connection is skipped |
 
-Three points that `Connection` corrects or complains about itself
-(`doSoftValidation()` and `doCriticalValidation()`):
+Three things the app corrects or reports by itself when it loads the
+configuration:
 
-- If `ldap_host` starts with `ldaps://` and `ldap_tls` is set at the same time,
-  StartTLS is turned off automatically and a log entry is written. The two do
-  not work together.
-- A user DN without a password, or the other way round, counts as a
+- If `ldap_host` starts with `ldaps://` and `ldap_tls` is set as well, StartTLS
+  is turned off automatically and a log entry is written. The two do not work
+  together.
+- A user DN without a password, or a password without a user DN, counts as a
   configuration error. For anonymous access, both fields must be empty.
 - If `ldap_base_users` or `ldap_base_groups` is empty, `ldap_base` is used.
 
-Setting and checking on the command line:
+Setting and checking values on the command line:
 
 ```bash
 sudo -u www-data php8.4 occ ldap:set-config s01 ldap_host ldaps://dc01.example.org
@@ -95,14 +99,14 @@ sudo -u www-data php8.4 occ ldap:set-config s01 ldap_configuration_active 1
 sudo -u www-data php8.4 occ ldap:test-config s01
 ```
 
-`ldap:set-config` accepts both the database spelling (`ldap_host`) and the
-internal spelling (`ldapHost`); `Configuration::setConfiguration()` checks both
-namespaces. Unknown keys are dropped without an error message. Therefore,
-check with `ldap:show-config` after every change.
+`ldap:set-config` accepts both the key as stored in the database (`ldap_host`)
+and the internal name (`ldapHost`). It drops unknown keys without an error
+message, so check every change with `ldap:show-config`.
 
-`ldap:show-config` replaces the bind password with `***`. With
-`--show-password`, it appears in plain text in the output; with
-`--output=json_pretty`, the configuration is printed as JSON.
+`ldap:show-config` shows the values under their internal names, for example
+`ldapHost` for `ldap_host` and `ldapAgentName` for `ldap_dn`. It replaces the
+bind password with `***`. With `--show-password` the password appears in plain
+text; with `--output=json_pretty` you get the configuration as JSON.
 
 ## User and group filters {#filter}
 
@@ -112,30 +116,29 @@ the raw filter.
 
 | Key | Label | Meaning |
 | --- | --- | --- |
-| `ldap_userfilter_objectclass` | Only these object classes: | object classes for users, one per line |
-| `ldap_userfilter_groups` | Only from these groups: | groups whose members get access |
-| `ldap_userlist_filter` | Edit LDAP Query | complete user filter |
-| `ldap_user_filter_mode` | – | remembers whether the filter was built by the wizard or by hand |
-| `ldap_groupfilter_objectclass` | Only these object classes: | object classes for groups |
-| `ldap_groupfilter_groups` | Only from these groups: | selection of individual groups by `cn` |
-| `ldap_group_filter` | Edit LDAP Query | complete group filter |
-| `ldap_group_filter_mode` | – | as above, for the group filter |
+| `ldap_userfilter_objectclass` | Only these object classes: | Object classes for users, one per line |
+| `ldap_userfilter_groups` | Only from these groups: | Groups whose members get access |
+| `ldap_userlist_filter` | Edit LDAP Query | Complete user filter |
+| `ldap_user_filter_mode` | – | Remembers whether the filter was built by the wizard or by hand |
+| `ldap_groupfilter_objectclass` | Only these object classes: | Object classes for groups |
+| `ldap_groupfilter_groups` | Only from these groups: | Selection of individual groups by `cn` |
+| `ldap_group_filter` | Edit LDAP Query | Complete group filter |
+| `ldap_group_filter_mode` | – | As above, for the group filter |
 
-The wizard builds a filter from the selection fields
-(`Wizard::composeLdapFilter()`): the object classes are combined with `|`
-(or), the group memberships as well, and both blocks are combined with `&`
-(and). If everything stays empty for the user filter, the result is
-`(objectclass=*)`. The group filter has no such fallback; it then stays empty.
-For selecting groups on the users tab, the server must support the attribute
-`memberOf`.
+The wizard builds a filter from the selection fields: the object classes are
+combined with `|` (OR), the group memberships as well, and both blocks are
+combined with `&` (AND). If everything is left empty for the user filter, the
+result is `(objectclass=*)`. The group filter has no such fallback; it stays
+empty. For the group selection on the user side, the server must support the
+`memberOf` attribute.
 
-For large directories, the wizard is the wrong way: it queries the server for
-object classes and groups every time a tab is opened. For this, the *Server*
-tab has the checkbox **Manually enter LDAP filters (recommended for large
-directories)** (`ldap_experienced_admin`), which stops these queries.
+For large directories the wizard is the wrong tool: it queries the server for
+object classes and groups every time you open a tab. The *Server* tab has the
+checkbox **Manually enter LDAP filters (recommended for large directories)**
+(`ldap_experienced_admin`), which stops these queries.
 
-You can check the result with the buttons *Verify settings and count users*
-and *… and count groups*, or on the command line:
+You can check the result with the buttons *Verify settings and count users* and
+*Verify settings and count groups*, or on the command line:
 
 ```bash
 sudo -u www-data php8.4 occ ldap:search "doe"
@@ -143,10 +146,10 @@ sudo -u www-data php8.4 occ ldap:search "" --limit=50
 sudo -u www-data php8.4 occ ldap:search "sales" --group
 ```
 
-`ldap:search` searches all **active** configurations. For users, the command
-prints "display name (internal ID)", for groups only the name. The default for
-`--limit` is 15; `--offset` must be a multiple of `--limit`, otherwise the
-command aborts with a message.
+`ldap:search` searches all **active** configurations. For users it prints
+"display name (internal ID)", for groups only the name. The default for
+`--limit` is 15. `--offset` must be a multiple of `--limit`; otherwise the
+command stops with a message.
 
 ## Login filter {#anmeldefilter}
 
@@ -161,32 +164,31 @@ command aborts with a message.
 | `ldap_login_filter_mode` | – | `0` |
 
 The wizard combines the user filter and the login part into
-`(&<user filter><login part>)`. For the user name, it picks the first
-available attribute from `uid`, `samaccountname`, `cn`; for the email address,
-the result is `(|(mailPrimaryAddress=%uid)(mail=%uid))`
-(`Wizard::composeLdapFilter()`, branch `LFILTER_LOGIN`).
+`(&<user filter><login part>)`. For the username it picks the first available
+attribute from `uid`, `samaccountname`, `cn`; for the email address it uses
+`(|(mailPrimaryAddress=%uid)(mail=%uid))`.
 
-When logging in, the placeholder `%uid` is replaced with the name entered
-(`Access::fetchUsersByLoginName()`). **A login filter without `%uid` makes the
-whole configuration invalid**: `Connection::doCriticalValidation()` rejects it
-and writes "login filter does not contain %uid place holder" to the log.
+At login, the placeholder `%uid` is replaced with the name the user typed.
+**A login filter without `%uid` makes the whole configuration invalid.** The app
+rejects it and writes "login filter does not contain %uid place holder" to the
+log.
 
-The hint next to the checkbox *LDAP / AD Email Address* warns about a common
-misconception: **turning off** login by email address here only works together
-with the strict login check, because otherwise the server also searches by the
-email address in the accounts table. This setting is in `config/config.php`:
+The hint next to the *LDAP / AD Email Address* checkbox warns about a common
+misconception: turning **off** the login with an email address here only works
+together with strict login checking. Otherwise the server also looks up the
+email address in the accounts table. The setting is in `config/config.php`:
 
 ```php
 'strict_login_enforced' => true,
 ```
 
-With it, only the login name typed in is checked against the backend when the
-password is checked; the additional check by email address in the accounts
-table is dropped (`config/config.sample.php`, `lib/private/User/Session.php`).
+With it, the server checks only the login name the user typed against the
+backend when it verifies the password; the extra check of the email address in
+the accounts table is skipped (see also `config/config.sample.php`).
 
-For testing, the same tab has the field *Test Loginname* with the button
-*Verify settings*: it tries to find a DN for the name entered with the current
-login filter.
+To test, use the field *Test Loginname* with the button *Verify settings* on the
+same tab. It tries to find a DN for the name you enter, using the current login
+filter.
 
 ## Attribute mapping {#attributzuordnung}
 
@@ -194,117 +196,126 @@ login filter.
 
 | Key | Label | Default | Effect |
 | --- | --- | --- | --- |
-| `ldap_display_name` | User Display Name Field | `displayName` | source of the display name |
-| `ldap_user_display_name_2` | 2nd User Display Name Field | empty | appended in parentheses: `John Doe (john.doe@example.org)` |
-| `ldap_group_display_name` | Group Display Name Field | `cn` | display name of the group |
-| `ldap_email_attr` | Email Field | empty | if empty, `mail` is read |
-| `ldap_quota_attr` | Quota Field | empty | attribute that holds the storage quota |
-| `ldap_quota_def` | Quota Default | empty | applies if the attribute is missing or unusable |
-| `home_folder_naming_rule` | User Home Folder Naming Rule | empty | attribute for the path of the home directory |
-| `ldap_attributes_for_user_search` | User Search Attributes | empty | additional attributes the user search looks in |
-| `ldap_attributes_for_group_search` | Group Search Attributes | empty | the same for groups |
-| `ldap_exposed_attributes_for_user` | Exposed User Attributes | empty | attributes that other apps may query |
+| `ldap_display_name` | User Display Name Field | `displayName` | Source of the display name |
+| `ldap_user_display_name_2` | 2nd User Display Name Field | empty | Appended in parentheses: `John Doe (john.doe@example.org)` |
+| `ldap_group_display_name` | Group Display Name Field | `cn` | Display name of the group |
+| `ldap_email_attr` | Email Field | empty | If empty, `mail` is read |
+| `ldap_quota_attr` | Quota Field | empty | Attribute that holds the storage quota |
+| `ldap_quota_def` | Quota Default | empty | Applies if the attribute is missing or invalid |
+| `home_folder_naming_rule` | User Home Folder Naming Rule | empty | Attribute that holds the home directory path |
+| `ldap_attributes_for_user_search` | User Search Attributes | empty | Extra attributes the user search looks in |
+| `ldap_attributes_for_group_search` | Group Search Attributes | empty | The same for groups |
+| `ldap_exposed_attributes_for_user` | Exposed User Attributes | empty | Attributes that other apps may query |
 
-About the display name: if the attribute returns no value,
-`UserEntry::getDisplayName()` falls back to `UserEntry::getUserId()`, that is,
-to the value of `ldap_expert_username_attr`, or else to the UUID.
+Display name: if the attribute has no value, the app falls back to the ID of the
+account, that is, the value of `ldap_expert_username_attr`, or else the UUID.
 
-For the quota, `UserEntry::getQuota()` checks the value read. Valid values
-are `none`, `default`, a number of bytes such as `1234`, and values with a unit
-such as `1234 MB`. The order is:
+Quota: the app checks the value it reads. Valid values are `none`, `default`, a
+number of bytes such as `1234`, and values with a unit such as `1234 MB`. The
+order is:
 
-1. value from `ldap_quota_attr`. If it is unusable, "Invalid quota …" is
-   written to the log.
-2. otherwise `ldap_quota_def`; if that is unusable too, another log entry.
-3. otherwise the quota from owncloud.online itself.
+1. The value from `ldap_quota_attr`. If it is invalid, "Invalid quota …" goes
+   to the log.
+2. Otherwise `ldap_quota_def`; if that is invalid too, another log entry.
+3. Otherwise the quota set in owncloud.online itself.
 
-About the home directory: the value of `home_folder_naming_rule` is stored
-internally with the prefix `attr:`. An absolute path is used as is, a relative
-one is placed below the data directory. If the attribute is missing from the
-entry, the login aborts with an exception, unless this is turned off:
+Home directory: the value of `home_folder_naming_rule` is stored internally with
+the prefix `attr:`. A relative path from the attribute is placed below the data
+directory; an absolute path is used as is. However, the path must be inside the
+data directory or inside a directory you allow explicitly in
+`config/config.php`:
+
+```php
+'user_ldap.home_base_dirs' => ['/srv/homes'],
+```
+
+If the path is outside, the app rejects it: the login fails, and the log says
+"Home dir <…> for uid <…> is outside of the data directory … - refusing it".
+For accounts that already have a home directory, the stored directory counts.
+If it is allowed, it stays in use even if the value from LDAP is outside. If it
+is not allowed, for example the root `/`, the data directory itself, the
+installation directory, or a system directory such as `/etc`, the account stays
+locked.
+
+If the attribute is missing from the entry, the login stops with an exception.
+You can turn this check off:
 
 ```bash
 sudo -u www-data php8.4 occ config:app:set user_ldap enforce_home_folder_naming_rule --value=false
 ```
 
-Below the field *User Search Attributes* is the note "Each attribute value is
-truncated to 191 characters". It refers to the search terms that are written
-from these attributes to the accounts table: `User::setSearchTerms()` cuts each
-of them off after 191 characters.
+Below the field *User Search Attributes* there is the hint "Each attribute value
+is truncated to 191 characters". It refers to the search terms written from
+these attributes to the accounts table: the server cuts each of them off after
+191 characters.
 
 ### UUID {#uuid}
 
-The UUID identifies an entry permanently, even if its DN changes. Without a
-setting, the app tries `entryuuid`, `nsuniqueid`, `objectguid`, `guid`,
-`ipauniqueid` in this order (`Connection::$uuidAttributes`) and remembers the
-first attribute that returns a value. You can override this in the *Expert*
-area, section *Override UUID detection*:
+The UUID identifies an entry permanently, even when its DN changes. By default
+the app tries `entryuuid`, `nsuniqueid`, `objectguid`, `guid`, and
+`ipauniqueid` in this order and remembers the first attribute that has a value.
+You can override this in the *Expert* area, section *Override UUID detection*:
 
 | Key | Label | Default |
 | --- | --- | --- |
 | `ldap_expert_uuid_user_attr` | UUID Attribute for Users: | empty |
 | `ldap_expert_uuid_group_attr` | UUID Attribute for Groups: | empty |
 
-An attribute you choose yourself must be retrievable and unique for users
-**and** groups. If the app finds no UUID, it writes "Cannot determine UUID for
-… Skipping." to the log and skips the entry. The user then does not exist for
+An attribute you choose yourself must be readable and unique for users **and**
+groups. If the app cannot find a UUID, it writes "Cannot determine UUID for …
+Skipping." to the log and skips the entry. The user then does not exist for
 owncloud.online.
 
-## Internal username
+## Internal username {#internal-username}
 
 *Expert* area, section *Internal Username*. This name is the ID under which an
 account is kept internally.
 
-Without a setting, it is built from the UUID (`UserEntry::getUserId()`,
-`Access::dn2ocname()`). If `ldap_expert_username_attr` is set, it comes from
-this attribute. In both cases, the value goes through
-`Access::sanitizeUsername()`:
+By default it is built from the UUID. If `ldap_expert_username_attr` is set, it
+comes from that attribute. In both cases the app cleans up the value:
 
 - transliteration to ASCII (`iconv` with `TRANSLIT`),
 - spaces become `_`,
 - everything outside `[a-zA-Z0-9+_.@-]` is dropped.
 
 The mapping internal name ↔ UUID ↔ DN is stored in the tables
-`oc_ldap_user_mapping` and `oc_ldap_group_mapping` (`Mapping\UserMapping`,
-`Mapping\GroupMapping`). The DN is only cached; identification is by UUID. If
-an entry moves within the directory tree, the app finds it again by its UUID
-and writes the new DN to the mapping. The account stays the same.
+`oc_ldap_user_mapping` and `oc_ldap_group_mapping`. The DN is only cached;
+identification works through the UUID. If an entry moves within the directory
+tree, the app finds it again by its UUID and writes the new DN to the mapping.
+The account stays the same.
 
-**Why you should not change the internal username later:** the explanation in
-the *Expert* area gives the reasons itself. The internal name is the default
-name of the home directory, it is part of all remote URLs including the DAV
-services, and all metadata is stored and assigned through it. So once the
-mapping exists, it stays. Changes to `ldap_expert_username_attr` or to the
-UUID attributes only affect **newly** mapped accounts; the app leaves existing
-mappings alone.
+**Why you should not change the internal username later:** the explanation in the
+*Expert* area gives the reasons itself. The internal name is the default name of
+the home directory, it is part of all remote URLs including the DAV services,
+and all metadata is stored and assigned through it. So once the mapping exists,
+it stays. Changes to `ldap_expert_username_attr` or to the UUID attributes only
+affect **newly** mapped accounts; the app leaves existing mappings alone.
 
 For the same reason, the two buttons *Clear Username-LDAP User Mapping* and
 *Clear Groupname-LDAP Group Mapping* in the *Expert* area are not maintenance
-tools. They empty the mapping tables for **all** LDAP configurations at once
-and leave remnants everywhere. They have no place on a production instance.
+tools. They empty the mapping tables for **all** LDAP configurations at once and
+leave remnants everywhere. They have no place on a production instance.
 
 If the internal name calculated for a new entry is already used by an account
-from another backend, `Access::shouldMapToUsername()` refuses the mapping, and
-`Access::dn2ocname()` writes "Mapping collision for DN … Couldn't map to
-identifer" to the log. If it is an existing LDAP account that is to be reused,
-this can be allowed:
+from another backend, the app refuses the mapping and writes "Mapping collision
+for DN … Couldn't map to identifer" to the log. If it is an existing LDAP
+account that should be reused, you can allow that:
 
 ```bash
 sudo -u www-data php8.4 occ config:app:set user_ldap reuse_accounts --value=yes
 ```
 
-In addition, there is the system setting `ldapIgnoreNamingRules` in
-`config/config.php`, which turns off the cleanup above completely. It is set to
-`false` when the app is installed (`appinfo/install.php`). If you turn it on,
-you allow any characters in internal names, with all the consequences for
-paths and URLs.
+There is also the system setting `ldapIgnoreNamingRules` in `config/config.php`,
+which turns the cleanup above off completely. The app sets it to `false` when it
+is installed. If it is `true`, any character is allowed in internal names, with
+all the consequences for paths and URLs.
 
 ## Sync with cron {#abgleich-per-cron}
 
-The app brings **no** background job of its own; none is registered in
-`appinfo/info.xml`. Without a sync, an account is only created at its first
-login, and an account deleted in the directory remains in owncloud.online. The
-sync is the core command `user:sync` (`core/Command/User/SyncBackend.php`):
+The app has **no** background job of its own for syncing. Without a sync, an
+account is created only at its first login, and an account deleted in the
+directory stays in owncloud.online. The sync is done by the core command
+`user:sync`:
 
 ```bash
 # which backends are active?
@@ -321,17 +332,18 @@ sudo -u www-data php8.4 occ user:sync ldap --uid=jdoe --missing-account-action=d
 
 | Option | Effect |
 | --- | --- |
-| `--list` / `-l` | lists the active backend classes |
-| `--uid` / `-u` | syncs only the given account |
-| `--seenOnly` / `-s` | only updates accounts that are already known instead of going through the whole directory |
-| `--showCount` / `-c` | counts first so that the progress bar has a target |
+| `--list` / `-l` | Lists the active backend classes |
+| `--uid` / `-u` | Syncs only the given account |
+| `--seenOnly` / `-s` | Updates only accounts that are already known instead of going through the whole directory |
+| `--showCount` / `-c` | Counts first so that the progress bar has a target |
 | `--missing-account-action` / `-m` | `disable` or `remove`, see below |
-| `--re-enable` / `-r` | enables disabled accounts again that reappear in the directory |
+| `--re-enable` / `-r` | Re-enables disabled accounts that are present in the directory again |
 
-For use in cron, `--missing-account-action` is mandatory: without this option,
-the command asks an interactive question and waits for input.
+Always pass `--missing-account-action`. Without it, the command asks what to do
+with missing accounts. In a terminal it waits for an answer; if no input is
+possible, as in cron, it silently uses the default `disable`.
 
-Entry in the crontab of the web server user, here hourly:
+Entry in the crontab of the web server user, here once an hour:
 
 ```bash
 sudo crontab -u www-data -e
@@ -341,38 +353,37 @@ sudo crontab -u www-data -e
 0  *  *  *  * /usr/bin/php8.4 /var/www/owncloud.online/occ user:sync ldap --missing-account-action=disable
 ```
 
-The call deliberately has no `-f` here: with `-f`, the options of the command
-would have to be separated from the options of PHP with `--`.
+The call deliberately does not use `-f`: with `-f`, the command's options would
+have to be separated from PHP's options by `--`.
 
 This is independent of the general `cron.php`, see
-[Background jobs (cron)](background-jobs.en.md). With large directories, a
-full sync takes a long time; then it makes sense to run hourly with
-`--seenOnly` and once a day completely.
+[Background jobs (cron)](background-jobs.en.md). A full sync of a large
+directory takes a long time. In that case, run it hourly with `--seenOnly` and
+once a day in full.
 
 ## When an account disappears from the directory {#konto-verschwindet}
 
-The account does not disappear by itself. What actually happens:
+The account does not go away by itself. What actually happens:
 
-1. **Right away:** the login fails. `User_LDAP::checkPassword()` looks up the
-   entry with the login filter, gets no match, catches the
-   `DoesNotExistOnLDAPException`, and returns `false`.
-2. **Still there:** the account row, the mapping in `oc_ldap_user_mapping`, the
-   home directory, files, and shares. For other users, the account looks
+1. **Right away:** The login fails. The app looks up the entry with the login
+   filter, finds no match, and rejects the password.
+2. **Still there:** The account row, the mapping in `oc_ldap_user_mapping`, the
+   home directory, files, and shares. To other users the account looks
    unchanged, and its shares keep working.
-3. **At the next `user:sync`:** `analyzeExistingUsers()` compares the accounts
-   table with the backend and handles the missing account according to
+3. **At the next `user:sync`:** The command compares the accounts table with the
+   backend and handles the missing account according to
    `--missing-account-action`.
 
-| Value | Consequence |
+| Value | Result |
 | --- | --- |
-| `disable` | The account is disabled. Login is impossible; data and shares are kept. If the entry reappears, `--re-enable` enables the account again. |
+| `disable` | The account is disabled. Login is impossible; data and shares are kept. If the entry shows up again, `--re-enable` enables the account again. |
 | `remove` | The account is deleted, **together with its data and files**. This cannot be undone. |
 
-In regular operation, use `disable`. Only use `remove` once it has been
-clarified who still needs the account's files; `occ files:transfer-ownership`
-transfers them to another account beforehand.
+For regular operation, use `disable`. Use `remove` only once it is clear who
+still needs the account's files; `occ files:transfer-ownership` moves them to
+another account first.
 
-The app's command clarifies a single case:
+The app's own command checks a single case:
 
 ```bash
 sudo -u www-data php8.4 occ ldap:check-user jdoe
@@ -380,55 +391,60 @@ sudo -u www-data php8.4 occ ldap:check-user jdoe
 
 It answers either "The user is still available on LDAP." or "The user does not
 exist on LDAP anymore." and then suggests `occ user:delete`. Two limitations:
-the name must be a mapped LDAP user, otherwise "The given user is not a
-recognized LDAP user." appears; and as long as there are disabled LDAP
-configurations, the command refuses to answer ("Cannot check user existence,
-because disabled LDAP configurations are present."), because it cannot rule
-out the entry reliably then. `--force` overrides this.
+the name must be a mapped LDAP user, otherwise you get "The given user is not a
+recognized LDAP user.". And as long as there are disabled LDAP configurations,
+the command refuses to answer ("Cannot check user existence, because disabled
+LDAP configurations are present."), because it cannot rule out the entry
+reliably. `--force` overrides this.
 
-An entry that has moved is not an entry that has disappeared: if only the DN
-changes, `User_LDAP::userExists()` finds it again by its UUID through
-`resolveMissingDN()` and writes the new DN to the mapping.
+An entry that moved is not an entry that disappeared: if only the DN changes,
+the app finds the entry again by its UUID and writes the new DN to the mapping.
 
 ## occ commands of the app {#occ-befehle}
 
-All eight commands are listed in `appinfo/info.xml` under `<commands>`.
+The app has eight commands:
 
 | Command | Arguments and options | Purpose |
 | --- | --- | --- |
-| `ldap:show-config` | `[configID]`, `--show-password`, `--output` | show the configuration; without an ID, all |
-| `ldap:set-config` | `configID configKey configValue` | set a configuration value |
-| `ldap:test-config` | `configID` | check the configuration and try a bind |
-| `ldap:create-empty-config` | `[configID]` | create an empty configuration |
-| `ldap:delete-config` | `configID` | delete a configuration |
-| `ldap:search` | `search`, `--group`, `--limit`, `--offset` | user or group search across the active configurations |
-| `ldap:check-user` | `ocName`, `--force` | check whether an account still exists in the directory |
-| `ldap:invalidate-cache` | – | empty the LDAP cache of all backends |
+| `ldap:show-config` | `[configID]`, `--show-password`, `--output` | Show the configuration; all of them without an ID |
+| `ldap:set-config` | `configID configKey configValue` | Set one configuration value |
+| `ldap:test-config` | `configID` | Check the configuration and try a bind |
+| `ldap:create-empty-config` | `[configID]` | Create an empty configuration |
+| `ldap:delete-config` | `configID` | Delete a configuration |
+| `ldap:search` | `search`, `--group`, `--limit`, `--offset` | Search users or groups in the active configurations |
+| `ldap:check-user` | `ocName`, `--force` | Check whether an account still exists in the directory |
+| `ldap:invalidate-cache` | – | Empty the LDAP cache of all backends |
 
-`ldap:test-config` has four answers:
+`ldap:test-config` has five possible answers:
 
 | Output | Meaning |
 | --- | --- |
-| "The configuration is valid and the connection could be established!" | everything is fine |
-| "The configuration is invalid. …" | required values are missing, or the login filter contains no `%uid` |
-| "The configuration is valid, but the Bind failed. …" | server reachable, but user DN or password wrong |
-| "Your LDAP server was kidnapped by aliens." | unexpected return value |
+| "Invalid configID" | The configuration ID does not exist |
+| "The configuration is valid and the connection could be established!" | Everything is fine |
+| "The configuration is invalid. …" | Required values are missing, or the login filter does not contain `%uid` |
+| "The configuration is valid, but the Bind failed. …" | Server reachable, but the user DN or password is wrong |
+| "Your LDAP server was kidnapped by aliens." | Unexpected return value |
 
-The required values that `doCriticalValidation()` enforces are `ldap_host`,
-`ldap_port`, `ldap_display_name`, `ldap_group_display_name`,
-`ldap_login_filter`, and at least one base DN.
+The required values are `ldap_host`, `ldap_port`, `ldap_display_name`,
+`ldap_group_display_name`, `ldap_login_filter`, and at least one base DN.
+`ldap:test-config` treats the configuration as active for the test. A green
+result therefore does not mean that `ldap_configuration_active` is set. The exit
+code is `1` for "Invalid configID" and for a failed bind, and `0` otherwise,
+even for "The configuration is invalid.", so scripts have to evaluate the
+output.
 
-## More keys {#weitere-schluessel}
+## Other keys {#weitere-schluessel}
 
 | Key | Where | Default | Effect |
 | --- | --- | --- | --- |
-| `user_ldap.enable_medial_search` | `config/config.php` | `false` | also matches in the middle of a name (`*input*` instead of `input*`). Applies to all connections and can slow down large directories considerably without a suitable index. |
-| `ldapIgnoreNamingRules` | `config/config.php` | `false` | turns off the cleanup of internal usernames |
-| `reuse_accounts` | app setting `user_ldap` | `no` | allows reusing an existing LDAP account with the same name |
-| `resolve_uid_by_legacy_dn` | app setting `user_ldap` | `true` | recognizes accounts whose DN was stored in an old notation |
-| `enforce_home_folder_naming_rule` | app setting `user_ldap` | `true` | aborts if the home directory attribute is missing from the entry |
+| `user_ldap.enable_medial_search` | `config/config.php` | `false` | Also matches in the middle of a name (`*input*` instead of `input*`). Applies to all connections and can slow down large directories considerably without a suitable index. |
+| `user_ldap.home_base_dirs` | `config/config.php` | empty | List of additional absolute directories in which a home directory from LDAP may be located. The data directory always counts. |
+| `ldapIgnoreNamingRules` | `config/config.php` | `false` | Turns off the cleanup of internal usernames |
+| `reuse_accounts` | app setting `user_ldap` | `no` | Allows reusing an existing LDAP account with the same name |
+| `resolve_uid_by_legacy_dn` | app setting `user_ldap` | `true` | Recognizes accounts whose DN was stored in an old notation |
+| `enforce_home_folder_naming_rule` | app setting `user_ldap` | `true` | Stops the login if the home directory attribute is missing from the entry |
 
-App settings are read and set with the core commands:
+You read and set app settings with the core commands:
 
 ```bash
 sudo -u www-data php8.4 occ config:app:get user_ldap reuse_accounts
@@ -439,22 +455,23 @@ sudo -u www-data php8.4 occ config:app:set user_ldap reuse_accounts --value=yes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The `ldap:` commands are missing from `occ` | the app is not enabled | `occ app:enable user_ldap` |
-| Warning that the PHP LDAP module is missing | the PHP extension `ldap` is not loaded | install the module, reload PHP-FPM, check with `php8.4 -m` |
-| `ldap:test-config` reports "The configuration is invalid." | a required value is missing, or the login filter contains no `%uid` | check the required values with `ldap:show-config`; the log has the line "Configuration Error (prefix …)" with the missing field |
-| `ldap:test-config` reports "the Bind failed" | user DN or password wrong, or only one of the two is set | fill in both fields or leave both empty (anonymous access) |
+| The `ldap:` commands are missing from `occ` | The app is not enabled | `occ app:enable user_ldap` |
+| Warning that the PHP LDAP module is missing | The PHP extension `ldap` is not loaded | Install the module, reload PHP-FPM, check with `php8.4 -m` |
+| `ldap:test-config` reports "The configuration is invalid." | A required value is missing, or the login filter does not contain `%uid` | Check the required values with `ldap:show-config`; the log has the line "Configuration Error (prefix …)" with the missing field |
+| `ldap:test-config` reports "the Bind failed" | User DN or password wrong, or only one of the two is set | Fill in both fields or leave both empty (anonymous access) |
 | Nobody can log in, `ldap:test-config` is green | `ldap_configuration_active` is `0`, so the connection is skipped | `occ ldap:set-config s01 ldap_configuration_active 1` |
-| Login with the user name works, with the email address it does not | `ldap_loginfilter_email` is `0` (default) | check *LDAP / AD Email Address* and let the wizard rebuild the login filter |
-| A changed quota or email address does not come through | the values are cached, `ldap_cache_ttl` (default 600 s) | `occ ldap:invalidate-cache`, or change `ldap_cache_ttl`; a change also empties the cache |
-| The quota is ignored | the value in the attribute is unusable | the log has "Invalid quota <…>"; valid values are `none`, `default`, `1234`, `1234 MB` |
-| A user is missing from the list, without an error message | the log has "Cannot determine UUID for … Skipping." | set the UUID attribute explicitly (`ldap_expert_uuid_user_attr`) |
-| A new user is not created | the log has "Mapping collision for DN … Couldn't map to identifer"; the internal name is already taken | rename the account from the other backend; for an LDAP account, `occ config:app:set user_ldap reuse_accounts --value=yes` |
-| The search only finds users when typing the first characters | search terms only get a trailing `*` | `'user_ldap.enable_medial_search' => true` in `config/config.php`; mind the performance cost |
-| `ldap:check-user` aborts with "Cannot check user existence" | there are disabled LDAP configurations | activate or delete the configuration; otherwise use `--force` |
-| `user:sync` hangs in cron | without `--missing-account-action`, the command asks a question | always pass the option; use `disable` in regular operation |
-| Login aborts with "Home dir attribute can't be read from LDAP" | `home_folder_naming_rule` points to an attribute that the entry does not have | fill in the attribute, or `occ config:app:set user_ldap enforce_home_folder_naming_rule --value=false` |
-| StartTLS turns itself off | `ldap_host` starts with `ldaps://`; the two do not work together | leave it as it is; the connection is already encrypted |
-| The wizard tabs take very long | the wizard queries object classes and groups from the server | check *Manually enter LDAP filters* and write the filters yourself |
+| Login with the username works, with the email address it does not | `ldap_loginfilter_email` is `0` (default) | Check *LDAP / AD Email Address* and let the wizard rebuild the login filter |
+| A changed quota or email address does not come through | The values are cached, `ldap_cache_ttl` (default 600 s) | `occ ldap:invalidate-cache`, or change `ldap_cache_ttl`; a change also empties the cache |
+| The quota is ignored | The value in the attribute is invalid | The log has "Invalid quota <…>"; valid values are `none`, `default`, `1234`, `1234 MB` |
+| A user is missing from the list, without an error message | The log has "Cannot determine UUID for … Skipping." | Set the UUID attribute explicitly (`ldap_expert_uuid_user_attr`) |
+| A new user is not created | The log has "Mapping collision for DN … Couldn't map to identifer"; the internal name is already taken | Rename the account from the other backend; for an LDAP account, `occ config:app:set user_ldap reuse_accounts --value=yes` |
+| The search only finds users by their first characters | Search terms only get a trailing `*` | `'user_ldap.enable_medial_search' => true` in `config/config.php`; mind the performance cost |
+| `ldap:check-user` stops with "Cannot check user existence" | There are disabled LDAP configurations | Activate or delete the configuration; otherwise use `--force` |
+| `user:sync` waits for input | Without `--missing-account-action` the command asks what to do with missing accounts | Always pass the option; use `disable` for regular operation |
+| Login stops with "Home dir attribute can't be read from LDAP" | `home_folder_naming_rule` points to an attribute that the entry does not have | Fill in the attribute, or `occ config:app:set user_ldap enforce_home_folder_naming_rule --value=false` |
+| Login fails, the log has "Home dir <…> for uid <…> is outside of the data directory …" | The home directory from LDAP is neither inside the data directory nor below `user_ldap.home_base_dirs` | Add the base directory to `user_ldap.home_base_dirs` or correct the attribute in the directory |
+| StartTLS turns itself off | `ldap_host` starts with `ldaps://`; the two do not work together | Leave it as it is; the connection is already encrypted |
+| The wizard tabs take very long | The wizard queries object classes and groups from the server | Check *Manually enter LDAP filters* and write the filters yourself |
 
 The app's messages are in the server log under the app ID `user_ldap`, see
 [Server log and error messages](logging.en.md).

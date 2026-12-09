@@ -15,7 +15,7 @@ Verzeichnisse lassen sich nebeneinander anbinden.
 | Bereich | Anforderung |
 | --- | --- |
 | owncloud.online | 11.1 oder neuer |
-| PHP | 8.4 mit der Erweiterung `ldap` (Paket `php8.4-ldap`). Ohne sie lässt sich die App nicht einschalten. |
+| PHP | 8.4 mit der Erweiterung `ldap` (Paket `php8.4-ldap`). Ohne sie verweigert `occ app:enable` das Einschalten; `occ market:install` schaltet die App trotzdem ein, die Anmeldung über LDAP funktioniert dann aber nicht. |
 | Verzeichnisserver | LDAP oder Active Directory, vom Server aus erreichbar. Für `ldaps://` oder StartTLS muss das Zertifikat des Verzeichnisservers auf dem Server vertrauenswürdig sein. |
 | Bind-Konto | ein Konto mit Leserecht auf den benötigten Teilbaum, oder anonymer Lesezugriff |
 | Cron | für den regelmäßigen Abgleich der Konten |
@@ -53,8 +53,8 @@ oder nicht erreichbar ist:
    anonymen Zugriff bleiben beide Felder leer. Im Feld **Einen Basis-DN pro
    Zeile** steht der Teilbaum, in dem gesucht wird; **Base DN ermitteln** und
    **Base DN testen** helfen dabei. Für LDAP über SSL beginnt der Host mit
-   `ldaps://`; **Benutze StartTLS support** ist etwas anderes und bleibt dann
-   aus.
+   `ldaps://`; **StartTLS-Unterstützung verwenden** ist etwas anderes und
+   bleibt dann aus.
 2. **Benutzer:** legt fest, welche Einträge als Konten gelten, über
    **Nur diese Objektklassen:** und **Nur aus diesen Gruppen:** oder direkt über
    **LDAP-Abfrage bearbeiten**. **Einstellungen überprüfen und Benutzer zählen**
@@ -139,7 +139,7 @@ Webserver-Benutzers (`sudo crontab -u www-data -e`), hier stündlich:
 
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
-| Warnung „The PHP LDAP module is not installed, the backend will not work.“ (nicht übersetzt) | PHP-Erweiterung `ldap` nicht geladen | `php8.4-ldap` installieren, PHP-FPM neu laden |
+| Warnung „Da das PHP-Modul für LDAP nicht installiert ist, wird das Backend nicht funktionieren. …“ auf der Einstellungsseite | PHP-Erweiterung `ldap` nicht geladen | `php8.4-ldap` installieren, PHP-FPM neu laden |
 | `ldap:test-config` meldet „The configuration is invalid.“ | Eine Pflichtangabe fehlt, oder der Anmeldefilter enthält kein `%uid`. | Werte mit `ldap:show-config` prüfen |
 | `ldap:test-config` meldet, der Bind sei fehlgeschlagen | Benutzer-DN oder Passwort falsch, oder nur eines von beiden gesetzt | beide Felder füllen oder beide leeren |
 | Niemand kann sich anmelden, der Test ist grün | **Konfiguration aktiv** ist nicht gesetzt. | `occ ldap:set-config s01 ldap_configuration_active 1` |

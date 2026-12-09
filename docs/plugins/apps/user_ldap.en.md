@@ -15,7 +15,7 @@ connected side by side.
 | Area | Requirement |
 | --- | --- |
 | owncloud.online | 11.1 or later |
-| PHP | 8.4 with the `ldap` extension (package `php8.4-ldap`). Without it, the app cannot be enabled. |
+| PHP | 8.4 with the `ldap` extension (package `php8.4-ldap`). Without it, `occ app:enable` refuses to enable the app; `occ market:install` enables it anyway, but login through LDAP then does not work. |
 | Directory server | LDAP or Active Directory, reachable from the server. For `ldaps://` or StartTLS, the server must trust the directory server's certificate. |
 | Bind account | An account with read access to the required subtree, or anonymous read access |
 | Cron | for regular account synchronization |
@@ -138,7 +138,7 @@ deletes them including their files. Entry in the web server user's crontab
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Warning "The PHP LDAP module is not installed, the backend will not work." | The PHP extension `ldap` is not loaded | Install `php8.4-ldap` and reload PHP-FPM |
+| Warning "The PHP LDAP module is not installed, the backend will not work. …" on the settings page | The PHP extension `ldap` is not loaded | Install `php8.4-ldap` and reload PHP-FPM |
 | `ldap:test-config` reports "The configuration is invalid." | A required value is missing, or the login filter lacks `%uid`. | Check the values with `ldap:show-config` |
 | `ldap:test-config` reports that the bind failed | User DN or password is wrong, or only one of them is set | Fill in both fields or leave both empty |
 | Nobody can log in although the test passes | **Configuration Active** is not set. | `occ ldap:set-config s01 ldap_configuration_active 1` |

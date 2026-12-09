@@ -1,38 +1,36 @@
 # Building a release
 
-A release of owncloud.online consists of two archives of the server core and
-the files you need to verify their contents and origin. It is not built by
-hand: a Git tag triggers the workflow
-`.github/workflows/release-owncloud-online.yml`. It creates the archives, adds
-checksums, a software bill of materials (SBOM), and a manifest, and publishes
-everything as a GitHub release. Finished releases are at
+A release of owncloud.online consists of two archives of the server and the
+files you need to verify their contents and origin. It is not built by hand: a
+Git tag triggers the workflow `.github/workflows/release-owncloud-online.yml`.
+It calls the build script `build/baue-release.sh`, which creates the archives
+with checksums and a manifest, adds a software bill of materials (SBOM), issues
+a build provenance attestation, and publishes everything as a GitHub release.
+Finished releases are at
 <https://github.com/BWTECH-github/owncloud.online/releases>; the current
 version is 11.1.2.
 
-This page describes the way from the version in the repository to the verified
-archive on the server. If you do not build anything and only want to verify a
-downloaded archive, you only need the section
-[Verifying authenticity](#echtheit-pruefen).
+If you do not build anything and only want to verify a downloaded archive, you
+only need the section [Verifying authenticity](#echtheit-pruefen).
 
 ## Step 1: Set the version
 
 `version.php` in the root directory is the only place where the core version is
 defined. Everything else derives from it, including the name of the release
-archives when the build is started without a tag.
+archives.
 
 | Field | Meaning |
 | --- | --- |
-| `$OC_Version` | Four-part version number, for example `[11, 1, 1, 0]`. According to the comment in the file, the fourth part is explicitly **not** part of the public version number; it triggers database updates between pre-releases |
-| `$OC_VersionString` | The human-readable version, for example `11.1.2`. The release workflow reads this value when it is not given a version |
+| `$OC_Version` | Four-part version number, for example `[11, 1, 2, 0]`. According to the comment in the file, the fourth part is **not** part of the public version number; it triggers database updates between pre-releases and the final release |
+| `$OC_VersionString` | The human-readable version, for example `11.1.2`. The tag and the input of a manual run must name exactly this value, otherwise the build stops |
 | `$OC_VersionCanBeUpgradedFrom` | The oldest versions from which an upgrade is allowed |
 | `$OC_Channel` | Release channel, `bwtech` in the repository. The build overwrites it with the value of `RELEASE_CHANNEL` |
 | `$OC_Build` | Empty in the repository. The build writes the timestamp and commit here |
 | `$vendor` | Publisher of the package |
 
 When you bump the version, change the third part of `$OC_Version` and
-`$OC_VersionString` together. They must not drift apart; otherwise the
-instance reports a different version after the update than the one in the
-archive name.
+`$OC_VersionString` together. If they drift apart, the instance reports a
+different version after the update than the one in the archive name.
 
 ## Step 2: Write the changelog
 
@@ -42,46 +40,59 @@ allowed types: a header line with type and title, then a descriptive
 paragraph, and finally the related links. The types are `Bugfix`, `Change`,
 `Enhancement`, and `Security`.
 
-`CHANGELOG.md` summarizes these entries per version. The top section is
-`[Unreleased]` and collects what goes into the next version; with the release,
-it becomes a section with the version number and date. For the entries
-themselves, `changelog/README.md` describes moving them from `unreleased/` into
-a folder named `<version>_<yyyy-mm-dd>`.
+`CHANGELOG.md` summarizes the entries per version. The file starts with a
+table of contents, followed by one section per version, newest first, for
+example "Changelog for owncloud.online [11.1.2] (2026-12-09)" with the parts
+*Summary* and *Details*. For the release, the preparing commit
+(`chore(release): prepare <version>`) moves the entries from
+`changelog/unreleased/` into a new section at the top, adds it to the table of
+contents, and removes the moved files from `unreleased/`. `changelog/README.md`
+also describes folders named `<version>_<yyyy-mm-dd>`; there are no such
+folders for the 11.x versions.
 
 `CHANGELOG.md` and `README.md` are **not** included in the release: the build
 removes both from the archive and records them in `removed-release-files.txt`.
-The list of changes is in the release notes on GitHub instead.
+The release notes on GitHub summarize the changes for operators; the full list
+is in `CHANGELOG.md` in the repository.
 
 ## Step 3: Check the prerequisites
 
-The release build has one gate where it always stops: the minified files. In
-production, the server delivers the `.min` version next to the JavaScript and
-CSS files from `core/`, `settings/`, and `apps/`. If it differs from the
-source, the release would ship old code. So before tagging, run:
+The release build stops at several gates no matter what. You can check two of
+them yourself before tagging.
+
+The first one is the version: the tag, the input of a manual run, and
+`$OC_VersionString` must match (see [Step 4](#step-4-set-the-tag)).
+
+The second one is the minified files and the build stamp `core/asset-stamp`.
+In production, the server delivers the `.min` version next to the JavaScript
+and CSS files from `core/`, `settings/`, and `apps/`. If it differs from the
+source, the release would ship old code; an outdated stamp would keep browsers
+on the old version. So before tagging, run:
 
 ```bash
 make minify-assets
-git status --porcelain -- '*.min.js' '*.min.css'
+git status --porcelain -- '*.min.js' '*.min.css' core/asset-stamp
 ```
 
-The second command must print nothing. If it reports anything, the generated
-files belong in the same commit. The tool versions matter: the workflow and the
-check use `terser@5.49.1` and `clean-css-cli@5.6.3`. Other versions produce
-different bytes and therefore a difference that trips the gate.
+The second command must print nothing. If it lists files, commit them together
+with the source change. `bash build/pruefe-minifikate.sh` compares the minified
+files by checksum and lists outdated ones; see
+[Minified sibling files](index.en.md#minified-sibling-files). The tool versions
+matter: the build script and the check use `terser@5.49.1` and
+`clean-css-cli@5.6.3`. Other versions produce different bytes and therefore a
+difference that trips the gate.
 
-The other checks (commit conventions, PHP unit tests, and the upgrade test of
-an existing installation) run **neither** on pushes to `main` **nor** in pull
-requests: `.github/workflows/ci.yml` only reacts to a manual start (*Run
-workflow*), to a `v*` tag, and once a week to its built-in schedule (Mondays at
-04:17 UTC). The same applies to the code style check, the documentation build,
-and the Market bundle, just without the weekly run.
+The other checks (commit format, code style, unit and JavaScript tests, the
+upgrade test of an existing installation, the documentation build, and the
+Market bundle) run neither on pushes to `main` nor in pull requests.
+`.github/workflows/ci.yml` starts only on request (*Run workflow*), for a `v*`
+tag, and every Monday at 04:17 UTC; `lint-and-codestyle.yml`, `docs.yml`, and
+`market-bundle.yml` do the same without the weekly run. So they run alongside
+the tag, but in workflow runs of their own next to the release build, not as a
+condition for it: a red check run does not stop the release. Start the check
+runs by hand before tagging and wait for the result.
 
-So on the tag, the checks do run, but in their own workflow runs next to the
-release build, not as its precondition. A red check run does not stop the
-release. To be on the safe side, start the CI by hand before tagging and wait
-for the result.
-
-## Step 4: Set the tag
+## Step 4: Set the tag {#step-4-set-the-tag}
 
 The workflow reacts to every tag that starts with `v`:
 
@@ -91,31 +102,57 @@ git push origin v11.1.2
 ```
 
 This starts the build. The workflow takes the version from the tag name
-without the leading `v`. If no tag is involved or the name is `main` or
-`master`, it reads `$OC_VersionString` from `version.php`. If neither yields a
-version, the build stops with an error.
+without the leading `v`. `build/baue-release.sh` compares it with
+`$OC_VersionString` and stops if they differ, for example with
+"Soll-Version 11.1.3 passt nicht zu version.php (11.1.2)." (target version does
+not match version.php).
 
-You can also start a build by hand (*workflow_dispatch*). It then accepts two
-inputs: a different version, and the option to also create a GitHub release
-from the result. Without this option, the files stay attached to the workflow
-run and are not published.
+You can also start a build by hand (*Run workflow*). It then accepts two
+inputs: a version and the option *Create a GitHub Release with the generated
+files*. If you leave the version empty, the build uses `$OC_VersionString` from
+`version.php`; a version you enter must match that value. With the option, a
+release is created under the tag `v<version>`. Without the option, the files
+are not published; they stay attached to the workflow run for seven days.
 
-The build runs on Ubuntu with PHP 8.4 and Node.js 20. The actual build is a
-call to `make dist-dir RELEASE_CHANNEL=bwtech`; the workflow then removes
-development and tool files from the result and packs it.
+The build runs on Ubuntu with PHP 8.4 and Node.js 20. The workflow installs
+`terser@5.49.1` and `clean-css-cli@5.6.3` and then calls
+`build/baue-release.sh`. The script works through these steps and stops at the
+first error:
+
+1. Version gate: the tag, the input, and `$OC_VersionString` must match.
+2. Minify gate: `make minify-assets`; afterwards,
+   `git status --porcelain -- '*.min.js' '*.min.css' core/asset-stamp` must
+   print nothing.
+3. PHP dependencies without development packages: delete `lib/composer`, then
+   `composer install --no-dev`. If the call fails, the script tries again, up
+   to five times in total, each time with an empty `lib/composer`.
+4. `make -o build/node_modules dist-dir RELEASE_CHANNEL=bwtech`.
+   `-o build/node_modules` skips `yarn install`: `core/vendor` is checked in
+   and is only copied. Apps in `apps-external/` with a `composer.json` get their
+   autoloader `vendor/autoload.php`.
+5. Remove development and tool files, write `release-manifest.json`, pack both
+   archives, and create `SHA256SUMS.txt`.
+6. Check the finished archive: it contains only the `owncloud/` directory and
+   all required files such as `version.php`, `occ`, `.htaccess`, the
+   autoloader, and the Market app, but neither `config/config.php` nor any
+   content in `data/`; `version.php` in the archive names the built version,
+   and the checksums match.
+
+The workflow then creates the SBOM, adds its checksum to `SHA256SUMS.txt`,
+issues the build provenance attestation, and creates the release.
 
 ## What is in the archive
 
-Both archives contain a single directory, `owncloud/`, which is ready to use
-once unpacked: the core with its PHP dependencies, the bundled core apps in
-`apps/`, and the Market app in `apps-external/market/`. No other apps are
-included; the manifest states this explicitly.
+Both archives contain a single directory, `owncloud/`, with everything the
+installation needs: the core with its PHP dependencies, the bundled core apps
+in `apps/`, and the Market app in `apps-external/market/`. No other apps are
+included; the manifest says so.
 
-Test and development files are not included. They are removed in two steps:
-`make dist-dir` does not copy `tests/` and `l10n/` in the first place and
-removes folders such as `test`, `doc`, or `examples` from `apps/`,
-`core/vendor/`, and `lib/composer/`. The workflow then removes
-`node_modules/`, `.github/`, editor and tool folders, and individual files such
+Test and development files are removed in two steps:
+`make dist-dir` does not copy `tests/` and `l10n/` and removes folders such as
+`test`, `doc`, or `examples` from `apps/`, `apps-external/`, `core/vendor/`,
+and `lib/composer/`. `build/baue-release.sh` then removes `node_modules/`,
+`.github/`, `vendor-bin/`, editor and tool folders, and individual files such
 as `phpunit.xml`, `phpstan.neon`, `phpcs.xml`, `package-lock.json`, or
 `yarn.lock`.
 
@@ -138,18 +175,19 @@ repository. The build also rewrites `$OC_Channel`, but with
 | `SHA256SUMS.txt` | SHA256 checksums of the two archives and the JSON files |
 | `sbom-owncloud-online-<version>.cdx.json` | Bill of materials of all shipped components in CycloneDX format |
 | `release-manifest.json` | Product name, version, commit, PHP version of the build, and the note that no additional apps are included |
-| `removed-release-files.txt` | List of the paths the workflow removed from the archive after `make dist-dir` |
+| `removed-release-files.txt` | List of the paths `build/baue-release.sh` removed from the archive after `make dist-dir` |
 
 ## Verifying authenticity {#echtheit-pruefen}
 
-Start with the checksums. With all files in the same directory, run:
+Start with the checksums. If all release files are in the same directory, this
+is enough:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
 ```
 
-If you downloaded only one file, the other lines report "No such file or
-directory". In that case, run:
+If you downloaded only some of the files, `sha256sum` reports "No such file or
+directory" for the others. In that case, run:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS.txt
@@ -157,21 +195,24 @@ sha256sum --ignore-missing -c SHA256SUMS.txt
 
 `SHA256SUMS.txt` covers four files: the two archives, `release-manifest.json`,
 and the SBOM. Neither `removed-release-files.txt` nor the checksum file itself
-is listed. And the checksums only prove that the download arrived unaltered,
-not who built it.
+is listed. The checksums only prove that the download arrived unaltered, not
+who built it.
 
 For the origin, there is the build provenance attestation (Sigstore, keyless
-through OIDC), which the workflow issues for the archives and the SBOM:
+through OIDC), which the workflow issues for the archives and the SBOM. Verify
+it with the GitHub CLI:
 
 ```bash
 gh attestation verify owncloud-online-11.1.2.tar.gz \
   --repo BWTECH-github/owncloud.online
 ```
 
-It ties the file to the workflow run that created it. Note: both the SBOM and
-the attestation are marked as "allowed to fail" in the workflow. If one of them
-is missing from a release, that is not a sign of tampering but of a failed
-step; the checksums remain.
+It ties the file to the workflow run that created it. For a release, the SBOM
+is mandatory: if it is missing, the run stops before publishing ("Kein Release
+ohne SBOM.", no release without an SBOM). The attestation, on the other hand,
+is allowed to fail; the run only reports a warning. If it exists, the workflow
+verifies it itself before publishing. If it is missing from a release, only the
+checksums remain, and they do not prove the origin.
 
 To see which state an unpacked archive contains, run:
 
@@ -199,11 +240,12 @@ before it even looks for signature data: no output, exit code 0. A silent run
 proves nothing here. The checksums in the section above verify the download.
 
 When you update an existing installation, turn on maintenance mode before you
-replace the directory, so that nobody reaches an instance whose code is already
-new while its database is still old. `occ upgrade` does turn maintenance mode
-on by itself, but only when it runs, which is after the replacement.
-Maintenance mode that was already on stays on afterwards (`Maintenance mode is
-kept active`), and you have to turn it off by hand at the end:
+replace the directory. Otherwise someone may reach an instance whose code is
+already new while its database is still old. `occ upgrade` does turn
+maintenance mode on by itself, but only when it runs, which is after the
+replacement. Maintenance mode that was
+already on stays on afterwards (`Maintenance mode is kept active`), and you
+have to turn it off by hand at the end:
 
 ```bash
 sudo -u www-data php8.4 occ maintenance:mode --on
@@ -236,45 +278,66 @@ sudo -u www-data php8.4 occ market:install --local /path/to/app.tar.gz
 sudo -u www-data php8.4 occ market:upgrade --all
 ```
 
-After a server update, it is worth checking the apps: `occ app:list` shows
-enabled and disabled apps, `occ market:upgrade --list` the available updates.
-See [Apps and Marketplace](../administration/apps-market.en.md) for details.
+The Marketplace shows some apps only with the key of a support contract. You
+get the key from BW-Tech GmbH and enter it in the Market under **Settings** →
+**Support contract**, see
+[Market: support contract](../plugins/apps/market.en.md#api-schluessel).
+
+When you update an existing installation, `occ upgrade` uses the Market app to
+fetch matching versions of the installed apps from the Marketplace, provided
+the server can reach the Marketplace and `upgrade.automatic-app-update` is not
+set to `false`. Check the apps afterwards: `occ app:list` shows enabled and
+disabled apps, `occ market:upgrade --list` the updates still available. See
+[Apps and Marketplace](../administration/apps-market.en.md) for details.
 
 ## Building locally
 
-The build step itself does not need the CI. You need `composer`, `node`, and
-`yarn` (see the top of the `Makefile`) as well as PHP 8.4:
+The build step itself does not need the CI. A local build calls the same script
+as the workflow, from the root of a Git working tree:
 
 ```bash
-make minify-assets
-make dist-dir RELEASE_CHANNEL=bwtech
+bash build/baue-release.sh
 ```
 
-The result is in `build/dist/owncloud`. It matches the state before the second
-cleanup step and before packing; only the workflow creates the removal list
-and the archives. A local build is never byte-identical to the published
-archive anyway: `$OC_Build` contains the build time.
+Without arguments, the script takes the version from `version.php`; with
+`--version <X.Y.Z>` and `--tag v<X.Y.Z>`, it checks the same matches as the
+workflow. You need PHP 8.4, Composer v2, `make`, `rsync`, `tar`, `zip`,
+Node.js, and the minifiers from step 3. As `root`, the script stops unless
+`COMPOSER_ALLOW_SUPERUSER=1` is set: Composer would otherwise run without its
+plugins, and the package would differ from the workflow's build.
 
-Without `RELEASE_CHANNEL=bwtech`, the build writes the default value `git` to
+The script deletes `lib/composer` and installs the PHP dependencies without
+development packages. This way, the package contains no development
+dependencies from `make install-composer-deps` and no leftovers from earlier
+runs. To continue developing afterwards, restore the development dependencies
+with `make install-composer-deps`.
+
+The result is in `build/release-artifacts/`: both archives,
+`release-manifest.json`, `removed-release-files.txt`, and `SHA256SUMS.txt`. The
+unpacked state is in `build/release/owncloud-online/owncloud`. Only the
+workflow creates the SBOM and the attestation. A local build is never
+byte-identical to the published archive anyway: `$OC_Build` contains the build
+time.
+
+If you run `make dist-dir` without the script and without
+`RELEASE_CHANNEL=bwtech`, the build writes the default value `git` to
 `version.php`.
-
-## What stays internal
-
-Publishing the app packages to the Marketplace is an internal step and cannot
-be traced from outside.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The build stops with "Stale or uncommitted .min siblings detected" | A JavaScript or CSS file was changed without regenerating the `.min` version next to it | Run `make minify-assets` and commit the generated files, using `terser@5.49.1` and `clean-css-cli@5.6.3`; other versions produce different bytes |
-| The build stops because it cannot determine a version | Neither the tag nor the input provides a version, and `version.php` does not yield one | Enter a version when starting the run, or set `$OC_VersionString` in `version.php` |
-| The run succeeded, but there is no release | The run was started by hand without the option to create a release; the workflow publishes only for a tag or with that option | Set a tag, or run again with the option set; the files of the earlier run stay attached to that run |
-| The archive name shows a different version than `version.php` | The tag takes precedence; `version.php` is only the fallback | Update `version.php` before tagging, then set the tag again |
+| The build stops with "Veraltete oder unversionierte .min-Geschwister oder Stempel - 'make minify-assets' ausführen und einchecken." (outdated or unversioned .min siblings or stamp) | A JavaScript or CSS file was changed without regenerating the `.min` version next to it, or `core/asset-stamp` is not committed | Run `make minify-assets` and commit the generated files including `core/asset-stamp`, using `terser@5.49.1` and `clean-css-cli@5.6.3`; other versions produce different bytes |
+| The build stops with "Soll-Version … passt nicht zu version.php (…)" | The tag or the input names a different version than `$OC_VersionString` | Update and commit `version.php`, then set the tag again; for a manual run, leave the input empty or correct it |
+| The build stops with "version.php liefert keinen $OC_VersionString." | `version.php` contains no readable version | Set `$OC_VersionString` in `version.php` |
+| The build stops with "Bau als root ohne COMPOSER_ALLOW_SUPERUSER=1 …" | The script runs as `root` | Build as a regular account, or set `COMPOSER_ALLOW_SUPERUSER=1` |
+| The build stops with "Composer-Abhängigkeiten nach fünf Anläufen nicht vollständig" | The dependencies could not be downloaded even after five attempts | Check the network connection and run the build again |
+| The run succeeded, but there is no release | The run was started by hand without the option to create a release; the workflow publishes only for a tag or with that option | Set a tag, or run again with the option set; the files of the earlier run stay attached to that run for seven days |
+| The run stops before publishing with "Kein Release ohne SBOM." | The SBOM step failed | Run the build again |
 | `sha256sum -c` reports "No such file or directory" | Only some of the release files were downloaded | Check with `--ignore-missing` |
 | `sha256sum -c` reports "FAILED" | Incomplete or altered download | Download the file again; if the error persists, do not use the file |
-| The SBOM or the build attestation is missing from the release | Both steps are allowed to fail without stopping the build | Use the checksums; to get the missing files, run the build again |
-| After the replacement, `occ` reports "require upgrade - only a limited number of commands are available" | The code is new, the database is still old | Run `occ upgrade`; the command is available in this state, see [Backups and updates](../administration/backups-updates.en.md) |
+| The build attestation is missing from the release | This step is allowed to fail without stopping the build | Use the checksums; to get an attestation, run the build again |
+| After the replacement, `occ` reports "owncloud.online or one of the apps require upgrade - only a limited number of commands are available" | The code is new, the database is still old | Run `occ upgrade`; the command is available in this state, see [Backups and updates](../administration/backups-updates.en.md) |
 | `occ integrity:check-core` prints nothing | Releases from this workflow are not signed; for the `bwtech` channel, the core therefore does not enforce the check and skips it | Expected behavior, not proof of anything about the archive. Verify authenticity with `SHA256SUMS.txt` and the build attestation |
 | Apps are missing after the update | The release ships only the core apps and the Market app | Install the apps from the Marketplace, see above |
-| `occ market:install` reports that installing apps is not supported | The web server user cannot write to the app directory | Correct the permissions of the app directory |
+| `occ market:install` reports "Installing apps is not supported because the app folder is not writable." | The web server user cannot write to the app directory | Correct the permissions of the app directory |

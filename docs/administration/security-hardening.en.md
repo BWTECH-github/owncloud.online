@@ -1,9 +1,10 @@
 # Security and setup warnings
 
-Yellow setup warnings must not be ignored on production installations. They
-point out missing production configuration.
+The setup warnings under **Settings → Admin → General** ("Security & setup
+warnings") point to missing production configuration. On a production system,
+do not ignore any of them.
 
-## HTTPS {#https}
+## HTTPS
 
 Production systems must run over HTTPS.
 
@@ -17,7 +18,10 @@ Then set:
 sudo -u www-data php8.4 occ config:system:set overwrite.cli.url --value https://cloud.example.com
 ```
 
-## System cron {#system-cron}
+If the instance runs behind a reverse proxy, also follow
+[Reverse proxy and TLS](reverse-proxy.en.md).
+
+## System cron
 
 ```bash
 crontab -u www-data -e
@@ -26,18 +30,21 @@ crontab -u www-data -e
 Entry:
 
 ```cron
-*/15 * * * * php8.4 -f /var/www/owncloud.online/cron.php
+*/15 * * * * /usr/bin/php8.4 /var/www/owncloud.online/occ system:cron
 ```
 
-In owncloud.online:
+Switch owncloud.online to cron:
 
 ```bash
 sudo -u www-data php8.4 occ background:cron
 ```
 
-## Memory cache {#memory-cache}
+In the web interface, this is the "Cron" option under **Settings → Admin →
+General**. Its description mentions `cron.php`. `occ system:cron` runs the same
+jobs but does not print a notice on every run, which cron would send as an
+email. Details are in [Background jobs (cron)](background-jobs.en.md).
 
-APCu:
+## Memory cache (APCu)
 
 ```bash
 apt install -y php8.4-apcu
@@ -50,19 +57,19 @@ systemctl reload php8.4-fpm
 'memcache.local' => '\\OC\\Memcache\\APCu',
 ```
 
-If `memcache.local` is not set, the cache factory falls back to `NullCache`
-(`lib/private/Memcache/Factory.php`). The APCu optimizations of owncloud.online
-(L10N cache, app info cache) then have no effect, and every language file and
-every `info.xml` is parsed again per request. So that `occ` and `cron.php` do
-not run without a cache either, APCu must be enabled in the **CLI** `php.ini`:
+Without `memcache.local`, the cache factory falls back to `NullCache`
+(`lib/private/Memcache/Factory.php`). The caches for translations and app
+information then have no effect either: every language file and every
+`info.xml` is parsed again on every request. For `occ` and `cron.php` to use
+the cache as well, APCu must be enabled in the **CLI** `php.ini`:
 
 ```ini
 apc.enable_cli=1
 ```
 
-## Transactional file locking {#file-locking}
+## File locking with Redis
 
-Use Redis for production systems:
+On production systems, Redis handles transactional file locking:
 
 ```bash
 apt install -y redis-server php8.4-redis
@@ -77,152 +84,226 @@ systemctl reload php8.4-fpm
 'redis' => [
     'host' => '127.0.0.1',
     'port' => 6379,
+    'timeout' => 1.5,
 ],
 ```
 
-## Database {#datenbank}
+`timeout` limits the connection attempt to 1.5 seconds. Without it, every
+request waits for the operating system's TCP timeout when Redis is
+unreachable, see [Troubleshooting](troubleshooting.en.md).
 
-SQLite is only suitable for local tests. Production installations must use
-MariaDB or MySQL.
+## Database
+
+SQLite is only suitable for local tests. Production systems use MariaDB or
+MySQL, see [Database](database.en.md).
 
 ## Integrity check {#integritaetspruefung}
 
-After updates:
+owncloud.online ships on the `bwtech` channel (`version.php`). For this
+channel, the core does not enforce the code integrity check
+(`$notSignedChannels` in `lib/private/IntegrityCheck/Checker.php`), and the
+release package contains no signature files. Both check commands therefore
+**always** report success without checking a single file:
 
 ```bash
 sudo -u www-data php8.4 occ integrity:check-core
 sudo -u www-data php8.4 occ integrity:check-app market
 ```
 
-> **Caution:** the code integrity check is **disabled** for the channel
-> `bwtech` (`lib/private/IntegrityCheck/Checker.php`, `$notSignedChannels`).
-> `integrity:check-core` therefore **always** reports success: the core build
-> is not signed. The same applies to `integrity:check-app`, because the check
-> is not enforced for apps on this channel either. On this channel, neither
-> command is suitable as a check after an update. Rely on the SHA256SUMS/SBOM
-> artifacts of the release instead.
+They are useless as a check after an update. Verify the release package
+before you unpack it instead:
 
-If local branding files were changed deliberately, document the deviation and
-take it into account for every update.
+- `SHA256SUMS.txt` in the release contains the SHA-256 checksums of the
+  archives. The check with `sha256sum --ignore-missing -c SHA256SUMS.txt` must
+  print `OK`, see
+  [Installation: download and verify](../installation/linux-server.en.md#herunterladen).
+- The release archives come with a signed build provenance attestation. It
+  proves that the archive was built from the public repository. You can check
+  it with the GitHub command line tool `gh`:
 
-## Hiding version information {#version-verbergen}
+    ```bash
+    gh attestation verify owncloud-online-11.1.2.tar.gz \
+      --repo BWTECH-github/owncloud.online
+    ```
 
-`status.php` returns the exact version and edition without authentication
-(with `Access-Control-Allow-Origin: *`). Together with the detailed CHANGELOG,
-this is ideal for fingerprinting unpatched instances. Recommended for
+The Market app only installs apps from the Marketplace if the downloaded
+package matches the SHA-256 checksum from the catalog and belongs to the
+selected app and version. If the catalog names no checksum, it installs
+nothing; only your own catalog in the file system can do without a checksum.
+
+Your own changes to core files, for example for branding, are not reported by
+the check. Keep a written record of such changes: an update replaces the
+program directory and with it the changed files.
+
+## Hiding version information
+
+`status.php` returns the exact version and edition without a login, with
+`Access-Control-Allow-Origin: *`. Together with the detailed CHANGELOG, this
+makes instances without current security fixes easy to find. Recommended for
 production instances:
 
 ```php
 'version.hide' => true,
 ```
 
-After that, `status.php` leaves out `version`, `versionstring`, and `edition`.
-Trade-off: monitoring that parses the version from `status.php` no longer sees
-it.
+After that, `status.php` returns the fields `version`, `versionstring`,
+`edition`, `productname`, and `product` empty. The trade-off: monitoring that
+reads the version from `status.php` no longer sees it.
 
-## Update check {#update-pruefung}
+The web server also reports its version in every response by default. In
+nginx, `server_tokens off;` turns this off; in Apache, `ServerTokens Prod`
+together with `ServerSignature Off`.
 
-By default, the update checker queries `updates.owncloud.com` with the channel
-`bwtech`, a legacy of where the code came from. The service there knows
-neither this channel nor the owncloud.online versions. Operators therefore
-**never** get update notices, but send instance metadata to a third-party
-server. Either configure an endpoint of your own
+## Update check
+
+By default, the update checker queries the update server of the upstream
+project (the default value of `updater.server.url`) with the channel `bwtech`.
+That service knows neither the channel nor the owncloud.online versions.
+Administrators therefore **never** get an update notice, but with every check
+the instance sends its version, installation and update time, channel,
+edition, and build to a third-party server. Set your own endpoint
 (`'updater.server.url' => '…'`) or turn the check off:
 
 ```php
 'updatechecker' => false,
 ```
 
+New versions are published at
+<https://github.com/BWTECH-github/owncloud.online/releases>.
+
+## PHP security updates
+
+The security and setup warnings report a PHP version that lacks the fixes for
+CVE-2026-109618 and CVE-2026-109619. These vulnerabilities in the
+PHP interpreter let attackers run code on the server without logging in. For
+PHP 8.4, they are fixed in 8.4.27 and later. The warning starts with "This
+server runs PHP …".
+
+For a PHP build without a suffix in the version number, the message is an
+error. For distribution packages (a version number with a suffix, for example
+from Debian or Ubuntu), it is only a warning, because distributions often ship
+such fixes under the old version number. Once the fix is installed that way,
+this entry hides the message:
+
+```php
+'php_security_check' => false,
+```
+
 ## HSTS (Strict-Transport-Security) {#hsts}
 
-The shipped `.htaccess` sets HSTS **only** if Apache terminates TLS itself
-(`env=HTTPS`, set by `mod_ssl`):
+owncloud.online sets HSTS itself, and only over encrypted connections:
+
+- PHP sets the header in every response that goes through `base.php` as soon
+  as the request arrives over HTTPS (`OC_Response::addSecurityHeaders`). Behind
+  a proxy that terminates TLS, PHP recognizes this from `overwriteprotocol` or
+  from the `X-Forwarded-Proto` header.
+- The shipped `.htaccess` sets it when Apache terminates TLS itself
+  (`env=HTTPS`, set by `mod_ssl`). It replaces the header from PHP. Without
+  `env=HTTPS`, it removes the header, so an Apache behind a proxy does not send
+  it.
 
 ```apache
+Header      unset Strict-Transport-Security
 Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains" env=HTTPS
 ```
 
-**Since 04.09.2026, PHP sets the header itself**, in every response that goes
-through `base.php`, and **only** if the request comes in over HTTPS
-(`OC_Response::addSecurityHeaders`). Behind a TLS-terminating proxy, this
-depends on `trusted_proxies` and `overwriteprotocol`; if they are right, there
-is nothing more to do.
-
-**nginx / reverse proxy:** nginx ignores the `.htaccess`. Set the header there
-in addition **only** if PHP cannot detect HTTPS. `add_header` appends,
-otherwise there would be a duplicate header (static files bypass PHP anyway
-and need it):
+**Reverse proxy:** The proxy that terminates TLS sets the header for all
+responses. So that it appears only once, the proxy first removes the header
+from the response of the instance. In nginx:
 
 ```nginx
+proxy_hide_header Strict-Transport-Security;
 add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
 ```
 
-Check that it arrives exactly once:
+Complete examples for nginx and Apache are in
+[Reverse proxy and TLS](reverse-proxy.en.md).
 
-```bash
-curl -sD - -o /dev/null https://<host>/index.php/login | grep -ci '^strict-transport-security:'
+**nginx with PHP-FPM:** nginx ignores `.htaccess`. If the nginx configuration
+sets the header in the `server` block, remove it from the PHP response in the
+PHP block, or it is sent twice there:
+
+```nginx
+location ~ \.php(?:$|/) {
+    # … other lines unchanged
+    fastcgi_hide_header Strict-Transport-Security;
+}
 ```
 
-Before setting it, make sure that **all** subdomains can permanently use HTTPS
-(HSTS is binding for the duration of `max-age`). Only add `preload` after
-testing, if at all.
+Check that it arrives exactly once (expected: `1`):
 
-## Reverse proxy: trusted_proxies {#trusted-proxies}
+```bash
+curl -sD - -o /dev/null https://cloud.example.com/index.php/login | grep -ci '^strict-transport-security:'
+```
+
+With `includeSubDomains`, the header also applies to all subdomains, and
+browsers enforce it for the duration of `max-age` (180 days). **All**
+subdomains of the domain must therefore be reachable over HTTPS permanently. If
+that is not the case, adjust the header at the web server or proxy and set it
+without `includeSubDomains`. Add `preload` only after testing.
+
+## Reverse proxy: trusted_proxies
 
 Behind a reverse proxy, the server sees the proxy as the sender of every
-request. The real client address is then in `X-Forwarded-For`, and this header
-is **only** evaluated for addresses entered as `trusted_proxies`:
+request. The real client address is then in `X-Forwarded-For`. The server
+evaluates this header **only** for addresses listed in `trusted_proxies`:
 
 ```php
 'trusted_proxies' => ['10.0.0.5'],
 'overwriteprotocol' => 'https',
 ```
 
-This is security-relevant because several protection mechanisms use the
-client IP as their key, above all the throttling against password guessing at
-login, for share passwords, and at the MCP endpoint. It counts failed attempts
-per (IP, account).
+This matters for security because several protection mechanisms use the
+client address as a key, above all brute-force protection for logins, public
+link passwords, and the MCP endpoint. It counts failed attempts per
+(IP, account).
 
-| Situation | Consequence |
+| Setup | Result |
 | --- | --- |
-| `trusted_proxies` set correctly | counting hits the real client IP; the protection works |
-| `trusted_proxies` **not** set | all requests count against the proxy IP; legitimate users throttle each other |
-| App server reachable **directly** from the network | an attacker sets `X-Forwarded-For` themselves and gets a new "IP" with every request; the throttling never takes effect |
+| `trusted_proxies` set correctly | The real client address is counted, protection works |
+| `trusted_proxies` **not** set | All requests count against the proxy address, legitimate users slow each other down |
+| The proxy appends to `X-Forwarded-For` instead of setting it | An attacker sends the header themselves and gets a new "address" with every request, and the throttle never applies |
+| App server reachable **directly** from the network | Requests bypass the proxy. The server evaluates `X-Forwarded-Proto` and `X-Forwarded-Host` without checking `trusted_proxies`, so the protocol and host name of generated links can be influenced from outside |
 
-Therefore, both points belong to putting an instance into operation:
+Two steps therefore belong in every setup:
 
 1. Set `trusted_proxies` to the **actual** proxy addresses (no network ranges
    "just in case", no `0.0.0.0/0`).
-2. **Never** expose the PHP-FPM/app server directly; it must only be reachable
-   through the reverse proxy (firewall or binding to `127.0.0.1`).
+2. **Never** expose the PHP-FPM or app server directly. It must only be
+   reachable through the reverse proxy (firewall or binding to `127.0.0.1`).
 
-Check which address actually arrives: after a failed login, it is in the log
-(`remoteAddr`), see [Server log and error messages](logging.en.md). If the
-proxy IP appears there instead of the client IP, `trusted_proxies` is wrong.
+The log shows which address actually arrives: after a failed login, it is in
+the `remoteAddr` field, see [Server log and error messages](logging.en.md). If
+the log shows the proxy address instead of the client address,
+`trusted_proxies` is wrong. All details are in
+[Reverse proxy and TLS](reverse-proxy.en.md).
 
 ## Session cookie: Secure, SameSite, use_strict_mode {#sitzungs-cookie}
 
-The application sets the following itself (`lib/private/Session/Internal.php`):
+owncloud.online sets the properties of the session cookie itself
+(`lib/private/Session/Internal.php`):
 
-| Attribute | Value | Condition |
+| Property | Value | Condition |
 | --- | --- | --- |
 | `HttpOnly` | on | always |
 | `path` | web root | always |
 | `SameSite` | `Lax` | always |
-| `Secure` | on | **only** if the request comes in over HTTPS |
+| `Secure` | on | **only** if the request arrives over HTTPS |
 | `use_strict_mode` | `1` | always |
 
-`Secure` is deliberately tied to HTTPS: the browser discards a `Secure` cookie
-sent over HTTP, so a setup that uses plain HTTP only (a test instance, a first
-installation before TLS is complete) could no longer log in. Behind a
-TLS-terminating proxy, the server only detects HTTPS if `trusted_proxies` and
-`overwriteprotocol` are right, see above.
+`Secure` is tied to HTTPS on purpose: the browser discards a `Secure` cookie
+sent over HTTP, so a plain HTTP setup (test instance, first installation before
+the TLS certificate) could no longer log in. Behind a proxy that terminates
+TLS, the server recognizes HTTPS from `overwriteprotocol` or from the
+`X-Forwarded-Proto` header, see [Reverse proxy and TLS](reverse-proxy.en.md).
 
-`SameSite=Lax` instead of `Strict`, because `Strict` logs the user out every
-time they return from an email or from a link on another site.
+`SameSite=Lax` instead of `Strict`, because with `Strict` every return from an
+email or from a link on another site would arrive without a session.
+`use_strict_mode` prevents PHP from accepting a session ID that it did not
+issue itself.
 
-If you also want to fix the values in the `php.ini` (belt and braces, and also
-effective for everything that bypasses the application):
+If you also set the same values in `php.ini`, they protect PHP scripts that do
+not run through owncloud.online as well:
 
 ```ini
 ; /etc/php/8.4/fpm/php.ini
@@ -235,62 +316,110 @@ session.cookie_secure = 1
 
 ```bash
 sudo systemctl reload php8.4-fpm
-# check:
-curl -sD - -o /dev/null https://<host>/index.php/login | grep -i '^set-cookie:'
+# Check:
+curl -sD - -o /dev/null https://cloud.example.com/index.php/login | grep -i '^set-cookie:'
 ```
 
-**Pitfall:** `session.use_strict_mode = 1` requires a session store that
-supports `validateId`. The default store (`files`) and current Redis extensions
-do; a custom-built store may not. After switching, log in and out once and
+`session.use_strict_mode = 1` requires a session store that can check IDs
+(`validateId`). The default store `files` and current Redis extensions can do
+this; a self-built store may not. After the change, log in and out once and
 check that the session holds.
 
-## Security headers for static files (nginx) {#schutzkopfzeilen}
+## Brute-force protection
 
-PHP sets the security headers for every response that goes through `base.php`
-(`OC_Response::addSecurityHeaders`): Content-Security-Policy, `nosniff`,
-`X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS with
-HTTPS. nginx, however, serves static files **past PHP**, and none of these
-headers apply there. The shipped `.htaccess` covers the Apache case; nginx
-needs a block of its own.
+The core slows down repeated failed attempts at login (web interface as well
+as WebDAV and OCS with HTTP basic auth), for public link passwords, for the
+codes of the second factor, and at the MCP endpoint. It counts the failed
+attempts of the last 12 hours in three dimensions and applies the strictest:
 
-The dynamic responses need **nothing** here, because PHP already sets them.
-`add_header` appends instead of replacing, so a block for the whole `server`
-would create duplicate headers. That is why everything is in the `location`
-block:
+| Counted per | Without delay | After that |
+| --- | --- | --- |
+| Address and identifier (account name or share token) | 3 failed attempts | 5 seconds, doubling with every further failed attempt, at most 120 seconds |
+| Address, across all identifiers | 20 failed attempts | same as above |
+| Subnet (`/24` for IPv4, `/64` for IPv6) | 20 failed attempts | at most 10 seconds |
 
-```nginx
-server_tokens off;   # otherwise reveals "nginx/1.18.0 (Ubuntu)"
+For the codes of the second factor, the core also counts per account across
+all addresses; there, 10 failed attempts cause no delay, see
+[Two-factor authentication](two-factor.en.md).
 
-location ~* \.(css|js|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|map|json)$ {
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
-    add_header Cache-Control "max-age=15778463, immutable" always;
-}
+There is no permanent lockout; every delay expires on its own. Meanwhile, the
+login page shows "Login paused for a moment" and the remaining time. During a
+delay, the server rejects further attempts right away instead of making the
+request wait; over WebDAV, on the password page of public links, and at the MCP
+endpoint, it answers with HTTP 429 and a `Retry-After` header. Throttled
+requests therefore do not tie up a PHP process.
 
-# belongs on the block list too - otherwise the tooling file is served
-location = /package.json { deny all; }
-```
+To set the values for logins and link passwords yourself, install the
+[Brute-Force Protection](../plugins/apps/brute_force_protection.en.md) app
+(`brute_force_protection`) from the Marketplace. The core then leaves the
+rules for these two paths to the app; all others, including the codes of the
+second factor, are still throttled by the core. The settings are under
+**Settings → Admin → Security** in the "Brute Force Protection" section:
 
-**Pitfall:** in nginx, an `add_header` in a `location` block replaces **all**
-`add_header` directives inherited from the `server` block, and compared with
-PHP, it appends instead of replacing. Taken together, this means: security
-headers for dynamic responses belong exclusively in PHP, and those for static
-files exclusively in this `location` block.
+| Field | Meaning | Default |
+| --- | --- | --- |
+| "Count failed attempts over how many seconds?" | Time window in seconds in which failed attempts count | 60 |
+| "Ban after how many failed attempts?" | Number of failed attempts before the ban | 3 |
+| "Ban for how many seconds?" | Duration of the ban in seconds | 300 |
 
-Check:
+## Password policy
+
+The [Password Policy](../plugins/apps/password_policy.en.md) app
+(`password_policy`) from the Marketplace sets minimum requirements for
+passwords:
 
 ```bash
-curl -sD - -o /dev/null https://<host>/core/css/styles.min.css \
-  | grep -iE '^(x-content-type-options|x-frame-options|referrer-policy):'
+sudo -u www-data php8.4 occ market:install password_policy
 ```
+
+The settings are under **Settings → Admin → Security** in the "Password and
+public link expiration policies" section. Each rule takes effect only when the
+checkbox in front of it is selected:
+
+- Minimum length, lowercase and uppercase letters, numbers, and special
+  characters, optionally restricted to specific special characters. This
+  applies to accounts and to public link passwords.
+- For user accounts: blocking recently used passwords, expiration after a
+  number of days, a reminder before expiration, and a forced password change at
+  first login.
+- For public links: the maximum number of days until expiration, separately for
+  links with and without a password.
+
+## PHP upload progress
+
+PHP can record the progress of a form upload in the session
+(`session.upload_progress.enabled`, on by default). owncloud.online does not
+use this; the progress display in the browser does its own calculation. As
+long as the feature is on, PHP writes data from the sender into the session
+store for every upload with the form field `PHP_SESSION_UPLOAD_PROGRESS`, and
+it does so without a login and before owncloud.online even sees the request.
+This is a known building block for file inclusion attacks and also fills up
+the session store.
+
+The shipped `.user.ini` (PHP-FPM, CGI) and `.htaccess` (Apache with
+`mod_php`) turn the feature off. Both apply only to the owncloud.online
+directory, and PHP-FPM rereads `.user.ini` only after up to five minutes
+(`user_ini.cache_ttl`). In `php.ini` or the FPM pool, the setting applies
+server-wide and takes effect as soon as you run `systemctl reload php8.4-fpm`:
+
+```ini
+; php.ini
+session.upload_progress.enabled = Off
+
+; or in the pool, e.g. /etc/php/8.4/fpm/pool.d/www.conf
+php_admin_flag[session.upload_progress.enabled] = off
+```
+
+The value that counts is the one `phpinfo()` shows as "Local Value" in the
+"session" section. The CLI (`php -i`, `occ`) has its own `php.ini` and tells
+you nothing about it.
 
 ## File permissions of the installation {#dateirechte}
 
-The code tree must be **read-only** for the web server user. Otherwise, every
-local user (and every vulnerability that grants write access) can replace
-code. A tree with `drwxrwxrwx` is not acceptable for production.
+The program code only needs to be readable for the web server user. If that
+user can change the code, so can every vulnerability that grants write
+access. A directory tree with `drwxrwxrwx` is not acceptable in operation. The
+permissions can be set more strictly than in the basic installation:
 
 ```bash
 # <code> = installation directory, <data> = data directory
@@ -298,44 +427,20 @@ sudo chown -R root:www-data <code>
 sudo find <code> -type d -exec chmod 0750 {} \;
 sudo find <code> -type f -exec chmod 0640 {} \;
 
-# directories the server must be able to write to:
-sudo chown -R www-data:www-data <code>/apps <code>/config
-sudo chmod 0750 <code>/config
-sudo chmod 0640 <code>/config/config.php
+# What the server must write itself:
+sudo chown -R www-data:www-data <code>/apps-external <code>/config
 
 sudo chown -R www-data:www-data <data>
-sudo chmod 0770 <data>
+sudo chmod 0750 <data>
 
-# check:
+# Check:
 sudo -u www-data test -w <code>/lib/base.php && echo "WRITABLE - wrong" || echo "read-only - correct"
 ```
 
-## Keeping the shipped vendor tree in line with the lock file {#vendor-baum}
-
-`composer.lock` and the shipped `lib/composer` must not diverge. This matters,
-for example, for `rhukster/dom-sanitizer`, the only filter that cleans SVG
-previews (`lib/private/Preview/SVG.php`).
-
-```bash
-composer install --no-dev --optimize-autoloader
-# compare the lock file with what is shipped:
-php -r '
-$lock = json_decode(file_get_contents("composer.lock"), true)["packages"];
-$inst = json_decode(file_get_contents("lib/composer/composer/installed.json"), true)["packages"];
-$a = []; foreach ($lock as $p) { $a[$p["name"]] = $p["version"]; }
-foreach ($inst as $p) {
-    if (isset($a[$p["name"]]) && $a[$p["name"]] !== $p["version"]) {
-        echo $p["name"], ": lock=", $a[$p["name"]], " shipped=", $p["version"], PHP_EOL;
-    }
-}
-echo "Comparison done.", PHP_EOL;'
-```
-
-In addition, set the ImageMagick policy on the host. Without it, the second
-layer of protection for SVG previews is missing.
-
-```xml
-<!-- /etc/ImageMagick-6/policy.xml -->
-<policy domain="coder" rights="none" pattern="*"/>
-<policy domain="coder" rights="read|write" pattern="{GIF,JPEG,PNG,WEBP}"/>
-```
+The server must write to `apps-external`, where the Market installs and
+updates apps, and to `config` for `config.php`. If you use short URLs
+(`htaccess.RewriteBase`), it also writes `.htaccess`:
+`occ maintenance:update:htaccess` and `occ upgrade` add the rules for them
+there. Only in that case must `.htaccess` belong to the `www-data` user as
+well. An update replaces the program directory; set the permissions again
+afterwards.

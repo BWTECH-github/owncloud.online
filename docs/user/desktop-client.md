@@ -230,7 +230,7 @@ Diese Auswahl steht nur zur Verfügung, solange für den Ordner **keine**
 virtuellen Dateien eingeschaltet sind. Beide Verfahren lösen dieselbe Aufgabe
 auf verschiedene Weise.
 
-## Virtuelle Dateien
+## Virtuelle Dateien {#virtuelle-dateien}
 
 Mit virtuellen Dateien sehen Sie im Explorer oder im Finder den vollständigen
 Bestand, belegen aber nur Platz für das, was Sie tatsächlich öffnen. Das
@@ -371,7 +371,8 @@ Netzlaufwerk eingebundener WebDAV-Ordner, Kommandozeilen-Werkzeuge oder ältere
 Anwendungen. Sobald für Ihr Konto ein zweiter Faktor gilt, weist der Server jede
 solche Anmeldung mit dem Kontopasswort ab. Legen Sie dafür ein App-Passwort an:
 
-1. In der Weboberfläche *Einstellungen → Sicherheit* öffnen.
+1. In der Weboberfläche über Ihren Namen unten in der Seitenleiste
+   *Einstellungen* und dort *Sicherheit* öffnen.
 2. Im Abschnitt *App-Passwörter / Token* unter *App-Name* einen Namen für das
    Gerät eintragen und auf *Neuen App-Passcode erstellen* klicken.
 3. Der Server zeigt einmalig *Benutzername* und *Passwort / Token* an. Tragen

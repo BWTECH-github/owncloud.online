@@ -15,13 +15,13 @@ and the desktop client.
 | PHP | 8.4 |
 | Desktop client | `11.0.2` |
 | Repository | <https://github.com/BWTECH-github/owncloud.online> |
-| Last updated | December 8, 2026 |
+| Last updated | December 9, 2026 |
 
 ## Sections
 
 | Section | Contents |
 | --- | --- |
-| [Installation](installation/index.en.md) | [Fresh Linux server](installation/linux-server.en.md), [web hosting without root access](installation/webhosting.en.md), [local development with WSL](installation/local-wsl.en.md) |
+| [Installation](installation/index.en.md) | [Linux server](installation/linux-server.en.md), [web hosting with Plesk](installation/webhosting.en.md), [Windows with WSL for testing](installation/local-wsl.en.md) |
 | [Administration](administration/index.en.md) | Security, cron, caching, apps, backups, updates, and troubleshooting |
 | [Users](user/index.en.md) | Files, sharing, the web interface, and the desktop client |
 | [Plugins](plugins/index.en.md) | Tested apps with a page for each, installation from the Marketplace, and updates |
@@ -42,9 +42,9 @@ additional apps from the Marketplace.
 
 ## Scope
 
-This documentation describes owncloud.online on PHP 8.4 and the plugins of
-BW-Tech GmbH. It stands on its own: everything described here applies to this
-server and was tested on it.
+This documentation applies to owncloud.online on PHP 8.4 and to the plugins
+from BW-Tech GmbH. It stands on its own: everything described here applies to
+this server and was tested on it.
 
 - Server source code: <https://github.com/BWTECH-github/owncloud.online>
 - Desktop client: <https://github.com/BWTECH-github/client/releases>
@@ -62,7 +62,7 @@ Password: <choose your own password>
 ```
 
 The name `admin` is only an example; `occ maintenance:install` uses it when you
-don't specify another one. Even for a test instance, choose a random password
-and don't reuse it anywhere else. Test instances tend to become reachable from
-the local network sooner than planned, and a password copied from a guide is on
-every wordlist.
+don't specify another one. Even for a test instance, choose a random
+password and don't reuse it anywhere else. Test instances tend to become
+reachable from the local network sooner than planned, and a password copied
+from a guide is on every wordlist.

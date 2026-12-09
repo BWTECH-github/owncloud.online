@@ -15,7 +15,7 @@ das Konto.
 | Bereich | Anforderung |
 | --- | --- |
 | owncloud.online | 11.1 oder neuer |
-| PHP | 8.4 mit der Erweiterung `imagick` (Paket `php8.4-imagick`). Ohne sie lässt sich die App nicht einschalten. |
+| PHP | 8.4 mit der Erweiterung `imagick` (Paket `php8.4-imagick`). Ohne sie verweigert `occ app:enable` das Einschalten, `occ market:install` schaltet die App aber trotzdem ein. Dann lässt sich kein QR-Code erzeugen: Niemand kann den Faktor einrichten, und bei erzwungener Zwei-Faktor-Anmeldung scheitert die Anmeldung von Konten ohne eingerichteten Faktor. Installieren Sie die Erweiterung deshalb vorher. |
 | Uhrzeit | Die Uhren von Server und Telefon gehen richtig, zum Beispiel über NTP. Die Prüfung toleriert rund 90 Sekunden Abweichung. |
 | Telefon | eine Authenticator-App, die TOTP unterstützt |
 
@@ -142,4 +142,5 @@ wieder einschaltet.
 | Nach dem Einrichten fragt die Anmeldung keinen Code ab | Der erste Code wurde nie bestätigt. | Einrichtung wiederholen und den ersten Code mit **Bestätigen** abschicken |
 | Derselbe Code wird kein zweites Mal angenommen | Der zuletzt angenommene Code gilt nur einmal. | den nächsten Code abwarten |
 | Client meldet ein falsches Passwort, im Browser klappt die Anmeldung | Der Client sendet das Kontopasswort. | App-Passwort anlegen und im Client eintragen |
-| App lässt sich nicht einschalten | Die PHP-Erweiterung `imagick` fehlt. | `php8.4-imagick` installieren, PHP-FPM neu laden |
+| `occ app:enable twofactor_totp` meldet „… dependencies are not fulfilled: The library imagick is not available.“ | Die PHP-Erweiterung `imagick` fehlt. | `php8.4-imagick` installieren, PHP-FPM neu laden |
+| Kein QR-Code beim Einrichten, im Protokoll „You need to install the imagick extension to use this back end“ | Die App wurde mit `occ market:install` ohne `imagick` eingeschaltet. | `php8.4-imagick` installieren, PHP-FPM neu laden |

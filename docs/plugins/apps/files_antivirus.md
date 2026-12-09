@@ -117,7 +117,7 @@ Anwender merken die App nur, wenn ein Upload abgewiesen wird:
 | Situation | Meldung |
 | --- | --- |
 | Der Scanner meldet Schadsoftware. | „Der Virus %s wurde in der Datei gefunden. Das Hochladen konnte nicht abgeschlossen werden.“ |
-| Die Prüfung liefert kein Ergebnis. | „The file could not be checked for viruses. Upload cannot be completed, please try again.“ (nicht übersetzt) |
+| Die Prüfung liefert kein Ergebnis. | „Die Datei konnte nicht auf Viren geprüft werden. Das Hochladen kann nicht abgeschlossen werden, bitte versuche es erneut.“ |
 | Der Scanner ist nicht erreichbar. | „Die owncloud.online antivirus App ist entweder falsch konfiguriert, oder der externe Virenscanner Dienst ist nicht erreichbar. …“ |
 
 Ist die App `activity` eingeschaltet, sieht der Eigentümer zusätzlich den

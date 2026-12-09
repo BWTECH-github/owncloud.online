@@ -195,12 +195,14 @@ Sitzung beim Anbieter, sofern dieser einen Abmelde-Endpunkt
 ## Grenzen und Hinweise
 
 - **Lokale Anmeldung bei automatischer Weiterleitung:** Mit
-  **Anmeldeseite automatisch zum Anbieter weiterleiten** ist die lokale Anmeldemaske nicht mehr
-  erreichbar. Stellen Sie vorher sicher, dass ein Administrator sich über den
-  Anbieter anmelden kann. Zurück geht es auf der Kommandozeile:
-  `occ config:app:delete openidconnect openid-connect` verwirft die
-  Formularwerte. Steht die Weiterleitung in `config/config.php`, entfernen Sie
-  dort `autoRedirectOnLoginPage`.
+  **Anmeldeseite automatisch zum Anbieter weiterleiten** führt die Anmeldeseite
+  sofort zum Anbieter. Die Anmeldung mit Passwort bleibt über
+  `https://cloud.example.com/index.php/login?direct=1` erreichbar, auch wenn
+  der Anbieter ausfällt. Dorthin führt auch **Zurück zur Anmeldung** auf der
+  Fehlerseite der App. Ganz abschalten lässt sich die Weiterleitung auf der
+  Kommandozeile: `occ config:app:delete openidconnect openid-connect` verwirft
+  die Formularwerte. Steht die Weiterleitung in `config/config.php`, entfernen
+  Sie dort `autoRedirectOnLoginPage`.
 - **Verschlüsselung:** Die Anmeldung über den Anbieter liefert kein
   Kontopasswort. Mit der [Verschlüsselung](../../administration/encryption.md)
   funktioniert deshalb nur der Hauptschlüssel.
@@ -216,15 +218,16 @@ Sitzung beim Anbieter, sofern dieser einen Abmelde-Endpunkt
 
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
-| Die Verwaltungsseite nennt einen fehlenden verteilten Zwischenspeicher und speichert nicht | Kein `memcache.distributed` eingerichtet | Redis, Memcached oder APCu als `memcache.distributed` eintragen |
+| Die Verwaltungsseite meldet „OpenID Connect braucht einen verteilten Zwischenspeicher (memcache.distributed in config.php). …“ und speichert nicht | Kein `memcache.distributed` eingerichtet; bis dahin bleibt die Anmeldung über OpenID Connect aus | Redis, Memcached oder APCu als `memcache.distributed` eintragen |
 | „Configuration issue in openidconnect app“ bei der Anmeldung | Konfiguration fehlt oder ist ungültig | `occ config:app:get openidconnect openid-connect` und `occ config:list system` prüfen |
-| Seite „Sign-in with the identity provider failed“, im Protokoll „OpenID Connect provider request failed: …“ | Anbieter nicht erreichbar, Fehlerstatus oder kein brauchbares Discovery-Dokument. Anfragen an den Anbieter brechen nach 60 Sekunden ab. | DNS, Firewall, Proxy und TLS vom Server aus prüfen, etwa `curl https://idp.example.com/.well-known/openid-configuration` |
-| „Token cannot be verified“ | Signaturprüfung fehlgeschlagen: Uhrzeit, falscher Issuer oder Schlüssel des Anbieters nicht erreichbar | Zeitabgleich und Erreichbarkeit der `jwks_uri` des Anbieters prüfen |
-| „User anna is not known.“ oder „User with anna@example.com is not known.“ | Kein Konto passt zum Claim, und **Fehlende Konten bei der ersten Anmeldung anlegen** ist aus. | **Konto zuordnen über** und **Claim für die Suche** prüfen oder Konten automatisch anlegen lassen |
-| „anna@example.com is not unique.“ | `mode` steht auf `email`, mehrere Konten haben dieselbe Adresse. | auf `userid` wechseln oder Konten bereinigen |
-| „User is from wrong user backend“ | `allowed-user-backends` schließt das Backend des Kontos aus. | Backend ergänzen oder die Einschränkung entfernen |
+| Seite „Die Anmeldung beim Identitätsanbieter ist gescheitert.“, im Protokoll „OpenID Connect provider request failed: …“ | Anbieter nicht erreichbar, Fehlerstatus oder kein brauchbares Discovery-Dokument. Anfragen an den Anbieter brechen nach 60 Sekunden ab. | DNS, Firewall, Proxy und TLS vom Server aus prüfen, etwa `curl https://idp.example.com/.well-known/openid-configuration` |
+| Seite „Die Anmeldung beim Identitätsanbieter ist gescheitert.“, im Protokoll „Token cannot be verified“ | Signaturprüfung fehlgeschlagen: Uhrzeit, falscher Issuer oder Schlüssel des Anbieters nicht erreichbar | Zeitabgleich und Erreichbarkeit der `jwks_uri` des Anbieters prüfen |
+| Seite „Die Anmeldung mit deinem externen Konto hat nicht geklappt.“, im Protokoll „OpenID::login: no account matches the identity and auto provisioning is off“ | Kein Konto passt zum Claim, und **Fehlende Konten bei der ersten Anmeldung anlegen** ist aus. | **Konto zuordnen über** und **Claim für die Suche** prüfen oder Konten automatisch anlegen lassen |
+| Dieselbe Seite, im Protokoll „OpenID::login: several accounts match the identity“ | `mode` steht auf `email`, mehrere Konten haben dieselbe Adresse. | auf `userid` wechseln oder Konten bereinigen |
+| Dieselbe Seite, im Protokoll „OpenID::login: the account belongs to a user backend that is not in allowed-user-backends (…)“ | `allowed-user-backends` schließt das Backend des Kontos aus; in Klammern steht das Backend. | Backend ergänzen oder die Einschränkung entfernen |
+| Dieselbe Seite, im Protokoll „OpenID::login: the configured claim is missing in the user info (…)“ | Der Anbieter liefert den Claim aus **Claim für die Suche** nicht; in Klammern steht der Claim. | Claim beim Anbieter freigeben oder einen anderen Claim wählen |
 | Änderungen an `config.php` wirken nicht | Formularwerte haben Vorrang. | **Systemkonfiguration verwenden** oder `occ config:app:delete openidconnect openid-connect` |
-| Endlosschleife auf der Anmeldeseite | automatische Weiterleitung, der Anbieter schickt ohne Sitzung zurück | Weiterleitung zum Testen abschalten |
+| Endlosschleife zwischen Anmeldeseite und Anbieter | automatische Weiterleitung, der Anbieter schickt ohne Sitzung zurück | über `/index.php/login?direct=1` mit Passwort anmelden und die Weiterleitung zum Testen abschalten |
 | Desktop-Client meldet sich lokal an | `/.well-known/openid-configuration` liefert 404. | Umleitung im Webserver einrichten |
 
 Ausführliche Meldungen der App stehen im Serverprotokoll, siehe

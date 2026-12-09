@@ -47,12 +47,12 @@ nicht, sonst können sich die zugehörigen Apps nicht mehr über OAuth2 anmelden
 **Einstellungen → Administration → Nutzer-Authentifizierung**, Abschnitt
 **OAuth 2.0**:
 
-- Die Tabelle **Angelegte Clients** zeigt **Name**, **URI weiterleiten** (die
-  Rückleit-Adresse), **Client ID**, **Secret**, **Subdomains erlaubt** und
-  **Vertrauenswürdiger Client**. Das Papierkorb-Symbol löscht einen Client
-  nach einer Rückfrage. Die Liste passt sich der Fensterbreite an; Client ID,
-  Secret und Löschen bleiben sichtbar.
-- Unter **Client hinzufügen** tragen Sie **Name** und **URI weiterleiten** ein,
+- Die Tabelle **Angelegte Clients** zeigt **Name**, **Weiterleitungs-URI** (die
+  Rückleit-Adresse), **Client ID**, **Geheimer Schlüssel**, **Subdomains
+  erlaubt** und **Vertrauenswürdiger Client**. Das Papierkorb-Symbol löscht
+  einen Client nach einer Rückfrage. Die Liste passt sich der Fensterbreite an;
+  Client ID, geheimer Schlüssel und Löschen bleiben sichtbar.
+- Unter **Client hinzufügen** tragen Sie **Name** und **Weiterleitungs-URI** ein,
   setzen bei Bedarf **Subdomains erlauben** und **Vertrauenswürdiger Client**
   und klicken auf **Hinzufügen**. Client ID und Secret erzeugt owncloud.online.
   Fehler beim Anlegen zeigt die Seite direkt am betroffenen Feld.
@@ -156,5 +156,5 @@ Konto.
 | `invalid_grant: auth grant redirect uri mismatch` | Token-Anfrage und Autorisierung nennen verschiedene Rückleit-Adressen. | in beiden Anfragen dieselbe Adresse senden |
 | `invalid_grant: code verifier invalid` | Der PKCE-Prüfwert passt nicht zur Challenge. | Kodierung im Client prüfen (`base64url(sha256(verifier))` ohne Auffüllzeichen) |
 | Seite „Anfrage nicht gültig“ statt Zustimmungsseite | unbekannte Client-ID oder abweichende Rückleit-Adresse | Client anlegen oder Adresse angleichen |
-| `Cannot set localhost as trusted.` | `localhost` soll vertrauenswürdig sein. | `force-trust` auf `true` setzen, nur für Tests |
+| „Localhost kann nicht als vertrauenswürdig eingestuft werden.“ in der Weboberfläche, `Cannot set localhost as trusted.` bei `occ oauth2:add-client` | Ein Client mit `localhost`, `127.0.0.1` oder `[::1]` als Rückleit-Adresse soll vertrauenswürdig sein. | Ohne **Vertrauenswürdiger Client** anlegen; nur für Tests auf der Kommandozeile `force-trust` auf `true` setzen |
 | Abgelaufene Token bleiben in der Datenbank | Der tägliche Aufräum-Job läuft nicht. | Cron prüfen; abgelehnt werden die Token trotzdem |

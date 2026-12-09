@@ -12,10 +12,9 @@ Server hilft sie nicht, denn dort liegt der Schlüssel.
     Version 3.0.4. Name im Markt: „Default encryption module“.
 
 !!! warning "Vor dem Einschalten lesen"
-    Das Einschalten lässt sich nur zurücknehmen, wenn Sie dabei alle
-    Dateiversionen löschen und alle Papierkörbe leeren (siehe
-    „Verschlüsselung wieder abschalten“). Sichern Sie vorher Datenverzeichnis,
-    Datenbank und
+    Zurück geht es nur über einen vollständigen Entschlüsselungslauf (siehe
+    „Verschlüsselung wieder abschalten“), der bei großen Datenmengen lange
+    dauert. Sichern Sie vorher Datenverzeichnis, Datenbank und
     `config/config.php`. Ohne die Schlüsselablage und den Wert `secret` sind
     verschlüsselte Dateien endgültig verloren.
 
@@ -148,19 +147,25 @@ Links, Versionen, Papierkorb und die Clients arbeiten wie ohne Verschlüsselung.
 
 ```bash
 sudo -u www-data php8.4 occ encryption:decrypt-all
-sudo -u www-data php8.4 occ versions:cleanup
-sudo -u www-data php8.4 occ trashbin:cleanup
 sudo -u www-data php8.4 occ encryption:disable
 sudo -u www-data php8.4 occ app:disable encryption
 ```
 
-`encryption:decrypt-all` entschlüsselt nur die aktuellen Dateien. Versionen und
-Papierkorb bleiben verschlüsselt, und `encryption:disable` bricht ab, solange es
-verschlüsselte Dateien gibt: „The system still has encrypted files. Please
-decrypt them all before disabling encryption.“ Der Rückweg kostet deshalb alle
-Dateiversionen und den Inhalt aller Papierkörbe. Wie `encrypt-all` schaltet auch
-`decrypt-all` während des Laufs den Einzelbenutzermodus ein und den Papierkorb
-ab; nach einem harten Abbruch nehmen Sie beides wie oben beschrieben zurück.
+`encryption:decrypt-all` entschlüsselt die Dateien aller Konten, seit 11.0.27
+auch Dateiversionen und Papierkorb. Versionen und Papierkörbe müssen Sie dafür
+nicht mehr leeren. Dateien, die ein Konto nur über eine Freigabe erreicht,
+überspringt der Lauf; sie werden beim Eigentümer entschlüsselt. Wie
+`encrypt-all` schaltet auch `decrypt-all` während des Laufs den
+Einzelbenutzermodus ein und den Papierkorb ab; nach einem harten Abbruch nehmen
+Sie beides wie oben beschrieben zurück.
+
+`encryption:disable` bricht ab, solange der Dateicache noch eine verschlüsselte
+Datei kennt: „The system still has encrypted files. Please decrypt them all
+before disabling encryption.“ Darunter nennt der Befehl bis zu 20 der
+betroffenen Pfade. Diese Reste entschlüsseln Sie für das jeweilige Konto mit
+`occ encryption:decrypt-all <konto>`. Antwortet der Befehl nur „Server side
+encryption not enabled. Nothing to do.“, schalten Sie die Verschlüsselung
+vorher mit `occ encryption:enable` wieder ein.
 
 Schalten Sie die App erst ganz am Ende ab. Ohne sie lassen sich verschlüsselte
 Reste nicht mehr lesen.

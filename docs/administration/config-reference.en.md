@@ -1,19 +1,20 @@
 # Configuration (config.php)
 
-The central configuration is in `/var/www/owncloud.online/config/config.php`.
-The file is a PHP array and belongs to `www-data` (permissions `0640`). It
-contains the database credentials and the instance secret.
+The main configuration is in `/var/www/owncloud.online/config/config.php`. The
+file is a PHP array, belongs to `www-data`, and has the permissions `0640`
+because it contains the database credentials and the instance secret.
 
-All available keys are documented in `config/config.sample.php`. This page
-describes the ones that are actually needed in operation.
+`config/config.sample.php` describes all available keys. The tables below list
+the ones you need in day-to-day operation.
 
 ## Reading and setting values {#werte-lesen-und-setzen}
 
-Never edit the configuration by hand while the instance is running if `occ`
-can do it. `occ` validates types and writes the file atomically:
+Change the configuration of a running instance with `occ`, not in an editor.
+`occ` checks the type of the value and writes the file under an exclusive file
+lock:
 
 ```bash
-# show all values (passwords are hidden)
+# show all values (passwords and secrets hidden, --private shows them)
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:list system
 
 # set a single value
@@ -23,20 +24,20 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:set loglevel 
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:system:delete maintenance
 ```
 
-Do not forget `--type` (`integer`, `boolean`, `json`). Otherwise, the value is
-stored as a string and evaluated incorrectly.
+Do not forget `--type` (`integer`, `double`, `boolean`, `json`). Without it, the
+value is stored as a string and evaluated incorrectly.
 
 ## Basic settings {#grundeinstellungen}
 
 | Key | Meaning |
 | --- | --- |
-| `instanceid` | instance ID. **Never change it** |
-| `passwordsalt`, `secret` | cryptographic values. **Never change them**, always include them in backups |
-| `datadirectory` | location of the user data |
-| `dbtype`, `dbhost`, `dbname`, `dbuser`, `dbpassword` | database access, see [Database](database.en.md) |
-| `trusted_domains` | allowed host names. If the name is missing, access is denied |
-| `overwrite.cli.url` | base URL for cron and CLI calls |
-| `maintenance` | maintenance mode (better use `occ maintenance:mode`) |
+| `instanceid` | Instance ID, **never change** |
+| `passwordsalt`, `secret` | Cryptographic values, **never change**, always include in backups |
+| `datadirectory` | Location of the user data |
+| `dbtype`, `dbhost`, `dbname`, `dbuser`, `dbpassword` | Database access, see [Database](database.en.md) |
+| `trusted_domains` | Allowed host names. Requests for any other name are refused |
+| `overwrite.cli.url` | Base URL for cron and command-line calls |
+| `maintenance` | Maintenance mode (better: `occ maintenance:mode`) |
 
 ## Running behind a reverse proxy {#reverse-proxy}
 
@@ -46,21 +47,20 @@ stored as a string and evaluated incorrectly.
 ```
 
 `trusted_proxies` is **security-relevant**: the server only evaluates
-`X-Forwarded-For` for these addresses. If the value is wrong, or the PHP-FPM
-server can be reached directly from the network, an attacker can choose their
-client IP freely and thereby defeat IP-based protection mechanisms, such as
-the login throttling against password guessing. See
+`X-Forwarded-For` for these addresses. If the value is wrong, or if the PHP-FPM
+server can be reached directly from the network, an attacker can choose any
+client IP and bypass IP-based protections such as brute-force protection. See
 [Security and setup warnings](security-hardening.en.md).
 
 ## Logging {#protokollierung}
 
 | Key | Recommendation |
 | --- | --- |
-| `loglevel` | `2` (warnings) in operation, `0` only briefly for troubleshooting |
-| `logfile` | a different path, otherwise `<datadirectory>/owncloud.log` |
-| `log_rotate_size` | rotation size in bytes, default `104857600` (100 MB); `0` turns rotation off |
+| `loglevel` | `2` (warnings) in production, `0` only briefly for troubleshooting |
+| `logfile` | Custom path; default is `<datadirectory>/owncloud.log` |
+| `log_rotate_size` | Rotation size in bytes, default `104857600` (100 MB); `0` or `false` turns rotation off |
 
-Details under [Server log and error messages](logging.en.md).
+Details in [Server log and error messages](logging.en.md).
 
 ## Performance {#leistung}
 
@@ -77,10 +77,10 @@ See [Performance](performance.en.md).
 
 | Key | Meaning |
 | --- | --- |
-| `updatechecker` | update check; set it to `false` if updates are managed centrally |
-| `upgrade.disable-web` | only allow upgrades through `occ` (recommended) |
-| `skeletondirectory` | template folder for new accounts; leave it empty for no template |
-| `user.home_base_dirs` | additional allowed base directories for user homes from the backend (for example LDAP) |
+| `updatechecker` | Update check; set to `false` if updates are managed centrally |
+| `upgrade.disable-web` | Allow upgrades only through `occ` (recommended) |
+| `skeletondirectory` | Skeleton folder for new accounts; an empty string (`''`) starts new accounts without any files |
+| `user.home_base_dirs` | Additional allowed base directories for user homes that come from the backend (for example LDAP) |
 
 ## After every change {#nach-jeder-aenderung}
 
@@ -89,6 +89,5 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ status
 sudo -u www-data php8.4 /var/www/owncloud.online/occ config:list system
 ```
 
-A syntax error in `config.php` brings the whole instance down. Make a copy
-before editing, and check the file with `php8.4 -l config/config.php`
-afterwards.
+A syntax error in `config.php` takes the whole instance down. Make a copy
+before editing and check the file afterwards with `php8.4 -l config/config.php`.
