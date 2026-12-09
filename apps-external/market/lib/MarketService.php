@@ -841,20 +841,25 @@ class MarketService {
 		if (empty($release)) {
 			throw new AppUpdateNotFoundException($this->l10n->t('No compatible version for %s', [$appId]));
 		}
-		// Downgrade-Schutz: Ist die App bereits installiert und wurde keine
-		// explizite Ziel-Version verlangt, nur echte Updates (> installiert) zulassen.
-		// Verhindert, dass ein versehentliches Update auf ein älteres Katalog-Release
-		// zurückfällt und dessen (evtl. entfernte) Datei einen 404 wirft.
-		if ($targetVersion === null) {
-			$installed = $this->getInstalledAppInfo($appId);
-			if ($installed !== null && !empty($installed['version'])) {
-				$release = \array_filter(
-					$release,
-					fn ($element): bool => \version_compare($element['version'], $installed['version'], '>')
-				);
-				if (empty($release)) {
-					throw new AppUpdateNotFoundException($this->l10n->t('No newer version available for %s', [$appId]));
-				}
+		// Downgrade-Schutz: Ist die App bereits installiert, nur echte Updates
+		// (> installiert) zulassen. Verhindert, dass ein Update auf ein älteres
+		// Katalog-Release zurückfällt und dessen (evtl. entfernte) Datei einen
+		// 404 wirft.
+		// Das gilt auch für eine verlangte Zielversion (toVersion der Route
+		// update): Sonst ließ sich eine Markt-App durch eine ältere Version
+		// ersetzen - behobene Lücken kämen zurück, und bei Apps mit
+		// database.xml baut der Kern das Schema auf den alten Stand zurück und
+		// entfernt dabei neuere Spalten samt Daten (Audit 05.12.2026).
+		// Oberfläche, occ market:upgrade und das Kern-Upgrade verlangen ohnehin
+		// nur neuere Versionen.
+		$installed = $this->getInstalledAppInfo($appId);
+		if ($installed !== null && !empty($installed['version'])) {
+			$release = \array_filter(
+				$release,
+				fn ($element): bool => \version_compare($element['version'], $installed['version'], '>')
+			);
+			if (empty($release)) {
+				throw new AppUpdateNotFoundException($this->l10n->t('No newer version available for %s', [$appId]));
 			}
 		}
 		\usort($release, static fn ($a, $b): int => \version_compare($b['version'], $a['version']));

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [1.2.4] - 2026-12-08
+
+### Security
+
+- Ein Update lässt sich nicht mehr auf eine ältere Version lenken. Die Adresse zum Aktualisieren nahm mit `toVersion` auch eine ältere oder die schon installierte Version an und spielte sie ein. So konnte ein Administrator – im SaaS auch der Administrator eines Kunden – behobene Lücken einer App aus dem Markt zurückholen; bei Apps mit `database.xml` baut der Kern das Schema dabei auf den alten Stand zurück und entfernt neuere Spalten samt Daten. Jetzt gilt auch mit Zielversion, was ohne sie schon galt: nur Versionen, die neuer sind als die installierte (Audit vom 05.12.2026). Oberfläche, `occ market:upgrade` und das Update des Servers verlangen ohnehin nur neuere Versionen; für sie ändert sich nichts.
+
 ## [1.2.3] - 2026-12-03
 
 ### Changed
