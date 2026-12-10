@@ -1,0 +1,7 @@
+Bugfix: Reach every tab of the details sidebar with the Tab key
+
+In the details sidebar, the Tab key went from the selected tab ("Sharing")
+straight to the "More" button; "Comments" and "Versions" could only be
+reached with the arrow keys. Every visible tab is now a stop of its own in
+the Tab order, followed by the "More" button. The arrow keys still move
+between the tabs, Enter or Space selects one.

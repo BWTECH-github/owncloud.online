@@ -3871,15 +3871,16 @@
 			}
 		}
 
-		// Rollender Tabstopp: die Leiste ist EIN Halt im Tabulatorweg, darin
-		// führen die Pfeiltasten (WAI-ARIA-Muster für tablist).
-		var stop = null;
+		// Jeder sichtbare Reiter der Leiste ist ein eigener Halt im
+		// Tabulatorweg: Freigabe, Kommentare bzw. Aktivität, Versionen, dann
+		// der Überlauf. Vorher stand hier der rollende Tabstopp des
+		// WAI-ARIA-Musters - nur der gewählte Reiter war mit der
+		// Tabulatortaste erreichbar, die übrigen nur mit den Pfeiltasten. Die
+		// Tabulatortaste sprang deshalb von „Freigabe“ direkt auf den
+		// Überlaufknopf (Rückmeldung 10.12.2026). Die Pfeiltasten wandern
+		// weiterhin. Nur schreiben, was sich ändert.
 		for (j = 0; j < inLeiste.length; j++) {
-			if (inLeiste[j].getAttribute('aria-selected') === 'true') { stop = inLeiste[j]; }
-		}
-		if (!stop && inLeiste.length) { stop = inLeiste[0]; }
-		for (j = 0; j < inLeiste.length; j++) {
-			inLeiste[j].tabIndex = (inLeiste[j] === stop) ? 0 : -1;
+			if (inLeiste[j].tabIndex !== 0) { inLeiste[j].tabIndex = 0; }
 		}
 
 		// Der Überlauf: leer bleibt er weg, und er zeigt an, wenn der
@@ -3935,9 +3936,7 @@
 		e.preventDefault();
 		// Nur wandern, nicht wählen: die Wahl bleibt Sache von Enter und
 		// Leertaste. Sonst lädt jeder Pfeiltastendruck einen Reiterinhalt
-		// nach.
-		alle[jetzt].tabIndex = -1;
-		alle[naechst].tabIndex = 0;
+		// nach. Alle Reiter bleiben im Tabulatorweg (segmentZustand).
 		alle[naechst].focus();
 	};
 
