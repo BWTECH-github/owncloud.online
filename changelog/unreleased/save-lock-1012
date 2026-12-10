@@ -1,0 +1,10 @@
+Bugfix: Release the shared lock when a write cannot lock the file
+
+When a file was being read at the moment it was written (a download, a sync
+client or a preview), the write could not get its exclusive lock, and the
+shared lock it had taken before stayed in place until the end of the request.
+Every further attempt in the same request failed as well, even after the
+reader had finished. ONLYOFFICE saves with retries in one request and lost the
+changes this way, while the editor showed them as saved. The shared lock is
+now released when the exclusive lock cannot be taken, so a retry succeeds as
+soon as the reader is done.

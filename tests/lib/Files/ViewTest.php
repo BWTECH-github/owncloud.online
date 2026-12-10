@@ -2141,6 +2141,43 @@ class ViewTest extends TestCase {
 		$this->assertNull($this->getFileLockType($view, $path), 'File got unlocked after exception');
 	}
 
+	/**
+	 * Liest jemand die Datei gerade (gemeinsame Sperre), scheitert der Wechsel auf die
+	 * exklusive Sperre beim Schreiben. Die gemeinsame Sperre aus der Vorprüfung darf dann
+	 * nicht bis zum Ende der Anfrage liegen bleiben: sonst scheitert jeder weitere
+	 * Schreibversuch derselben Anfrage, auch nachdem der Leser fertig ist. Die
+	 * ONLYOFFICE-App speichert genau so, mit Wiederholungen in einer Anfrage.
+	 */
+	public function testLockBasicOperationReleasesSharedLockWhenExclusiveFails() {
+		$view = new View('/' . $this->user . '/files/');
+
+		$storage = new Temporary([]);
+		Filesystem::mount($storage, [], $this->user . '/');
+		$storage->mkdir('files');
+		$storage->file_put_contents('files/test.txt', 'alt');
+		$storage->getScanner()->scan('files');
+
+		// ein anderer Leser hält die Datei, etwa ein gleichzeitiger Download
+		$handle = $view->fopen('test.txt', 'r');
+		$this->assertIsResource($handle);
+
+		$thrown = false;
+		try {
+			$view->file_put_contents('test.txt', 'neu');
+		} catch (\OCP\Lock\LockedException $e) {
+			$thrown = true;
+		}
+		$this->assertTrue($thrown, 'Schreiben scheitert, solange gelesen wird');
+
+		\fclose($handle);
+		$this->assertNull($this->getFileLockType($view, 'test.txt'), 'Nach dem Lesen bleibt keine Sperre liegen');
+
+		// derselbe Ablauf kann danach schreiben
+		$this->assertNotFalse($view->file_put_contents('test.txt', 'neu'));
+		$this->assertSame('neu', $view->file_get_contents('test.txt'));
+		$this->assertNull($this->getFileLockType($view, 'test.txt'));
+	}
+
 	public function lockFileRenameOrCopyDataProvider() {
 		return [
 			['rename', ILockingProvider::LOCK_EXCLUSIVE],

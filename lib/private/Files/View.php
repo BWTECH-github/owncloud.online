@@ -1233,7 +1233,18 @@ class View {
 			list($storage, $internalPath) = Filesystem::resolvePath($absolutePath . $postFix);
 			if ($run and $storage) {
 				if (\in_array('write', $hooks) || \in_array('delete', $hooks)) {
-					$this->changeLock($path, ILockingProvider::LOCK_EXCLUSIVE);
+					try {
+						$this->changeLock($path, ILockingProvider::LOCK_EXCLUSIVE);
+					} catch (LockedException $e) {
+						// Liest gerade jemand anderes die Datei, gibt es keine exklusive
+						// Sperre. Dann die eigene gemeinsame Sperre von oben wieder lösen -
+						// sonst bleibt sie bis zum Ende der Anfrage liegen, und jeder
+						// weitere Schreibversuch derselben Anfrage scheitert, auch wenn der
+						// Leser längst fertig ist (ONLYOFFICE speichert mit Wiederholungen
+						// in einer Anfrage und verlor so die Änderung).
+						$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
+						throw $e;
+					}
 				}
 				try {
 					if ($extraParam !== null) {
