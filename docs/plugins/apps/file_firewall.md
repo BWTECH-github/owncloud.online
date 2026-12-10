@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `file_firewall`,
-    Version 3.0.18.
+    Version 3.0.19.
 
 Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen:
 nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der
@@ -118,6 +118,13 @@ gilt auch für ältere Versionen einer Datei und für öffentliche Links mit
 Schreibrecht. Lässt sich die Quelle nicht bestimmen, gilt sie als gesperrt,
 sofern eine Tag-Regel sie sperren könnte. Kopieren und Verschieben innerhalb
 des gesperrten Bereichs und das Wiederherstellen einer Version bleiben erlaubt.
+
+Tag-Regeln für Schreibzugriffe, etwa auf `upload` oder `public_link`, prüft
+die App an der Datei und am Ziel, so wie der Kern sie auflöst: Anders
+geschriebene Pfade, etwa Ordnernamen in ISO-8859-1 oder „..“ im Ziel von
+Kopieren und Verschieben, führen zur selben Entscheidung. Lässt sich das Ziel
+eines Schreibzugriffs nicht bestimmen, gilt es als gesperrt, sofern eine
+Tag-Regel den Benutzer treffen könnte (seit 3.0.19).
 
 | Anfragetyp | Wert | Erfasst |
 | --- | --- | --- |

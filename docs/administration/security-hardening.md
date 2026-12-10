@@ -125,7 +125,7 @@ Release-Paket, bevor Sie es auspacken:
   gebaut wurde. Prüfen lässt sie sich mit der GitHub-Kommandozeile `gh`:
 
     ```bash
-    gh attestation verify owncloud-online-11.1.2.tar.gz \
+    gh attestation verify owncloud-online-11.1.3.tar.gz \
       --repo BWTECH-github/owncloud.online
     ```
 

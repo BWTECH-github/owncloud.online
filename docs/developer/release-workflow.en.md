@@ -8,7 +8,7 @@ with checksums and a manifest, adds a software bill of materials (SBOM), issues
 a build provenance attestation, and publishes everything as a GitHub release.
 Finished releases are at
 <https://github.com/BWTECH-github/owncloud.online/releases>; the current
-version is 11.1.2.
+version is 11.1.3.
 
 If you do not build anything and only want to verify a downloaded archive, you
 only need the section [Verifying authenticity](#echtheit-pruefen).
@@ -22,7 +22,7 @@ archives.
 | Field | Meaning |
 | --- | --- |
 | `$OC_Version` | Four-part version number, for example `[11, 1, 2, 0]`. According to the comment in the file, the fourth part is **not** part of the public version number; it triggers database updates between pre-releases and the final release |
-| `$OC_VersionString` | The human-readable version, for example `11.1.2`. The tag and the input of a manual run must name exactly this value, otherwise the build stops |
+| `$OC_VersionString` | The human-readable version, for example `11.1.3`. The tag and the input of a manual run must name exactly this value, otherwise the build stops |
 | `$OC_VersionCanBeUpgradedFrom` | The oldest versions from which an upgrade is allowed |
 | `$OC_Channel` | Release channel, `bwtech` in the repository. The build overwrites it with the value of `RELEASE_CHANNEL` |
 | `$OC_Build` | Empty in the repository. The build writes the timestamp and commit here |
@@ -42,7 +42,7 @@ paragraph, and finally the related links. The types are `Bugfix`, `Change`,
 
 `CHANGELOG.md` summarizes the entries per version. The file starts with a
 table of contents, followed by one section per version, newest first, for
-example "Changelog for owncloud.online [11.1.2] (2026-12-09)" with the parts
+example "Changelog for owncloud.online [11.1.3] (2026-12-10)" with the parts
 *Summary* and *Details*. For the release, the preparing commit
 (`chore(release): prepare <version>`) moves the entries from
 `changelog/unreleased/` into a new section at the top, adds it to the table of
@@ -97,14 +97,14 @@ runs by hand before tagging and wait for the result.
 The workflow reacts to every tag that starts with `v`:
 
 ```bash
-git tag -a v11.1.2 -m "owncloud.online 11.1.2"
-git push origin v11.1.2
+git tag -a v11.1.3 -m "owncloud.online 11.1.3"
+git push origin v11.1.3
 ```
 
 This starts the build. The workflow takes the version from the tag name
 without the leading `v`. `build/baue-release.sh` compares it with
 `$OC_VersionString` and stops if they differ, for example with
-"Soll-Version 11.1.3 passt nicht zu version.php (11.1.2)." (target version does
+"Soll-Version 11.1.4 passt nicht zu version.php (11.1.3)." (target version does
 not match version.php).
 
 You can also start a build by hand (*Run workflow*). It then accepts two
@@ -203,7 +203,7 @@ through OIDC), which the workflow issues for the archives and the SBOM. Verify
 it with the GitHub CLI:
 
 ```bash
-gh attestation verify owncloud-online-11.1.2.tar.gz \
+gh attestation verify owncloud-online-11.1.3.tar.gz \
   --repo BWTECH-github/owncloud.online
 ```
 

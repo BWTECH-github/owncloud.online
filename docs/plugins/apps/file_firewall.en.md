@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `file_firewall`,
-    version 3.0.18.
+    version 3.0.19.
 
 The `file_firewall` app blocks file access according to rules you define: by
 IP range, group, device, time of day, file size, file type, tag, or type of
@@ -115,6 +115,13 @@ This also applies to older versions of a file and to public links with write
 permission. If the source cannot be determined, it counts as blocked as long
 as a tag rule could block it. Copying and moving within the blocked area and
 restoring a version remain allowed.
+
+Tag rules for write access, for example on `upload` or `public_link`, are
+checked on the file and on the target the way the core resolves them: paths
+written differently, for example folder names in ISO-8859-1 or ".." in the
+target of a copy or move, lead to the same decision. If the target of a write
+access cannot be determined, it counts as blocked as long as a tag rule could
+apply to the user (since 3.0.19).
 
 | Request type | Value | Covers |
 | --- | --- | --- |

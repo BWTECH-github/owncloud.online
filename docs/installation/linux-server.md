@@ -346,15 +346,15 @@ die Datei unverändert angekommen ist:
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/owncloud-online-11.1.2.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/owncloud-online-11.1.3.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
-Die letzte Zeile lautet `owncloud-online-11.1.2.tar.gz: OK`.
+Die letzte Zeile lautet `owncloud-online-11.1.3.tar.gz: OK`.
 
 Steht unter <https://github.com/BWTECH-github/owncloud.online/releases> eine
-neuere Version, ersetzen Sie `11.1.2` in diesem und im nächsten Schritt
+neuere Version, ersetzen Sie `11.1.3` in diesem und im nächsten Schritt
 überall durch die neue Nummer.
 
 ??? note "Hintergrund: Prüfsumme"
@@ -367,7 +367,7 @@ neuere Version, ersetzen Sie `11.1.2` in diesem und im nächsten Schritt
     | Was Sie sehen | Ursache | Lösung |
     | --- | --- | --- |
     | `curl: (22) The requested URL returned error: 404` | Versionsnummer falsch geschrieben | Nummer mit der Release-Seite vergleichen |
-    | `owncloud-online-11.1.2.tar.gz: FAILED` | Datei unvollständig oder verändert | Datei nicht verwenden, mit `rm /tmp/owncloud-online-11.1.2.tar.gz` löschen und neu herunterladen |
+    | `owncloud-online-11.1.3.tar.gz: FAILED` | Datei unvollständig oder verändert | Datei nicht verwenden, mit `rm /tmp/owncloud-online-11.1.3.tar.gz` löschen und neu herunterladen |
 
 ## 6. Auspacken und Rechte setzen {#auspacken}
 
@@ -377,7 +377,7 @@ der Webserver es nie ausliefert. Beide gehören dem Benutzer `www-data`, unter
 dem Webserver und PHP laufen:
 
 ```bash
-sudo tar -xzf /tmp/owncloud-online-11.1.2.tar.gz -C /var/www
+sudo tar -xzf /tmp/owncloud-online-11.1.3.tar.gz -C /var/www
 sudo mv /var/www/owncloud /var/www/owncloud.online
 sudo mkdir -p /var/oco-data
 sudo chown -R www-data:www-data /var/www/owncloud.online /var/oco-data
@@ -753,7 +753,7 @@ sudo -u www-data php8.4 occ status
 sudo -u www-data php8.4 occ check
 ```
 
-`occ status` zeigt `installed: true` und `versionstring: 11.1.2`. `occ check`
+`occ status` zeigt `installed: true` und `versionstring: 11.1.3`. `occ check`
 gibt nichts aus, wenn alle Voraussetzungen erfüllt sind.
 
 ??? warning "Wenn es nicht klappt"

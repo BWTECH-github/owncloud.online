@@ -1,8 +1,0 @@
-Security: The market no longer installs an older app version as an update
-
-The address for updating an app also accepted an older or the installed
-version as target and installed it. An administrator could bring back fixed
-vulnerabilities of an app this way; for apps with a database.xml the
-schema was rolled back and newer columns with their data removed. Now only
-versions newer than the installed one are accepted, as the user interface,
-occ market:upgrade and the server update already did. Market 1.2.4.

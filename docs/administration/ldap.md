@@ -1,7 +1,7 @@
 # Verzeichnisdienst (LDAP)
 
 Die Anbindung an LDAP oder Active Directory ist keine Kernfunktion, sondern die
-App `user_ldap` (*LDAP Integration*, in owncloud.online 11.1.2 Version 1.1.7,
+App `user_ldap` (*LDAP Integration*, in owncloud.online 11.1.3 Version 1.1.7,
 ohne API-Schlüssel im Marktplatz). Sie meldet beim Server ein Benutzer- und ein Gruppen-Backend an,
 holt Konten und Gruppen aus dem Verzeichnis und prüft Anmeldungen direkt gegen
 den Verzeichnisserver. Passwörter werden nicht in owncloud.online gespeichert.

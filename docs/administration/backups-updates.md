@@ -60,8 +60,8 @@ Ohne SSH-Zugang beschreibt [Webhosting](../installation/webhosting.md) den Weg
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/owncloud-online-11.1.2.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/owncloud-online-11.1.3.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -73,7 +73,7 @@ bleiben angehalten, der Wartungsmodus bleibt an.
 
 ```bash
 mv /var/www/owncloud.online /var/www/owncloud.online.alt
-tar -xzf /tmp/owncloud-online-11.1.2.tar.gz -C /var/www
+tar -xzf /tmp/owncloud-online-11.1.3.tar.gz -C /var/www
 mv /var/www/owncloud /var/www/owncloud.online
 ```
 
@@ -135,7 +135,7 @@ die 11.1-Versionen gleich mit, wenn der Server den Marktplatz erreicht und
 `upgrade.automatic-app-update` nicht auf `false` steht. Das gilt ab 11.1.2;
 11.1.1 ließ die Apps noch auf ihrer 11.0-Version stehen. Instanzen, die mit
 11.1.1 von 11.0 gekommen sind, bekommen die 11.1-Versionen mit dem Update auf
-11.1.2. Prüfen Sie danach, ob noch eine App ein Update anbietet:
+11.1.2 oder neuer. Prüfen Sie danach, ob noch eine App ein Update anbietet:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --list

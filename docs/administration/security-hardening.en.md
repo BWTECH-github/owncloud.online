@@ -122,7 +122,7 @@ before you unpack it instead:
   it with the GitHub command line tool `gh`:
 
     ```bash
-    gh attestation verify owncloud-online-11.1.2.tar.gz \
+    gh attestation verify owncloud-online-11.1.3.tar.gz \
       --repo BWTECH-github/owncloud.online
     ```
 

@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.1.3](#changelog-for-owncloudonline-1113-2026-12-10)
 * [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-09)
 * [Changelog for owncloud.online 11.1.1](#changelog-for-owncloudonline-1111-2026-12-07)
 * [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
@@ -53,6 +54,49 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.1.3] (2026-12-10)
+
+The following sections list the changes in owncloud.online 11.1.3 relevant to
+admins and users. The market no longer installs an older app version through
+its update address, and the start page builds "Recently used" with two
+database queries instead of one lookup per remembered file.
+
+[11.1.3]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.3
+
+## Summary
+
+* Security - The market no longer installs an older app version as an update: [#4066c1a](https://github.com/BWTECH-github/owncloud.online/commit/4066c1a)
+* Bugfix - Build "Recently used" on the start page with two queries: [#97128d6](https://github.com/BWTECH-github/owncloud.online/commit/97128d6)
+
+## Details
+
+* Security - The market no longer installs an older app version as an update
+
+   The address for updating an app also accepted an older or the installed
+   version as target and installed it. An administrator could bring back fixed
+   vulnerabilities of an app this way; for apps with a database.xml the
+   schema was rolled back and newer columns with their data removed. Now only
+   versions newer than the installed one are accepted, as the user interface,
+   occ market:upgrade and the server update already did. Market 1.2.4.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/4066c1a
+
+* Bugfix - Build "Recently used" on the start page with two queries
+
+   The start page looked up every remembered file access (up to 100 per
+   account) one by one through all mounts of the user, on every load and on
+   every silent reload. Files that had been deleted for good cost one query per
+   mount without ever being found. The accesses are now sorted out with one
+   query: files of the own storage come straight from the file cache, deleted
+   files and files in the trash bin are skipped, and only files of shares and
+   external storages are still looked up through the user folder, and only
+   until the list is full. Measured with 100 remembered accesses on the own
+   storage, ten of them in the trash bin: 167 queries on the first and 89 on
+   every further load before, 2 now. The list itself stays the same. Pinned
+   favorites in the trash bin or deleted for good are skipped the same way.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/97128d6
+
 # Changelog for owncloud.online [11.1.2] (2026-12-09)
 
 The following sections list the changes in owncloud.online 11.1.2 relevant to

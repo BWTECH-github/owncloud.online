@@ -120,14 +120,14 @@ Betrieb aktiviert, deaktiviert und aktualisiert werden.
 
 Das Skript liegt im Quellcode-Repository, nicht im Release-Paket. Für eine
 Installation aus dem Release-Paket legen Sie es passend zur installierten
-Version unter `build/` im Installationsverzeichnis ab, hier für 11.1.2. Es
+Version unter `build/` im Installationsverzeichnis ab, hier für 11.1.3. Es
 bestimmt das Installationsverzeichnis über seinen eigenen Ablageort und muss
 deshalb genau dort liegen:
 
 ```bash
 sudo -u www-data mkdir -p /var/www/owncloud.online/build
 sudo -u www-data curl -fLo /var/www/owncloud.online/build/preload.php \
-  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.2/build/preload.php
+  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.3/build/preload.php
 ```
 
 Von außen ist die Datei nicht abrufbar: Die `.htaccess` und die

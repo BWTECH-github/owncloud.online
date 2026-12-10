@@ -117,14 +117,14 @@ is running.
 
 The script is in the source repository, not in the release package. For an
 installation from the release package, place it under `build/` in the
-installation directory, matching the installed version, here 11.1.2. The
+installation directory, matching the installed version, here 11.1.3. The
 script finds the installation directory from its own location, so it must be
 exactly there:
 
 ```bash
 sudo -u www-data mkdir -p /var/www/owncloud.online/build
 sudo -u www-data curl -fLo /var/www/owncloud.online/build/preload.php \
-  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.2/build/preload.php
+  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.3/build/preload.php
 ```
 
 The file cannot be fetched from outside: `.htaccess` and the nginx

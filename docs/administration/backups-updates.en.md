@@ -60,8 +60,8 @@ describes the update over FTP and the update page in the browser.
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/owncloud-online-11.1.2.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.2/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/owncloud-online-11.1.3.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -73,7 +73,7 @@ services stay stopped and maintenance mode stays on.
 
 ```bash
 mv /var/www/owncloud.online /var/www/owncloud.online.alt
-tar -xzf /tmp/owncloud-online-11.1.2.tar.gz -C /var/www
+tar -xzf /tmp/owncloud-online-11.1.3.tar.gz -C /var/www
 mv /var/www/owncloud /var/www/owncloud.online
 ```
 
@@ -135,7 +135,7 @@ example activity 2.8 for 11.0 and 3.0 for 11.1. When moving to 11.1,
 the Marketplace and `upgrade.automatic-app-update` is not set to `false`. This
 applies from 11.1.2 onward; 11.1.1 still left the apps at their 11.0 version.
 Instances that came from 11.0 with 11.1.1 get the 11.1 versions with the
-update to 11.1.2. Afterwards, check whether any app still offers an update:
+update to 11.1.2 or later. Afterwards, check whether any app still offers an update:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ market:upgrade --list

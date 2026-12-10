@@ -1,7 +1,7 @@
 # Plugin-Matrix
 
 Apps, die mit owncloud.online 11.1 als eigenes Paket ausgeliefert werden, mit der
-aktuellen Version im Marktplatz (Stand 09.12.2026). `market` (1.2.3) und
+aktuellen Version im Marktplatz (Stand 10.12.2026). `market` (1.2.4) und
 `oco_mcp` (1.1.2) kommen mit dem Kern. Welche Apps in einer Instanz eingeschaltet
 sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 „Verfügbarkeit“ gekennzeichnet, siehe [Markt: Support-Vertrag](apps/market.md#api-schluessel).
@@ -17,7 +17,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Audit Log | `audit_log` | 2.0.13 | security | Support-Vertrag |
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marktplatz |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marktplatz |
-| BW-Tech File Firewall | `file_firewall` | 3.0.18 | security | Support-Vertrag |
+| BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support-Vertrag |
 | Calendar | `calendar` | 3.0.11 | productivity | Support-Vertrag |
 | Collabora Online | `richdocuments` | 5.0.3 | office | Marktplatz |
 | Custom Groups | `customgroups` | 1.0.14 | collaboration | Marktplatz |

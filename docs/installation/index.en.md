@@ -84,7 +84,7 @@ Open `https://cloud.example.com/status.php` in your browser, with your own
 address. A running installation answers like this:
 
 ```json
-{"installed":true,"maintenance":false,"needsDbUpgrade":false,"version":"11.1.2","versionstring":"11.1.2","edition":"Community","productname":"owncloud.online","product":"owncloud.online"}
+{"installed":true,"maintenance":false,"needsDbUpgrade":false,"version":"11.1.3","versionstring":"11.1.3","edition":"Community","productname":"owncloud.online","product":"owncloud.online"}
 ```
 
 `installed` must be `true`, `maintenance` and `needsDbUpgrade` must be

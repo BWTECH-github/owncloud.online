@@ -2,7 +2,7 @@
 
 The connection to LDAP or Active Directory is not a core feature. It comes from
 the app `user_ldap` (*LDAP Integration*, version 1.1.7 in owncloud.online
-11.1.2, available in the Marketplace without an API key). The app registers a user backend and a group
+11.1.3, available in the Marketplace without an API key). The app registers a user backend and a group
 backend with the server, reads accounts and groups from the directory, and
 checks logins directly against the directory server. Passwords are not stored in
 owncloud.online. An account appears in the accounts table only when it logs in

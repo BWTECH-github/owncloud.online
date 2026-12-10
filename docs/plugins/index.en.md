@@ -152,7 +152,7 @@ there which server versions they work with:
 </dependencies>
 ```
 
-Your own server version, currently **11.1.2**, is shown by:
+Your own server version, currently **11.1.3**, is shown by:
 
 ```bash
 sudo -u www-data php8.4 occ status

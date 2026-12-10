@@ -285,7 +285,7 @@ with the server. They are part of the release archive
 and are not installed one by one, but updated together with the server. Each
 release also includes `SHA256SUMS.txt` to verify the archives,
 `sbom-owncloud-online-<version>.cdx.json`, `release-manifest.json`, and
-`removed-release-files.txt`. This page describes release 11.1.2.
+`removed-release-files.txt`. This page describes release 11.1.3.
 
 ## Enable and disable {#aktivieren-und-abschalten}
 
