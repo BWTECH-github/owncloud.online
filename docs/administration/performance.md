@@ -83,7 +83,7 @@ sudo -u www-data php8.4 occ background:queue:status
 ## OPcache-Dimensionierung
 
 Der Standardwert `opcache.max_accelerated_files=10000` reicht für
-owncloud.online nicht. Das Release-Paket 11.1.2 bringt allein 5.943
+owncloud.online nicht. Das Release-Paket 11.1.3 bringt allein 5.943
 PHP-Dateien mit, jede App aus dem Marktplatz weitere, einzelne Apps samt ihren
 Bibliotheken über 1.000. Mit allen Apps sind es über 14.000. Wird das Limit
 überschritten, verdrängt OPcache Einträge und kompiliert unter wechselnder Last

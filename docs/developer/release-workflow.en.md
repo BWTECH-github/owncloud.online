@@ -157,7 +157,7 @@ as `phpunit.xml`, `phpstan.neon`, `phpcs.xml`, `package-lock.json`, or
 `yarn.lock`.
 
 Only the second step is recorded: `removed-release-files.txt` lists only its
-paths. In 11.1.2 that is 20 entries, starting with `README.md` and
+paths. In 11.1.3 that is 20 entries, starting with `README.md` and
 `CHANGELOG.md`. Anything that `make dist-dir` already leaves out does not
 appear there, so the file does not answer every question about a missing file.
 
@@ -170,7 +170,7 @@ repository. The build also rewrites `$OC_Channel`, but with
 
 | File | Contents |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | The server as a tar archive, about 62 MB in 11.1.2 |
+| `owncloud-online-<version>.tar.gz` | The server as a tar archive, about 62 MB in 11.1.3 |
 | `owncloud-online-<version>.zip` | The same content as a ZIP file, about 70 MB, for environments without tar |
 | `SHA256SUMS.txt` | SHA256 checksums of the two archives and the JSON files |
 | `sbom-owncloud-online-<version>.cdx.json` | Bill of materials of all shipped components in CycloneDX format |

@@ -425,7 +425,7 @@ the build stamp are not up to date. It then produces these files, available at
 
 | File | Contents |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | The distribution, about 62 MB in 11.1.2 |
+| `owncloud-online-<version>.tar.gz` | The distribution, about 62 MB in 11.1.3 |
 | `owncloud-online-<version>.zip` | The same distribution as a ZIP file, about 70 MB |
 | `SHA256SUMS.txt` | Checksums of the archives, the manifest, and the SBOM |
 | `sbom-owncloud-online-<version>.cdx.json` | Software bill of materials in CycloneDX format |

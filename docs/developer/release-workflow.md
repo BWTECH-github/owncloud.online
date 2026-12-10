@@ -158,7 +158,7 @@ einzelne Dateien wie `phpunit.xml`, `phpstan.neon`, `phpcs.xml`,
 `package-lock.json` oder `yarn.lock`.
 
 Mitgeschrieben wird nur der zweite Schritt: `removed-release-files.txt` listet
-ausschließlich dessen Pfade. In 11.1.2 sind das 20 Einträge, angeführt von
+ausschließlich dessen Pfade. In 11.1.3 sind das 20 Einträge, angeführt von
 `README.md` und `CHANGELOG.md`. Was schon `make dist-dir` weglässt, taucht dort
 nicht auf; die Datei beantwortet also nicht jede Frage nach einer fehlenden
 Datei.
@@ -172,7 +172,7 @@ aber derselbe Wert wie im Repository.
 
 | Datei | Inhalt |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | Der Server als tar-Archiv, in 11.1.2 rund 62 MB |
+| `owncloud-online-<version>.tar.gz` | Der Server als tar-Archiv, in 11.1.3 rund 62 MB |
 | `owncloud-online-<version>.zip` | Derselbe Stand als ZIP, rund 70 MB, für Umgebungen ohne tar |
 | `SHA256SUMS.txt` | SHA256-Summen der beiden Archive und der JSON-Dateien |
 | `sbom-owncloud-online-<version>.cdx.json` | Stückliste aller ausgelieferten Bestandteile im Format CycloneDX |

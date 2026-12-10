@@ -434,7 +434,7 @@ finden unter <https://github.com/BWTECH-github/owncloud.online/releases>:
 
 | Datei | Inhalt |
 | --- | --- |
-| `owncloud-online-<version>.tar.gz` | die Distribution, in 11.1.2 rund 62 MB |
+| `owncloud-online-<version>.tar.gz` | die Distribution, in 11.1.3 rund 62 MB |
 | `owncloud-online-<version>.zip` | dieselbe Distribution als ZIP, rund 70 MB |
 | `SHA256SUMS.txt` | Prüfsummen der Archive, des Manifests und der SBOM |
 | `sbom-owncloud-online-<version>.cdx.json` | Stückliste im CycloneDX-Format |

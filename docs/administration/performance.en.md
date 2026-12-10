@@ -80,7 +80,7 @@ sudo -u www-data php8.4 occ background:queue:status
 ## OPcache sizing {#opcache}
 
 The default `opcache.max_accelerated_files=10000` is not enough for
-owncloud.online. The 11.1.2 release package alone contains 5,943 PHP files,
+owncloud.online. The 11.1.3 release package alone contains 5,943 PHP files,
 every app from the Marketplace adds more, and some apps bring over 1,000 with
 their libraries. With all apps, the count is over 14,000. Once the limit is
 exceeded, OPcache evicts entries and keeps recompiling files under changing
