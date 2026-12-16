@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.1.4](#changelog-for-owncloudonline-1114-2026-12-16)
 * [Changelog for owncloud.online 11.1.3](#changelog-for-owncloudonline-1113-2026-12-10)
 * [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-09)
 * [Changelog for owncloud.online 11.1.1](#changelog-for-owncloudonline-1111-2026-12-07)
@@ -54,6 +55,88 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.1.4] (2026-12-16)
+
+The following sections list the changes in owncloud.online 11.1.4 relevant to
+admins and users. Libraries with published security advisories are updated,
+ONLYOFFICE no longer loses changes when the file is read while it is saved,
+every tab of the details sidebar can be reached with the Tab key, HSTS no
+longer covers subdomains, and pages made for embedding (the public calendar)
+can be shown on other websites again.
+
+[11.1.4]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.4
+
+## Summary
+
+* Security - Update third-party libraries with published security advisories: [#da54eb6](https://github.com/BWTECH-github/owncloud.online/commit/da54eb6)
+* Bugfix - Release the shared lock when a write cannot lock the file: [#8a6fbc1](https://github.com/BWTECH-github/owncloud.online/commit/8a6fbc1)
+* Bugfix - Reach every tab of the details sidebar with the Tab key: [#ccb98c7](https://github.com/BWTECH-github/owncloud.online/commit/ccb98c7)
+* Bugfix - Pages made for embedding can allow other sites to frame them again: [#4215548](https://github.com/BWTECH-github/owncloud.online/commit/4215548)
+* Change - HSTS without includeSubDomains: [#18ee05a](https://github.com/BWTECH-github/owncloud.online/commit/18ee05a)
+
+## Details
+
+* Security - Update third-party libraries with published security advisories
+
+   guzzlehttp/guzzle 7.19.0 (with guzzlehttp/promises 2.6.2), guzzlehttp/psr7
+   2.13.8, laminas/laminas-filter 2.43.1, phpseclib/phpseclib 3.0.59 and
+   symfony/mailer, symfony/mime and symfony/routing 7.4.27 fix the advisories
+   published since 11.1.3. Among them: phpseclib skipped the tag check of
+   ChaCha20-Poly1305 on the libsodium engine and reconnected SSH sessions
+   without checking the host key, symfony/mime could be driven into quadratic
+   time or memory exhaustion by crafted e-mail headers, and guzzle and psr7
+   accepted malformed bracketed hosts that bypass host checks. All updates stay
+   within their major versions; symfony/mime stays on the 7.4 line.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/da54eb6
+
+* Bugfix - Release the shared lock when a write cannot lock the file
+
+   When a file was being read at the moment it was written (a download, a sync
+   client or a preview), the write could not get its exclusive lock, and the
+   shared lock it had taken before stayed in place until the end of the
+   request. Every further attempt in the same request failed as well, even
+   after the reader had finished. ONLYOFFICE saves with retries in one request
+   and lost the changes this way, while the editor showed them as saved. The
+   shared lock is now released when the exclusive lock cannot be taken, so a
+   retry succeeds as soon as the reader is done.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/8a6fbc1
+
+* Bugfix - Reach every tab of the details sidebar with the Tab key
+
+   In the details sidebar, the Tab key went from the selected tab ("Sharing")
+   straight to the "More" button; "Comments" and "Versions" could only be
+   reached with the arrow keys. Every visible tab is now a stop of its own in
+   the Tab order, followed by the "More" button. The arrow keys still move
+   between the tabs, Enter or Space selects one.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/ccb98c7
+
+* Bugfix - Pages made for embedding can allow other sites to frame them again
+
+   Since 11.1 every page sends frame-ancestors 'self' in its Content Security
+   Policy, and apps had no way to relax it. The public calendar page that the
+   calendar app offers for embedding ("Iframe to embed") could therefore no
+   longer be shown on other websites. Apps can now allow further origins for a
+   single response with addAllowedFrameAncestorDomain(); the own origin always
+   stays allowed. Modern browsers ignore X-Frame-Options when frame-ancestors
+   is present, so such a page can be embedded even where the web server sets
+   that header.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/4215548
+
+* Change - HSTS without includeSubDomains
+
+   The instance now sends Strict-Transport-Security without includeSubDomains,
+   from PHP as well as from the shipped .htaccess. The header applies to every
+   subdomain of the name it is sent for, and the instance cannot know which
+   other services run under that name: an instance on a main domain
+   (example.com) would have locked every subdomain without TLS
+   (intranet.example.com) for half a year. Administrators who want the
+   extension set the header in the web server.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/18ee05a
 # Changelog for owncloud.online [11.1.3] (2026-12-10)
 
 The following sections list the changes in owncloud.online 11.1.3 relevant to

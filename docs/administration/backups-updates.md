@@ -60,8 +60,8 @@ Ohne SSH-Zugang beschreibt [Webhosting](../installation/webhosting.md) den Weg
 
 ```bash
 cd /tmp
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/owncloud-online-11.1.3.tar.gz
-curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.3/SHA256SUMS.txt
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.4/owncloud-online-11.1.4.tar.gz
+curl -fLO https://github.com/BWTECH-github/owncloud.online/releases/download/v11.1.4/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -73,7 +73,7 @@ bleiben angehalten, der Wartungsmodus bleibt an.
 
 ```bash
 mv /var/www/owncloud.online /var/www/owncloud.online.alt
-tar -xzf /tmp/owncloud-online-11.1.3.tar.gz -C /var/www
+tar -xzf /tmp/owncloud-online-11.1.4.tar.gz -C /var/www
 mv /var/www/owncloud /var/www/owncloud.online
 ```
 

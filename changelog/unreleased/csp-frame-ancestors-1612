@@ -1,9 +1,0 @@
-Bugfix: Pages made for embedding can allow other sites to frame them again
-
-Since 11.1 every page sends frame-ancestors 'self' in its Content Security
-Policy, and apps had no way to relax it. The public calendar page that the
-calendar app offers for embedding ("Iframe to embed") could therefore no longer
-be shown on other websites. Apps can now allow further origins for a single
-response with addAllowedFrameAncestorDomain(); the own origin always stays
-allowed. Modern browsers ignore X-Frame-Options when frame-ancestors is present,
-so such a page can be embedded even where the web server sets that header.
