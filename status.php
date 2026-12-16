@@ -80,7 +80,7 @@ try {
 				// Aufrufer selbst setzen. Hinter einem TLS-Abschluss setzt der
 				// Proxy die Kopfzeile - so steht es in security-hardening.md.
 				if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && \strtolower($_SERVER['HTTPS']) !== 'off') {
-					\header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+					\header('Strict-Transport-Security: max-age=15552000');
 				}
 				echo $statusCached;
 				return;

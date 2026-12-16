@@ -827,7 +827,7 @@ Konfiguration von nginx stehen. Der Ablauf weicht an vier Stellen ab:
         index index.php index.html;
 
         # Ersatz für die Kopfzeilen der .htaccess
-        add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+        add_header Strict-Transport-Security "max-age=15552000" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-XSS-Protection "0" always;
         add_header X-Frame-Options "SAMEORIGIN" always;

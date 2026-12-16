@@ -814,7 +814,7 @@ in the nginx configuration. The process differs in four places:
         index index.php index.html;
 
         # Replaces the headers from .htaccess
-        add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+        add_header Strict-Transport-Security "max-age=15552000" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-XSS-Protection "0" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
