@@ -1,0 +1,10 @@
+Security: Update third-party libraries with published security advisories
+
+guzzlehttp/guzzle 7.19.0 (with guzzlehttp/promises 2.6.2), guzzlehttp/psr7 2.13.8,
+laminas/laminas-filter 2.43.1, phpseclib/phpseclib 3.0.59 and symfony/mailer,
+symfony/mime and symfony/routing 7.4.27 fix the advisories published since 11.1.3.
+Among them: phpseclib skipped the tag check of ChaCha20-Poly1305 on the libsodium
+engine and reconnected SSH sessions without checking the host key, symfony/mime
+could be driven into quadratic time or memory exhaustion by crafted e-mail headers,
+and guzzle and psr7 accepted malformed bracketed hosts that bypass host checks.
+All updates stay within their major and minor lines.
