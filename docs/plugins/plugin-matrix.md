@@ -18,7 +18,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marktplatz |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marktplatz |
 | BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support-Vertrag |
-| Calendar | `calendar` | 3.0.11 | productivity | Support-Vertrag |
+| Calendar | `calendar` | 3.0.12 | productivity | Support-Vertrag |
 | Collabora Online | `richdocuments` | 5.0.3 | office | Marktplatz |
 | Custom Groups | `customgroups` | 1.0.14 | collaboration | Marktplatz |
 | Default encryption module | `encryption` | 3.0.4 | security | Marktplatz |
@@ -26,12 +26,12 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marktplatz |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marktplatz |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marktplatz |
-| Guests | `guests` | 1.0.9 | collaboration | Marktplatz |
+| Guests | `guests` | 1.0.10 | collaboration | Marktplatz |
 | Impersonate | `impersonate` | 1.0.2 | tools | Marktplatz |
 | LDAP Integration | `user_ldap` | 1.1.7 | integration | Marktplatz |
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marktplatz |
 | Notifications | `notifications` | 1.0.5 | tools | Marktplatz |
-| OAuth2 | `oauth2` | 1.1.0 | security | Marktplatz |
+| OAuth2 | `oauth2` | 1.1.1 | security | Marktplatz |
 | Office (Collabora Online) | `oco_office` | 1.0.4 | office | Support-Vertrag |
 | ONLYOFFICE | `onlyoffice` | 10.0.12 | tools | Marktplatz |
 | OpenID Connect | `openidconnect` | 3.1.2 | integration | Marktplatz |

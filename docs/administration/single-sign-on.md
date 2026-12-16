@@ -3,7 +3,7 @@
 Für die Anmeldung ohne Passwort gibt es zwei getrennte Apps mit
 unterschiedlichen Aufgaben, eine für Clients und eine für fremde
 Identitätsanbieter. Beide stehen ohne API-Schlüssel im Marktplatz.
-`oauth2` (Version 1.1.0) macht die Instanz selbst zum Autorisierungsserver,
+`oauth2` (Version 1.1.1) macht die Instanz selbst zum Autorisierungsserver,
 damit Desktop-, Android- und iOS-Client sowie fremde Anwendungen ohne
 Benutzerpasswort angebunden werden können. `openidconnect` (Version 3.1.2)
 dreht die Richtung um und meldet Benutzer über einen fremden Anbieter an.

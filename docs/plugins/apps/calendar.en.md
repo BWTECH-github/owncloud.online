@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `calendar`,
-    version 3.0.11.
+    version 3.0.12.
 
 Calendar is the web interface for the CalDAV server built into owncloud.online. Users see
 and edit the appointments that phones, Thunderbird, or other CalDAV clients sync, and
@@ -115,12 +115,17 @@ must be active (`filelocking.enabled`, with Redis as `memcache.locking` recommen
 
 ### Embedding on other websites
 
-The app removes the `X-Frame-Options` header only for the addresses
-`/apps/calendar/embed/<token>` and `/apps/calendar/public/<token>`. If the web server sets
-the header itself, embedding stays blocked. This affects Apache with `mod_headers`
-through the server's `.htaccess` (`Header always set X-Frame-Options "SAMEORIGIN"`) and an
-`add_header X-Frame-Options` in nginx or an upstream proxy. Exclude the two addresses
-there.
+Only the addresses `/apps/calendar/embed/<token>` and `/apps/calendar/public/<token>` may
+be shown in a frame on other websites. From owncloud.online 11.1.4 with calendar 3.0.12 on,
+these two pages send `frame-ancestors 'self' *` in their Content Security Policy; current
+browsers then ignore an `X-Frame-Options` header, also one set by the web server, so
+nothing has to be configured. The app also removes the `X-Frame-Options` header that PHP
+sends for these addresses.
+
+With older versions, a header set by the web server blocks embedding: Apache with
+`mod_headers` through the server's `.htaccess` (`Header always set X-Frame-Options
+"SAMEORIGIN"`) or an `add_header X-Frame-Options` in nginx or an upstream proxy. Exclude the
+two addresses there.
 
 ### CalDAV clients
 

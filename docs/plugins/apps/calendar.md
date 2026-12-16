@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `calendar`,
-    Version 3.0.11.
+    Version 3.0.12.
 
 Der Kalender ist die Weboberfläche für den CalDAV-Server, der in owncloud.online
 eingebaut ist. Termine, die Smartphones, Thunderbird oder andere CalDAV-Programme
@@ -123,12 +123,17 @@ als `memcache.locking`).
 
 ### Einbetten auf anderen Websites
 
-Die App entfernt den Header `X-Frame-Options` nur für die Adressen
-`/apps/calendar/embed/<token>` und `/apps/calendar/public/<token>`. Setzt der Webserver
-den Header selbst, bleibt das Einbetten blockiert. Das betrifft Apache mit `mod_headers`
-über die `.htaccess` des Servers (`Header always set X-Frame-Options "SAMEORIGIN"`) und
-ein `add_header X-Frame-Options` in nginx oder einem vorgelagerten Proxy. Nehmen Sie dort
-die beiden Adressen aus.
+Nur die Adressen `/apps/calendar/embed/<token>` und `/apps/calendar/public/<token>`
+dürfen auf anderen Websites in einem Rahmen erscheinen. Ab owncloud.online 11.1.4 mit
+Kalender 3.0.12 schicken diese beiden Seiten `frame-ancestors 'self' *` in ihrer
+Content-Security-Policy; aktuelle Browser übergehen dann einen Header `X-Frame-Options`,
+auch einen vom Webserver, es ist also nichts einzurichten. Den Header, den PHP für diese
+Adressen schickt, entfernt die App zusätzlich.
+
+Mit älteren Versionen blockiert ein Header vom Webserver das Einbetten: Apache mit
+`mod_headers` über die `.htaccess` des Servers (`Header always set X-Frame-Options
+"SAMEORIGIN"`) oder ein `add_header X-Frame-Options` in nginx oder einem vorgelagerten
+Proxy. Nehmen Sie dort die beiden Adressen aus.
 
 ### CalDAV-Programme
 

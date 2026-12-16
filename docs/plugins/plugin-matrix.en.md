@@ -18,7 +18,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marketplace |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marketplace |
 | BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support contract |
-| Calendar | `calendar` | 3.0.11 | productivity | Support contract |
+| Calendar | `calendar` | 3.0.12 | productivity | Support contract |
 | Collabora Online | `richdocuments` | 5.0.3 | office | Marketplace |
 | Custom Groups | `customgroups` | 1.0.14 | collaboration | Marketplace |
 | Default encryption module | `encryption` | 3.0.4 | security | Marketplace |
@@ -26,12 +26,12 @@ is decided by its operator. Apps with a support contract are marked in the
 | External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marketplace |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marketplace |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marketplace |
-| Guests | `guests` | 1.0.9 | collaboration | Marketplace |
+| Guests | `guests` | 1.0.10 | collaboration | Marketplace |
 | Impersonate | `impersonate` | 1.0.2 | tools | Marketplace |
 | LDAP Integration | `user_ldap` | 1.1.7 | integration | Marketplace |
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marketplace |
 | Notifications | `notifications` | 1.0.5 | tools | Marketplace |
-| OAuth2 | `oauth2` | 1.1.0 | security | Marketplace |
+| OAuth2 | `oauth2` | 1.1.1 | security | Marketplace |
 | Office (Collabora Online) | `oco_office` | 1.0.4 | office | Support contract |
 | ONLYOFFICE | `onlyoffice` | 10.0.12 | tools | Marketplace |
 | OpenID Connect | `openidconnect` | 3.1.2 | integration | Marketplace |

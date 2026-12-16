@@ -2,7 +2,7 @@
 
 Two separate apps cover logins without a password, one for clients and one for
 external identity providers. Both are available in the Marketplace without an
-API key. `oauth2` (version 1.1.0) turns the instance itself into an authorization
+API key. `oauth2` (version 1.1.1) turns the instance itself into an authorization
 server, so that the desktop, Android, and iOS clients and third-party
 applications can connect without the user's password. `openidconnect`
 (version 3.1.2) works the other way around and logs users in through an
