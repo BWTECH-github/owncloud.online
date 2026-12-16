@@ -202,6 +202,23 @@ class ContentSecurityPolicy extends \OCP\AppFramework\Http\ContentSecurityPolicy
 	}
 
 	/**
+	 * Für mergePolicies() wie bei form-action: ohne dieses Paar ginge die
+	 * Erlaubnis einer Erweiterung zum Einbetten beim Zusammenführen verloren.
+	 *
+	 * @return array|null
+	 */
+	public function getAllowedFrameAncestors() {
+		return $this->allowedFrameAncestors;
+	}
+
+	/**
+	 * @param array $allowedFrameAncestors
+	 */
+	public function setAllowedFrameAncestors($allowedFrameAncestors) {
+		$this->allowedFrameAncestors = $allowedFrameAncestors;
+	}
+
+	/**
 	 * @return array
 	 */
 	public function getAllowedChildSrcDomains() {

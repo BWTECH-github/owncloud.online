@@ -74,4 +74,22 @@ class ContentSecurityPolicyManagerTest extends TestCase {
 		$this->assertEquals($expected, $this->contentSecurityPolicyManager->getDefaultPolicy());
 		$this->assertSame($expectedStringPolicy, $this->contentSecurityPolicyManager->getDefaultPolicy()->buildPolicy());
 	}
+
+	/**
+	 * Eine Seite, die zum Einbetten da ist (öffentlicher Kalender), erlaubt
+	 * über ihre Antwort weitere einbettende Herkünfte; beim Zusammenführen mit
+	 * der Standardrichtlinie (SecurityMiddleware) darf das nicht verloren gehen.
+	 */
+	public function testMergePoliciesKeepsFrameAncestors() {
+		$response = new \OCP\AppFramework\Http\ContentSecurityPolicy();
+		$response->addAllowedFrameAncestorDomain('*');
+
+		$merged = $this->contentSecurityPolicyManager->mergePolicies(
+			$this->contentSecurityPolicyManager->getDefaultPolicy(),
+			$response
+		);
+
+		$this->assertSame(['*'], $merged->getAllowedFrameAncestors());
+		$this->assertStringEndsWith('frame-ancestors \'self\' *', $merged->buildPolicy());
+	}
 }

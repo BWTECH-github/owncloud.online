@@ -424,4 +424,33 @@ class ContentSecurityPolicyTest extends TestCase {
 		$this->contentSecurityPolicy->disallowChildSrcDomain('www.owncloud.online')->disallowChildSrcDomain('www.owncloud.com');
 		$this->assertSame($expectedPolicy, $this->contentSecurityPolicy->buildPolicy());
 	}
+
+	public function testGetPolicyFrameAncestorDomain() {
+		$expectedPolicy = "default-src 'none';manifest-src 'self';script-src 'self' 'unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self';media-src 'self';form-action 'self';object-src 'none';base-uri 'self';frame-ancestors 'self' https://www.example.org";
+
+		$this->contentSecurityPolicy->addAllowedFrameAncestorDomain('https://www.example.org');
+		$this->assertSame($expectedPolicy, $this->contentSecurityPolicy->buildPolicy());
+	}
+
+	public function testGetPolicyFrameAncestorAnyAndSelfOnlyOnce() {
+		$expectedPolicy = "default-src 'none';manifest-src 'self';script-src 'self' 'unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self';media-src 'self';form-action 'self';object-src 'none';base-uri 'self';frame-ancestors 'self' *";
+
+		$this->contentSecurityPolicy->addAllowedFrameAncestorDomain('\'self\'')->addAllowedFrameAncestorDomain('*');
+		$this->assertSame($expectedPolicy, $this->contentSecurityPolicy->buildPolicy());
+	}
+
+	public function testGetPolicyDisallowFrameAncestorDomain() {
+		$expectedPolicy = "default-src 'none';manifest-src 'self';script-src 'self' 'unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self';media-src 'self';form-action 'self';object-src 'none';base-uri 'self';frame-ancestors 'self' https://b.example.org";
+
+		$this->contentSecurityPolicy->addAllowedFrameAncestorDomain('https://a.example.org')->addAllowedFrameAncestorDomain('https://b.example.org');
+		$this->contentSecurityPolicy->disallowFrameAncestorDomain('https://a.example.org');
+		$this->assertSame($expectedPolicy, $this->contentSecurityPolicy->buildPolicy());
+	}
+
+	public function testGetPolicyDisallowSelfFrameAncestorKeepsSelf() {
+		$expectedPolicy = "default-src 'none';manifest-src 'self';script-src 'self' 'unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self';media-src 'self';form-action 'self';object-src 'none';base-uri 'self';frame-ancestors 'self'";
+
+		$this->contentSecurityPolicy->disallowFrameAncestorDomain('\'self\'');
+		$this->assertSame($expectedPolicy, $this->contentSecurityPolicy->buildPolicy());
+	}
 }

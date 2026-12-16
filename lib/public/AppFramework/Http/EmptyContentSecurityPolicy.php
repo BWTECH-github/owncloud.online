@@ -74,6 +74,12 @@ class EmptyContentSecurityPolicy {
 	 * "so streng wie default-src 'none'", sondern schlicht unbeschraenkt.
 	 */
 	protected $allowedFormActionDomains = null;
+	/**
+	 * @var array Herkünfte, die diese Seite zusätzlich zur eigenen in einem
+	 * Rahmen einbetten dürfen (frame-ancestors). Die eigene Herkunft ('self')
+	 * gilt immer, auch wenn die Liste leer ist.
+	 */
+	protected $allowedFrameAncestors = null;
 
 	/**
 	 * Whether inline JavaScript snippets are allowed or forbidden
@@ -350,6 +356,34 @@ class EmptyContentSecurityPolicy {
 	}
 
 	/**
+	 * Erlaubt einer weiteren Herkunft, diese Seite in einem Rahmen einzubetten
+	 * (frame-ancestors). Gedacht für Seiten, die zum Einbetten auf fremden
+	 * Seiten da sind, etwa einen öffentlichen Kalender; '*' erlaubt jede Seite.
+	 * Die eigene Herkunft bleibt immer erlaubt.
+	 *
+	 * @param string $domain Herkunft, z. B. 'https://www.example.org', oder '*'.
+	 *        Der Wert wandert unverändert in den Kopf und muss sauber sein.
+	 * @return $this
+	 * @since 11.1.4
+	 */
+	public function addAllowedFrameAncestorDomain($domain) {
+		$this->allowedFrameAncestors[] = $domain;
+		return $this;
+	}
+
+	/**
+	 * Nimmt eine zuvor erlaubte einbettende Herkunft wieder heraus.
+	 *
+	 * @param string $domain
+	 * @return $this
+	 * @since 11.1.4
+	 */
+	public function disallowFrameAncestorDomain($domain) {
+		$this->allowedFrameAncestors = \array_diff($this->allowedFrameAncestors ?? [], [$domain]);
+		return $this;
+	}
+
+	/**
 	 * Get the generated Content-Security-Policy as a string
 	 * @return string
 	 * @since 8.1.0
@@ -454,7 +488,16 @@ class EmptyContentSecurityPolicy {
 		// als jenes kennt er mehr als SAMEORIGIN/DENY und wird von aktuellen
 		// Browsern bevorzugt ausgewertet - Schutz gegen Clickjacking, also
 		// gegen eine fremde Seite, die diese hier unsichtbar einrahmt.
-		$policy .= 'frame-ancestors \'self\';';
+		// Seiten, die zum Einbetten da sind (öffentlicher Kalender), erlauben
+		// weitere Herkünfte über addAllowedFrameAncestorDomain(); steht dann
+		// frame-ancestors im Kopf, übergehen aktuelle Browser X-Frame-Options.
+		$frameAncestors = ['\'self\''];
+		foreach ($this->allowedFrameAncestors ?? [] as $domain) {
+			if (!\in_array($domain, $frameAncestors, true)) {
+				$frameAncestors[] = $domain;
+			}
+		}
+		$policy .= 'frame-ancestors ' . \implode(' ', $frameAncestors) . ';';
 
 		return \rtrim($policy, ';');
 	}
