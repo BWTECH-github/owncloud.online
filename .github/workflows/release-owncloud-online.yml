@@ -359,3 +359,5 @@ jobs:
           name: owncloud.online ${{ steps.version.outputs.release_version }}
           files: build/release-artifacts/*
           generate_release_notes: true
+          # Linie 11.0: das neueste Release der Linie 11.1 bleibt "latest" (Marktplatz, Doku, In-place-Paket)
+          make_latest: false
