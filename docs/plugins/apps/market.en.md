@@ -8,7 +8,7 @@ can set up a catalog in the file system instead. The app also provides the
 
 !!! note "Availability"
     Included in the core. The server archive ships the app and enables it during
-    installation. App ID `market`, version 0.11.2 in owncloud.online 11.0.34.
+    installation. App ID `market`, version 0.11.2 in owncloud.online 11.0.35.
     The Marketplace also lists it as a public app.
 
 ## Requirements

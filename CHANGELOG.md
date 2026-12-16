@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.0.35](#changelog-for-owncloudonline-11035-2026-12-16)
 * [Changelog for owncloud.online 11.0.34](#changelog-for-owncloudonline-11034-2026-12-03)
 * [Changelog for owncloud.online 11.0.33](#changelog-for-owncloudonline-11033-2026-12-02)
 * [Changelog for owncloud.online 11.0.32](#changelog-for-owncloudonline-11032-2026-12-02)
@@ -51,6 +52,40 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.0.35] (2026-12-16)
+
+The following sections list the changes in owncloud.online 11.0.35 relevant to
+admins and users.
+
+[11.0.35]: https://github.com/BWTECH-github/owncloud.online
+
+## Summary
+
+* Security - Update third-party libraries with published security advisories: [#711baa1](https://github.com/BWTECH-github/owncloud.online/commit/711baa1)
+
+## Details
+
+* Security - Update third-party libraries with published security advisories
+
+   guzzlehttp/guzzle 7.19.0 (with guzzlehttp/promises 2.6.2), guzzlehttp/psr7
+   2.13.8, laminas/laminas-filter 2.43.1, phpseclib/phpseclib 3.0.59 and
+   symfony/mailer, symfony/mime and symfony/routing 7.4.27 fix the advisories
+   published since 11.0.34, the same updates as in owncloud.online 11.1.4.
+   Among them: phpseclib skipped the tag check of ChaCha20-Poly1305 on the
+   libsodium engine and reconnected SSH sessions without checking the host key,
+   symfony/mime could be driven into quadratic time or memory exhaustion by
+   crafted e-mail headers, and guzzle and psr7 accepted malformed bracketed
+   hosts that bypass host checks. Only these packages change; symfony/mime
+   stays on the 7.4 line.
+
+   Handlebars in core/vendor is updated to 4.7.10, the release with the fixes
+   for CVE-2026-106444, CVE-2026-106445 and CVE-2026-106446. owncloud.online
+   compiles only fixed templates of its own code and does not use precompile(),
+   so 4.7.9 was not exploitable as shipped; scanners that judge by version no
+   longer report it.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/711baa1
+
 # Changelog for owncloud.online [11.0.34] (2026-12-03)
 
 The following sections list the changes in owncloud.online 11.0.34 relevant to
