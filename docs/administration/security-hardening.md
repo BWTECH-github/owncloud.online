@@ -209,7 +209,7 @@ Verbindungen:
 
 ```apache
 Header      unset Strict-Transport-Security
-Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains" env=HTTPS
+Header always set Strict-Transport-Security "max-age=15552000" env=HTTPS
 ```
 
 **Reverse-Proxy:** Der Proxy, der TLS terminiert, setzt den Header für alle
@@ -218,7 +218,7 @@ den Header aus der Antwort der Instanz. Unter nginx:
 
 ```nginx
 proxy_hide_header Strict-Transport-Security;
-add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+add_header Strict-Transport-Security "max-age=15552000" always;
 ```
 
 Vollständige Beispiele für nginx und Apache stehen unter
@@ -241,11 +241,13 @@ Nachmessen, ob er genau einmal kommt (erwartet: `1`):
 curl -sD - -o /dev/null https://cloud.example.com/index.php/login | grep -ci '^strict-transport-security:'
 ```
 
-Der Header gilt mit `includeSubDomains` auch für alle Subdomains, und Browser
-halten sich für die Dauer von `max-age` (180 Tage) daran. **Alle** Subdomains
-der Domain müssen deshalb dauerhaft über HTTPS erreichbar sein. Ist das nicht
-der Fall, passen Sie den Header am Webserver oder Proxy an und setzen ihn ohne
-`includeSubDomains`. `preload` erst nach einem Test ergänzen.
+Die Instanz sendet den Header ohne `includeSubDomains`: Er gilt nur für ihren
+eigenen Namen, und Browser halten sich für die Dauer von `max-age` (180 Tage)
+daran. Mit `includeSubDomains` gälte er für alle Subdomains – läuft die Instanz
+auf der Hauptdomain (`example.com`), wäre jede Subdomain ohne TLS
+(`intranet.example.com`) für diese Zeit gesperrt. Setzen Sie den Zusatz deshalb
+nur von Hand am Webserver oder Proxy und nur, wenn **alle** Subdomains dauerhaft
+über HTTPS erreichbar sind. `preload` erst nach einem Test ergänzen.
 
 ## Reverse-Proxy: trusted_proxies
 

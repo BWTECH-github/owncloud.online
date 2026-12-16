@@ -204,7 +204,7 @@ owncloud.online sets HSTS itself, and only over encrypted connections:
 
 ```apache
 Header      unset Strict-Transport-Security
-Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains" env=HTTPS
+Header always set Strict-Transport-Security "max-age=15552000" env=HTTPS
 ```
 
 **Reverse proxy:** The proxy that terminates TLS sets the header for all
@@ -213,7 +213,7 @@ from the response of the instance. In nginx:
 
 ```nginx
 proxy_hide_header Strict-Transport-Security;
-add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+add_header Strict-Transport-Security "max-age=15552000" always;
 ```
 
 Complete examples for nginx and Apache are in
@@ -236,11 +236,13 @@ Check that it arrives exactly once (expected: `1`):
 curl -sD - -o /dev/null https://cloud.example.com/index.php/login | grep -ci '^strict-transport-security:'
 ```
 
-With `includeSubDomains`, the header also applies to all subdomains, and
-browsers enforce it for the duration of `max-age` (180 days). **All**
-subdomains of the domain must therefore be reachable over HTTPS permanently. If
-that is not the case, adjust the header at the web server or proxy and set it
-without `includeSubDomains`. Add `preload` only after testing.
+The instance sends the header without `includeSubDomains`: it applies to its
+own name only, and browsers enforce it for the duration of `max-age` (180
+days). With `includeSubDomains` it would apply to all subdomains; an instance
+on the main domain (`example.com`) would lock every subdomain without TLS
+(`intranet.example.com`) for that time. Add the extension by hand at the web
+server or proxy only, and only if **all** subdomains are reachable over HTTPS
+permanently. Add `preload` only after testing.
 
 ## Reverse proxy: trusted_proxies
 

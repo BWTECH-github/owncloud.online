@@ -1,0 +1,8 @@
+Change: HSTS without includeSubDomains
+
+The instance now sends Strict-Transport-Security without includeSubDomains,
+from PHP as well as from the shipped .htaccess. The header applies to every
+subdomain of the name it is sent for, and the instance cannot know which other
+services run under that name: an instance on a main domain (example.com) would
+have locked every subdomain without TLS (intranet.example.com) for half a year.
+Administrators who want the extension set the header in the web server.

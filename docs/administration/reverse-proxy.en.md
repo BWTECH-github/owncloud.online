@@ -150,7 +150,7 @@ server {
     # nginx does not read .htaccess, so HSTS belongs here. The instance sets
     # the header itself over HTTPS, but it should arrive only once.
     proxy_hide_header Strict-Transport-Security;
-    add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+    add_header Strict-Transport-Security "max-age=15552000" always;
 
     # WebDAV redirects, see the ".well-known" section
     location ^~ /.well-known/carddav { return 301 /remote.php/dav/; }
@@ -210,7 +210,7 @@ client. mod_proxy then adds the actual peer address as the only entry.
 
     # replace the instance's HSTS header with this one, so it arrives only once
     Header      unset Strict-Transport-Security
-    Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains"
+    Header always set Strict-Transport-Security "max-age=15552000"
 
     RequestHeader unset X-Forwarded-For
     RequestHeader set   X-Forwarded-Proto "https"

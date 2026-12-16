@@ -156,7 +156,7 @@ server {
     # nginx liest keine .htaccess; HSTS gehört deshalb hierher. Die Instanz
     # setzt den Header bei HTTPS selbst, er soll aber nur einmal ankommen.
     proxy_hide_header Strict-Transport-Security;
-    add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
+    add_header Strict-Transport-Security "max-age=15552000" always;
 
     # WebDAV-Umleitungen, siehe Abschnitt ".well-known"
     location ^~ /.well-known/carddav { return 301 /remote.php/dav/; }
@@ -217,7 +217,7 @@ Gegenstelle als einzigen Eintrag ein.
 
     # HSTS der Instanz durch den eigenen ersetzen, damit er nur einmal ankommt
     Header      unset Strict-Transport-Security
-    Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains"
+    Header always set Strict-Transport-Security "max-age=15552000"
 
     RequestHeader unset X-Forwarded-For
     RequestHeader set   X-Forwarded-Proto "https"

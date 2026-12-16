@@ -315,8 +315,13 @@ class OC_Response {
 		// erreichten https-Aufruf die Instanz fuer ein halbes Jahr unerreichbar
 		// machen. getServerProtocol() beruecksichtigt overwriteprotocol und
 		// vertrauenswuerdige Proxys, taugt also auch hinter einem TLS-Abschluss.
+		// Ohne includeSubDomains: Die Instanz weiß nicht, welche Dienste unter
+		// ihrem Namen sonst noch laufen. Läuft sie auf der Hauptdomain eines
+		// Kunden (kunde.de), sperrte der Zusatz jede Unterdomain ohne TLS
+		// (intranet.kunde.de) für ein halbes Jahr. Wer ihn will, setzt die
+		// Kopfzeile im Webserver.
 		if (self::isHttps()) {
-			\header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+			\header('Strict-Transport-Security: max-age=15552000');
 		}
 
 		// Send fallback headers for installations that don't have the possibility to send
