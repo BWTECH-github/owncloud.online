@@ -44,9 +44,14 @@ jobs:
           # ownCloud 9 aus aktualisieren.
           eigene() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; }
           aktuell="$(git tag --points-at HEAD | eigene | head -1 || true)"
+          # Nur Versionen unter der eigenen (version.php): Auf der Linie 11.0 sind die neuesten Tags
+          # 11.1-Releases, ein Update von dort waere ein Downgrade.
+          stand="$(sed -n "s/^\$OC_VersionString = '\(.*\)';/\1/p" version.php)"
+          [ -n "$stand" ] || { echo "Version aus version.php nicht lesbar"; exit 1; }
           gewaehlt=""
           for t in $(git tag --list 'v*' | eigene | sort -V -r); do
             [ "$t" = "$aktuell" ] && continue
+            [ "${t#v}" != "$stand" ] && [ "$(printf '%s\n%s\n' "${t#v}" "$stand" | sort -V | tail -n 1)" = "$stand" ] || continue
             gewaehlt="$gewaehlt $t"
             [ "$(echo $gewaehlt | wc -w)" -ge 2 ] && break
           done
