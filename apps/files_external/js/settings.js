@@ -1697,27 +1697,83 @@ $(document).ready(function() {
 	});
 	mountConfigListView.loadStorages();
 
+	// Die Zeile neben einem Schalter meldet, was der Server geantwortet hat, und
+	// die Schalter zeigen danach den gespeicherten Stand. Vorher stand dort
+	// „Gespeichert“, sobald die Anfrage abgeschickt war - auch wenn der Server
+	// sie ablehnte (Sitzung abgelaufen, Recht entzogen); die Zeile widersprach
+	// dann der Fehlermeldung des Kerns, und die Haken blieben, wie sie
+	// angeklickt waren.
+	//
+	// Schreiben mehrere Anfragen in dieselbe Zeile (der Schalter löst auch das
+	// Speichern der Backends aus), wartet sie auf alle. Scheitert eine, zeigt
+	// die Zeile den Fehler, und restore() stellt die Schalter auf das, was der
+	// Server bestätigt hat - confirmed() hält das für jede geglückte Anfrage
+	// fest.
+	var saveReports = {};
+	var reportSaved = function (selector, request, confirmed, restore) {
+		var report = saveReports[selector] = saveReports[selector] || {pending: 0, failed: false};
+		report.pending++;
+		request.done(confirmed).fail(function () {
+			report.failed = true;
+		}).always(function () {
+			report.pending--;
+			if (report.pending > 0) {
+				return;
+			}
+			if (report.failed) {
+				restore();
+				OC.msg.finishedError(selector, t('core', 'An error occurred. Please try again'));
+			} else {
+				OC.msg.finishedSuccess(selector, t('files_external', 'Saved'));
+			}
+			report.failed = false;
+		});
+	};
+
 	// TODO: move this into its own View class
 	var $allowUserMounting = $('#allowUserMounting');
+	var $userMountingBackends = $('input[name="allowUserMountingBackends\\[\\]"]');
+	var checkedBackends = function () {
+		return $userMountingBackends.filter(':checked').map(function(){
+			return $(this).val();
+		}).get();
+	};
+	// Stand, den der Server zuletzt bestätigt hat
+	var savedMounting = {allowed: $allowUserMounting.prop('checked'), backends: checkedBackends()};
+	var showSavedMounting = function () {
+		$allowUserMounting.prop('checked', savedMounting.allowed);
+		$('#userMountingBackends').toggleClass('hidden', !savedMounting.allowed);
+		// nur die Kästchen: unter demselben Namen stehen auch versteckte Felder für Alt-Backends
+		$userMountingBackends.filter(':checkbox').each(function () {
+			$(this).prop('checked', $.inArray($(this).val(), savedMounting.backends) !== -1);
+		});
+	};
+
 	$allowUserMounting.bind('change', function() {
 		OC.msg.startSaving('#userMountingMsg');
-		if (this.checked) {
-			OC.AppConfig.setValue('files_external', 'allow_user_mounting', 'yes');
+		var allowed = this.checked;
+		reportSaved('#userMountingMsg', OC.AppConfig.setValue('files_external', 'allow_user_mounting', allowed ? 'yes' : 'no'), function () {
+			savedMounting.allowed = allowed;
+		}, showSavedMounting);
+		if (allowed) {
 			$('input[name="allowUserMountingBackends\\[\\]"]').prop('checked', true);
 			$('#userMountingBackends').removeClass('hidden');
 			$('input[name="allowUserMountingBackends\\[\\]"]').eq(0).trigger('change');
 		} else {
-			OC.AppConfig.setValue('files_external', 'allow_user_mounting', 'no');
 			$('#userMountingBackends').addClass('hidden');
 		}
-		OC.msg.finishedSaving('#userMountingMsg', {status: 'success', data: {message: t('files_external', 'Saved')}});
 	});
 
 	var $allowUserMountSharing = $('#allowUserMountSharing');
+	var savedMountSharing = $allowUserMountSharing.prop('checked');
 	$allowUserMountSharing.bind('change', function() {
 		OC.msg.startSaving('#userMountSharingMsg');
-		OC.AppConfig.setValue('core', 'allow_user_mount_sharing', this.checked ? 'yes' : 'no');
-		OC.msg.finishedSaving('#userMountSharingMsg', {status: 'success', data: {message: t('files_external', 'Saved')}});
+		var allowed = this.checked;
+		reportSaved('#userMountSharingMsg', OC.AppConfig.setValue('core', 'allow_user_mount_sharing', allowed ? 'yes' : 'no'), function () {
+			savedMountSharing = allowed;
+		}, function () {
+			$allowUserMountSharing.prop('checked', savedMountSharing);
+		});
 	});
 
 	$('input[name="allowUserMountingBackends\\[\\]"]').bind('change', function() {
@@ -1726,6 +1782,8 @@ $(document).ready(function() {
 		var userMountingBackends = $('input[name="allowUserMountingBackends\\[\\]"]:checked').map(function(){
 			return $(this).val();
 		}).get();
+		// nur die angehakten Kästchen, ohne die unten mitgeschriebenen Alt-Backends
+		var chosen = userMountingBackends;
 		var deprecatedBackends = $('input[name="allowUserMountingBackends\\[\\]"][data-deprecate-to]').map(function(){
 			if ($.inArray($(this).data('deprecate-to'), userMountingBackends) !== -1) {
 				return $(this).val();
@@ -1734,8 +1792,9 @@ $(document).ready(function() {
 		}).get();
 		userMountingBackends = userMountingBackends.concat(deprecatedBackends);
 
-		OC.AppConfig.setValue('files_external', 'user_mounting_backends', userMountingBackends.join());
-		OC.msg.finishedSaving('#userMountingMsg', {status: 'success', data: {message: t('files_external', 'Saved')}});
+		reportSaved('#userMountingMsg', OC.AppConfig.setValue('files_external', 'user_mounting_backends', userMountingBackends.join()), function () {
+			savedMounting.backends = chosen;
+		}, showSavedMounting);
 
 		// disable allowUserMounting
 		if(userMountingBackends.length === 0) {
@@ -1745,13 +1804,22 @@ $(document).ready(function() {
 		}
 	});
 
+	var savedExternalStorage = $('#files_external input[name=enableExternalStorage]').is(':checked');
 	$('#files_external input[name=enableExternalStorage]').on('change', function(event) {
 		var $target = $(event.target);
 		var checked = $target.is(':checked');
 
 		var saveSetting = function(checked) {
 			var value = checked ? 'yes' : 'no';
-			OC.AppConfig.setValue('core', 'enable_external_storage', value);
+			// Lehnt der Server ab, zeigen Haken und Einstellungen wieder den
+			// Stand, den er zuletzt bestätigt hat; die Meldung kommt vom Kern
+			// (OC.AppConfig).
+			OC.AppConfig.setValue('core', 'enable_external_storage', value).done(function () {
+				savedExternalStorage = checked;
+			}).fail(function () {
+				$target.prop('checked', savedExternalStorage);
+				$('#files_external_settings').toggleClass('hidden', !savedExternalStorage);
+			});
 			$('#files_external_settings').toggleClass('hidden', !checked);
 		};
 

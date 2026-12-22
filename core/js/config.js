@@ -66,9 +66,18 @@ OC.AppConfig={
 		// Die Meldung sitzt hier und nicht an den ueber ein Dutzend
 		// Aufrufstellen: dort haette sie ein Dutzend Mal einzeln nachgeruestet
 		// und beim naechsten Panel wieder vergessen werden koennen.
+		//
+		// dataType 'json': Ohne ihn schickt jQuery „Accept: */*“, und darauf
+		// antwortet der Kern einem nicht mehr angemeldeten Aufrufer mit der
+		// Weiterleitung zur Anmeldeseite statt mit 401. Der Browser folgt, die
+		// Anfrage endet mit 200 und der Anmeldeseite als Inhalt: Eine
+		// abgelaufene Sitzung galt als „Gespeichert“, gespeichert war nichts.
+		// Mit JSON als erwarteter Antwort kommt 401 zurück, fail() greift, und
+		// OC._processAjaxError führt zur Anmeldung.
 		return $.ajax({
 			url: OC.AppConfig.url,
 			type: 'PUT',
+			dataType: 'json',
 			data: {
 				app: app,
 				key: key,

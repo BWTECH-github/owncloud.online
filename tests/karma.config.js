@@ -124,6 +124,7 @@ module.exports = function(config) {
 				// lädt ihn per vendor_script.
 				vendorFiles: ['core/vendor/markdown-it/dist/browser/markdown-it.umd.min.js'],
 				srcFiles: [
+					'settings/js/settings.js',
 					'settings/js/users/groups.js',
 					'settings/js/users/deleteHandler.js',
 					'settings/js/admin-apps.js',
@@ -132,11 +133,13 @@ module.exports = function(config) {
 					'settings/js/panels/logviewer.js'
 				],
 				testFiles: [
+					'settings/tests/js/settingsSpec.js',
 					'settings/tests/js/users/groupsSpec.js',
 					'settings/tests/js/users/deleteHandlerSpec.js',
 					'settings/tests/js/apps/appSettingsSpec.js',
 					'settings/tests/js/apps/mdHelperSpec.js',
 					'settings/tests/js/setpasswordSpec.js',
+					'settings/tests/js/panels/storedStateSpec.js',
 					'settings/tests/js/panels/mailSpec.js',
 					'settings/tests/js/panels/logviewerSpec.js'
 				]
@@ -258,6 +261,11 @@ module.exports = function(config) {
 	for ( i = 0; i < appsToTest.length; i++ ) {
 		addApp(appsToTest[i]);
 	}
+
+	// Skripte der Einstellungskarten: Ihre Specs laden sie selbst, nachdem die
+	// Felder der Vorlage im Testbereich stehen (settings/tests/js/panels/storedStateSpec.js).
+	files.push({pattern: 'settings/js/panels/persistentlocking.js', watched: true, included: false, served: true});
+	files.push({pattern: 'settings/js/panels/enforce2fa.js', watched: true, included: false, served: true});
 
 	// serve images to avoid warnings
 	files.push({pattern: 'core/img/**/*', watched: false, included: false, served: true});

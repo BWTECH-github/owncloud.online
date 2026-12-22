@@ -56,6 +56,55 @@ OC.Settings = _.extend(OC.Settings, {
 	},
 
 	/**
+	 * Speichert den Wert eines Feldes über OC.AppConfig und sagt dem Aufrufer,
+	 * was der Server daraus gemacht hat.
+	 *
+	 * Wer nur OC.AppConfig.setValue() aufruft und danach „Gespeichert“ anzeigt
+	 * oder den Haken stehen lässt, zeigt den Wunsch statt des Standes: Lehnt
+	 * der Server ab (Sitzung abgelaufen, Recht entzogen), stimmt die Seite bis
+	 * zum Neuladen nicht mehr. Die Meldung selbst kommt weiter vom Kern
+	 * (OC.AppConfig); hier geht es darum, was das Feld danach zeigt.
+	 *
+	 * Eingaben zum selben Feld gehen nacheinander hinaus, damit der Server sie
+	 * in der Reihenfolge der Eingaben verarbeitet. Wartet eine Eingabe noch und
+	 * kommt schon die nächste, wird nur die jüngste gesendet. Zurückgesetzt
+	 * wird ebenfalls nur für die jüngste Eingabe: Scheitert eine ältere,
+	 * während schon eine neuere unterwegs ist, bleibt deren Wert im Feld.
+	 *
+	 * @param {jQuery} $field Feld, zu dem die Eingabe gehört
+	 * @param {string} app    App des Schlüssels
+	 * @param {string} key    Schlüssel
+	 * @param {string} value  Wert, wie er gespeichert wird
+	 * @param {Object} [callbacks]
+	 * @param {Function} [callbacks.saved] der Server hat den Wert gespeichert;
+	 *        bekommt true, wenn es die jüngste Eingabe des Feldes war
+	 * @param {Function} [callbacks.failed] die jüngste Eingabe ist gescheitert,
+	 *        das Feld gehört zurück auf den gespeicherten Stand
+	 */
+	saveField: function ($field, app, key, value, callbacks) {
+		callbacks = callbacks || {};
+		var number = ($field.data('saveFieldNumber') || 0) + 1;
+		$field.data('saveFieldNumber', number);
+		var send = function () {
+			if ($field.data('saveFieldNumber') !== number) {
+				// überholt, bevor sie an der Reihe war: die jüngere Eingabe folgt
+				return $.Deferred().resolve();
+			}
+			return OC.AppConfig.setValue(app, key, value).done(function () {
+				if (callbacks.saved) {
+					callbacks.saved($field.data('saveFieldNumber') === number);
+				}
+			}).fail(function () {
+				if (callbacks.failed && $field.data('saveFieldNumber') === number) {
+					callbacks.failed();
+				}
+			});
+		};
+		var queue = $field.data('saveFieldQueue') || $.Deferred().resolve();
+		$field.data('saveFieldQueue', queue.then(send, send));
+	},
+
+	/**
 	 * Setup selection box for group selection.
 	 *
 	 * Values need to be separated by a pipe "|" character.

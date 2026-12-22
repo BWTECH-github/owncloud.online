@@ -1,22 +1,37 @@
 $(document).ready(function() {
 
+	// Zählt die Meldungen der Karte. Ein „Gespeichert“ erscheint nur, wenn seit
+	// dem Absenden nichts Neueres in der Zeile steht - sonst überschriebe die
+	// Antwort auf eine ältere Eingabe die Begründung für eine abgelehnte oder
+	// den Fehler eines anderen Feldes.
+	var messageCount = 0;
+
 	var lockBreakersGroupsList = $('#lock_breakers_groups_list');
 	OC.Settings.setupGroupsSelect(lockBreakersGroupsList);
+	// Gruppen, die der Server zuletzt bestätigt hat: dorthin fällt die Liste
+	// zurück, wenn das Speichern scheitert.
+	var savedLockBreakers = lockBreakersGroupsList.val() ? lockBreakersGroupsList.val().split('|') : [];
 	lockBreakersGroupsList.change(function(ev) {
-		OC.AppConfig.setValue('core', 'lock-breaker-groups', JSON.stringify(ev.val || []));
+		var groups = ev.val || [];
+		save(lockBreakersGroupsList, 'core', 'lock-breaker-groups', JSON.stringify(groups), function () {
+			savedLockBreakers = groups;
+		}, function () {
+			// Eine leere Liste nimmt select2 nur als '' an.
+			lockBreakersGroupsList.select2('val', savedLockBreakers.length ? savedLockBreakers : '');
+		});
 	});
 
-	$('#persistentlocking input').change(function () {
+	// Nur die eigenen Felder: '#persistentlocking input' erfasste auch das
+	// Suchfeld der Gruppenliste (select2 legt es in die Karte). Wer dort tippte
+	// und einen Treffer anklickte, bekam „Bitte geben Sie eine ganze Zahl ab 0
+	// ein.“ zu lesen, obwohl die Gruppe gespeichert wurde.
+	$('#lockTimeoutDefault, #lockTimeoutMax, #manualFileLockOnClientsEnabled').change(function () {
 		var currentInput = $(this);
 		var name = currentInput.attr('name');
 		var isValid = true;
 		var app = '';
 		var value = '';
 
-		// handled above
-		if (name === 'lock_breakers_groups_list') {
-			return;
-		}
 		if (name === 'enable_lock_file_action') {
 			app = 'files';
 			if (this.checked) {
@@ -60,14 +75,56 @@ $(document).ready(function() {
 		}
 
 		if (isValid) {
-			OC.AppConfig.setValue(app, name, value);
 			currentInput.data('letzterWert', value);
-			melde(t('settings', 'Saved'), false);
+			save(currentInput, app, name, value, function () {
+				currentInput.data('savedValue', value);
+			}, function () {
+				var saved = currentInput.data('savedValue');
+				if (currentInput.is(':checkbox')) {
+					currentInput.prop('checked', saved === 'yes');
+				} else {
+					currentInput.val(saved);
+				}
+				currentInput.data('letzterWert', saved);
+			});
 		}
 	});
 
+	/**
+	 * Schickt den Wert los und schreibt erst nach der Antwort des Servers in die
+	 * Karte.
+	 *
+	 * Vorher stand dort „Gespeichert“, sobald die Anfrage abgeschickt war. Lehnte
+	 * der Server ab (Sitzung abgelaufen, Recht entzogen), widersprach die Karte
+	 * der Fehlermeldung des Kerns, und Feld, Haken oder Gruppenliste behielten
+	 * den nicht gespeicherten Stand, bis jemand die Seite neu lud.
+	 *
+	 * @param {jQuery} $field
+	 * @param {string} app
+	 * @param {string} name
+	 * @param {string} value
+	 * @param {Function} confirmed der Server hat diesen Wert gespeichert
+	 * @param {Function} refused   das Feld gehört zurück auf den gespeicherten Stand
+	 */
+	function save($field, app, name, value, confirmed, refused) {
+		var messagesBefore = messageCount;
+		OC.Settings.saveField($field, app, name, value, {
+			saved: function (latest) {
+				confirmed();
+				if (latest && messagesBefore === messageCount) {
+					melde(t('settings', 'Saved'), false);
+				}
+			},
+			failed: function () {
+				refused();
+				melde(t('core', 'An error occurred. Please try again'), true);
+			}
+		});
+	}
+
 	/** Schreibt in die Live-Region der Karte; ohne sie bliebe die Ablehnung stumm. */
 	function melde(text, fehler) {
+		messageCount++;
 		var $ziel = $('#persistentlocking_msg');
 		$ziel.removeClass('success error').addClass(fehler ? 'error' : 'success').text(text);
 	}
@@ -80,10 +137,14 @@ $(document).ready(function() {
 		}
 	}
 
-	// Ausgangsstand merken, damit "zurueck" auch beim ersten Fehlversuch etwas
-	// hat, worauf es zuruecksetzen kann.
+	// Ausgangsstand merken: „letzterWert“ ist die letzte gültige Eingabe (dorthin
+	// fällt ein abgelehnter Wert zurück), „savedValue“ der Stand, den der Server
+	// zuletzt bestätigt hat (dorthin fällt das Feld, wenn das Speichern scheitert).
 	$('#persistentlocking input[type="number"]').each(function () {
-		$(this).data('letzterWert', $(this).val());
+		$(this).data('letzterWert', $(this).val()).data('savedValue', $(this).val());
+	});
+	$('#manualFileLockOnClientsEnabled').each(function () {
+		$(this).data('savedValue', this.checked ? 'yes' : 'no');
 	});
 
 });
