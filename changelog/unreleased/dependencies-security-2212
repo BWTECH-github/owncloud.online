@@ -1,0 +1,25 @@
+Security: Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
+
+phpseclib 3.0.60 fixes 13 advisories published on 21 December 2026: one rated
+critical, four high, seven medium and one low. They concern X.509 validation
+(a certificate fetched through an AIA URL was added to the trusted CAs),
+unbounded resource use when parsing ASN.1 structures and oversized RSA or DSA
+keys, the SSH and SFTP client (SFTP::get() running a file name as a PHP
+function, no limit for decompressed data, agent forwarding) and AES-GCM
+decryption. owncloud.online uses phpseclib for the code integrity check, for
+external SFTP storage and for encrypting stored secrets (AES-CBC). The
+integrity check already switches off fetching certificates from URLs, so the
+critical advisory did not apply there.
+
+rhukster/dom-sanitizer 1.0.22 fixes a bypass of the javascript: and data: URL
+checks through an HTML comment inside a URL attribute (medium). owncloud.online
+uses the sanitizer for SVG previews.
+
+No CVE numbers have been assigned so far. Advisories of phpseclib:
+GHSA-h5jj-mmf9-4f37, GHSA-xhwq-rw23-wrqv, GHSA-p7g3-qqpm-q8jh,
+GHSA-5hm9-gccv-p9qx, GHSA-r4vx-8c4x-f5m8, GHSA-jqgg-pv58-7mjm,
+GHSA-22wr-r4wq-4x22, GHSA-w4f5-wcmq-g3p7, GHSA-2r73-pjxp-chwm,
+GHSA-3772-87qh-299p, GHSA-3c9g-3m49-9wp6, GHSA-mh3j-5pvc-v99p,
+GHSA-h45f-634f-m67v. Advisory of dom-sanitizer: PKSA-2fq3-5grb-7g9q.
+
+https://github.com/phpseclib/phpseclib/security/advisories
