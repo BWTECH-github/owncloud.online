@@ -73,7 +73,7 @@ administrators no longer get an error message in the user list options.
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
-* Bugfix - Correct the Spanish hint in the search field of the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
+* Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
 
 ## Details
@@ -100,7 +100,8 @@ administrators no longer get an error message in the user list options.
    GHSA-5hm9-gccv-p9qx, GHSA-r4vx-8c4x-f5m8, GHSA-jqgg-pv58-7mjm,
    GHSA-22wr-r4wq-4x22, GHSA-w4f5-wcmq-g3p7, GHSA-2r73-pjxp-chwm,
    GHSA-3772-87qh-299p, GHSA-3c9g-3m49-9wp6, GHSA-mh3j-5pvc-v99p,
-   GHSA-h45f-634f-m67v. Advisory of dom-sanitizer: PKSA-2fq3-5grb-7g9q.
+   GHSA-h45f-634f-m67v. Advisory of dom-sanitizer:
+   GHSA-ww43-cmpq-855x.
 
    https://github.com/phpseclib/phpseclib/security/advisories
 
@@ -172,11 +173,12 @@ administrators no longer get an error message in the user list options.
 
    https://github.com/BWTECH-github/owncloud.online/commit/87fe63b
 
-* Bugfix - Correct the Spanish hint in the search field of the sharing dialog
+* Bugfix - Correct Spanish texts in the sharing dialog
 
    In Spanish the search field for users and groups in the sharing dialog
    showed a sentence about automatic upgrades instead of "Share with users,
-   groups or federated users…". The text is corrected.
+   groups or federated users…". The text is corrected, and so are spelling
+   mistakes in the texts about public links.
 
    https://github.com/BWTECH-github/owncloud.online/commit/427ec07
 

@@ -25,7 +25,7 @@ OC.L10N.register(
     "Uploading..." : "Subiendo...",
     "..." : "...",
     "{loadedSize} of {totalSize} ({bitrate})" : "{loadedSize} de {totalSize} ({bitrate})",
-    "Error when assembling chunks, status code {status}" : "Error ensamblando chunks, codigo de error:  {status}",
+    "Error when assembling chunks, status code {status}" : "Error ensamblando chunks, código de error: {status}",
     "File upload is in progress. Leaving the page now will cancel the upload." : "La subida del archivo está en proceso. Si sale de la página ahora, la subida será cancelada.",
     "Actions" : "Acciones",
     "Download" : "Descargar",
