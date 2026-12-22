@@ -1,0 +1,9 @@
+Security: Update guzzlehttp/guzzle to 7.19.1
+
+Guzzle 7.0.0 to 7.19.0 used a Proxy request header as the HTTP proxy when PHP
+workers run under the CLI SAPI and copy request headers into $_SERVER, as
+RoadRunner does (GHSA-jxpx-53gf-mvvw). owncloud.online runs under PHP-FPM or
+Apache, where Guzzle does not read that value, so the described attack path
+does not apply; the update keeps the dependency audit clean.
+
+https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw
