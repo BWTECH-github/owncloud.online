@@ -8,7 +8,7 @@ wird es nicht von Hand: Ein Git-Tag stößt den Workflow
 erzeugt, ergänzt eine Stückliste (SBOM), stellt eine Bau-Bescheinigung aus und
 veröffentlicht alles als GitHub-Release. Fertige Releases stehen unter
 <https://github.com/BWTECH-github/owncloud.online/releases>; die aktuelle
-Version ist 11.1.4.
+Version ist 11.1.5.
 
 Wer nichts baut, sondern nur ein heruntergeladenes Archiv prüfen will, braucht
 nur den Abschnitt [Echtheit prüfen](#echtheit-pruefen).
@@ -22,7 +22,7 @@ Release-Archive.
 | Feld | Bedeutung |
 | --- | --- |
 | `$OC_Version` | Versionsnummer mit vier Stellen, etwa `[11, 1, 2, 0]`. Die vierte Stelle ist laut Kommentar in der Datei **nicht** Teil der öffentlichen Versionsnummer, sondern löst Datenbank-Aktualisierungen zwischen Vorabversionen und der fertigen Version aus |
-| `$OC_VersionString` | Die lesbare Version, etwa `11.1.4`. Tag und Eingabe beim Handstart müssen genau diesen Wert nennen, sonst bricht der Bau ab |
+| `$OC_VersionString` | Die lesbare Version, etwa `11.1.5`. Tag und Eingabe beim Handstart müssen genau diesen Wert nennen, sonst bricht der Bau ab |
 | `$OC_VersionCanBeUpgradedFrom` | Älteste Stände, von denen aus eine Aktualisierung erlaubt ist |
 | `$OC_Channel` | Auslieferungskanal, im Repository `bwtech`. Der Bau überschreibt ihn mit dem Wert von `RELEASE_CHANNEL` |
 | `$OC_Build` | Im Repository leer. Der Bau trägt hier Zeitstempel und Commit ein |
@@ -42,7 +42,7 @@ beschreibender Absatz, zuletzt die zugehörigen Verweise. Als Typ sind `Bugfix`,
 
 `CHANGELOG.md` fasst die Einträge je Version zusammen. Die Datei beginnt mit
 einem Inhaltsverzeichnis; darunter folgt je Version ein Abschnitt, die neueste
-zuerst, etwa „Changelog for owncloud.online [11.1.4] (2026-12-16)“ mit den
+zuerst, etwa „Changelog for owncloud.online [11.1.5] (2026-12-23)“ mit den
 Teilen *Summary* und *Details*. Zum Release übernimmt der vorbereitende Commit
 (`chore(release): prepare <version>`) die Einträge aus `changelog/unreleased/`
 in einen neuen Abschnitt oben, trägt ihn ins Inhaltsverzeichnis ein und
@@ -98,14 +98,14 @@ Prüfläufe deshalb vor dem Tag von Hand und warten Sie das Ergebnis ab.
 Der Workflow reagiert auf jeden Tag, der mit `v` beginnt:
 
 ```bash
-git tag -a v11.1.4 -m "owncloud.online 11.1.4"
-git push origin v11.1.4
+git tag -a v11.1.5 -m "owncloud.online 11.1.5"
+git push origin v11.1.5
 ```
 
 Damit ist der Bau angestoßen. Die Version ermittelt der Workflow aus dem
 Tag-Namen ohne führendes `v`. `build/baue-release.sh` vergleicht sie mit
 `$OC_VersionString` und bricht ab, wenn sie nicht übereinstimmen, etwa mit
-„Soll-Version 11.1.5 passt nicht zu version.php (11.1.4).“
+„Soll-Version 11.1.6 passt nicht zu version.php (11.1.5).“
 
 Ein Bau lässt sich auch von Hand starten (*Run workflow*). Dann sind zwei
 Eingaben möglich: eine Version und die Option *Create a GitHub Release with the
@@ -205,7 +205,7 @@ OIDC), die der Workflow für die Archive und die SBOM ausstellt. Prüfen lässt
 sie sich mit der GitHub CLI:
 
 ```bash
-gh attestation verify owncloud-online-11.1.4.tar.gz \
+gh attestation verify owncloud-online-11.1.5.tar.gz \
   --repo BWTECH-github/owncloud.online
 ```
 

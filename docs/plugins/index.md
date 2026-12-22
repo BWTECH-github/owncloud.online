@@ -154,7 +154,7 @@ erklären dort zugleich, mit welcher Serverfassung sie zusammenarbeiten:
 </dependencies>
 ```
 
-Die eigene Serverfassung — derzeit **11.1.4** — zeigt:
+Die eigene Serverfassung — derzeit **11.1.5** — zeigt:
 
 ```bash
 sudo -u www-data php8.4 occ status

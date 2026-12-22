@@ -1,7 +1,7 @@
 # Guests
 
 !!! note "Available on the Marketplace"
-    The app is listed on the Marketplace without an API key. App ID: `guests`. This page describes version 1.0.10.
+    The app is listed on the Marketplace without an API key. App ID: `guests`. This page describes version 1.0.11.
 
 With Guests, users share files and folders with people outside the organization without
 anyone creating an account first. If a user enters an email address in the share dialog

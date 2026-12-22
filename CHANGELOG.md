@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [Changelog for owncloud.online 11.1.5](#changelog-for-owncloudonline-1115-2026-12-23)
 * [Changelog for owncloud.online 11.1.4](#changelog-for-owncloudonline-1114-2026-12-16)
 * [Changelog for owncloud.online 11.1.3](#changelog-for-owncloudonline-1113-2026-12-10)
 * [Changelog for owncloud.online 11.1.2](#changelog-for-owncloudonline-1112-2026-12-09)
@@ -55,6 +56,141 @@
 * [Changelog for 10.4.1](#changelog-for-owncloud-core-1041-2020-03-30)
 * [Changelog for 10.4.0](#changelog-for-owncloud-core-1040-2020-02-10)
 * [Changelog for 10.3.2](#changelog-for-owncloud-core-1032-2019-12-04)
+# Changelog for owncloud.online [11.1.5] (2026-12-23)
+
+The following sections list the changes in owncloud.online 11.1.5 relevant to
+admins and users. Libraries with published security advisories are updated,
+the settings show what the server stored instead of what was clicked, the
+group search in the settings no longer hangs when typing quickly, and group
+administrators no longer get an error message in the user list options.
+
+[11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
+
+## Summary
+
+* Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22: [#8809fce](https://github.com/BWTECH-github/owncloud.online/commit/8809fce)
+* Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
+* Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
+* Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
+* Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
+* Bugfix - Correct the Spanish hint in the search field of the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
+* Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
+
+## Details
+
+* Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
+
+   phpseclib 3.0.60 fixes 13 advisories published on 21 December 2026: one
+   rated critical, four high, seven medium and one low. They concern X.509
+   validation (a certificate fetched through an AIA URL was added to the
+   trusted CAs), unbounded resource use when parsing ASN.1 structures and
+   oversized RSA or DSA keys, the SSH and SFTP client (SFTP::get() running a
+   file name as a PHP function, no limit for decompressed data, agent
+   forwarding) and AES-GCM decryption. owncloud.online uses phpseclib for the
+   code integrity check, for external SFTP storage and for encrypting stored
+   secrets (AES-CBC). The integrity check already switches off fetching
+   certificates from URLs, so the critical advisory did not apply there.
+
+   rhukster/dom-sanitizer 1.0.22 fixes a bypass of the javascript: and data:
+   URL checks through an HTML comment inside a URL attribute (medium).
+   owncloud.online uses the sanitizer for SVG previews.
+
+   No CVE numbers have been assigned so far. Advisories of phpseclib:
+   GHSA-h5jj-mmf9-4f37, GHSA-xhwq-rw23-wrqv, GHSA-p7g3-qqpm-q8jh,
+   GHSA-5hm9-gccv-p9qx, GHSA-r4vx-8c4x-f5m8, GHSA-jqgg-pv58-7mjm,
+   GHSA-22wr-r4wq-4x22, GHSA-w4f5-wcmq-g3p7, GHSA-2r73-pjxp-chwm,
+   GHSA-3772-87qh-299p, GHSA-3c9g-3m49-9wp6, GHSA-mh3j-5pvc-v99p,
+   GHSA-h45f-634f-m67v. Advisory of dom-sanitizer: PKSA-2fq3-5grb-7g9q.
+
+   https://github.com/phpseclib/phpseclib/security/advisories
+
+   https://github.com/BWTECH-github/owncloud.online/commit/8809fce
+
+* Security - Update guzzlehttp/guzzle to 7.19.1
+
+   Guzzle 7.0.0 to 7.19.0 used a Proxy request header as the HTTP proxy when
+   PHP workers run under the CLI SAPI and copy request headers into $_SERVER,
+   as RoadRunner does (GHSA-jxpx-53gf-mvvw). owncloud.online runs under PHP-FPM
+   or Apache, where Guzzle does not read that value, so the described attack
+   path does not apply; the update keeps the dependency audit clean.
+
+   https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw
+
+   https://github.com/BWTECH-github/owncloud.online/commit/f696c20
+
+* Security - Update the Market app to 1.2.5 with axios 1.22.0
+
+   axios 1.7.6 to 1.20.0 follows an inherited property of Object.prototype when
+   it cleans up an abort signal in its fetch adapter (GHSA-6746-99mh-37fc,
+   CVE-2026-139876, rated high). The Market runs in the browser with
+   XMLHttpRequest and passes no abort signal, so the advisory did not apply;
+   the update keeps the dependency audit clean. The Market itself works as
+   before.
+
+   https://github.com/axios/axios/security/advisories/GHSA-6746-99mh-37fc
+
+   https://github.com/BWTECH-github/owncloud.online/commit/efda144
+
+* Bugfix - Group search in the settings no longer hangs when typing quickly
+
+   The group fields of the administration (excluded groups for two-factor
+   authentication, sharing, file locking and others) only searched for the
+   first character when a name was typed quickly. The list then stayed at
+   "Searching…" or showed groups that did not match. The search now always uses
+   the last input.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/992867c
+
+* Bugfix - Settings show what the server stored, not what was clicked
+
+   Several settings reported success without waiting for the server, or kept
+   the clicked state after the server had refused the change:
+
+   - Most switches of the administration reported "Saved" when the session had
+     expired: the request was redirected to the login page, and that answer
+     counted as success. Nothing was stored. Such a request now fails, the error
+     is shown, and the page goes to the login.
+   - The card "Manual File Locking" (Administration, General) wrote "Saved" as
+     soon as the request had been sent, and the field or the switch kept the value
+     that was never stored.
+   - The switch "Enforce two-factor authentication" and its list of excluded
+     groups stayed as clicked after a refused request, so the page showed an
+     enforcement or an exception that did not exist.
+   - The switches for external storage (enable it, allow users to mount storage,
+     allow sharing) reported "Saved" regardless of the answer.
+
+   These settings now wait for the answer of the server. After a refused
+   request the field, the switch or the group list goes back to the stored
+   state. "Manual File Locking" and the switches for user-mounted external
+   storage report the error next to the setting; for the two-factor card and
+   for switching external storage on or off the general error message appears.
+   Several quick changes to the same field of the two cards are sent one after
+   the other, and of those still waiting only the last one is sent.
+
+   Choosing a group in "Manual File Locking" by typing its name no longer shows
+   "Please enter a whole number of 0 or greater."
+
+   https://github.com/BWTECH-github/owncloud.online/commit/87fe63b
+
+* Bugfix - Correct the Spanish hint in the search field of the sharing dialog
+
+   In Spanish the search field for users and groups in the sharing dialog
+   showed a sentence about automatic upgrades instead of "Share with users,
+   groups or federated users…". The text is corrected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/427ec07
+
+* Bugfix - No error message for group administrators in the user list options
+
+   Group administrators see the display options of the user management (show
+   the email address, the last login, the quota and so on). Each click tried to
+   store the option for the whole instance, which only admins may do: the
+   server refused the request and an error message appeared. The options are
+   now stored for admins only; for group administrators they apply to the open
+   page.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/13f5b49
+
 # Changelog for owncloud.online [11.1.4] (2026-12-16)
 
 The following sections list the changes in owncloud.online 11.1.4 relevant to

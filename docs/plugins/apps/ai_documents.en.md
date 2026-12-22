@@ -8,7 +8,7 @@ accounts that can read the original file see a result.
 
 !!! note "Availability"
     Public in the Marketplace, no API key needed. App ID `ai_documents`,
-    version 2.3.15. Name in the Market: "AI Documents".
+    version 2.3.18. Name in the Market: "AI Documents".
 
 !!! warning "Data protection"
     The app sends document text to the services for text AI and embeddings, and
@@ -24,7 +24,7 @@ accounts that can read the original file see a result.
 | Area | Requirement |
 | --- | --- |
 | owncloud.online | 11.1 or later |
-| PHP | 8.4. The app cannot be enabled on PHP 8.5. |
+| PHP | 8.4 |
 | AI service | an OpenAI-compatible API for chat completions and embeddings, such as OpenAI, Azure OpenAI, Ollama, or your own service. For scanned documents, also a model that reads images. |
 | Background jobs | System cron. Analysis runs in the background. |
 | Text extraction | the app reads Word, Excel, PowerPoint, OpenDocument, and email (`.eml`) files itself; PHP needs the `zip` and `xmlreader` extensions for this. It reads PDF files with `pdftotext`. An Apache Tika server, for example the `apache/tika` container on port 9998, is optional and turned off by default. |
@@ -222,6 +222,11 @@ sudo -u www-data php8.4 occ ai-documents:backfill --user alice --path /Invoices 
 # analyze files again that were already analyzed (costs tokens again)
 sudo -u www-data php8.4 occ ai-documents:backfill --force
 
+# analyze only those files again whose analysis lost a section because the
+# answer was cut at the token limit; --dry-run only counts them
+sudo -u www-data php8.4 occ ai-documents:backfill --incomplete --dry-run
+sudo -u www-data php8.4 occ ai-documents:backfill --incomplete
+
 # only PDF files and images for text recognition
 sudo -u www-data php8.4 occ ai-documents:backfill --ocr
 
@@ -319,7 +324,6 @@ at page** and **Open file** jump to the passage.
 | Office files stay without text | The PHP extensions `zip` and `xmlreader` are missing, and Tika is off or not reachable | install the extensions or start Tika, select the option, **Test Tika** |
 | An account sees no result | File not analyzed yet, no read permission, or folder outside `scope_folders` | check the status under **AI Analysis** |
 | "You have reached the daily limit of assistant requests." | Daily quota used up | raise the value under **Assistant requests per user and day** |
-| The app cannot be enabled, `occ` shows "PHP with a version lower than 8.4 is required." | The server runs PHP 8.5 | use PHP 8.4 |
 | High costs | Vision OCR over many pages, backfill over all existing files | lower **PDF OCR pages**, limit requests per minute, set `scope_folders` |
 
 The app writes its messages to the

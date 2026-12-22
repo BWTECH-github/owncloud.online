@@ -1,7 +1,7 @@
 # Guests
 
 !!! note "Öffentlich im Marktplatz"
-    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `guests`. Diese Seite beschreibt Version 1.0.10.
+    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `guests`. Diese Seite beschreibt Version 1.0.11.
 
 Mit Guests teilen Anwender Dateien und Ordner mit Personen außerhalb der Organisation,
 ohne dass vorher jemand ein Konto anlegt. Wer im Freigabedialog eine E-Mail-Adresse

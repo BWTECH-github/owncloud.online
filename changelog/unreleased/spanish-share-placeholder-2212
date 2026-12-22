@@ -1,5 +1,0 @@
-Bugfix: Correct the Spanish hint in the search field of the sharing dialog
-
-In Spanish the search field for users and groups in the sharing dialog showed a
-sentence about automatic upgrades instead of "Share with users, groups or
-federated users…". The text is corrected.

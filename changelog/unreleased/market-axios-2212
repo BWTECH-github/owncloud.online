@@ -1,9 +1,0 @@
-Security: Update the Market app to 1.2.5 with axios 1.22.0
-
-axios 1.7.6 to 1.20.0 follows an inherited property of Object.prototype when it
-cleans up an abort signal in its fetch adapter (GHSA-6746-99mh-37fc,
-CVE-2026-139876, rated high). The Market runs in the browser with
-XMLHttpRequest and passes no abort signal, so the advisory did not apply; the
-update keeps the dependency audit clean. The Market itself works as before.
-
-https://github.com/axios/axios/security/advisories/GHSA-6746-99mh-37fc

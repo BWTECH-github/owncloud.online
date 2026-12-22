@@ -1,7 +1,0 @@
-Bugfix: No error message for group administrators in the user list options
-
-Group administrators see the display options of the user management (show the
-email address, the last login, the quota and so on). Each click tried to store
-the option for the whole instance, which only admins may do: the server refused
-the request and an error message appeared. The options are now stored for
-admins only; for group administrators they apply to the open page.

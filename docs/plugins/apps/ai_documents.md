@@ -9,7 +9,7 @@ lesen darf.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `ai_documents`,
-    Version 2.3.15. Name im Markt: „AI Documents“.
+    Version 2.3.18. Name im Markt: „AI Documents“.
 
 !!! warning "Datenschutz"
     Die App schickt Dokumenttexte an die Dienste für Text-KI und Embeddings und
@@ -25,7 +25,7 @@ lesen darf.
 | Bereich | Anforderung |
 | --- | --- |
 | owncloud.online | 11.1 oder neuer |
-| PHP | 8.4. Unter PHP 8.5 lässt sich die App nicht einschalten. |
+| PHP | 8.4 |
 | KI-Dienst | eine Schnittstelle im Format von OpenAI für Chat Completions und Embeddings, etwa OpenAI, Azure OpenAI, Ollama oder ein eigener Dienst. Für gescannte Dokumente zusätzlich ein Modell, das Bilder liest. |
 | Hintergrund-Jobs | System-Cron. Analysiert wird im Hintergrund. |
 | Textextraktion | Word, Excel, PowerPoint, OpenDocument und E-Mails (`.eml`) liest die App selbst; dafür braucht PHP die Erweiterungen `zip` und `xmlreader`. PDF liest sie mit `pdftotext`. Ein Server mit Apache Tika, zum Beispiel der Container `apache/tika` auf Port 9998, ist optional und ab Werk abgeschaltet. |
@@ -229,6 +229,11 @@ sudo -u www-data php8.4 occ ai-documents:backfill --user alice --path /Rechnunge
 # schon analysierte Dateien neu analysieren (kostet erneut Token)
 sudo -u www-data php8.4 occ ai-documents:backfill --force
 
+# nur Dateien neu analysieren, deren Analyse einen Abschnitt verloren hat, weil
+# die Antwort am Token-Limit abgeschnitten war; --dry-run zählt nur
+sudo -u www-data php8.4 occ ai-documents:backfill --incomplete --dry-run
+sudo -u www-data php8.4 occ ai-documents:backfill --incomplete
+
 # nur PDF und Bilder für die Texterkennung
 sudo -u www-data php8.4 occ ai-documents:backfill --ocr
 
@@ -331,7 +336,6 @@ Fundstelle.
 | Office-Dateien bleiben ohne Text | Die PHP-Erweiterungen `zip` und `xmlreader` fehlen und Tika ist aus oder nicht erreichbar | Erweiterungen installieren oder Tika starten, Haken setzen, **Tika testen** |
 | Ein Konto sieht kein Ergebnis | Datei noch nicht analysiert, kein Leserecht oder Ordner außerhalb von `scope_folders` | Status unter **KI-Analyse** prüfen |
 | „Du hast das Tageslimit für Assistenten-Anfragen erreicht.“ | Tageskontingent verbraucht | Wert unter **Assistenten-Anfragen pro Nutzer und Tag** erhöhen |
-| Die App lässt sich nicht einschalten, `occ` meldet „PHP with a version lower than 8.4 is required.“ | Server läuft mit PHP 8.5 | PHP 8.4 verwenden |
 | Hohe Kosten | Vision-OCR über viele Seiten, Backfill über den ganzen Bestand | **PDF-OCR-Seiten** senken, Anfragen pro Minute begrenzen, `scope_folders` setzen |
 
 Meldungen der App stehen im
