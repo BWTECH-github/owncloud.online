@@ -127,7 +127,13 @@ OC.Settings = _.extend(OC.Settings, {
 				allowClear: true,
 				multiple: true,
 				separator: '|',
-				query: _.debounce(function(query) {
+				// _.throttle statt _.debounce(…, 100, true): Das führte nur den
+				// ersten Aufruf einer Folge aus. Wer schneller als alle 100 ms
+				// tippte, fragte nur nach dem ersten Buchstaben; select2 verwarf
+				// diese überholte Antwort, und die Liste blieb bei „Suche läuft …“
+				// stehen. throttle fragt sofort und danach noch einmal mit der
+				// letzten Eingabe.
+				query: _.throttle(function(query) {
 					var queryData = {};
 					if (self._cachedGroups && query.term === '') {
 						query.callback({results: self._cachedGroups});
@@ -163,7 +169,7 @@ OC.Settings = _.extend(OC.Settings, {
 							query.callback({results: results});
 						}
 					});
-				}, 100, true),
+				}, 100),
 				id: function(element) {
 					return element.id;
 				},

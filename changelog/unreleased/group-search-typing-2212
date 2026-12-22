@@ -1,0 +1,6 @@
+Bugfix: Group search in the settings no longer hangs when typing quickly
+
+The group fields of the administration (excluded groups for two-factor
+authentication, sharing, file locking and others) only searched for the first
+character when a name was typed quickly. The list then stayed at "Searching…"
+or showed groups that did not match. The search now always uses the last input.
