@@ -45,10 +45,14 @@ jobs:
           restore-keys: |
             composer-${{ runner.os }}-php${{ matrix.php-version }}-
 
+      # Nur die vier Werkzeuge, die dieser Lauf benutzt. "vendor-bin-deps" richtet
+      # auch Behat fuer die Abnahmetests ein; dessen Abhaengigkeiten sperrt
+      # Composer seit Dezember 2026 wegen Sicherheitshinweisen, und dann kaeme
+      # keine der Pruefungen hier mehr dran.
       - name: Install Composer dependencies
         run: |
           make install-composer-deps
-          make vendor-bin-deps
+          make vendor-bin-codestyle vendor-bin-codesniffer vendor-bin-phan vendor-bin-phpstan
 
       - name: Install Server
         run: |
