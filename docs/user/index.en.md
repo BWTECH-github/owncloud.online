@@ -8,6 +8,9 @@ These pages describe the web interface of owncloud.online 11.1. With the
 language *English (British English)*, a few labels use British spelling, such
 as *Favourites*.
 
+[The new design](redesign.en.md) shows what has changed compared with the
+previous interface and where to find everything.
+
 ## Logging in
 
 ![owncloud.online login page with fields for username or email and password](../assets/screenshots/en/login.png)
@@ -122,6 +125,7 @@ and then *Settings*. The sections are listed on the left under *Personal*:
 | *Sharing* | For example, whether shares with you are accepted without asking |
 | *Storage* | Used storage space |
 | *Language and region* | Language and time zone |
+| *Additional* | Apps for computer and smartphone, the version, the *Show hidden files* checkbox, and the WebDAV address |
 
 Whether further sections appear, such as *Notifications*, depends on the
 installed apps. owncloud.online sends notifications and the password reset link

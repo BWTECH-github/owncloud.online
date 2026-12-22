@@ -70,6 +70,7 @@ nav:
       - Troubleshooting: administration/troubleshooting.md
   - Benutzer:
       - user/index.md
+      - Das neue Design: user/redesign.md
       - Dateien und Freigaben: user/files-sharing.md
       - Der Client für den Arbeitsplatz: user/desktop-client.md
   - Plugins:
@@ -157,6 +158,7 @@ extra:
       "Serverprotokoll und Fehlermeldungen": "Server log and error messages"
       "Troubleshooting": "Troubleshooting"
       "Benutzer": "Users"
+      "Das neue Design": "The new design"
       "Dateien und Freigaben": "Files and sharing"
       "Der Client für den Arbeitsplatz": "The desktop client"
       "Plugins": "Plugins"

@@ -10,6 +10,9 @@ Beschriftungen zeigen die Sprache *Deutsch (Persönlich)*. Haben Sie unter
 gewählt, lauten einzelne Beschriftungen anders, etwa *Mit Ihnen geteilt* statt
 *Mit dir geteilt* oder *Mit anderen geteilt* statt *Von dir geteilt*.
 
+Was sich gegenüber der bisherigen Oberfläche geändert hat und wo Sie alles
+finden, zeigt [Das neue Design](redesign.md).
+
 ## Anmeldung
 
 ![Anmeldeseite von owncloud.online mit den Feldern für Benutzername oder E-Mail und Passwort](../assets/screenshots/de/login.png)
@@ -128,6 +131,7 @@ Seitenleiste und *Einstellungen*. Links stehen unter *Persönlich* die Bereiche:
 | *Teilen* | etwa, ob Freigaben an Sie ohne Rückfrage angenommen werden |
 | *Speicher* | belegter Speicherplatz |
 | *Sprache und Region* | Sprache und Zeitzone |
+| *Zusätzlich* | Apps für Computer und Smartphone, die Version, das Kästchen *Versteckte Dateien anzeigen* und die WebDAV-Adresse |
 
 Welche weiteren Bereiche erscheinen, etwa *Benachrichtigungen*, hängt von den
 installierten Apps ab. An die E-Mail-Adresse schickt owncloud.online
