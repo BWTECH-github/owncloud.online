@@ -1,7 +1,7 @@
 # Plugin matrix
 
 Apps that ship as packages of their own for owncloud.online 11.1, with the
-current version in the Marketplace (as of December 10, 2026). `market` (1.2.4)
+current version in the Marketplace (as of December 23, 2026). `market` (1.2.5)
 and `oco_mcp` (1.1.2) come with the core. Which apps are enabled in an instance
 is decided by its operator. Apps with a support contract are marked in the
 "Availability" column, see [Market: support contract](apps/market.en.md#api-schluessel).
@@ -11,7 +11,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | 2-Factor Authentication | `twofactor_totp` | 1.0.8 | security | Marketplace |
 | Activity | `activity` | 3.0.10 | tools | Marketplace |
 | Admin Config Report | `configreport` | 1.0.2 | tools | Marketplace |
-| AI Documents | `ai_documents` | 2.3.15 | tools | Marketplace |
+| AI Documents | `ai_documents` | 2.3.18 | tools | Marketplace |
 | Announcement Center | `announcementcenter` | 2.0.8 | tools | Marketplace |
 | Anti-Virus | `files_antivirus` | 2.0.2 | security | Marketplace |
 | Audit Log | `audit_log` | 2.0.13 | security | Support contract |
@@ -26,7 +26,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marketplace |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marketplace |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marketplace |
-| Guests | `guests` | 1.0.10 | collaboration | Marketplace |
+| Guests | `guests` | 1.0.11 | collaboration | Marketplace |
 | Impersonate | `impersonate` | 1.0.2 | tools | Marketplace |
 | LDAP Integration | `user_ldap` | 1.1.7 | integration | Marketplace |
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marketplace |

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [1.2.5] - 2026-12-23
+
+### Security
+
+- axios auf 1.22.0 angehoben. Die bisherige Fassung 1.20.0 hat eine als hoch eingestufte Lücke (GHSA-6746-99mh-37fc, CVE-2026-139876): Beim Aufräumen eines Abbruchsignals folgt axios einer fremden Eigenschaft aus `Object.prototype`. Betroffen ist nur der Abruf über `fetch` mit einem Abbruchsignal. Der Markt nutzt beides nicht (im Browser XMLHttpRequest, ohne Abbruchsignal), die Lücke war hier also nicht ausnutzbar. Mit dem Update melden Sicherheitsprüfungen sie nicht mehr. Am Verhalten des Markts ändert sich nichts.
+
 ## [1.2.4] - 2026-12-08
 
 ### Security
