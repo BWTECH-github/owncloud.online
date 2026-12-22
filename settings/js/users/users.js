@@ -1950,6 +1950,17 @@ $(document).ready(function () {
 		});
 	});
 
+	// Die Anzeige-Schalter der Liste sind eine Einstellung der Instanz und werden
+	// nur für Admins gespeichert. Gruppenadministratoren sehen dieselben
+	// Schalter; bei ihnen gilt die Wahl für die offene Seite. Vorher schickten
+	// auch sie die Einstellung los, der Server wies sie ab (403), und jeder
+	// Klick endete mit einer Fehlermeldung.
+	function saveListOption(key, value) {
+		if (OC.isUserAdmin()) {
+			OC.AppConfig.setValue('core', key, value);
+		}
+	}
+
 	// Beim Aufbau fehlte hier der else-Zweig: war der Haken NICHT gesetzt,
 	// wurde weder show() noch hide() gerufen. Sichtbar blieb die Spalte
 	// trotzdem weg (das Blatt versteckt sie ohnehin), aber das
@@ -1968,10 +1979,10 @@ $(document).ready(function () {
 	$('#CheckboxIsEnabled').click(function () {
 		if ($('#CheckboxIsEnabled').is(':checked')) {
 			$("#userlist .enabled").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_is_enabled', 'true');
+			saveListOption('umgmt_show_is_enabled', 'true');
 		} else {
 			$("#userlist .enabled").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_is_enabled', 'false');
+			saveListOption('umgmt_show_is_enabled', 'false');
 		}
 	});
 
@@ -1984,10 +1995,10 @@ $(document).ready(function () {
 	$('#CheckboxStorageLocation').click(function() {
 		if ($('#CheckboxStorageLocation').is(':checked')) {
 			$("#userlist .storageLocation").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_storage_location', 'true');
+			saveListOption('umgmt_show_storage_location', 'true');
 		} else {
 			$("#userlist .storageLocation").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_storage_location', 'false');
+			saveListOption('umgmt_show_storage_location', 'false');
 		}
 	});
 
@@ -2000,10 +2011,10 @@ $(document).ready(function () {
         $('#CheckboxCreationTime').click(function() {
                 if ($('#CheckboxCreationTime').is(':checked')) {
                         $("#userlist .creationTime").show();
-                        OC.AppConfig.setValue('core', 'umgmt_show_creation_time', 'true');
+                        saveListOption('umgmt_show_creation_time', 'true');
                 } else {
                         $("#userlist .creationTime").hide();
-                        OC.AppConfig.setValue('core', 'umgmt_show_creation_time', 'false');
+                        saveListOption('umgmt_show_creation_time', 'false');
                 }
         });
 
@@ -2016,10 +2027,10 @@ $(document).ready(function () {
 	$('#CheckboxLastLogin').click(function() {
 		if ($('#CheckboxLastLogin').is(':checked')) {
 			$("#userlist .lastLogin").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_last_login', 'true');
+			saveListOption('umgmt_show_last_login', 'true');
 		} else {
 			$("#userlist .lastLogin").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_last_login', 'false');
+			saveListOption('umgmt_show_last_login', 'false');
 		}
 	});
 
@@ -2032,10 +2043,10 @@ $(document).ready(function () {
 	$('#CheckboxEmailAddress').click(function() {
 		if ($('#CheckboxEmailAddress').is(':checked')) {
 			$("#userlist .mailAddress").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_email', 'true');
+			saveListOption('umgmt_show_email', 'true');
 		} else {
 			$("#userlist .mailAddress").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_email', 'false');
+			saveListOption('umgmt_show_email', 'false');
 		}
 	});
 
@@ -2048,17 +2059,17 @@ $(document).ready(function () {
 	$('#CheckboxUserBackend').click(function() {
 		if ($('#CheckboxUserBackend').is(':checked')) {
 			$("#userlist .userBackend").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_backend', 'true');
+			saveListOption('umgmt_show_backend', 'true');
 		} else {
 			$("#userlist .userBackend").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_backend', 'false');
+			saveListOption('umgmt_show_backend', 'false');
 		}
 	});
 
 	// Option to display/hide the "E-Mail" input field
 	$('#CheckBoxPasswordOnUserCreate').click(function () {
 		var setPassword = $('#CheckBoxPasswordOnUserCreate').is(':checked');
-		OC.AppConfig.setValue('core', 'umgmt_set_password', setPassword ? 'true' : 'false');
+		saveListOption('umgmt_set_password', setPassword ? 'true' : 'false');
 		anlegenPasswortZeigen(setPassword);
 	});
 
@@ -2071,10 +2082,10 @@ $(document).ready(function () {
 	$('#CheckboxQuota').click(function() {
 		if ($('#CheckboxQuota').is(':checked')) {
 			$("#userlist .quota").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_quota', 'true');
+			saveListOption('umgmt_show_quota', 'true');
 		} else {
 			$("#userlist .quota").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_quota', 'false');
+			saveListOption('umgmt_show_quota', 'false');
 		}
 	});
 
@@ -2087,10 +2098,10 @@ $(document).ready(function () {
 	$('#CheckboxPassword').click(function() {
 		if ($('#CheckboxPassword').is(':checked')) {
 			$("#userlist .password").show();
-			OC.AppConfig.setValue('core', 'umgmt_show_password', 'true');
+			saveListOption('umgmt_show_password', 'true');
 		} else {
 			$("#userlist .password").hide();
-			OC.AppConfig.setValue('core', 'umgmt_show_password', 'false');
+			saveListOption('umgmt_show_password', 'false');
 		}
 	});
 
