@@ -274,7 +274,7 @@ OC.L10N.register(
     "Sharing is not allowed" : "No se permite compartir",
     "Share with people on other servers using the syntax username@example.com/owncloud" : "Comparta con personas en otros owncloud.onlines utilizando la sintáxis username@example.com/owncloud",
     "Share with users…" : "Compartir con usuarios...",
-    "Share with users, groups or federated users…" : "La actualización automática no está habilitada en config.php. Para actualizar su instancia, utilice el actualizador de línea de comandos (occ upgrade).",
+    "Share with users, groups or federated users…" : "Compartir con usuarios, grupos o usuarios federados...",
     "Share with users or groups…" : "Compartir con usuarios o grupos...",
     "Share with users or federated users…" : "Compartir con los usuarios o los usuarios federados...",
     "Could not be shared with the following users: {users}" : "No se pudo compartir con los siguientes usuarios: {users}",
