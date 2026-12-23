@@ -35,7 +35,7 @@ Compare the previous and the new view here.
 
 ### Before {#bisher}
 
-[![Previous All files view: turquoise header bar with a magnifying glass icon and the profile picture, navigation on the left, Deleted files and Settings at the bottom left, file list without a frame; the numbered areas are 1 to 4, 6, and 7](../assets/screenshots/en/redesign-files-before.png)](../assets/screenshots/en/redesign-files-before.png)
+[![Previous All files view: turquoise header bar with a magnifying glass icon and the profile picture, navigation on the left, Deleted files and Settings at the bottom left, file list without a frame; the numbered areas are 1 to 4, 6, and 7](../assets/screenshots/en/redesign-files-previous.png)](../assets/screenshots/en/redesign-files-previous.png)
 
 ### New {#neu}
 
