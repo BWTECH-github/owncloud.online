@@ -33,9 +33,9 @@ what each section shows in detail.
 The file overview now has a clearer layout and matches the new start page.
 Compare the previous and the new view here.
 
-### Before (image shows the German version) {#bisher}
+### Before {#bisher}
 
-[![Previous All files view, shown in German: turquoise header bar with a magnifying glass icon and the profile picture, navigation on the left, Deleted files and Settings at the bottom left, file list without a frame; the numbered areas are 1 to 4, 6, and 7](../assets/screenshots/en/redesign-files-before.png)](../assets/screenshots/en/redesign-files-before.png)
+[![Previous All files view: turquoise header bar with a magnifying glass icon and the profile picture, navigation on the left, Deleted files and Settings at the bottom left, file list without a frame; the numbered areas are 1 to 4, 6, and 7](../assets/screenshots/en/redesign-files-before.png)](../assets/screenshots/en/redesign-files-before.png)
 
 ### New {#neu}
 
@@ -58,7 +58,7 @@ above.
 
 ### What stays the same
 
-The list still shows the name, size and modification date of your files. The
+The list still shows the name, size, and modification date of your files. The
 three-dot menu and the summary at the end of the list are also still there.
 
 ## The settings {#einstellungen}
@@ -70,12 +70,12 @@ exists there. Its contents have moved.
 
 | What you are looking for | New area |
 | --- | --- |
-| Profile picture, name and email address | *Profile* |
+| Profile picture, name, and email address | *Profile* |
 | Change password | *Security* |
 | Language | *Language and region* |
 | Storage used | *Storage* |
 | Federated Cloud ID | *Profile* |
-| Apps for computer, smartphone and tablet | *Additional* |
+| Apps for computer, smartphone, and tablet | *Additional* |
 | Version of owncloud.online | *Additional* |
 
 The settings of the file view have moved as well: the *Show hidden files*
@@ -87,7 +87,7 @@ under *Settings* and are now in the *Additional* area.
 | Area | What you can do there |
 | --- | --- |
 | *Storage* | See how much space your documents and pictures take up and which folders are the largest. Tips help you free up space. |
-| *Language and region* | You can now also select your time zone. A preview shows how dates, times and numbers are displayed. |
+| *Language and region* | You can now also select your time zone. A preview shows how dates, times, and numbers are displayed. |
 | *Profile* | Use the *Copy* button to copy your Federated Cloud ID, for example to paste it into an email. The ID only appears if your instance allows shares to other servers. |
 
 ### What you will find in the usual place
