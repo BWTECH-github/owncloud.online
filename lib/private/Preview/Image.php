@@ -32,15 +32,31 @@
  *   - stop double-decoding oversized images
  *   - use Imagick::autoOrientate for EXIF orientation
  *   - keep large JPEG photos as JPEG in the imagick fallback (faster, smaller previews)
+ *   - pin the ImageMagick coder in the imagick fallback to the detected raster type
  */
 namespace OC\Preview;
 
+use OC\Image\ImagickFactory;
 use OC\Preview;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Preview\IProvider2;
 
 abstract class Image implements IProvider2 {
+	/**
+	 * Bildtypen, die der imagick-Weg lesen darf: IMAGETYPE_* => [Decoder, MIME-Typ].
+	 * Bewusst nur Rasterformate mit eindeutiger Kennung am Dateianfang. XBM fehlt
+	 * mit Absicht: getimagesizefromstring() hält jede Textdatei mit zwei
+	 * #define-Zeilen für ein XBM-Bild beliebiger Größe.
+	 */
+	private const IMAGICK_FORMATS = [
+		\IMAGETYPE_JPEG => ['JPEG', 'image/jpeg'],
+		\IMAGETYPE_PNG => ['PNG', 'image/png'],
+		\IMAGETYPE_GIF => ['GIF', 'image/gif'],
+		\IMAGETYPE_BMP => ['BMP', 'image/bmp'],
+		\IMAGETYPE_WEBP => ['WEBP', 'image/webp'],
+	];
+
 	/**
 	 * {@inheritDoc}
 	 */
@@ -90,7 +106,7 @@ abstract class Image implements IProvider2 {
 				return false;
 			}
 			if (\extension_loaded('imagick')) {
-				return $this->getThumbnailViaImagick($content, (int)$maxX, (int)$maxY);
+				return $this->getThumbnailViaImagick($content, (int)$rawSize[2], (int)$maxX, (int)$maxY);
 			}
 			return false;
 		}
@@ -115,7 +131,7 @@ abstract class Image implements IProvider2 {
 			// trotzdem dekodiert und es liegt ueber dem Limit -> wie bisher als
 			// letzte Chance imagick versuchen.
 			if (\extension_loaded('imagick')) {
-				return $this->getThumbnailViaImagick($content, (int)$maxX, (int)$maxY);
+				return $this->getThumbnailViaImagick($content, (int)$rawSize[2], (int)$maxX, (int)$maxY);
 			}
 			return false;
 		}
@@ -135,16 +151,27 @@ abstract class Image implements IProvider2 {
 	 * "Bild ueber dem GD-Dimensionslimit" durch; scheitert imagick, gibt es wie
 	 * bisher keine Vorschau (false).
 	 *
+	 * @param int $imageType IMAGETYPE_*-Wert aus getimagesizefromstring()
 	 * @return \OC_Image|false
 	 */
-	private function getThumbnailViaImagick(string $content, int $maxX, int $maxY) {
+	private function getThumbnailViaImagick(string $content, int $imageType, int $maxX, int $maxY) {
 		if ($maxX < 1 || $maxY < 1) {
+			return false;
+		}
+		// Einziger Zugang zu ImageMagick in dieser Klasse: ohne erlaubten Decoder
+		// wird die Erweiterung gar nicht erst angefasst.
+		$format = $this->getImagickFormat($imageType);
+		if ($format === null) {
 			return false;
 		}
 
 		$imagick = null;
 		try {
-			$imagick = new \Imagick();
+			$imagick = ImagickFactory::create();
+			// Decoder festlegen, wie in Bitmap::getResizedPreview(): ohne setFormat()
+			// wählt ImageMagick ihn selbst aus dem Dateiinhalt, also auch SVG, MVG,
+			// PostScript oder PDF - gesteuert von dem, der die Datei hochgeladen hat.
+			$imagick->setFormat($format);
 			// DCT-Downscale-Hint: libjpeg dekodiert JPEGs direkt in reduzierter
 			// Groesse (1/2, 1/4, 1/8). Andere Formate ignorieren die Option.
 			$imagick->setOption('jpeg:size', $maxX . 'x' . $maxY);
@@ -160,11 +187,15 @@ abstract class Image implements IProvider2 {
 			// die grosse Vorschau je Foto ueber eine Sekunde in imagick und noch einmal
 			// in GD beim Speichern, und die Vorschaudatei wurde etwa siebenmal groesser.
 			// Andere Formate (z. B. PNG mit Transparenz) bleiben PNG.
-			if (\strtoupper((string)$imagick->getImageFormat()) === 'JPEG') {
+			// setFormat() oben legt auch das Ausgabeformat fest, darum hier beides
+			// setzen (siehe Bitmap::getResizedPreview()).
+			if ($format === 'JPEG') {
 				$imagick->setImageFormat('jpeg');
+				$imagick->setFormat('jpeg');
 				$imagick->setImageCompressionQuality(95);
 			} else {
 				$imagick->setImageFormat('png');
+				$imagick->setFormat('png');
 			}
 			$imagick->thumbnailImage($maxX, $maxY, true);
 			$blob = $imagick->getImageBlob();
@@ -186,6 +217,25 @@ abstract class Image implements IProvider2 {
 		$image = new \OC_Image();
 		$image->loadFromData($blob);
 		return $image->valid() ? $image : false;
+	}
+
+	/**
+	 * Liefert den ImageMagick-Decoder für den von PHP erkannten Bildtyp oder null,
+	 * wenn imagick den Inhalt nicht lesen darf.
+	 *
+	 * Zwei Bedingungen: Der Typ steht in IMAGICK_FORMATS, und er ist der Typ, für
+	 * den dieser Anbieter da ist. Verglichen wird mit dem Muster des Anbieters und
+	 * nicht mit dem MIME-Typ der Datei: Im Papierkorb meldet eine Datei
+	 * application/octet-stream, der Anbieter ist dort trotzdem der richtige.
+	 * Kleinere Bilder mit falscher Endung (PNG namens bild.jpg) betrifft das nicht,
+	 * sie laufen weiter über GD.
+	 */
+	private function getImagickFormat(int $imageType): ?string {
+		if (!isset(self::IMAGICK_FORMATS[$imageType])) {
+			return null;
+		}
+		[$format, $mimeType] = self::IMAGICK_FORMATS[$imageType];
+		return \preg_match($this->getMimeType(), $mimeType) === 1 ? $format : null;
 	}
 
 	/**

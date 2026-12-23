@@ -1,0 +1,12 @@
+Security: Pin the ImageMagick coder for previews of very large images
+
+Images above preview_max_dimensions (6016x6016 by default) get their preview
+from ImageMagick instead of GD. That path read the file without a fixed coder,
+so ImageMagick chose it from the file content, including SVG, MVG, PostScript
+and PDF. The only check before it was getimagesizefromstring(), which accepts
+any text file with two "#define" lines as an XBM image of any size. A signed-in
+user could upload such a file with an image extension and have its content
+processed by a coder of their choice; what that allowed depended on the
+ImageMagick policy of the server. The path now reads only JPEG, PNG, GIF, BMP
+and WEBP, only the type the preview provider is meant for, and with the coder
+fixed before reading. Servers without the imagick extension were not affected.

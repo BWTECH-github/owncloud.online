@@ -21,8 +21,12 @@
 
 namespace Test\Preview;
 
+use OC\Preview\BMP;
+use OC\Preview\GIF;
 use OC\Preview\JPEG;
 use OC\Preview\PNG;
+use OC\Preview\WEBP;
+use OC\Preview\XBitmap;
 use OCP\Files\File;
 use Test\TestCase;
 
@@ -105,6 +109,68 @@ class ImagePreviewTest extends TestCase {
 		self::assertInstanceOf(\OC_Image::class, $result);
 		self::assertTrue($result->valid());
 		self::assertSame('image/png', $result->mimeType());
+	}
+
+	private function fileWithContent(string $data): File {
+		$stream = \fopen('php://memory', 'r+b');
+		\fwrite($stream, $data);
+		\rewind($stream);
+		$file = $this->createMock(File::class);
+		$file->method('getSize')->willReturn(\strlen($data));
+		$file->method('fopen')->willReturn($stream);
+		return $file;
+	}
+
+	/**
+	 * Eine Textdatei mit zwei #define-Zeilen gilt für PHP als XBM-Bild beliebiger
+	 * Größe. Als bild.png hochgeladen, erreichte sie früher ImageMagick ohne
+	 * festgelegten Decoder; der wählte ihn dann aus dem übrigen Inhalt (MVG, SVG,
+	 * PostScript …). Sie bekommt keine Vorschau.
+	 */
+	public function testTextDisguisedAsHugeXbmNeverReachesImagick(): void {
+		// Die #define-Zeilen stehen in einem XML-Kommentar: PHP liest daraus die
+		// Bildgröße, ImageMagick erkennt die Datei am Anfang als SVG.
+		$payload = '<?xml version="1.0"?><!-- ' . "\n#define a_width 7000\n#define a_height 7000\n-->"
+			. '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>';
+		$size = @\getimagesizefromstring($payload);
+		self::assertIsArray($size, 'Vorbedingung: PHP hält die Textdatei für ein Bild');
+		self::assertSame(\IMAGETYPE_XBM, $size[2]);
+		self::assertSame(7000, $size[0]);
+
+		self::assertFalse((new PNG())->getThumbnail($this->fileWithContent($payload), 64, 64, true));
+		self::assertFalse((new XBitmap())->getThumbnail($this->fileWithContent($payload), 64, 64, true));
+	}
+
+	/**
+	 * Der imagick-Weg liest nur den Bildtyp, für den der Anbieter da ist: ein
+	 * übergroßes JPEG hinter der Endung .png wird abgelehnt.
+	 */
+	public function testLargeImageOfForeignTypeIsRejected(): void {
+		self::assertFalse((new PNG())->getThumbnail($this->wideImage('jpeg'), 64, 64, true));
+	}
+
+	/**
+	 * @dataProvider imagickFormats
+	 */
+	public function testImagickFormatIsPinnedToTheProvidersOwnType(string $provider, int $imageType, ?string $expected): void {
+		self::assertSame($expected, self::invokePrivate(new $provider(), 'getImagickFormat', [$imageType]));
+	}
+
+	public function imagickFormats(): array {
+		return [
+			'JPEG' => [JPEG::class, \IMAGETYPE_JPEG, 'JPEG'],
+			'PNG' => [PNG::class, \IMAGETYPE_PNG, 'PNG'],
+			'GIF' => [GIF::class, \IMAGETYPE_GIF, 'GIF'],
+			'BMP' => [BMP::class, \IMAGETYPE_BMP, 'BMP'],
+			'WEBP' => [WEBP::class, \IMAGETYPE_WEBP, 'WEBP'],
+			'XBM bei XBitmap' => [XBitmap::class, \IMAGETYPE_XBM, null],
+			'XBM bei PNG' => [PNG::class, \IMAGETYPE_XBM, null],
+			'JPEG bei PNG' => [PNG::class, \IMAGETYPE_JPEG, null],
+			'PNG bei JPEG' => [JPEG::class, \IMAGETYPE_PNG, null],
+			'WBMP' => [BMP::class, \IMAGETYPE_WBMP, null],
+			'SWF' => [PNG::class, \IMAGETYPE_SWF, null],
+			'unbekannt' => [PNG::class, 0, null],
+		];
 	}
 
 	public function testPixelFlood(): void {
