@@ -34,8 +34,12 @@ final class CallLimiter {
 		'groups_add_member', 'groups_remove_member',
 	];
 
+	/** Weitere Methoden, die wie ein lesender Werkzeugaufruf zählen: Dateiinhalt lesen, Sitzung anlegen */
+	private const COUNTED_METHODS = ['resources/read', 'initialize'];
+
 	/**
-	 * Werkzeugaufrufe einer Anfrage (Name und Argumente).
+	 * Gezählte Aufrufe einer Anfrage: Werkzeugaufrufe mit Name und Argumenten,
+	 * COUNTED_METHODS mit dem Namen der Methode und ohne Argumente.
 	 *
 	 * @return list<array{name: string, arguments: array<mixed>}>|null null, wenn der Batch zu groß ist
 	 */
@@ -50,7 +54,13 @@ final class CallLimiter {
 		}
 		$aufrufe = [];
 		foreach ($nachrichten as $n) {
-			if (\is_array($n) && ($n['method'] ?? null) === 'tools/call') {
+			if (!\is_array($n)) {
+				continue;
+			}
+			$methode = $n['method'] ?? null;
+			if (\in_array($methode, self::COUNTED_METHODS, true)) {
+				$aufrufe[] = ['name' => $methode, 'arguments' => []];
+			} elseif ($methode === 'tools/call') {
 				$aufrufe[] = [
 					'name' => (string)($n['params']['name'] ?? ''),
 					'arguments' => \is_array($n['params']['arguments'] ?? null) ? $n['params']['arguments'] : [],

@@ -23,14 +23,53 @@ namespace OCP\AppFramework {
 		public function __construct($appName = '', $request = null) {
 		}
 	}
+	// Container-Attrappe: merkt sich die registrierten Dienste und baut sie auf Abruf.
+	class App {
+		private object $container;
+
+		public function __construct($appName = '', array $urlParams = []) {
+			$this->container = new class implements \OCP\IContainer {
+				/** @var array<string,callable> */
+				public array $dienste = [];
+				public object $server;
+
+				public function getServer(): object {
+					return $this->server ??= new \TestServer();
+				}
+
+				public function registerService(string $name, callable $fabrik): void {
+					$this->dienste[$name] = $fabrik;
+				}
+
+				public function query(string $name): mixed {
+					return match ($name) {
+						'AppName' => 'oco_mcp',
+						'Request' => new class implements \OCP\IRequest {
+						},
+						default => ($this->dienste[$name])($this),
+					};
+				}
+			};
+		}
+
+		public function getContainer(): object {
+			return $this->container;
+		}
+	}
 }
 
 namespace OCP {
+	interface ICacheFactory {
+	}
 	interface IConfig {
+	}
+	interface IContainer {
 	}
 	interface IGroupManager {
 	}
 	interface ILogger {
+	}
+	interface IMemcache {
 	}
 	interface IRequest {
 	}
@@ -124,6 +163,7 @@ namespace {
 	require_once __DIR__ . '/../lib/Controller/McpController.php';
 	require_once __DIR__ . '/../lib/Mcp/ServerFactory.php';
 	require_once __DIR__ . '/../lib/Mcp/LogAdapter.php';
+	require_once __DIR__ . '/../lib/AppInfo/Application.php';
 
 	$failures = [];
 
@@ -210,6 +250,55 @@ namespace {
 		$methode->setAccessible(true);
 		return (bool)$methode->invoke($controller, $uid);
 	}
+
+	/** Server-Attrappe für Application: nur Typen, dazu ein verfügbarer Memcache. */
+	final class TestServer {
+		public function getMemCacheFactory(): \OCP\ICacheFactory {
+			return new class implements \OCP\ICacheFactory {
+				public function isAvailable(): bool {
+					return true;
+				}
+
+				public function create(string $prefix = ''): \OCP\IMemcache {
+					return new class implements \OCP\IMemcache {
+					};
+				}
+			};
+		}
+
+		public function __call(string $name, array $args): object {
+			return match ($name) {
+				'getRootFolder' => new class implements \OCP\Files\IRootFolder {
+				},
+				'getShareManager' => new class implements \OCP\Share\IManager {
+				},
+				'getUserManager' => new class implements \OCP\IUserManager {
+				},
+				'getUserSession' => new class implements \OCP\IUserSession {
+				},
+				'getGroupManager' => new TestGroupManager([]),
+				'getSystemTagManager' => new class implements \OCP\SystemTag\ISystemTagManager {
+				},
+				'getSystemTagObjectMapper' => new class implements \OCP\SystemTag\ISystemTagObjectMapper {
+				},
+				'getCommentsManager' => new class implements \OCP\Comments\ICommentsManager {
+				},
+				'getConfig' => new TestConfig([]),
+				'getURLGenerator' => new class implements \OCP\IURLGenerator {
+				},
+				'getAppManager' => new class implements \OCP\App\IAppManager {
+				},
+				'getLogger' => new TestLogger(),
+			};
+		}
+	}
+
+	/* ---------- Verkabelung: die Aufrufgrenzen bekommen ihren Memcache ---------- */
+	// Der CallLimiter allein war immer getestet und grün, der Controller bekam
+	// den Memcache aber nie. Deshalb hier über die echte Registrierung der App.
+	$gebaut = (new \OCA\OcoMcp\AppInfo\Application())->getContainer()->query(\OCA\OcoMcp\Controller\McpController::class);
+	$rateCache = new \ReflectionMethod($gebaut, 'rateCache');
+	check('Aufrufgrenzen: der Controller der App hat einen Memcache', $rateCache->invoke($gebaut) instanceof \OCP\IMemcache);
 
 	/* ---------- Ohne write_groups darf niemand ---------- */
 	$logger = new TestLogger();

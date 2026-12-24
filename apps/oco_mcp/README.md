@@ -62,6 +62,14 @@ tool that is not exposed returns the standard JSON-RPC `-32601 (method not
 found)` error. As a defence in depth every write/admin method still re-checks
 the flag internally and refuses with a clear message if reached directly.
 
+## Limits
+
+Per account and minute: 120 calls (tool calls, `resources/read`,
+`initialize`), 30 of them writing; per request at most 10 messages. Beyond that
+the server answers `429` with `Retry-After`. The per-minute limits need a
+memcache (`memcache.distributed` or `memcache.local`); without one only the
+batch limit applies.
+
 ## Resources
 
 Besides tools, the server exposes the user's files as MCP **resources**, so

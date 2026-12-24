@@ -412,7 +412,9 @@ namespace {
 	check('Batch mit 11 Nachrichten wird abgewiesen', CallLimiter::toolCalls((string)$batch) === null);
 	$einzel = (string)\json_encode(['jsonrpc' => '2.0', 'method' => 'tools/call', 'params' => ['name' => 'files_delete', 'arguments' => ['path' => '/x']], 'id' => 1]);
 	check('Einzelaufruf wird erkannt', CallLimiter::toolCalls($einzel) === [['name' => 'files_delete', 'arguments' => ['path' => '/x']]]);
-	check('Kein Aufruf bei initialize', CallLimiter::toolCalls('{"jsonrpc":"2.0","method":"initialize","id":1}') === []);
+	check('initialize zählt als Aufruf', CallLimiter::toolCalls('{"jsonrpc":"2.0","method":"initialize","id":1}') === [['name' => 'initialize', 'arguments' => []]]);
+	check('resources/read zählt als Aufruf', CallLimiter::toolCalls('{"jsonrpc":"2.0","method":"resources/read","params":{"uri":"owncloud:///x"},"id":1}') === [['name' => 'resources/read', 'arguments' => []]]);
+	check('tools/list zählt nicht', CallLimiter::toolCalls('{"jsonrpc":"2.0","method":"tools/list","id":1}') === []);
 	$cache = new class implements \OCP\IMemcache {
 		public array $w = [];
 

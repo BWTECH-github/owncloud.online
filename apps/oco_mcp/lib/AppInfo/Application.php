@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-24.
  * Changes:
+ *   - pass the cache factory to the controller so the call limits have a memcache
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - file resources, image viewing, and optional AI document search
  *   - add oco_mcp — Model Context Protocol server for AI assistants
@@ -55,7 +56,8 @@ class Application extends App {
 				$server->getGroupManager(),
 				$c->query(ServerFactory::class),
 				$server->getConfig(),
-				$server->getLogger()
+				$server->getLogger(),
+				$server->getMemCacheFactory()
 			);
 		});
 	}

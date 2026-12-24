@@ -1,0 +1,6 @@
+Security: Enforce the per-account call limits of the MCP connector
+
+The MCP connector limits each account to 120 calls and 30 write calls per
+minute. The limiter never received the memcache it counts in, so only the limit
+of 10 messages per request was in effect. The limits now work on every instance
+with a memcache. Reading a resource and opening a session count as calls too.
