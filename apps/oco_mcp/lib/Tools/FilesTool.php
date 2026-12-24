@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-24.
  * Changes:
+ *   - files_write and files_mkdir check the create permission on the target folder
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - 1.0.1 — read-only tool gating + request/path hardening
  *   - file resources, image viewing, and optional AI document search
@@ -194,7 +195,15 @@ class FilesTool {
 				throw new ToolCallException('Path is a directory: ' . $path);
 			}
 		} catch (NotFoundException) {
-			$node = $folder->newFile($path);
+			$parent = $this->targetParent($folder, $path);
+			$this->assertCreatable($parent, $path);
+			// newFile() legt die Datei leer an, erst putContent() prüft das
+			// Änderungsrecht. Ohne diese Prüfung bliebe nach einem abgewiesenen
+			// Schreiben eine leere Datei liegen.
+			if (!$parent->isUpdateable()) {
+				throw new ToolCallException('Writing a file is not permitted here: ' . $path);
+			}
+			$node = $parent->newFile(\basename($path));
 		}
 		$node->putContent($data);
 		return $this->describe($node);
@@ -212,7 +221,28 @@ class FilesTool {
 		if ($path === '/') {
 			throw new ToolCallException('Cannot create the user root.');
 		}
-		return $this->describe($this->userFolder()->newFolder($path));
+		$folder = $this->userFolder();
+		// Vom Wurzelordner aus Ebene für Ebene: Vorhandene Ordner werden
+		// durchlaufen, fehlende einzeln in ihrem Elternordner angelegt.
+		$current = $folder;
+		$currentPath = '';
+		foreach (\explode('/', \ltrim($path, '/')) as $name) {
+			if ($name === '') {
+				continue;
+			}
+			$currentPath .= '/' . $name;
+			if ($folder->nodeExists($currentPath)) {
+				$node = $this->getNode($currentPath);
+				if (!$node instanceof Folder) {
+					throw new ToolCallException('Path is a file: ' . $currentPath);
+				}
+				$current = $node;
+				continue;
+			}
+			$this->assertCreatable($current, $path);
+			$current = $current->newFolder($name);
+		}
+		return $this->describe($current);
 	}
 
 	/**
@@ -321,6 +351,18 @@ class FilesTool {
 			throw new ToolCallException('The target folder does not exist: ' . $dir);
 		}
 		return $parent;
+	}
+
+	/**
+	 * Der Kern prüft das Erstellen-Recht nur an dem Ordner, auf dem newFile()
+	 * oder newFolder() aufgerufen wird, nicht am Ziel des übergebenen Pfads
+	 * (Node\Folder), und SharedStorage prüft bei touch und mkdir gar nicht.
+	 * Deshalb wird hier der Ordner geprüft, in dem tatsächlich etwas entsteht.
+	 */
+	private function assertCreatable(Folder $parent, string $path): void {
+		if (!$parent->isCreatable()) {
+			throw new ToolCallException('Creating is not permitted here: ' . $path);
+		}
 	}
 
 	private function relPath(Node $node): string {

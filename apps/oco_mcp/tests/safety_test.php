@@ -7,6 +7,9 @@
  * Download heraus, kein Admin sperrt sich selbst aus, Aufrufgrenzen je Konto,
  * keine Geheimnisse im Protokoll.
  *
+ * OP-366 (24.12.2026): files_write und files_mkdir legen nur dort etwas an, wo
+ * der Zielordner das Erstellen-Recht hat.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -135,6 +138,7 @@ namespace {
 			public string $intern = 'x',
 			public bool $loeschbar = true,
 			public bool $aenderbar = true,
+			public bool $erstellbar = true,
 		) {
 			Baum::$knoten[$pfad] = $this;
 		}
@@ -209,6 +213,14 @@ namespace {
 		public function getMimetype() {
 			return 'text/plain';
 		}
+
+		/** Wie der Kern: putContent() verlangt das Änderungsrecht an der Datei. */
+		public function putContent($data) {
+			if (!$this->aenderbar) {
+				throw new \RuntimeException('No update permission');
+			}
+			Baum::$protokoll[] = 'put ' . $this->pfad . ' = ' . $data;
+		}
 	}
 
 	final class Ordner extends Knoten implements \OCP\Files\Folder {
@@ -237,6 +249,34 @@ namespace {
 
 		public function search($q) {
 			return [];
+		}
+
+		public function isCreatable() {
+			return $this->erstellbar;
+		}
+
+		/**
+		 * Wie der Kern (Node\Folder): Geprüft wird nur das Recht dieses Ordners,
+		 * angelegt wird am übergebenen Pfad darunter - auch über mehrere Ebenen.
+		 * Der neue Knoten erbt die Rechte des Ordners, in dem er entsteht.
+		 */
+		private function anlegen(string $path, string $klasse): Knoten {
+			if (!$this->erstellbar) {
+				throw new \RuntimeException('No create permission');
+			}
+			$rel = \rtrim($this->pfad, '/') . '/' . \ltrim($path, '/');
+			$d = \dirname($rel);
+			$eltern = Baum::$knoten[$d === '\\' || $d === '.' ? '/' : $d] ?? $this;
+			Baum::$protokoll[] = ($klasse === Datei::class ? 'newFile ' : 'newFolder ') . $rel;
+			return new $klasse($rel, $eltern->speicher, 'x', $eltern->loeschbar, $eltern->aenderbar, $eltern->erstellbar);
+		}
+
+		public function newFile($path) {
+			return $this->anlegen($path, Datei::class);
+		}
+
+		public function newFolder($path) {
+			return $this->anlegen($path, Ordner::class);
 		}
 	}
 
@@ -412,9 +452,68 @@ namespace {
 	check('Kennwort im Protokoll ersetzt', $sauber['arguments']['password'] === '***' && $sauber['arguments']['content'] === '***' && $sauber['arguments']['nested']['client_secret'] === '***');
 	check('übrige Werte bleiben lesbar', $sauber['arguments']['user_id'] === 'neu' && $sauber['tool'] === 'users_create');
 
+	// 8. OP-366: Anlegen nur mit Erstellen-Recht am Zielordner
+	$geteilt = new Speicher(new Freigabe(8, true));
+	new Ordner('/Lesen', $geteilt, '', true, false, false);
+	new Ordner('/Lesen/Unter', $geteilt, 'Unter', false, false, false);
+	new Ordner('/OhneErstellen', $geteilt, '', true, true, false);
+	new Datei('/OhneErstellen/Alt.txt', $geteilt, 'Alt.txt', false, true, false);
+	new Ordner('/NurErstellen', $geteilt, '', true, false, true);
+	new Ordner('/Voll', $geteilt, '');
+	new Ordner('/Eigen', $eigen);
+	$stand = static fn (): array => [\array_keys(Baum::$knoten), Baum::$protokoll];
+
+	foreach (['/Lesen' => 'nur lesbare Freigabe', '/OhneErstellen' => 'Bearbeiten ohne Erstellen'] as $ordner => $name) {
+		$vorher = $stand();
+		check($name . ': files_write für neue Datei wird abgewiesen, es entsteht nichts',
+			refuses(static fn () => $files->write($ordner . '/neu.txt', 'Inhalt')) && $stand() === $vorher);
+		check($name . ': files_mkdir wird abgewiesen, es entsteht nichts',
+			refuses(static fn () => $files->mkdir($ordner . '/Neu')) && $stand() === $vorher);
+		check($name . ': files_mkdir mit fehlenden Elternordnern wird abgewiesen, es entsteht nichts',
+			refuses(static fn () => $files->mkdir($ordner . '/a/b')) && $stand() === $vorher);
+	}
+	$vorher = $stand();
+	check('nur lesbare Freigabe: files_mkdir im Unterordner wird abgewiesen',
+		refuses(static fn () => $files->mkdir('/Lesen/Unter/Neu')) && $stand() === $vorher);
+	check('nur lesbare Freigabe: files_write im Unterordner wird abgewiesen',
+		refuses(static fn () => $files->write('/Lesen/Unter/neu.txt', 'Inhalt')) && $stand() === $vorher);
+
+	$files->write('/OhneErstellen/Alt.txt', 'geändert');
+	check('Bearbeiten ohne Erstellen: vorhandene Datei wird überschrieben', \end(Baum::$protokoll) === 'put /OhneErstellen/Alt.txt = geändert');
+
+	$vorher = $stand();
+	check('Erstellen ohne Bearbeiten: files_write wird abgewiesen und hinterlässt keine leere Datei',
+		refuses(static fn () => $files->write('/NurErstellen/neu.txt', 'Inhalt')) && $stand() === $vorher);
+	$files->mkdir('/NurErstellen/Neu');
+	check('Erstellen ohne Bearbeiten: files_mkdir geht', \end(Baum::$protokoll) === 'newFolder /NurErstellen/Neu');
+
+	foreach (['/Voll' => 'Freigabe mit Vollzugriff', '/Eigen' => 'eigener Speicher'] as $ordner => $name) {
+		$ab = \count(Baum::$protokoll);
+		$antwort = $files->write($ordner . '/neu.txt', 'Inhalt');
+		check($name . ': files_write legt die Datei im Zielordner an und schreibt den Inhalt',
+			\array_slice(Baum::$protokoll, $ab) === ['newFile ' . $ordner . '/neu.txt', 'put ' . $ordner . '/neu.txt = Inhalt']
+			&& $antwort['path'] === $ordner . '/neu.txt');
+		$ab = \count(Baum::$protokoll);
+		$antwort = $files->mkdir($ordner . '/a/b/c');
+		check($name . ': files_mkdir legt fehlende Elternordner einzeln an',
+			\array_slice(Baum::$protokoll, $ab) === ['newFolder ' . $ordner . '/a', 'newFolder ' . $ordner . '/a/b', 'newFolder ' . $ordner . '/a/b/c']
+			&& $antwort['path'] === $ordner . '/a/b/c' && $antwort['type'] === 'folder');
+		$vorher = $stand();
+		$antwort = $files->mkdir($ordner . '/a/b');
+		check($name . ': files_mkdir gibt einen vorhandenen Ordner zurück', $stand() === $vorher && $antwort['path'] === $ordner . '/a/b');
+	}
+	$ab = \count(Baum::$protokoll);
+	$files->mkdir('/Oben');
+	$files->write('/oben.txt', 'x');
+	check('Anlegen direkt im Wurzelordner geht', \array_slice(Baum::$protokoll, $ab) === ['newFolder /Oben', 'newFile /oben.txt', 'put /oben.txt = x']);
+	$vorher = $stand();
+	check('files_mkdir über einer Datei wird abgewiesen', refuses(static fn () => $files->mkdir('/Eigen/neu.txt/Unter')) && $stand() === $vorher);
+	check('files_write ohne vorhandenen Zielordner wird abgewiesen', refuses(static fn () => $files->write('/Fehlt/neu.txt', 'x')) && $stand() === $vorher);
+	check('files_write auf einen Ordner wird abgewiesen', refuses(static fn () => $files->write('/Eigen/a', 'x')) && $stand() === $vorher);
+
 	if ($failures !== []) {
 		echo "FAIL:\n - " . \implode("\n - ", $failures) . "\n";
 		exit(1);
 	}
-	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung und Aufrufflut\n";
+	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut und Anlegen ohne Recht\n";
 }
