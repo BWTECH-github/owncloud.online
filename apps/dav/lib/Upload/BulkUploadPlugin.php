@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-08.
+ * Modified by BW-Tech GmbH on 2026-12-24.
  * Changes:
+ *   - check every folder name of a bulk upload path, not only the file name
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
  *   - bug-hunt batch — token log, PG scan poison, batch rollback, bulk parse
@@ -305,6 +306,16 @@ class BulkUploadPlugin extends ServerPlugin {
 			// dieselbe Namensprüfung wie beim einzelnen PUT (reservierte Namen,
 			// ungültige Zeichen, Länge); wirft InvalidPathException → Fehler je Datei
 			$view->verifyPath(\dirname($path), \basename($path));
+			// dieselbe Prüfung für jeden Ordner im Pfad, wie MKCOL sie macht: Unter
+			// einem Ordner "x.part" legt der Kern keine Einträge im Datei-Cache an
+			// (Scanner::isPartialFile()), die Dateien zählten nicht zum Kontingent
+			$parentDir = '';
+			foreach (\explode('/', \dirname($path)) as $folder) {
+				if ($folder !== '' && $folder !== '.') {
+					$view->verifyPath($parentDir, $folder);
+					$parentDir .= '/' . $folder;
+				}
+			}
 
 			$expectedMd5 = isset($part['headers']['x-file-md5']) ? \strtolower($part['headers']['x-file-md5']) : null;
 			if ($expectedMd5 !== null && \md5($part['body']) !== $expectedMd5) {
