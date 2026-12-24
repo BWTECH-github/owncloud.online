@@ -416,6 +416,37 @@ The value that counts is the one `phpinfo()` shows as "Local Value" in the
 "session" section. The CLI (`php -i`, `occ`) has its own `php.ini` and tells
 you nothing about it.
 
+## Federated shares: outgoing connections {#foederierte-freigaben}
+
+With a federated share, the other server determines which address your server
+requests. Your server therefore checks every target before it opens a
+connection: when the share is added, on every later access and on every
+redirect. It refuses the machine itself, private networks, link-local addresses
+and all other ranges that are not publicly reachable.
+
+**If you federate within your own network, switch the check off in
+`config.php`.** Up to 11.1.4 this was only needed to add such a share. Since
+11.1.5, existing shares whose remote server has an internal address cannot be
+reached without this entry either:
+
+```php
+'sharing.federation.allowLocalRemotes' => true,
+```
+
+The check does not replace a firewall. It covers federated shares, not every
+outgoing connection. Behind a proxy (`proxy` in `config.php`), the proxy resolves
+the names. For the PHP processes, therefore block outgoing traffic to:
+
+- private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`),
+- link-local addresses (`169.254.0.0/16`, `fe80::/10`), among them the metadata
+  service of many cloud providers (`169.254.169.254`),
+- the loopback range (`127.0.0.0/8`, `::1`), as far as services answer there
+  without a login.
+
+Leave out the services the server needs, for example the database, Redis, the
+office server and the mail server. If a proxy is in front, the same block belongs
+into the proxy.
+
 ## File permissions of the installation {#dateirechte}
 
 The program code only needs to be readable for the web server user. If that

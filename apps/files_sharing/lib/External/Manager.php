@@ -31,6 +31,7 @@
  * Changes:
  *   - support federation between systems in subdirectories (#41599)
  *   - doctrine/dbal:3 (#41450)
+ *   - getAllowedAddresses(): the address check for every later access to a share
  */
 
 namespace OCA\Files_Sharing\External;
@@ -745,12 +746,7 @@ class Manager {
 	 * @return bool
 	 */
 	private function isRemoteAllowed(string $remote): bool {
-		try {
-			$allowLocal = \OC::$server->getConfig()->getSystemValue('sharing.federation.allowLocalRemotes', false);
-		} catch (\Throwable $e) {
-			$allowLocal = false;
-		}
-		if ($allowLocal === true) {
+		if ($this->allowsLocalRemotes()) {
 			return true;
 		}
 
@@ -766,10 +762,71 @@ class Manager {
 			return false;
 		}
 
-		$host = \strtolower(\trim($parts['host'], '[]'));
+		return $this->resolvePublicAddresses($parts['host']) !== null;
+	}
+
+	/**
+	 * Hat der Betreiber Ziele im eigenen Netz ausdruecklich freigegeben?
+	 *
+	 * @return bool
+	 */
+	private function allowsLocalRemotes(): bool {
+		try {
+			return \OC::$server->getConfig()->getSystemValue('sharing.federation.allowLocalRemotes', false) === true;
+		} catch (\Throwable $e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Darf auf diese Adresse zugegriffen werden, und an welche Adressen darf die
+	 * Verbindung gebunden werden?
+	 *
+	 * Das ist die Pruefung fuer JEDEN spaeteren Zugriff auf eine foederierte
+	 * Freigabe - Verzeichnis lesen, Datei laden, Datei schreiben - und fuer jedes
+	 * Ziel einer Weiterleitung auf diesem Weg. isRemoteAllowed() prueft nur
+	 * einmal, beim Hinzufuegen. Danach konnte die Gegenstelle auf eine interne
+	 * Adresse weiterleiten oder ihren Namen umziehen (DNS-Rebinding), und der
+	 * Server lieferte die interne Antwort als Dateiinhalt aus.
+	 *
+	 * Aufgerufen wird sie vom HTTP-Client selbst, siehe
+	 * \OC\Http\Client\Client::REMOTE_CHECK und GuardedDavClient. Die Regel fuer
+	 * den Port aus isRemoteAllowed() gilt hier nicht: Sie nimmt der oeffentlichen
+	 * Probe den Portscanner, waehrend eine bestehende Freigabe auf einem anderen
+	 * Port einer oeffentlichen Adresse nichts Internes erreicht.
+	 *
+	 * @param string $url vollstaendige Adresse mit Schema
+	 * @return string[]|null null: Ziel nicht erlaubt. Sonst die geprueften
+	 *   Adressen, an die der Aufrufer die Verbindung bindet; leer, wenn nicht
+	 *   gebunden wird (Proxy loest auf, oder lokale Ziele sind freigegeben).
+	 */
+	public function getAllowedAddresses(string $url): ?array {
+		$parts = \parse_url($url);
+		if (!\is_array($parts) || !isset($parts['scheme'], $parts['host']) || $parts['host'] === '') {
+			return null;
+		}
+		if (!\in_array(\strtolower($parts['scheme']), ['http', 'https'], true)) {
+			return null;
+		}
+		if ($this->allowsLocalRemotes()) {
+			return [];
+		}
+		return $this->resolvePublicAddresses($parts['host']);
+	}
+
+	/**
+	 * Die oeffentlichen Adressen eines Rechners - oder null, wenn er kein
+	 * erlaubtes Ziel ist.
+	 *
+	 * @param string $host Name oder Adresse, IPv6 auch in eckigen Klammern
+	 * @return string[]|null null: nicht erlaubt; leer: erlaubt, aber hier nicht
+	 *   aufloesbar, weil ein Proxy aufloest
+	 */
+	private function resolvePublicAddresses(string $host): ?array {
+		$host = \strtolower(\trim($host, '[]'));
 
 		if (\filter_var($host, FILTER_VALIDATE_IP) !== false) {
-			return $this->isPublicAddress($host);
+			return $this->isPublicAddress($host) ? [$host] : null;
 		}
 
 		// Umlautdomaenen in die Punycode-Form bringen, bevor die Form geprueft
@@ -787,7 +844,7 @@ class Manager {
 		// sein kann. Das ist keine Kosmetik, sondern die Bremse gegen den
 		// zweiten Weg desselben Angriffs - siehe isPossibleHostName().
 		if (!$this->isPossibleHostName($host)) {
-			return false;
+			return null;
 		}
 
 		// Namen aufloesen und JEDE Adresse pruefen: ein Name, der auch nur auf
@@ -817,14 +874,17 @@ class Manager {
 			// Foederation hinter einem Proxy stillschweigend abschalten. Die
 			// Sperre fuer Adressen und fremde Ports gilt weiter, und sie ist
 			// die, die den Portscanner verhindert.
-			return $this->hasHttpProxy();
+			return $this->hasHttpProxy() ? [] : null;
 		}
 		foreach ($addresses as $address) {
 			if (!$this->isPublicAddress($address)) {
-				return false;
+				return null;
 			}
 		}
-		return true;
+		// Hinter einem Proxy baut nicht dieser Rechner die Verbindung auf: Die
+		// hier gefundenen Adressen sind geprueft, aber nichts, woran sich die
+		// Verbindung binden liesse.
+		return $this->hasHttpProxy() ? [] : $addresses;
 	}
 
 	/**

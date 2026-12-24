@@ -28,6 +28,7 @@
  * Modified by BW-Tech GmbH on 2026-03-12.
  * Changes:
  *   - Undefined array key "password" (#41499)
+ *   - check the target of every request to the remote and of every redirect
  */
 
 namespace OCA\Files_Sharing\External;
@@ -35,6 +36,7 @@ namespace OCA\Files_Sharing\External;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
 use OC\Files\Storage\DAV;
+use OC\Http\Client\Client as HttpClient;
 use OCA\FederatedFileSharing\DiscoveryManager;
 use OCA\Files_Sharing\ISharedStorage;
 use OCP\IConfig;
@@ -113,7 +115,8 @@ class Storage extends DAV implements ISharedStorage {
 		}
 		$discoveryManager = new DiscoveryManager(
 			$this->memcacheFactory,
-			\OC::$server->getHTTPClientService()
+			\OC::$server->getHTTPClientService(),
+			$this->getRemoteCheck()
 		);
 
 		$this->root = \rtrim($this->root, '/') . $discoveryManager->getWebDavEndpoint($this->remote);
@@ -124,6 +127,21 @@ class Storage extends DAV implements ISharedStorage {
 			$this->root .= '/';
 		}
 		parent::init();
+	}
+
+	/**
+	 * Die Adresse einer föderierten Freigabe bestimmt die Gegenstelle, und die
+	 * kann jederzeit auf ein anderes Ziel weiterleiten oder ihren Namen
+	 * umziehen. Darum wird bei JEDEM Zugriff geprüft, nicht nur beim
+	 * Hinzufügen der Freigabe - siehe Manager::getAllowedAddresses().
+	 *
+	 * {@inheritdoc}
+	 */
+	protected function getRemoteCheck(): ?callable {
+		if ($this->manager instanceof Manager) {
+			return [$this->manager, 'getAllowedAddresses'];
+		}
+		return null;
 	}
 
 	/** {@inheritdoc} */
@@ -351,10 +369,15 @@ class Storage extends DAV implements ISharedStorage {
 
 		$client = $this->httpClient->newClient();
 		try {
-			$result = $client->get($url, [
+			$options = [
 				'timeout' => 10,
 				'connect_timeout' => 10,
-			])->getBody();
+			];
+			$remoteCheck = $this->getRemoteCheck();
+			if ($remoteCheck !== null) {
+				$options[HttpClient::REMOTE_CHECK] = $remoteCheck;
+			}
+			$result = $client->get($url, $options)->getBody();
 			$data = \json_decode($result);
 			$returnValue = (\is_object($data) && !empty($data->version));
 		} catch (ConnectException $e) {

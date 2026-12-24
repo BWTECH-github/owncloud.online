@@ -1,0 +1,18 @@
+Security: Check the target of every request to a federated share
+
+The check that keeps federated shares away from internal addresses ran only
+once, when a share was added, and only that probe had redirects switched off.
+Later requests to the remote followed up to five redirects without a check. A
+signed-in user could add a share from a server of their own and let it redirect
+a file download to an internal address, such as a metadata service or
+127.0.0.1; the server then delivered the internal answer as file content. The
+same was possible by moving the name of the remote to an internal address
+after the share was added.
+
+Every request to the remote of a federated share is now checked right before
+the connection, including the target of every redirect, and the connection is
+bound to the checked address. This covers reading and writing files, the
+WebDAV requests and the discovery of the remote's endpoints. Credentials no
+longer follow a redirect to another host. Remotes in the own network need
+'sharing.federation.allowLocalRemotes' => true, as they already did for adding
+a share.

@@ -33,12 +33,15 @@
  * Modified by BW-Tech GmbH on 2026-06-24.
  * Changes:
  *   - restore PHP 8.4 preview generation, app-info freshness and DAV stat
+ *   - hook for a check of every request target (getRemoteCheck)
  */
 
 namespace OC\Files\Storage;
 
 use Exception;
 use GuzzleHttp\Exception\RequestException;
+use OC\Http\Client\Client as HttpClient;
+use OC\Http\Client\RemoteNotAllowedException;
 use Psr\Http\Message\ResponseInterface;
 use OC\Files\Filesystem;
 use OC\Files\Stream\Close;
@@ -146,8 +149,39 @@ class DAV extends Common {
 		if (isset($this->authType)) {
 			$settings['authType'] = $this->authType;
 		}
+		$remoteCheck = $this->getRemoteCheck();
+		if ($remoteCheck !== null) {
+			$settings['remoteCheck'] = $remoteCheck;
+		}
 
 		$this->client = $this->webDavClientService->newClient($settings);
+	}
+
+	/**
+	 * Prüfung, die jede Adresse bestehen muss, bevor dieser Speicher eine
+	 * Verbindung zu ihr aufbaut - auch das Ziel einer Weiterleitung. Signatur
+	 * siehe \OC\Http\Client\Client::REMOTE_CHECK.
+	 *
+	 * Hier keine: Die Adresse eines WebDAV-Speichers legt der Betreiber oder der
+	 * Nutzer selbst fest, und sie darf im eigenen Netz liegen. Speicher, deren
+	 * Adresse eine fremde Gegenstelle bestimmt (föderierte Freigaben),
+	 * überschreiben die Methode.
+	 *
+	 * @return callable|null
+	 */
+	protected function getRemoteCheck(): ?callable {
+		return null;
+	}
+
+	/**
+	 * Ergänzt die Optionen eines Aufrufs über den HTTP-Client um getRemoteCheck().
+	 */
+	private function withRemoteCheck(array $options): array {
+		$remoteCheck = $this->getRemoteCheck();
+		if ($remoteCheck !== null) {
+			$options[HttpClient::REMOTE_CHECK] = $remoteCheck;
+		}
+		return $options;
 	}
 
 	/**
@@ -360,10 +394,13 @@ class DAV extends Common {
 				try {
 					$response = $this->httpClientService
 							->newClient()
-							->get($this->createBaseUri() . $this->encodePath($path), [
+							->get($this->createBaseUri() . $this->encodePath($path), $this->withRemoteCheck([
 									'auth' => [$this->user, $this->password],
 									'stream' => true
-							]);
+							]));
+				} catch (RemoteNotAllowedException $e) {
+					// die Gegenstelle oder eine ihrer Weiterleitungen zeigt auf ein gesperrtes Ziel
+					throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 				} catch (RequestException $e) {
 					if ($e->getResponse() instanceof ResponseInterface
 						&& $e->getResponse()->getStatusCode() === Http::STATUS_NOT_FOUND) {
@@ -536,10 +573,10 @@ class DAV extends Common {
 		try {
 			$this->httpClientService
 				->newClient()
-				->put($this->createBaseUri() . $this->encodePath($target), [
+				->put($this->createBaseUri() . $this->encodePath($target), $this->withRemoteCheck([
 					'body' => $source,
 					'auth' => [$this->user, $this->password]
-				]);
+				]));
 		} catch (\Exception $e) {
 			$this->convertException($e);
 		}
@@ -888,6 +925,9 @@ class DAV extends Common {
 				$this->throwByStatusCode($e->getResponse()->getStatusCode(), $e);
 			}
 			// connection timeout or refused, server could be temporarily down
+			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
+		} elseif ($e instanceof RemoteNotAllowedException) {
+			// gesperrtes Ziel: wie ein nicht erreichbarer Rechner
 			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 		} elseif ($e instanceof \InvalidArgumentException) {
 			// parse error because the server returned HTML instead of XML,

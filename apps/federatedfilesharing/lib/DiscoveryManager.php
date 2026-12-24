@@ -20,6 +20,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-23.
+ * Changes:
+ *   - optional check of the target of every discovery request
  */
 
 namespace OCA\FederatedFileSharing;
@@ -44,17 +49,23 @@ class DiscoveryManager {
 	private $client;
 	/** @var bool */
 	public $underTest = false;
+	/** @var callable|null */
+	private $remoteCheck;
 
 	/**
 	 * @param ICacheFactory $cacheFactory
 	 * @param IClientService $clientService
+	 * @param callable|null $remoteCheck Prüfung für das Ziel jeder Abfrage und
+	 *   jeder Weiterleitung, siehe \OC\Http\Client\Client::REMOTE_CHECK
 	 */
 	public function __construct(
 		ICacheFactory $cacheFactory,
-		IClientService $clientService
+		IClientService $clientService,
+		?callable $remoteCheck = null
 	) {
 		$this->cache = $cacheFactory->create('ocs-discovery');
 		$this->client = $clientService->newClient();
+		$this->remoteCheck = $remoteCheck;
 	}
 
 	/**
@@ -176,13 +187,14 @@ class DiscoveryManager {
 		$decodedService = [];
 		try {
 			// make timeout configurable?
-			$response = $this->client->get(
-				$url,
-				[
-					'timeout' => 10,
-					'connect_timeout' => 10,
-				]
-			);
+			$options = [
+				'timeout' => 10,
+				'connect_timeout' => 10,
+			];
+			if ($this->remoteCheck !== null) {
+				$options[\OC\Http\Client\Client::REMOTE_CHECK] = $this->remoteCheck;
+			}
+			$response = $this->client->get($url, $options);
 			if ($response->getStatusCode() === 200) {
 				$decodedService = \json_decode($response->getBody(), true);
 			}

@@ -21,6 +21,7 @@
 
 namespace Test\Http\Client;
 
+use OC\Http\Client\GuardedDavClient;
 use OC\Http\Client\WebDavClientService;
 use OCP\ICertificateManager;
 use OCP\IConfig;
@@ -60,6 +61,29 @@ class WebDavClientServiceTest extends \Test\TestCase {
 		]);
 
 		$this->assertInstanceOf(Client::class, $client);
+	}
+
+	/**
+	 * Mit der Einstellung remoteCheck kommt der Client zurück, der jedes Ziel
+	 * prüfen lässt; ohne sie bleibt es beim Sabre-Client.
+	 */
+	public function testNewClientWithRemoteCheck(): void {
+		$config = $this->createMock(IConfig::class);
+		$certificateManager = $this->createMock(ICertificateManager::class);
+		$certificateManager->method('getAbsoluteBundlePath')
+			->willReturn($this->tempManager->getTemporaryFolder());
+		$clientService = new WebDavClientService($config, $certificateManager);
+
+		$guarded = $clientService->newClient([
+			'baseUri' => 'https://davhost/davroot/',
+			'remoteCheck' => function () {
+				return null;
+			},
+		]);
+		$plain = $clientService->newClient(['baseUri' => 'https://davhost/davroot/']);
+
+		$this->assertInstanceOf(GuardedDavClient::class, $guarded);
+		$this->assertNotInstanceOf(GuardedDavClient::class, $plain);
 	}
 
 	/**

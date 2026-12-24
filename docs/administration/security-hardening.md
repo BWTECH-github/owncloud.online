@@ -428,6 +428,38 @@ Maßgeblich ist der Wert, den `phpinfo()` im Abschnitt „session“ als „Loca
 Value“ zeigt. Die CLI (`php -i`, `occ`) hat ihre eigene `php.ini` und sagt
 darüber nichts.
 
+## Föderierte Freigaben: ausgehende Verbindungen {#foederierte-freigaben}
+
+Bei einer föderierten Freigabe bestimmt der andere Server, welche Adresse Ihr
+Server abruft. Ihr Server prüft deshalb jedes Ziel, bevor er eine Verbindung
+aufbaut: beim Hinzufügen der Freigabe, bei jedem späteren Zugriff und bei jeder
+Weiterleitung. Abgelehnt werden der eigene Rechner, private Netze,
+Link-Local-Adressen und alle anderen Bereiche, die nicht öffentlich erreichbar
+sind.
+
+**Föderieren Sie innerhalb Ihres eigenen Netzes, schalten Sie die Prüfung in der
+`config.php` ab.** Bis 11.1.4 war das nur zum Hinzufügen einer solchen Freigabe
+nötig. Seit 11.1.5 sind ohne diesen Eintrag auch vorhandene Freigaben nicht
+erreichbar, deren Gegenstelle eine interne Adresse hat:
+
+```php
+'sharing.federation.allowLocalRemotes' => true,
+```
+
+Die Prüfung ersetzt keine Firewall. Sie gilt für föderierte Freigaben, nicht für
+jede ausgehende Verbindung. Hinter einem Proxy (`proxy` in der `config.php`) löst
+der Proxy die Namen auf. Sperren Sie deshalb für die PHP-Prozesse ausgehend:
+
+- private Netze (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`),
+- Link-Local-Adressen (`169.254.0.0/16`, `fe80::/10`), darunter der
+  Metadaten-Dienst vieler Cloud-Anbieter (`169.254.169.254`),
+- die Rückschleife (`127.0.0.0/8`, `::1`), soweit dort Dienste ohne Anmeldung
+  antworten.
+
+Ausgenommen bleiben die Dienste, die der Server braucht, zum Beispiel Datenbank,
+Redis, Office-Server und Mailserver. Steht ein Proxy davor, gehört dieselbe Sperre
+in den Proxy.
+
 ## Dateirechte der Installation {#dateirechte}
 
 Der Programmcode muss für den Benutzer des Webservers nur lesbar sein. Kann er

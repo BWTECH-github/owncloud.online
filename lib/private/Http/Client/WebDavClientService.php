@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-23.
+ * Changes:
+ *   - setting 'remoteCheck': client that checks the target of every request
  */
 
 namespace OC\Http\Client;
@@ -60,6 +65,9 @@ class WebDavClientService implements IWebDavClientService {
 	 *   * proxy (optional)
 	 *   * authType (optional)
 	 *   * encoding (optional)
+	 *   * remoteCheck (optional): Prüfung, die jedes Ziel vor der Verbindung
+	 *     bestehen muss, auch das einer Weiterleitung; Signatur siehe
+	 *     Client::REMOTE_CHECK. Für Adressen, die von außen bestimmt werden.
 	 *
 	 *  authType must be a bitmap, using self::AUTH_BASIC, self::AUTH_DIGEST
 	 *  and self::AUTH_NTLM. If you know which authentication method will be
@@ -87,7 +95,13 @@ class WebDavClientService implements IWebDavClientService {
 			}
 		}
 
-		$client = new \Sabre\DAV\Client($settings);
+		$remoteCheck = $settings['remoteCheck'] ?? null;
+		unset($settings['remoteCheck']);
+		if (\is_callable($remoteCheck)) {
+			$client = new GuardedDavClient($settings, $remoteCheck);
+		} else {
+			$client = new \Sabre\DAV\Client($settings);
+		}
 		$client->setThrowExceptions(true);
 
 		if ($certPath !== null) {

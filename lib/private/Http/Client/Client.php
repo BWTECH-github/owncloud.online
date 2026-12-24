@@ -18,12 +18,25 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-23.
+ * Changes:
+ *   - request option 'remote_check': check the target of a request and of every
+ *     redirect, and bind the connection to the checked addresses
  */
 
 namespace OC\Http\Client;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Exception\TooManyRedirectsException;
+use GuzzleHttp\Psr7\Request as Psr7Request;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\RequestOptions;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
 use OCP\Http\Client\IClient;
 use OCP\ICertificateManager;
 use OCP\IConfig;
@@ -34,6 +47,35 @@ use OCP\IConfig;
  * @package OC\Http
  */
 class Client implements IClient {
+	/**
+	 * Name einer zusätzlichen Option für alle Aufrufe dieses Clients: eine
+	 * Prüfung, die jedes Ziel bestehen muss, bevor eine Verbindung entsteht.
+	 *
+	 *   callable(string $url): ?array
+	 *
+	 * Rückgabe null: Ziel nicht erlaubt, der Aufruf endet mit einer
+	 * RemoteNotAllowedException. Sonst die Liste der geprüften Adressen des
+	 * Rechners; die Verbindung wird an sie gebunden. Eine leere Liste heißt
+	 * "erlaubt, nicht binden" (etwa weil ein Proxy den Namen auflöst).
+	 *
+	 * Mit dieser Option
+	 *  - läuft die Prüfung für die Adresse des Aufrufs und für das Ziel jeder
+	 *    Weiterleitung, jeweils unmittelbar vor der Verbindung;
+	 *  - folgt der Client Weiterleitungen selbst, höchstens
+	 *    MAX_CHECKED_REDIRECTS, und nur bei GET und HEAD. Andere Methoden
+	 *    bekommen die 3xx-Antwort zurück;
+	 *  - gehen Zugangsdaten nicht an einen anderen Rechner mit.
+	 *
+	 * Die Option ist bewusst keine Voreinstellung: Dieser Client spricht auch
+	 * mit Diensten im eigenen Netz (Office, Benachrichtigungen, Proxys). Wer
+	 * eine Adresse aufruft, die von außen bestimmt wird, setzt sie.
+	 */
+	public const REMOTE_CHECK = 'remote_check';
+
+	private const MAX_CHECKED_REDIRECTS = 5;
+
+	private const USER_AGENT = 'owncloud.online Server Crawler';
+
 	/** @var GuzzleClient */
 	private $client;
 	/** @var IConfig */
@@ -113,7 +155,7 @@ class Client implements IClient {
 			}
 		}
 
-		$options[RequestOptions::HEADERS]['User-Agent'] = 'owncloud.online Server Crawler';
+		$options[RequestOptions::HEADERS]['User-Agent'] = self::USER_AGENT;
 		$proxyUri = $this->getProxyUri();
 		if ($proxyUri !== '') {
 			$noProxyList = $this->config->getSystemValue('proxy_ignore', []);
@@ -181,8 +223,168 @@ class Client implements IClient {
 	 */
 	public function get($uri, array $options = []) {
 		$isStream = isset($options['stream']) && $options['stream'];
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('GET', $uri, $options), $isStream);
+		}
 		$response = $this->client->get($uri, $this->buildRequestOptions($options));
 		return new Response($response, $isStream);
+	}
+
+	/**
+	 * Aufruf mit der Option REMOTE_CHECK: Ziel prüfen, Verbindung binden,
+	 * Weiterleitungen selbst und Sprung für Sprung geprüft verfolgen.
+	 *
+	 * Guzzles eigene Weiterleitung ist dafür abgeschaltet. Sie könnte ein Ziel
+	 * zwar prüfen lassen (on_redirect), aber die Verbindung des nächsten Sprungs
+	 * nicht an die geprüfte Adresse binden.
+	 *
+	 * @param string $method
+	 * @param string|UriInterface $uri
+	 * @param array $options
+	 * @return ResponseInterface
+	 * @throws RemoteNotAllowedException wenn ein Ziel die Prüfung nicht besteht
+	 * @throws TooManyRedirectsException
+	 */
+	private function checkedRequest(string $method, $uri, array $options): ResponseInterface {
+		$check = $options[self::REMOTE_CHECK];
+		unset($options[self::REMOTE_CHECK]);
+		if (!\is_callable($check)) {
+			throw new \InvalidArgumentException('The option "' . self::REMOTE_CHECK . '" must be callable');
+		}
+
+		$follow = \in_array($method, ['GET', 'HEAD'], true)
+			&& ($options[RequestOptions::ALLOW_REDIRECTS] ?? true) !== false;
+		$options[RequestOptions::ALLOW_REDIRECTS] = false;
+
+		$uri = Psr7Utils::uriFor($uri);
+		for ($redirects = 0; ; $redirects++) {
+			$addresses = $check((string)$uri->withUserInfo(''));
+			if ($addresses === null) {
+				throw new RemoteNotAllowedException(
+					'Target of the request is not an allowed remote: ' . $uri->getScheme() . '://' . $uri->getAuthority(),
+					new Psr7Request($method, $uri->withUserInfo(''))
+				);
+			}
+
+			[$hopUri, $hopOptions] = $this->bindToAddresses($uri, $options, $addresses);
+			$response = $this->client->request($method, $hopUri, $this->buildRequestOptions($hopOptions));
+
+			if (!$follow
+				|| !\in_array($response->getStatusCode(), [301, 302, 303, 307, 308], true)
+				|| !$response->hasHeader('Location')
+			) {
+				return $response;
+			}
+			if ($redirects >= self::MAX_CHECKED_REDIRECTS) {
+				throw new TooManyRedirectsException(
+					'Will not follow more than ' . self::MAX_CHECKED_REDIRECTS . ' redirects',
+					new Psr7Request($method, $uri->withUserInfo('')),
+					$response
+				);
+			}
+
+			$next = UriResolver::resolve($uri, new Uri($response->getHeaderLine('Location')));
+			$response->getBody()->close();
+			if ($next->getScheme() !== $uri->getScheme()
+				|| $next->getHost() !== $uri->getHost()
+				|| $next->getPort() !== $uri->getPort()
+			) {
+				// Zugangsdaten gelten für den Rechner, für den sie gedacht waren.
+				unset($options[RequestOptions::AUTH]);
+				foreach (\array_keys($options[RequestOptions::HEADERS] ?? []) as $name) {
+					if (\in_array(\strtolower((string)$name), ['authorization', 'cookie'], true)) {
+						unset($options[RequestOptions::HEADERS][$name]);
+					}
+				}
+			}
+			$uri = $next;
+		}
+	}
+
+	/**
+	 * Bindet die Verbindung eines Aufrufs an die geprüften Adressen.
+	 *
+	 * Ohne Bindung löste die HTTP-Bibliothek den Namen ein zweites Mal auf. Wer
+	 * den Namen verwaltet, kann der Prüfung eine öffentliche und der Verbindung
+	 * eine interne Adresse liefern (DNS-Rebinding).
+	 *
+	 * - curl (alle Aufrufe ohne 'stream'): CURLOPT_RESOLVE. Name, TLS-Prüfung
+	 *   und Host-Kopfzeile bleiben, wie sie sind.
+	 * - PHP-Stream ('stream' => true) über http: Der Rechnername in der Adresse
+	 *   wird durch die geprüfte Adresse ersetzt, der Name wandert in die
+	 *   Host-Kopfzeile.
+	 * - PHP-Stream über https: keine Bindung. Das Zertifikat muss zum Namen
+	 *   passen; ein interner Dienst, auf den der Name umgezogen wird, hat
+	 *   keines dafür, die Verbindung scheitert an der TLS-Prüfung.
+	 *
+	 * @param UriInterface $uri
+	 * @param array $options
+	 * @param string[] $addresses leer: nicht binden
+	 * @return array [UriInterface, array]
+	 */
+	private function bindToAddresses(UriInterface $uri, array $options, array $addresses): array {
+		$entry = self::curlResolveEntry((string)$uri, $addresses);
+		if ($entry === null) {
+			return [$uri, $options];
+		}
+
+		if (empty($options['stream'])) {
+			$options['curl'][\CURLOPT_RESOLVE] = [$entry];
+			return [$uri, $options];
+		}
+
+		if ($uri->getScheme() === 'http') {
+			// IPv4 bevorzugt: Anders als curl versucht der PHP-Stream bei einer
+			// festen Adresse keine zweite.
+			$address = $addresses[0];
+			foreach ($addresses as $candidate) {
+				if (\strpos($candidate, ':') === false) {
+					$address = $candidate;
+					break;
+				}
+			}
+			// Eigene Kopfzeilen ersetzen die Voreinstellungen des Clients als Ganzes
+			// (buildRequestOptions), darum die Kennung hier mitnehmen.
+			$hasUserAgent = false;
+			foreach (\array_keys($options[RequestOptions::HEADERS] ?? []) as $name) {
+				if (\strtolower((string)$name) === 'host') {
+					unset($options[RequestOptions::HEADERS][$name]);
+				} elseif (\strtolower((string)$name) === 'user-agent') {
+					$hasUserAgent = true;
+				}
+			}
+			if (!$hasUserAgent) {
+				$options[RequestOptions::HEADERS]['User-Agent'] = self::USER_AGENT;
+			}
+			$options[RequestOptions::HEADERS]['Host'] = $uri->getHost() . ($uri->getPort() !== null ? ':' . $uri->getPort() : '');
+			$uri = $uri->withHost(\strpos($address, ':') !== false ? '[' . $address . ']' : $address);
+		}
+		return [$uri, $options];
+	}
+
+	/**
+	 * Eintrag für CURLOPT_RESOLVE ("name:port:adresse[,adresse]"), der den
+	 * Rechner einer Adresse an geprüfte Adressen bindet.
+	 *
+	 * @param string $url
+	 * @param string[] $addresses
+	 * @return string|null null, wenn nichts zu binden ist: keine Adressen, oder
+	 *   der Rechner steht schon als Adresse in $url
+	 */
+	public static function curlResolveEntry(string $url, array $addresses): ?string {
+		$parts = \parse_url($url);
+		if ($addresses === [] || !\is_array($parts) || !isset($parts['host'])) {
+			return null;
+		}
+		$host = $parts['host'];
+		if (\filter_var(\trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+			return null;
+		}
+		$port = $parts['port'] ?? (\strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80);
+		$list = \array_map(static function (string $address): string {
+			return \strpos($address, ':') !== false ? '[' . $address . ']' : $address;
+		}, \array_values($addresses));
+		return $host . ':' . $port . ':' . \implode(',', $list);
 	}
 
 	/**
@@ -210,6 +412,9 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	public function head($uri, $options = []) {
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('HEAD', $uri, $options));
+		}
 		$response = $this->client->head($uri, $this->buildRequestOptions($options));
 		return new Response($response);
 	}
@@ -244,6 +449,9 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	public function post($uri, array $options = []) {
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('POST', $uri, $options));
+		}
 		$response = $this->client->post($uri, $this->buildRequestOptions($options));
 		return new Response($response);
 	}
@@ -278,6 +486,9 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	public function put($uri, array $options = []) {
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('PUT', $uri, $options));
+		}
 		$response = $this->client->put($uri, $this->buildRequestOptions($options));
 		return new Response($response);
 	}
@@ -312,6 +523,9 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	public function delete($uri, array $options = []) {
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('DELETE', $uri, $options));
+		}
 		$response = $this->client->delete($uri, $this->buildRequestOptions($options));
 		return new Response($response);
 	}
@@ -346,6 +560,9 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	public function options($uri, array $options = []) {
+		if (isset($options[self::REMOTE_CHECK])) {
+			return new Response($this->checkedRequest('OPTIONS', $uri, $options));
+		}
 		$response = $this->client->request('options', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
 	}

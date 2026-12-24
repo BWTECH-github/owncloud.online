@@ -442,6 +442,57 @@ class ManagerTest extends TestCase {
 	}
 
 	/**
+	 * Die Pruefung fuer jeden spaeteren Zugriff auf eine Freigabe und fuer jedes
+	 * Ziel einer Weiterleitung. Bewusst Adressen statt Namen, siehe
+	 * providesRemoteAddress().
+	 *
+	 * @dataProvider providesAccessTargets
+	 */
+	public function testGetAllowedAddresses(string $url, ?array $expected): void {
+		$this->assertSame($expected, $this->manager->getAllowedAddresses($url));
+	}
+
+	public function providesAccessTargets(): array {
+		return [
+			'oeffentliche Adresse' => ['https://8.8.8.8/public.php/webdav/x', ['8.8.8.8']],
+			'oeffentliche Adresse, anderer Port' => ['https://8.8.8.8:8443/x', ['8.8.8.8']],
+			'oeffentliche IPv6-Adresse' => ['https://[2001:4860:4860::8888]/x', ['2001:4860:4860::8888']],
+			'Rueckschleife' => ['http://127.0.0.1/x', null],
+			'Rueckschleife, IPv6' => ['http://[::1]/x', null],
+			'Metadatendienst' => ['http://169.254.169.254/latest/meta-data/', null],
+			'privates Netz' => ['https://10.0.0.5/x', null],
+			'privates Netz in IPv6-Schreibweise' => ['http://[::ffff:192.168.1.1]/x', null],
+			'Anbieter-NAT' => ['http://100.64.0.1/x', null],
+			'Kurzschreibweise einer Adresse' => ['http://2130706433/x', null],
+			'localhost' => ['http://localhost/x', null],
+			'anderes Schema' => ['file:///etc/passwd', null],
+			'gopher' => ['gopher://8.8.8.8/x', null],
+			'ohne Schema' => ['8.8.8.8/x', null],
+			'kein Rechner' => ['http:///x', null],
+		];
+	}
+
+	/**
+	 * Mit der Freigabe des Betreibers sind auch interne Ziele erlaubt; gebunden
+	 * wird dann nicht.
+	 */
+	public function testGetAllowedAddressesWithLocalRemotesAllowed(): void {
+		$config = \OC::$server->getConfig();
+		$before = $config->getSystemValue('sharing.federation.allowLocalRemotes', null);
+		$config->setSystemValue('sharing.federation.allowLocalRemotes', true);
+		try {
+			$this->assertSame([], $this->manager->getAllowedAddresses('http://127.0.0.1:8080/x'));
+			$this->assertNull($this->manager->getAllowedAddresses('ftp://127.0.0.1/x'));
+		} finally {
+			if ($before === null) {
+				$config->deleteSystemValue('sharing.federation.allowLocalRemotes');
+			} else {
+				$config->setSystemValue('sharing.federation.allowLocalRemotes', $before);
+			}
+		}
+	}
+
+	/**
 	 * Bewusst Adressen statt Namen: Seit Manager::isRemoteAllowed() das Ziel
 	 * prueft, wuerde ein Name hier den Aufloeser des Testrechners befragen -
 	 * die Pruefung haenge dann an Netz und DNS des Laeufers. Eine oeffentlich

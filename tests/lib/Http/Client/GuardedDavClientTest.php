@@ -1,0 +1,160 @@
+<?php
+/**
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ * @license AGPL-3.0
+ *
+ * This code is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License, version 3,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License, version 3,
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ *
+ */
+
+namespace Test\Http\Client;
+
+use OC\Http\Client\GuardedDavClient;
+use Sabre\HTTP\ClientException;
+use Sabre\HTTP\Response;
+
+/**
+ * Client, der statt curl vorbereitete Antworten liefert und festhält, mit
+ * welchen curl-Einstellungen jede Verbindung aufgebaut worden wäre.
+ */
+class RecordingGuardedDavClient extends GuardedDavClient {
+	/** @var array[] */
+	public $connections = [];
+	/** @var string[] rohe HTTP-Antworten, der Reihe nach */
+	public $rawResponses = [];
+
+	protected function curlExec($curlHandle): string {
+		// curl_setopt_array() lief bereits: Die Einstellungen dieser Verbindung
+		// stehen in der zuletzt erzeugten Liste.
+		return \array_shift($this->rawResponses);
+	}
+
+	protected function createCurlSettingsArray(\Sabre\HTTP\RequestInterface $request): array {
+		$settings = parent::createCurlSettingsArray($request);
+		$this->connections[] = $settings;
+		return $settings;
+	}
+
+	protected function parseCurlResponse(array $headerLines, string $body, $curlHandle): array {
+		return $this->parseRaw($body);
+	}
+
+	protected function parseCurlResult(string $response, $curlHandle): array {
+		return $this->parseRaw($response);
+	}
+
+	private function parseRaw(string $raw): array {
+		[$head, $body] = \explode("\r\n\r\n", $raw, 2);
+		$lines = \explode("\r\n", $head);
+		$status = (int)\explode(' ', \array_shift($lines))[1];
+		$response = new Response($status);
+		foreach ($lines as $line) {
+			[$name, $value] = \explode(': ', $line, 2);
+			$response->setHeader($name, $value);
+		}
+		$response->setBody($body);
+		return ['status' => self::STATUS_SUCCESS, 'response' => $response, 'http_code' => $status];
+	}
+}
+
+class GuardedDavClientTest extends \Test\TestCase {
+	private function newClient(callable $check): RecordingGuardedDavClient {
+		$client = new RecordingGuardedDavClient(['baseUri' => 'https://remote.example/public.php/webdav/'], $check);
+		$client->setThrowExceptions(true);
+		return $client;
+	}
+
+	public function testForbiddenTargetNeverConnects(): void {
+		$client = $this->newClient(function (string $url) {
+			$this->assertSame('https://remote.example/public.php/webdav/file.txt', $url);
+			return null;
+		});
+
+		try {
+			$client->request('GET', 'file.txt');
+			$this->fail('forbidden target was requested');
+		} catch (ClientException $e) {
+			$this->assertSame(\CURLE_COULDNT_CONNECT, $e->getCode());
+		}
+		$this->assertSame([], $client->connections);
+	}
+
+	public function testConnectionIsBoundToTheCheckedAddresses(): void {
+		$client = $this->newClient(function () {
+			return ['8.8.8.8', '2001:4860:4860::8888'];
+		});
+		$client->rawResponses = ["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"];
+
+		$response = $client->request('GET', 'file.txt');
+
+		$this->assertSame(200, $response['statusCode']);
+		$this->assertCount(1, $client->connections);
+		$this->assertSame(
+			['remote.example:443:8.8.8.8,[2001:4860:4860::8888]'],
+			$client->connections[0][\CURLOPT_RESOLVE]
+		);
+	}
+
+	public function testRedirectToForbiddenTargetIsNotFollowed(): void {
+		$checked = [];
+		$client = $this->newClient(function (string $url) use (&$checked) {
+			$checked[] = $url;
+			return \strpos($url, 'https://remote.example/') === 0 ? ['8.8.8.8'] : null;
+		});
+		$client->rawResponses = [
+			"HTTP/1.1 302 Found\r\nLocation: http://169.254.169.254/latest/meta-data/\r\n\r\n",
+			"HTTP/1.1 200 OK\r\n\r\nmust not be reached",
+		];
+
+		try {
+			$client->request('GET', 'file.txt');
+			$this->fail('redirect to a forbidden target was followed');
+		} catch (ClientException $e) {
+			$this->assertSame(\CURLE_COULDNT_CONNECT, $e->getCode());
+		}
+
+		$this->assertSame(
+			['https://remote.example/public.php/webdav/file.txt', 'http://169.254.169.254/latest/meta-data/'],
+			$checked
+		);
+		$this->assertCount(1, $client->connections, 'only the first hop may connect');
+		$this->assertCount(1, $client->rawResponses, 'the second answer must stay unread');
+	}
+
+	public function testAllowedRedirectIsCheckedAndBoundAgain(): void {
+		$client = $this->newClient(function (string $url) {
+			return \strpos($url, 'other.example') !== false ? ['8.8.4.4'] : ['8.8.8.8'];
+		});
+		$client->rawResponses = [
+			"HTTP/1.1 307 Temporary Redirect\r\nLocation: https://other.example:8443/dav/file.txt\r\n\r\n",
+			"HTTP/1.1 200 OK\r\n\r\nok",
+		];
+
+		$response = $client->request('GET', 'file.txt');
+
+		$this->assertSame(200, $response['statusCode']);
+		$this->assertSame(['remote.example:443:8.8.8.8'], $client->connections[0][\CURLOPT_RESOLVE]);
+		$this->assertSame(['other.example:8443:8.8.4.4'], $client->connections[1][\CURLOPT_RESOLVE]);
+	}
+
+	public function testNoBindingWithoutAddresses(): void {
+		$client = $this->newClient(function () {
+			return [];
+		});
+		$client->rawResponses = ["HTTP/1.1 200 OK\r\n\r\nok"];
+
+		$client->request('GET', 'file.txt');
+
+		$this->assertArrayNotHasKey(\CURLOPT_RESOLVE, $client->connections[0]);
+	}
+}
