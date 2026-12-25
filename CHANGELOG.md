@@ -59,7 +59,8 @@
 # Changelog for owncloud.online [11.1.5] (2026-12-23)
 
 The following sections list the changes in owncloud.online 11.1.5 relevant to
-admins and users. Libraries with published security advisories are updated,
+admins and users. Five security issues found in an internal code review are
+fixed, libraries with published security advisories are updated,
 the settings show what the server stored instead of what was clicked, the
 group search in the settings no longer hangs when typing quickly, and group
 administrators no longer get an error message in the user list options.
@@ -68,6 +69,11 @@ administrators no longer get an error message in the user list options.
 
 ## Summary
 
+* Security - Check the target of every request to a federated share: [#f73a67b](https://github.com/BWTECH-github/owncloud.online/commit/f73a67b)
+* Security - Pin the ImageMagick coder for previews of very large images: [#bebfa10](https://github.com/BWTECH-github/owncloud.online/commit/bebfa10)
+* Security - Check the create permission in the MCP tools files_write and files_mkdir: [#3d3a8a3](https://github.com/BWTECH-github/owncloud.online/commit/3d3a8a3)
+* Security - Refuse reserved folder names in bulk uploads: [#9b0d3d4](https://github.com/BWTECH-github/owncloud.online/commit/9b0d3d4)
+* Security - Enforce the per-account call limits of the MCP connector: [#1ddf761](https://github.com/BWTECH-github/owncloud.online/commit/1ddf761)
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22: [#8809fce](https://github.com/BWTECH-github/owncloud.online/commit/8809fce)
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
@@ -77,6 +83,84 @@ administrators no longer get an error message in the user list options.
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
 
 ## Details
+
+* Security - Check the target of every request to a federated share
+
+   The check that keeps federated shares away from internal addresses ran only
+   once, when a share was added, and only that probe had redirects switched off.
+   Later requests to the remote followed up to five redirects without a check. A
+   signed-in user could add a share from a server of their own and let it redirect
+   a file download to an internal address, such as a metadata service or
+   127.0.0.1; the server then delivered the internal answer as file content. The
+   same was possible by moving the name of the remote to an internal address
+   after the share was added.
+
+   Every request to the remote of a federated share is now checked right before
+   the connection, including the target of every redirect, and the connection is
+   bound to the checked address. This covers reading and writing files, the
+   WebDAV requests and the discovery of the remote's endpoints. Credentials no
+   longer follow a redirect to another host.
+
+   Remotes in the own network need 'sharing.federation.allowLocalRemotes' => true
+   in config.php. Up to 11.1.4 this was only needed to add such a share; existing
+   shares from such remotes cannot be reached without it now.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/f73a67b
+
+* Security - Pin the ImageMagick coder for previews of very large images
+
+   Images above preview_max_dimensions (6016x6016 by default) get their preview
+   from ImageMagick instead of GD. That path read the file without a fixed coder,
+   so ImageMagick chose it from the file content, including SVG, MVG, PostScript
+   and PDF. The only check before it was getimagesizefromstring(), which accepts
+   any text file with two "#define" lines as an XBM image of any size. A signed-in
+   user could upload such a file with an image extension and have its content
+   processed by a coder of their choice; what that allowed depended on the
+   ImageMagick policy of the server. The path now reads only JPEG, PNG, GIF, BMP
+   and WEBP, only the type the preview provider is meant for, and with the coder
+   fixed before reading. Servers without the imagick extension were not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bebfa10
+
+* Security - Check the create permission in the MCP tools files_write and files_mkdir
+
+   The MCP connector (oco_mcp) created new files and folders through the root
+   folder of the account and passed the whole path. The create permission was
+   therefore checked on the root folder only and not on the folder the item ended
+   up in. In a share received without the create permission, files_mkdir created
+   folders and files_write left an empty file in the storage of the owner; in a
+   share with edit but without create permission, files_write could also create
+   files with content. WebDAV refuses the same actions. Only accounts in a group
+   listed in write_groups, with enable_write switched on, could use this.
+
+   Both tools now check the create permission on the folder the item is created
+   in. files_mkdir still creates missing parent folders. files_write also requires
+   the update permission before it creates a file, so a refused write no longer
+   leaves an empty file behind. oco_mcp is now version 1.1.3.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/3d3a8a3
+
+* Security - Refuse reserved folder names in bulk uploads
+
+   The bulk upload endpoint checked only the file name of each path and created
+   the missing parent folders without a check. Folders ending in ".part" are
+   reserved for unfinished uploads: files below them get no entry in the file
+   cache, show up in no listing and do not count towards the quota. A signed-in
+   user could use this to store any amount of data past their quota. Every folder
+   of the path is now checked like the file name, as for creating a folder over
+   WebDAV; the affected file is reported as failed and the other files of the
+   request are stored. Such folders that already exist are not removed.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9b0d3d4
+
+* Security - Enforce the per-account call limits of the MCP connector
+
+   The MCP connector limits each account to 120 calls and 30 write calls per
+   minute. The limiter never received the memcache it counts in, so only the limit
+   of 10 messages per request was in effect. The limits now work on every instance
+   with a memcache. Reading a resource and opening a session count as calls too.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/1ddf761
 
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
 

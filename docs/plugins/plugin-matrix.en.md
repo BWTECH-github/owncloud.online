@@ -2,7 +2,7 @@
 
 Apps that ship as packages of their own for owncloud.online 11.1, with the
 current version in the Marketplace (as of December 23, 2026). `market` (1.2.5)
-and `oco_mcp` (1.1.2) come with the core. Which apps are enabled in an instance
+and `oco_mcp` (1.1.3) come with the core. Which apps are enabled in an instance
 is decided by its operator. Apps with a support contract are marked in the
 "Availability" column, see [Market: support contract](apps/market.en.md#api-schluessel).
 

@@ -2,7 +2,7 @@
 
 Apps, die mit owncloud.online 11.1 als eigenes Paket ausgeliefert werden, mit der
 aktuellen Version im Marktplatz (Stand 23.12.2026). `market` (1.2.5) und
-`oco_mcp` (1.1.2) kommen mit dem Kern. Welche Apps in einer Instanz eingeschaltet
+`oco_mcp` (1.1.3) kommen mit dem Kern. Welche Apps in einer Instanz eingeschaltet
 sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 „Verfügbarkeit“ gekennzeichnet, siehe [Markt: Support-Vertrag](apps/market.md#api-schluessel).
 
