@@ -17,14 +17,21 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-25.
+ * Changes:
+ *   - new(): the file name must be a name, not a path, and pass the name check
  */
 
 namespace OC\Core\Controller;
 
 use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
+use OC\Files\View;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\Files\Folder;
+use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotPermittedException;
 use OCP\IConfig;
@@ -246,6 +253,25 @@ class AppRegistryController extends Controller {
 			return new DataResponse([
 				"code" => "INVALID_PARAMETER",
 				"message" => "the parent container id does not point to a container"
+			], 400);
+		}
+		// Ein Name, kein Pfad: newFile() prüft das Erstellen-Recht an $node und
+		// nicht an dem Ordner, in dem ein Pfad endet. Mit "Freigabe/x.txt" entstand
+		// so eine leere Datei in einer nur lesbar empfangenen Freigabe.
+		if (\strpbrk($filename, '/\\') !== false) {
+			return new DataResponse([
+				"code" => "INVALID_PARAMETER",
+				"message" => "the filename must not contain a path"
+			], 400);
+		}
+		// dieselbe Namensprüfung wie beim Hochladen (reservierte Endungen,
+		// ungültige Zeichen, Länge)
+		try {
+			(new View())->verifyPath($node->getPath(), $filename);
+		} catch (InvalidPathException $e) {
+			return new DataResponse([
+				"code" => "INVALID_PARAMETER",
+				"message" => $e->getMessage()
 			], 400);
 		}
 		if ($node->nodeExists($filename)) {

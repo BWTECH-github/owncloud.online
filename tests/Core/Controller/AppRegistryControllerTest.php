@@ -33,6 +33,9 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 use Test\TestCase;
 
+/**
+ * @group DB
+ */
 class AppRegistryControllerTest extends TestCase {
 	public function testList(): void {
 		# necessary to create proper URLs
@@ -114,6 +117,7 @@ class AppRegistryControllerTest extends TestCase {
 		$logger = $this->createMock(ILogger::class);
 
 		$parent_folder = $this->createMock(Folder::class);
+		$parent_folder->method('getPath')->willReturn('/');
 		$newFile = $this->createMock(File::class);
 		$parent_folder->method('newFile')->willReturn($newFile);
 		$newFile->method('getId')->willReturn(9999999);
@@ -138,5 +142,47 @@ class AppRegistryControllerTest extends TestCase {
 		$data = $result->getData();
 		self::assertCount(1, $data);
 		self::assertSame('9999999', $data['file_id']);
+	}
+
+	/**
+	 * Ein Dateiname ist ein Name. Mit einem Pfad darin prüfte newFile() das
+	 * Erstellen-Recht am übergebenen Ordner, die Datei entstand aber woanders -
+	 * auch in einer nur lesbar empfangenen Freigabe. Reservierte Namen wie
+	 * "x.part" bekämen keinen Eintrag im Datei-Cache.
+	 *
+	 * @dataProvider refusedFileNames
+	 */
+	public function testNewRefusesPathsAndReservedNames(string $filename): void {
+		$parent_folder = $this->createMock(Folder::class);
+		$parent_folder->method('getPath')->willReturn('/');
+		$parent_folder->expects($this->never())->method('newFile');
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getById')->willReturn([$parent_folder]);
+		$request = $this->createMock(IRequest::class);
+		$request->method('getHeader')->willReturn('ownCloud iOS');
+
+		$controller = new AppRegistryController(
+			'core',
+			$request,
+			$this->createMock(IAppManager::class),
+			$rootFolder,
+			$this->createMock(IURLGenerator::class),
+			$this->createMock(IConfig::class),
+			$this->createMock(ILogger::class)
+		);
+
+		$result = $controller->new('123', $filename);
+		self::assertSame(400, $result->getStatus());
+		self::assertSame('INVALID_PARAMETER', $result->getData()['code']);
+	}
+
+	public function refusedFileNames(): array {
+		return [
+			'Pfad in eine Freigabe' => ['ReadOnlyShare/x.txt'],
+			'Pfad mit Backslash' => ['ReadOnlyShare\\x.txt'],
+			'Pfad nach oben' => ['../x.txt'],
+			'Teil-Datei' => ['x.part'],
+			'leer' => [' '],
+		];
 	}
 }
