@@ -17,6 +17,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-25.
+ * Changes:
+ *   - check the name of new files and folders like the WebDAV endpoint of
+ *     signed-in users does
  */
 
 namespace OCA\DAV\Files\PublicFiles;
@@ -37,7 +43,7 @@ use Sabre\DAVACL\IACL;
  * @package OCA\DAV\Files\PublicFiles
  */
 class SharedFolder extends Collection implements IACL, IPublicSharedNode {
-	use SharedNodeTrait, NodeFactoryTrait;
+	use SharedNodeTrait, NodeFactoryTrait, NameCheckTrait;
 
 	/** @var Folder */
 	private $folder;
@@ -65,6 +71,7 @@ class SharedFolder extends Collection implements IACL, IPublicSharedNode {
 	}
 
 	public function createDirectory($name) {
+		$this->verifyNewName($this->folder, $name);
 		try {
 			$this->folder->newFolder($name);
 		} catch (NotPermittedException $ex) {
@@ -73,6 +80,7 @@ class SharedFolder extends Collection implements IACL, IPublicSharedNode {
 	}
 
 	public function createFile($name, $data = null) {
+		$this->verifyNewName($this->folder, $name);
 		try {
 			$file = $this->folder->newFile($name);
 			$file->putContent($data);

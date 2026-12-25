@@ -21,8 +21,11 @@
 
 namespace OCA\DAV\Tests\Unit\Files\PublicFiles;
 
+use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Files\PublicFiles\PublicSharedRootNode;
+use OCA\DAV\Files\PublicFiles\SharedFolder;
 use OCP\Constants;
+use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use OCP\IRequest;
 use OCP\Share\IShare;
@@ -51,5 +54,69 @@ class PublicSharedRootNodeTest extends TestCase {
 		$publicSharedRoot = new PublicSharedRootNode($share, $request);
 		$children = $publicSharedRoot->getChildren();
 		$this->assertEmpty($children);
+	}
+
+	/**
+	 * Namen, die der Kern für sich reserviert, entstehen auch über einen
+	 * öffentlichen Link nicht: Unter ".part" führt der Datei-Cache keinen
+	 * Eintrag, die Datei wäre unsichtbar und zählte nicht zum Kontingent.
+	 *
+	 * @dataProvider reservedNames
+	 */
+	public function testCreateFileRefusesReservedNames(string $name) {
+		$this->expectException(InvalidPath::class);
+
+		$this->rootNodeFor($this->folderThatMustStayEmpty())->createFile($name, 'data');
+	}
+
+	/**
+	 * @dataProvider reservedNames
+	 */
+	public function testCreateDirectoryRefusesReservedNames(string $name) {
+		$this->expectException(InvalidPath::class);
+
+		$this->rootNodeFor($this->folderThatMustStayEmpty())->createDirectory($name);
+	}
+
+	/**
+	 * @dataProvider reservedNames
+	 */
+	public function testSubFolderRefusesReservedNamesForFiles(string $name) {
+		$this->expectException(InvalidPath::class);
+
+		(new SharedFolder($this->folderThatMustStayEmpty(), $this->createMock(IShare::class)))->createFile($name, 'data');
+	}
+
+	/**
+	 * @dataProvider reservedNames
+	 */
+	public function testSubFolderRefusesReservedNamesForFolders(string $name) {
+		$this->expectException(InvalidPath::class);
+
+		(new SharedFolder($this->folderThatMustStayEmpty(), $this->createMock(IShare::class)))->createDirectory($name);
+	}
+
+	public function reservedNames(): array {
+		return [
+			'Teil-Datei' => ['upload.part'],
+			'Teil-Datei einer Übertragung' => ['bild.jpg.ocTransferId123456.part'],
+			'Teil-Datei, andere Endung' => ['upload.filepart'],
+			'leer' => ['  '],
+		];
+	}
+
+	private function folderThatMustStayEmpty(): Folder {
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getPath')->willReturn('/owner/files/public');
+		$folder->expects($this->never())->method('newFile');
+		$folder->expects($this->never())->method('newFolder');
+		return $folder;
+	}
+
+	private function rootNodeFor(Folder $folder): PublicSharedRootNode {
+		$share = $this->createMock(IShare::class);
+		$share->method('getNodeType')->willReturn('folder');
+		$share->method('getNode')->willReturn($folder);
+		return new PublicSharedRootNode($share, $this->createMock(IRequest::class));
 	}
 }

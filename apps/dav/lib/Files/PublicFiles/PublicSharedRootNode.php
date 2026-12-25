@@ -17,6 +17,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-25.
+ * Changes:
+ *   - check the name of new files and folders like the WebDAV endpoint of
+ *     signed-in users does
  */
 
 namespace OCA\DAV\Files\PublicFiles;
@@ -41,7 +47,7 @@ use Sabre\DAVACL\IACL;
  * @package OCA\DAV\Files\PublicFiles
  */
 class PublicSharedRootNode extends Collection implements IACL {
-	use NodeFactoryTrait, ACLTrait;
+	use NodeFactoryTrait, ACLTrait, NameCheckTrait;
 
 	/** @var IShare */
 	private $share;
@@ -93,6 +99,7 @@ class PublicSharedRootNode extends Collection implements IACL {
 		if ($this->share->getNodeType() !== 'folder') {
 			throw new Forbidden('Creating a folder in a file is not allowed');
 		}
+		$this->verifyNewName($this->share->getNode(), $name);
 		try {
 			$this->share->getNode()->newFolder($name);
 		} catch (NotPermittedException $ex) {
@@ -111,6 +118,7 @@ class PublicSharedRootNode extends Collection implements IACL {
 		if ($this->share->getNodeType() !== 'folder') {
 			throw new Forbidden('Permission denied to create file');
 		}
+		$this->verifyNewName($this->share->getNode(), $name);
 		$pendingFile = null;
 		try {
 			$pendingFile = $this->share->getNode()->newFile($name);
