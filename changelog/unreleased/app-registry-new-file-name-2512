@@ -1,6 +1,0 @@
-Security: Create new files of the app registry only in the given folder
-
-"POST /app/new" took a path as file name, but checked the create permission only
-on the given folder. With a name like "Share/x.txt", a signed-in user could
-create empty files inside a share received without the permission to create. The
-file name has to be a plain name now and passes the same check as an upload.

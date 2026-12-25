@@ -1,8 +1,0 @@
-Security: Refuse reserved names in uploads through public links
-
-Files and folders created through a public link (remote.php/dav/public-files)
-were not checked for reserved names. A file ending in ".part" gets no entry in
-the file cache, shows up in no listing and does not count towards the quota of
-the owner. Anyone with an upload link could store any amount of data that way.
-New names are now checked as in uploads of signed-in users. Such files that
-already exist are not removed.

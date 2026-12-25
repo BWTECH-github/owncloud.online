@@ -59,8 +59,9 @@
 # Changelog for owncloud.online [11.1.5] (2026-12-23)
 
 The following sections list the changes in owncloud.online 11.1.5 relevant to
-admins and users. Five security issues found in an internal code review are
-fixed, libraries with published security advisories are updated,
+admins and users. Seven security issues found in internal code reviews are
+fixed, libraries with published security advisories are updated, uploads to
+another server that never arrived are no longer reported as stored,
 the settings show what the server stored instead of what was clicked, the
 group search in the settings no longer hangs when typing quickly, and group
 administrators no longer get an error message in the user list options.
@@ -74,9 +75,13 @@ administrators no longer get an error message in the user list options.
 * Security - Check the create permission in the MCP tools files_write and files_mkdir: [#3d3a8a3](https://github.com/BWTECH-github/owncloud.online/commit/3d3a8a3)
 * Security - Refuse reserved folder names in bulk uploads: [#9b0d3d4](https://github.com/BWTECH-github/owncloud.online/commit/9b0d3d4)
 * Security - Enforce the per-account call limits of the MCP connector: [#1ddf761](https://github.com/BWTECH-github/owncloud.online/commit/1ddf761)
+* Security - Refuse reserved names in uploads through public links: [#ec5c1ef](https://github.com/BWTECH-github/owncloud.online/commit/ec5c1ef)
+* Security - Create new files of the app registry only in the given folder: [#d6a2d76](https://github.com/BWTECH-github/owncloud.online/commit/d6a2d76)
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22: [#8809fce](https://github.com/BWTECH-github/owncloud.online/commit/8809fce)
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
+* Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
+* Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
@@ -98,8 +103,8 @@ administrators no longer get an error message in the user list options.
    Every request to the remote of a federated share is now checked right before
    the connection, including the target of every redirect, and the connection is
    bound to the checked address. This covers reading and writing files, the
-   WebDAV requests and the discovery of the remote's endpoints. Credentials no
-   longer follow a redirect to another host.
+   WebDAV requests and the discovery of the remote's endpoints. In file
+   transfers, credentials do not follow a redirect to another host.
 
    Remotes in the own network need 'sharing.federation.allowLocalRemotes' => true
    in config.php. Up to 11.1.4 this was only needed to add such a share; existing
@@ -162,6 +167,26 @@ administrators no longer get an error message in the user list options.
 
    https://github.com/BWTECH-github/owncloud.online/commit/1ddf761
 
+* Security - Refuse reserved names in uploads through public links
+
+   Files and folders created through a public link (remote.php/dav/public-files)
+   were not checked for reserved names. A file ending in ".part" gets no entry in
+   the file cache, shows up in no listing and does not count towards the quota of
+   the owner. Anyone with an upload link could store any amount of data that way.
+   New names are now checked as in uploads of signed-in users. Such files that
+   already exist are not removed.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/ec5c1ef
+
+* Security - Create new files of the app registry only in the given folder
+
+   "POST /app/new" took a path as file name, but checked the create permission only
+   on the given folder. With a name like "Share/x.txt", a signed-in user could
+   create empty files inside a share received without the permission to create. The
+   file name has to be a plain name now and passes the same check as an upload.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/d6a2d76
+
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
 
    phpseclib 3.0.60 fixes 13 advisories published on 21 December 2026: one
@@ -215,6 +240,28 @@ administrators no longer get an error message in the user list options.
    https://github.com/axios/axios/security/advisories/GHSA-6746-99mh-37fc
 
    https://github.com/BWTECH-github/owncloud.online/commit/efda144
+
+* Bugfix - Fail uploads to a WebDAV remote that did not arrive
+
+   An upload to a federated share or to an external WebDAV storage was reported as
+   stored although the file never reached the other server, if the connection could
+   not be established or ended without an answer (time-out, TLS error, restart of
+   the remote). The file showed up in the listing until the next scan and was gone
+   afterwards. Such uploads now fail with "storage not available", so that clients
+   keep the file and try again. The same applies to an upload that the remote
+   answers with a redirect which cannot be followed; redirects with 307 and 308 are
+   followed, each target checked like the first one.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/4a44adf
+
+* Bugfix - Give keys added to Redis their lifetime
+
+   Memcache keys created with add() and a lifetime never expired on Redis. The
+   counters of the MCP call limits and of the log viewer use such keys: one or two
+   per account and minute of use stayed in Redis for good. The lifetime is now set
+   together with the key.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/942e720
 
 * Bugfix - Group search in the settings no longer hangs when typing quickly
 
