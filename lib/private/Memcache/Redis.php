@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-11.
+ * Modified by BW-Tech GmbH on 2026-12-25.
  * Changes:
+ *   - add() gives the key its lifetime
  *   - Make Redis cache operations atomic and return proper booleans
  *   - Drop redundant exists roundtrip in Redis get
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -123,13 +124,18 @@ class Redis extends Cache implements IMemcacheTTL {
 	 *
 	 * @param string $key
 	 * @param mixed $value
-	 * @param int $ttl Time To Live in seconds. Defaults to 60*60*24
+	 * @param int $ttl Time To Live in seconds. 0: the key does not expire
 	 * @return bool
 	 */
 	public function add($key, $value, $ttl = 0) {
 		// don't encode ints for inc/dec
 		if (!\is_int($value)) {
 			$value = \json_encode($value);
+		}
+		if ($ttl > 0) {
+			// Anlegen und Lebensdauer in einem Schritt. SETNX allein kennt keine
+			// Lebensdauer: Zähler mit Zeitfenster blieben für immer liegen.
+			return (bool)self::$cache->set($this->getPrefix() . $key, $value, ['nx', 'ex' => $ttl]);
 		}
 		return self::$cache->setnx($this->getPrefix() . $key, $value);
 	}

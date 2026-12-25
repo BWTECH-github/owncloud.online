@@ -1,0 +1,6 @@
+Bugfix: Give keys added to Redis their lifetime
+
+Memcache keys created with add() and a lifetime never expired on Redis. The
+counters of the MCP call limits and of the log viewer use such keys: one or two
+per account and minute of use stayed in Redis for good. The lifetime is now set
+together with the key.
