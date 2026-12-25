@@ -135,13 +135,19 @@ class ClientTest extends \Test\TestCase {
 		$this->guzzleClient->expects($this->never())->method('request');
 		$this->guzzleClient->expects($this->never())->method('get');
 
-		$this->expectException(RemoteNotAllowedException::class);
-		$this->client->get('http://user:secret@internal.example/x', [
-			Client::REMOTE_CHECK => function (string $url) {
-				$this->assertSame('http://internal.example/x', $url);
-				return null;
-			},
-		]);
+		try {
+			$this->client->get('http://user:secret@internal.example/x', [
+				Client::REMOTE_CHECK => function (string $url) {
+					$this->assertSame('http://internal.example/x', $url);
+					return null;
+				},
+			]);
+			$this->fail('forbidden target was requested');
+		} catch (RemoteNotAllowedException $e) {
+			// Die Meldung landet im Protokoll und in der Antwort an den Client.
+			$this->assertStringNotContainsString('secret', $e->getMessage());
+			$this->assertStringContainsString('http://internal.example', $e->getMessage());
+		}
 	}
 
 	public function testCheckedRequestRefusesRedirectToForbiddenTarget(): void {
@@ -263,9 +269,43 @@ class ClientTest extends \Test\TestCase {
 		}
 	}
 
-	public function testCheckedPutDoesNotFollowRedirects(): void {
-		$calls = $this->recordGuzzleRequests([
-			new Response(302, ['Location' => 'http://127.0.0.1/']),
+	/**
+	 * Wie recordGuzzleRequests(), liest aber die Daten jedes Aufrufs bis zum Ende,
+	 * so wie Guzzle es beim Senden tut. Eine Datei schließt Guzzle danach: Es
+	 * verpackt sie in einen eigenen Strom, und der schließt sie, wenn er endet.
+	 *
+	 * @param Response[] $responses
+	 * @return \ArrayObject die aufgezeichneten Aufrufe: [Methode, Adresse, Optionen, gelesene Daten]
+	 */
+	private function recordGuzzleUploads(array $responses): \ArrayObject {
+		$calls = new \ArrayObject();
+		$this->guzzleClient->method('request')
+			->willReturnCallback(function ($method, $uri, $options) use ($calls, &$responses) {
+				$body = $options['body'] ?? null;
+				if (\is_resource($body)) {
+					$sent = \stream_get_contents($body);
+					\fclose($body);
+				} elseif ($body instanceof \Psr\Http\Message\StreamInterface) {
+					$sent = $body->getContents();
+				} else {
+					$sent = $body;
+				}
+				$calls[] = [$method, (string)$uri, $options, $sent];
+				return \array_shift($responses);
+			});
+		return $calls;
+	}
+
+	/**
+	 * 301 bis 303 machen aus jedem Aufruf ein GET ohne Daten. Für einen Upload
+	 * hieße Folgen, dass nichts ankommt - der Aufrufer bekommt die Antwort und
+	 * entscheidet.
+	 *
+	 * @dataProvider redirectsThatDropTheBody
+	 */
+	public function testCheckedPutReturnsRedirectsThatWouldDropTheBody(int $status): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response($status, ['Location' => 'https://remote.example/elsewhere']),
 			new Response(200),
 		]);
 
@@ -276,9 +316,146 @@ class ClientTest extends \Test\TestCase {
 			},
 		]);
 
-		$this->assertSame(302, $response->getStatusCode());
+		$this->assertSame($status, $response->getStatusCode());
 		$this->assertCount(1, $calls);
 		$this->assertSame('PUT', $calls[0][0]);
+	}
+
+	public function redirectsThatDropTheBody(): array {
+		return [[301], [302], [303]];
+	}
+
+	/**
+	 * 307 und 308 verlangen dieselbe Methode mit denselben Daten. Guzzle folgt
+	 * ihnen von sich aus; mit der Prüfung muss das genauso gehen, sonst gehen
+	 * Uploads verloren, die bisher ankamen.
+	 *
+	 * @dataProvider redirectsThatKeepTheBody
+	 */
+	public function testCheckedPutFollowsRedirectsThatKeepMethodAndBody(int $status, $body): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response($status, ['Location' => '/moved/file']),
+			new Response(201),
+		]);
+		$checked = [];
+
+		$response = $this->client->put('https://remote.example/file', [
+			'body' => $body,
+			'auth' => ['token', 'password'],
+			Client::REMOTE_CHECK => function (string $url) use (&$checked) {
+				$checked[] = $url;
+				return ['8.8.8.8'];
+			},
+		]);
+
+		$this->assertSame(201, $response->getStatusCode());
+		$this->assertSame(['https://remote.example/file', 'https://remote.example/moved/file'], $checked, 'every hop is checked');
+		$this->assertCount(2, $calls);
+		$this->assertSame(['PUT', 'https://remote.example/moved/file'], [$calls[1][0], $calls[1][1]]);
+		$this->assertSame('data', $calls[0][3]);
+		$this->assertSame('data', $calls[1][3], 'the second hop gets the whole body again');
+		$this->assertSame(['token', 'password'], $calls[1][2]['auth']);
+		$this->assertSame(['remote.example:443:8.8.8.8'], $calls[1][2]['curl'][CURLOPT_RESOLVE]);
+	}
+
+	public function redirectsThatKeepTheBody(): array {
+		$file = static function () {
+			$handle = \fopen('php://temp', 'w+b');
+			\fwrite($handle, 'data');
+			\rewind($handle);
+			return $handle;
+		};
+		return [
+			'307, Text' => [307, 'data'],
+			'308, Text' => [308, 'data'],
+			'307, Datei' => [307, $file()],
+			'308, Datei' => [308, $file()],
+			'308, Strom' => [308, \GuzzleHttp\Psr7\Utils::streamFor('data')],
+		];
+	}
+
+	/**
+	 * Wer mitten in einer Datei beginnt, bekommt nach der Weiterleitung nicht
+	 * plötzlich die ganze.
+	 */
+	public function testCheckedPutResendsFromWhereTheBodyStarted(): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response(308, ['Location' => '/moved']),
+			new Response(201),
+		]);
+		$handle = \fopen('php://temp', 'w+b');
+		\fwrite($handle, 'skipped-data');
+		\fseek($handle, 8);
+
+		$this->client->put('https://remote.example/file', [
+			'body' => $handle,
+			Client::REMOTE_CHECK => function () {
+				return ['8.8.8.8'];
+			},
+		]);
+
+		$this->assertSame('data', $calls[0][3]);
+		$this->assertSame('data', $calls[1][3]);
+	}
+
+	/**
+	 * Daten, die sich nicht noch einmal lesen lassen: nicht folgen, sonst käme
+	 * am Ziel eine leere Datei an.
+	 */
+	public function testCheckedPutDoesNotFollowWhenTheBodyCannotBeReadAgain(): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response(307, ['Location' => '/moved']),
+			new Response(201),
+		]);
+		$once = new \GuzzleHttp\Psr7\NoSeekStream(\GuzzleHttp\Psr7\Utils::streamFor('data'));
+
+		$response = $this->client->put('https://remote.example/file', [
+			'body' => $once,
+			Client::REMOTE_CHECK => function () {
+				return ['8.8.8.8'];
+			},
+		]);
+
+		$this->assertSame(307, $response->getStatusCode());
+		$this->assertCount(1, $calls);
+	}
+
+	public function testCheckedPutRefusesRedirectToForbiddenTarget(): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response(307, ['Location' => 'http://127.0.0.1/']),
+			new Response(201),
+		]);
+
+		try {
+			$this->client->put('https://remote.example/file', [
+				'body' => 'data',
+				Client::REMOTE_CHECK => function (string $url) {
+					return \strpos($url, 'https://remote.example/') === 0 ? ['8.8.8.8'] : null;
+				},
+			]);
+			$this->fail('upload was redirected to a forbidden target');
+		} catch (RemoteNotAllowedException $e) {
+			$this->assertStringContainsString('127.0.0.1', $e->getMessage());
+		}
+		$this->assertCount(1, $calls, 'only the first hop may connect');
+	}
+
+	public function testCheckedPutDoesNotSendCredentialsToAnotherHost(): void {
+		$calls = $this->recordGuzzleUploads([
+			new Response(308, ['Location' => 'https://other.example/file']),
+			new Response(201),
+		]);
+
+		$this->client->put('https://remote.example/file', [
+			'body' => 'data',
+			'auth' => ['token', 'password'],
+			Client::REMOTE_CHECK => function () {
+				return ['8.8.8.8'];
+			},
+		]);
+
+		$this->assertCount(2, $calls);
+		$this->assertArrayNotHasKey('auth', $calls[1][2]);
 	}
 
 	/**

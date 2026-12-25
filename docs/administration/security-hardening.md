@@ -446,6 +446,18 @@ erreichbar, deren Gegenstelle eine interne Adresse hat:
 'sharing.federation.allowLocalRemotes' => true,
 ```
 
+Mit `occ` braucht der Wert den Typ, sonst speichert `occ` den Text „true“ und der
+Schalter bleibt aus:
+
+```bash
+sudo -u www-data php8.4 occ config:system:set sharing.federation.allowLocalRemotes --value=true --type=boolean
+```
+
+Ohne den Eintrag bleibt eine solche Freigabe in der Dateiliste stehen, ihre
+Dateien lassen sich aber nicht öffnen (Fehler 503). Gelöscht wird nichts. Nach
+dem Eintragen kann es bis zu zehn Minuten dauern, bis die Freigabe wieder
+erreichbar ist: So lange merkt sich der Server, dass sie nicht erreichbar war.
+
 Die Prüfung ersetzt keine Firewall. Sie gilt für föderierte Freigaben, nicht für
 jede ausgehende Verbindung. Hinter einem Proxy (`proxy` in der `config.php`) löst
 der Proxy die Namen auf. Sperren Sie deshalb für die PHP-Prozesse ausgehend:

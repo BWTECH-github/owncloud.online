@@ -227,6 +227,15 @@ class DavTest extends TestCase {
 			[new \InvalidArgumentException(), StorageNotAvailableException::class],
 			[new StorageNotAvailableException(), StorageNotAvailableException::class],
 			[new StorageInvalidException(), StorageInvalidException::class],
+			// Guzzle 7: keine Verbindung ist keine RequestException mehr
+			[
+				new \GuzzleHttp\Exception\ConnectException('cURL error 7: Failed to connect', new \GuzzleHttp\Psr7\Request('PUT', 'https://davhost/')),
+				StorageNotAvailableException::class
+			],
+			[
+				new \OC\Http\Client\RemoteNotAllowedException('not allowed', new \GuzzleHttp\Psr7\Request('GET', 'https://davhost/')),
+				StorageNotAvailableException::class
+			],
 		];
 
 		// map to ClientHttpException
@@ -721,6 +730,96 @@ class DavTest extends TestCase {
 		$fh = $this->instance->fopen('/some%dir/file%.txt', 'w');
 		\fwrite($fh, 'whatever');
 		\fclose($fh);
+	}
+
+	/**
+	 * Scheitert der Upload an der Verbindung, ist die Datei nicht angekommen.
+	 * Vorher blieb es bei einer Protokollzeile, und der Upload galt als gelungen.
+	 */
+	public function testFopenWriteWithoutConnection() {
+		$this->expectException(StorageNotAvailableException::class);
+
+		$this->davClient->expects($this->once())
+			->method('propfind')
+			->with('some%25dir/file%25.txt')
+			->willReturn([
+				'{http://owncloud.org/ns}permissions' => 'RDWCK'
+			]);
+
+		$this->httpClient->expects($this->once())
+			->method('put')
+			->willThrowException(new \GuzzleHttp\Exception\ConnectException(
+				'cURL error 52: Empty reply from server',
+				new \GuzzleHttp\Psr7\Request('PUT', 'https://davhost/davroot/some%25dir/file%25.txt')
+			));
+
+		$fh = $this->instance->fopen('/some%dir/file%.txt', 'w');
+		\fwrite($fh, 'whatever');
+		\fclose($fh);
+	}
+
+	public function testFopenReadWithoutConnection() {
+		$this->expectException(StorageNotAvailableException::class);
+
+		$this->httpClient->expects($this->once())
+			->method('get')
+			->willThrowException(new \GuzzleHttp\Exception\ConnectException(
+				'cURL error 28: Operation timed out',
+				new \GuzzleHttp\Psr7\Request('GET', 'https://davhost/davroot/some%25dir/file%25.txt')
+			));
+
+		$this->instance->fopen('/some%dir/file%.txt', 'r');
+	}
+
+	/**
+	 * Eine Weiterleitung, der der Client nicht gefolgt ist, heißt: Die Datei ist
+	 * nicht angekommen. Das darf nicht wie ein gelungener Upload aussehen.
+	 *
+	 * @dataProvider uploadRedirects
+	 */
+	public function testFopenWriteAnsweredWithRedirect(int $status) {
+		$this->expectException(StorageNotAvailableException::class);
+
+		// file_exists, and cached response for isUpdatable / getPermissions
+		$this->davClient->expects($this->once())
+			->method('propfind')
+			->with('some%25dir/file%25.txt')
+			->willReturn([
+				'{http://owncloud.org/ns}permissions' => 'RDWCK'
+			]);
+
+		$response = $this->createMock(\OCP\Http\Client\IResponse::class);
+		$response->method('getStatusCode')->willReturn($status);
+		$this->httpClient->expects($this->once())
+			->method('put')
+			->willReturn($response);
+
+		$fh = $this->instance->fopen('/some%dir/file%.txt', 'w');
+		\fwrite($fh, 'whatever');
+		\fclose($fh);
+	}
+
+	public function uploadRedirects() {
+		return [[301], [302], [303], [307], [308]];
+	}
+
+	public function testFopenWriteAnsweredWithSuccess() {
+		$this->davClient->expects($this->once())
+			->method('propfind')
+			->with('some%25dir/file%25.txt')
+			->willReturn([
+				'{http://owncloud.org/ns}permissions' => 'RDWCK'
+			]);
+
+		$response = $this->createMock(\OCP\Http\Client\IResponse::class);
+		$response->method('getStatusCode')->willReturn(201);
+		$this->httpClient->expects($this->once())
+			->method('put')
+			->willReturn($response);
+
+		$fh = $this->instance->fopen('/some%dir/file%.txt', 'w');
+		\fwrite($fh, 'whatever');
+		$this->assertTrue(\fclose($fh));
 	}
 
 	public function freespaceProvider() {

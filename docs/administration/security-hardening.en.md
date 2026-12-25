@@ -433,6 +433,18 @@ reached without this entry either:
 'sharing.federation.allowLocalRemotes' => true,
 ```
 
+With `occ`, the value needs its type. Otherwise `occ` stores the text "true" and
+the switch stays off:
+
+```bash
+sudo -u www-data php8.4 occ config:system:set sharing.federation.allowLocalRemotes --value=true --type=boolean
+```
+
+Without the entry, such a share stays in the file list, but its files cannot be
+opened (error 503). Nothing is deleted. After you add the entry, it can take up
+to ten minutes until the share is reachable again: that is how long the server
+remembers that it was not.
+
 The check does not replace a firewall. It covers federated shares, not every
 outgoing connection. Behind a proxy (`proxy` in `config.php`), the proxy resolves
 the names. For the PHP processes, therefore block outgoing traffic to:

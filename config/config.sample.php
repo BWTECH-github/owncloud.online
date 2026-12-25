@@ -1408,6 +1408,16 @@ $CONFIG = [
 'sharing.federation.allowHttpFallback' => false,
 
 /**
+ * Allow federated shares with servers in the own network
+ * A federated share whose other server has an internal address (loopback,
+ * private or link-local network) can neither be added nor accessed, because the
+ * other server determines which address this server requests. Set this to the
+ * boolean `true` if you federate within your own network; the check is then
+ * switched off for all federated shares.
+ */
+'sharing.federation.allowLocalRemotes' => false,
+
+/**
  * Show a quick action for the public link creation
  * Set this to true to display a quick action for creating public links
  * in the filelist. A public link created this way will be read-only per default.

@@ -24,6 +24,7 @@
  * Changes:
  *   - request option 'remote_check': check the target of a request and of every
  *     redirect, and bind the connection to the checked addresses
+ *   - 'remote_check': follow 307 and 308 for every method, sending the body again
  */
 
 namespace OC\Http\Client;
@@ -36,6 +37,7 @@ use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;
 use OCP\Http\Client\IClient;
 use OCP\ICertificateManager;
@@ -62,8 +64,10 @@ class Client implements IClient {
 	 *  - läuft die Prüfung für die Adresse des Aufrufs und für das Ziel jeder
 	 *    Weiterleitung, jeweils unmittelbar vor der Verbindung;
 	 *  - folgt der Client Weiterleitungen selbst, höchstens
-	 *    MAX_CHECKED_REDIRECTS, und nur bei GET und HEAD. Andere Methoden
-	 *    bekommen die 3xx-Antwort zurück;
+	 *    MAX_CHECKED_REDIRECTS. GET und HEAD folgen jeder Weiterleitung. Andere
+	 *    Methoden folgen nur 307 und 308, die Methode und Daten erhalten, und nur
+	 *    wenn sich die Daten noch einmal senden lassen. Sonst bekommen sie die
+	 *    3xx-Antwort zurück - der Aufrufer muss sie als "nicht ausgeführt" lesen;
 	 *  - gehen Zugangsdaten nicht an einen anderen Rechner mit.
 	 *
 	 * Die Option ist bewusst keine Voreinstellung: Dieser Client spricht auch
@@ -252,16 +256,23 @@ class Client implements IClient {
 			throw new \InvalidArgumentException('The option "' . self::REMOTE_CHECK . '" must be callable');
 		}
 
-		$follow = \in_array($method, ['GET', 'HEAD'], true)
-			&& ($options[RequestOptions::ALLOW_REDIRECTS] ?? true) !== false;
+		$follow = ($options[RequestOptions::ALLOW_REDIRECTS] ?? true) !== false;
 		$options[RequestOptions::ALLOW_REDIRECTS] = false;
+		$hasNoBody = \in_array($method, ['GET', 'HEAD'], true);
+		if (\is_resource($options[RequestOptions::BODY] ?? null)) {
+			// Guzzle verpackt eine Datei für jeden Aufruf in einen eigenen Strom und
+			// schließt sie mit ihm. Für einen zweiten Sprung muss sie offen bleiben,
+			// darum hält dieser Aufruf den Strom selbst.
+			$options[RequestOptions::BODY] = Psr7Utils::streamFor($options[RequestOptions::BODY]);
+		}
+		$bodyStart = self::bodyPosition($options);
 
 		$uri = Psr7Utils::uriFor($uri);
 		for ($redirects = 0; ; $redirects++) {
 			$addresses = $check((string)$uri->withUserInfo(''));
 			if ($addresses === null) {
 				throw new RemoteNotAllowedException(
-					'Target of the request is not an allowed remote: ' . $uri->getScheme() . '://' . $uri->getAuthority(),
+					'Target of the request is not an allowed remote: ' . $uri->getScheme() . '://' . $uri->withUserInfo('')->getAuthority(),
 					new Psr7Request($method, $uri->withUserInfo(''))
 				);
 			}
@@ -272,6 +283,14 @@ class Client implements IClient {
 			if (!$follow
 				|| !\in_array($response->getStatusCode(), [301, 302, 303, 307, 308], true)
 				|| !$response->hasHeader('Location')
+			) {
+				return $response;
+			}
+			// 301 bis 303 machen aus jedem Aufruf ein GET ohne Daten: Ein Upload käme
+			// dort nie an. 307 und 308 verlangen dieselbe Methode mit denselben Daten,
+			// und so folgte ihnen auch Guzzle, bevor die Prüfung dazukam.
+			if (!$hasNoBody
+				&& (!\in_array($response->getStatusCode(), [307, 308], true) || !self::rewindBody($options, $bodyStart))
 			) {
 				return $response;
 			}
@@ -299,6 +318,52 @@ class Client implements IClient {
 			}
 			$uri = $next;
 		}
+	}
+
+	/**
+	 * Wo beginnen die Daten eines Aufrufs? Dorthin spult rewindBody() zurück,
+	 * bevor sie nach einer Weiterleitung noch einmal gesendet werden.
+	 *
+	 * @param array $options Dateien sind schon in einen Strom verpackt, siehe checkedRequest()
+	 * @return int|null null: keine Daten als Strom, oder nicht zurückspulbar
+	 */
+	private static function bodyPosition(array $options): ?int {
+		$body = $options[RequestOptions::BODY] ?? null;
+		if ($body instanceof StreamInterface && $body->isSeekable()) {
+			try {
+				return $body->tell();
+			} catch (\RuntimeException $e) {
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Stellt die Daten eines Aufrufs an ihren Anfang zurück.
+	 *
+	 * @param array $options
+	 * @param int|null $start Ergebnis von bodyPosition() vor dem ersten Senden
+	 * @return bool false: Die Daten lassen sich nicht noch einmal senden
+	 */
+	private static function rewindBody(array $options, ?int $start): bool {
+		if (isset($options[RequestOptions::MULTIPART])) {
+			// kann Ströme enthalten, die schon gelesen sind
+			return false;
+		}
+		$body = $options[RequestOptions::BODY] ?? null;
+		if ($body === null || \is_scalar($body)) {
+			return true;
+		}
+		if ($start !== null && $body instanceof StreamInterface) {
+			try {
+				$body->seek($start);
+				return true;
+			} catch (\RuntimeException $e) {
+				return false;
+			}
+		}
+		return false;
 	}
 
 	/**

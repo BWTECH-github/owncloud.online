@@ -34,14 +34,16 @@
  * Changes:
  *   - restore PHP 8.4 preview generation, app-info freshness and DAV stat
  *   - hook for a check of every request target (getRemoteCheck)
+ *   - an upload answered with a redirect or left without a connection is a
+ *     failed upload
  */
 
 namespace OC\Files\Storage;
 
 use Exception;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use OC\Http\Client\Client as HttpClient;
-use OC\Http\Client\RemoteNotAllowedException;
 use Psr\Http\Message\ResponseInterface;
 use OC\Files\Filesystem;
 use OC\Files\Stream\Close;
@@ -52,6 +54,7 @@ use OCP\Constants;
 use OCP\Files\FileInfo;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
+use OCP\Http\Client\IResponse;
 use OCP\Util;
 use Sabre\DAV\Exception as SabreException;
 use Sabre\DAV\Xml\Property\ResourceType;
@@ -398,8 +401,9 @@ class DAV extends Common {
 									'auth' => [$this->user, $this->password],
 									'stream' => true
 							]));
-				} catch (RemoteNotAllowedException $e) {
-					// die Gegenstelle oder eine ihrer Weiterleitungen zeigt auf ein gesperrtes Ziel
+				} catch (ConnectException $e) {
+					// keine Verbindung - oder die Gegenstelle oder eine ihrer Weiterleitungen
+					// zeigt auf ein gesperrtes Ziel (RemoteNotAllowedException)
 					throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 				} catch (RequestException $e) {
 					if ($e->getResponse() instanceof ResponseInterface
@@ -571,12 +575,19 @@ class DAV extends Common {
 
 		$this->removeCachedFile($target);
 		try {
-			$this->httpClientService
+			$response = $this->httpClientService
 				->newClient()
 				->put($this->createBaseUri() . $this->encodePath($target), $this->withRemoteCheck([
 					'body' => $source,
 					'auth' => [$this->user, $this->password]
 				]));
+			// Eine Weiterleitung, der der Client nicht gefolgt ist (siehe
+			// HttpClient::REMOTE_CHECK): Die Datei ist nicht angekommen. Ohne
+			// diese Zeile sähe das wie ein gelungener Upload aus.
+			$status = $response instanceof IResponse ? $response->getStatusCode() : Http::STATUS_OK;
+			if ($status >= 300 && $status < 400) {
+				throw new StorageNotAvailableException('The upload was answered with a redirect (HTTP ' . $status . ') and has not been stored');
+			}
 		} catch (\Exception $e) {
 			$this->convertException($e);
 		}
@@ -926,8 +937,12 @@ class DAV extends Common {
 			}
 			// connection timeout or refused, server could be temporarily down
 			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
-		} elseif ($e instanceof RemoteNotAllowedException) {
-			// gesperrtes Ziel: wie ein nicht erreichbarer Rechner
+		} elseif ($e instanceof ConnectException) {
+			// Keine Verbindung, Zeitüberschreitung, TLS-Fehler, keine Antwort. Seit
+			// Guzzle 7 ist das keine RequestException mehr; ohne diesen Zweig blieb
+			// es bei einer Protokollzeile, und ein Upload, der nie ankam, galt als
+			// gespeichert. Ein gesperrtes Ziel (RemoteNotAllowedException) gehört
+			// dazu: wie ein nicht erreichbarer Rechner.
 			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 		} elseif ($e instanceof \InvalidArgumentException) {
 			// parse error because the server returned HTML instead of XML,
