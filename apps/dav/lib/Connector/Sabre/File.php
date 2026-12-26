@@ -31,8 +31,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - hand the original refusal on to the log
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
@@ -295,7 +296,7 @@ class File extends Node implements IFile, IFileNode {
 					} catch (LockedException $e) {
 						$this->convertToSabreException($e);
 					}
-					throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
+					throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry(), $ex);
 				} catch (\Exception $e) {
 					$partStorage->unlink($internalPartPath);
 					// try to revert the lock state so it can be cleanup properly
@@ -455,7 +456,7 @@ class File extends Node implements IFile, IFileNode {
 		} catch (StorageNotAvailableException $e) {
 			throw new ServiceUnavailable("Failed to open file: " . $e->getMessage());
 		} catch (ForbiddenException $ex) {
-			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
+			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}
@@ -480,7 +481,7 @@ class File extends Node implements IFile, IFileNode {
 		} catch (StorageNotAvailableException $e) {
 			throw new ServiceUnavailable("Failed to unlink: " . $e->getMessage());
 		} catch (ForbiddenException $ex) {
-			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
+			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}

@@ -32,6 +32,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - keep paths on the server out of the error about a symbolic link
  */
 
 namespace OC\Files\Storage;
@@ -394,14 +399,26 @@ class Local extends Common {
 
 		// Is broken symlink?
 		if (\is_link($fullPath) && !\file_exists($fullPath)) {
-			throw new ForbiddenException("$fullPath is a broken/dead symlink", false);
+			throw self::symlinkRefused('The target of the symlink does not exist', $fullPath);
 		}
 
 		if (\substr($realPath, 0, $this->dataDirLength) === $this->realDataDir) {
 			return $fullPath;
 		} else {
-			throw new ForbiddenException("Following symlinks is not allowed ('$fullPath' -> '$realPath' not inside '{$this->realDataDir}')", false);
+			throw self::symlinkRefused(
+				'Following symlinks is not allowed',
+				"'$fullPath' -> '$realPath' not inside '{$this->realDataDir}'"
+			);
 		}
+	}
+
+	/**
+	 * Der Text der Ausnahme geht bis zum Nutzer (PUT, MKCOL, Sammel-Upload). Wo
+	 * die Dateien auf dem Server liegen, nennt deshalb nur die Ausnahme dahinter;
+	 * sie steht im Protokoll.
+	 */
+	private static function symlinkRefused(string $message, string $paths): ForbiddenException {
+		return new ForbiddenException($message, false, new \Exception($paths));
 	}
 
 	/**

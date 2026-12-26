@@ -24,6 +24,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - answer a failed file with a fixed text per kind of error and log the error
  *   - leave alone what is locked over WebDAV: check the locks for every file
  *   - check every folder name of a bulk upload path, not only the file name
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
@@ -35,8 +36,14 @@
 namespace OCA\DAV\Upload;
 
 use OCP\Files\ForbiddenException;
+use OCP\Files\InvalidPathException;
+use OCP\Files\LockNotAcquiredException;
+use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IPersistentLockingStorage;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IUserSession;
+use OCP\Lock\LockedException;
+use OCP\Util;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Server;
@@ -62,6 +69,12 @@ class BulkUploadPlugin extends ServerPlugin {
 	/** Maximum number of parts in a single request. Bounds the filesystem/DB
 	 *  operation fan-out so a tiny body cannot amplify into millions of writes. */
 	private const MAX_PARTS = 10000;
+
+	/** So viele gescheiterte Dateien einer Anfrage stehen mit dem vollständigen
+	 *  Fehler im Protokoll, die übrigen nur als Anzahl. An einem nicht erreichbaren
+	 *  Speicher scheitert jede Datei; ohne Grenze schriebe eine einzige Anfrage bis
+	 *  zu MAX_PARTS Stapelabzüge ins Protokoll. */
+	private const MAX_LOGGED_FAILURES = 10;
 
 	/** @var Server */
 	private $server;
@@ -142,9 +155,10 @@ class BulkUploadPlugin extends ServerPlugin {
 		$batchedPropagators = [];
 		// Request-weite Nebenbuchführung: kumulative Quota-Prüfung pro Storage
 		// (free_space() ist wegen der gebatchten Size-Propagation für die gesamte
-		// Request-Dauer eingefroren) und die erfolgreich geschriebenen Pfade für
-		// den Fallback bei fehlgeschlagenem commitBatch().
-		$state = ['quotaFree' => [], 'quotaUsed' => [], 'storedPaths' => []];
+		// Request-Dauer eingefroren), die erfolgreich geschriebenen Pfade für
+		// den Fallback bei fehlgeschlagenem commitBatch() und die Zahl der Dateien,
+		// die mit einem Fehler für das Protokoll gescheitert sind.
+		$state = ['quotaFree' => [], 'quotaUsed' => [], 'storedPaths' => [], 'failures' => 0];
 		try {
 			foreach ($parts as $part) {
 				$path = $part['headers']['x-file-path'];
@@ -170,6 +184,12 @@ class BulkUploadPlugin extends ServerPlugin {
 				// bis zum nächsten occ files:scan dauerhaft falsch.
 				$this->propagateStoredPathsIndividually($view, $state['storedPaths']);
 			}
+		}
+		if ($state['failures'] > self::MAX_LOGGED_FAILURES) {
+			\OC::$server->getLogger()->error(
+				'Bulk upload: {count} more files of this request failed, their errors are not logged',
+				['app' => 'dav_bulkupload', 'count' => $state['failures'] - self::MAX_LOGGED_FAILURES]
+			);
 		}
 
 		$response->setStatus(200);
@@ -478,13 +498,53 @@ class BulkUploadPlugin extends ServerPlugin {
 				'fileid' => $info->getId(),
 				'OC-FileID' => $ocFileId,
 			];
-		} catch (ForbiddenException $e) {
-			return ['error' => true, 'message' => $e->getMessage()];
 		} catch (\Throwable $e) {
 			// \Throwable (not just \Exception) so a PHP \Error in the storage stack
 			// degrades to a per-file error rather than 500-ing the entire batch.
-			return ['error' => true, 'message' => $e->getMessage()];
+			return ['error' => true, 'message' => $this->reportFailure($e, $state)];
 		}
+	}
+
+	/**
+	 * Das Speichern einer Datei ist mit einer Ausnahme gescheitert: der Text für
+	 * den Client, der vollständige Fehler für das Protokoll.
+	 *
+	 * Der Text der Ausnahme selbst kann Pfade auf dem Server, den Namen eines
+	 * Speichers oder Einzelheiten der Datenbank nennen. Unverändert hinaus geht
+	 * deshalb nur, was für Nutzer geschrieben ist: der Text zu einem unzulässigen
+	 * Namen und der zu einem Verbot. Sonst gibt es einen festen Text je Art des
+	 * Fehlers, und der vollständige Fehler steht im Protokoll - je Anfrage für
+	 * die ersten MAX_LOGGED_FAILURES Dateien, siehe httpPost().
+	 *
+	 * @param array $state request-weite Nebenbuchführung, siehe httpPost()
+	 * @return string Text für das Feld "message" der Antwort
+	 */
+	private function reportFailure(\Throwable $e, array &$state): string {
+		if ($e instanceof InvalidPathException || ($e instanceof ForbiddenException && $e->getMessage() !== '')) {
+			// Eine Regel lehnt die Datei ab: Virenfund, Virendienst nicht
+			// erreichbar, Ordner mit Ende-zu-Ende-Verschlüsselung. Der Nutzer
+			// braucht den Grund, und ein einzelnes PUT nennt ihn auch.
+			return $e->getMessage();
+		}
+		if ($e instanceof LockedException || $e instanceof LockNotAcquiredException) {
+			// Jemand liest oder schreibt die Datei gerade: kein Fehler des Servers.
+			return 'File is locked';
+		}
+
+		$unavailable = $e instanceof StorageNotAvailableException;
+		$state['failures']++;
+		if ($state['failures'] <= self::MAX_LOGGED_FAILURES) {
+			// Ein externer Speicher, der gerade nicht antwortet, ist kein Fehler des Servers
+			$level = $unavailable ? Util::WARN : Util::ERROR;
+			\OC::$server->getLogger()->logException($e, ['app' => 'dav_bulkupload', 'level' => $level]);
+		}
+		if ($unavailable) {
+			return 'Storage is temporarily not available';
+		}
+		if ($e instanceof ForbiddenException || $e instanceof NotPermittedException) {
+			return 'Permission denied';
+		}
+		return 'Could not write file';
 	}
 
 	/**

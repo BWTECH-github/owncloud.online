@@ -87,8 +87,6 @@ class LocalTest extends Storage {
 	/**
 	 */
 	public function testDisallowSymlinksOutsideDatadir() {
-		$this->expectException(\OCP\Files\ForbiddenException::class);
-
 		$subDir1 = $this->tmpDir . 'sub1';
 		$subDir2 = $this->tmpDir . 'sub2';
 		$sym = $this->tmpDir . 'sub1/sym';
@@ -99,7 +97,23 @@ class LocalTest extends Storage {
 
 		$storage = new \OC\Files\Storage\Local(['datadir' => $subDir1]);
 
-		$storage->file_put_contents('sym/foo', 'bar');
+		$this->assertRefusedWithoutPaths(static function () use ($storage) {
+			$storage->file_put_contents('sym/foo', 'bar');
+		});
+	}
+
+	/**
+	 * Der Text geht an den Nutzer, der Ort der Dateien nur ins Protokoll
+	 */
+	private function assertRefusedWithoutPaths(callable $access) {
+		try {
+			$access();
+		} catch (\OCP\Files\ForbiddenException $e) {
+			$this->assertStringNotContainsString('/', $e->getMessage());
+			$this->assertStringContainsString(\rtrim($this->tmpDir, '/'), $e->getPrevious()->getMessage());
+			return;
+		}
+		$this->fail('the access was not refused');
 	}
 
 	public function testAllowSymlinksInsideDatadir() {
@@ -120,8 +134,6 @@ class LocalTest extends Storage {
 	/**
 	 */
 	public function testBrokenSymlink() {
-		$this->expectException(\OCP\Files\ForbiddenException::class);
-
 		$linkTarget = $this->tmpDir . 'link_target';
 		$linkName = $this->tmpDir . 'broken_symlink';
 
@@ -129,6 +141,8 @@ class LocalTest extends Storage {
 		\symlink($linkTarget, $linkName);
 		\rmdir($linkTarget);
 
-		$this->instance->getSourcePath('broken_symlink');
+		$this->assertRefusedWithoutPaths(function () {
+			$this->instance->getSourcePath('broken_symlink');
+		});
 	}
 }

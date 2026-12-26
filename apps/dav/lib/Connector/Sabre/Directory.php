@@ -29,8 +29,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - hand the original refusal on to the log
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 namespace OCA\DAV\Connector\Sabre;
@@ -191,7 +192,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 			if ($ex->getPrevious() instanceof FileContentNotAllowedException) {
 				throw new FileContentNotAllowedException($ex->getMessage(), $ex->getRetry(), $ex);
 			} else {
-				throw new Forbidden($ex->getMessage(), $ex->getRetry());
+				throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 			}
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
@@ -244,7 +245,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 		} catch (InvalidPathException $ex) {
 			throw new InvalidPath($ex->getMessage());
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}
@@ -368,7 +369,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 				throw new SabreForbidden();
 			}
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		} catch (StorageNotAvailableException $e) {
@@ -518,7 +519,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 		} catch (StorageNotAvailableException $e) {
 			throw new SabreServiceUnavailable($e->getMessage());
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}

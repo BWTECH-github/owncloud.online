@@ -25,8 +25,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-04.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - hand the original refusal on to the log
  *   - adapt Tree copy() signatures to sabre/dav 4.7.1, PRODID fixtures to vobje...
  */
 
@@ -244,7 +245,7 @@ class ObjectTree extends \Sabre\DAV\Tree {
 		try {
 			$isCreatable = $this->fileView->isCreatable($destinationDir);
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		}
 		if (!$isCreatable) {
 			throw new \Sabre\DAV\Exception\Forbidden();
@@ -255,7 +256,7 @@ class ObjectTree extends \Sabre\DAV\Tree {
 		} catch (StorageNotAvailableException $e) {
 			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage());
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}

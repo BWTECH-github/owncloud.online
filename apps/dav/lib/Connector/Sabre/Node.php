@@ -32,8 +32,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-11.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - hand the original refusal on to the log
  *   - Cache share token lookups in DAV nodes
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
@@ -158,7 +159,7 @@ abstract class Node implements \Sabre\DAV\INode {
 				throw new Forbidden('Rename operation failed');
 			}
 		} catch (ForbiddenException $ex) {
-			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		}
 
 		$this->path = $newPath;
