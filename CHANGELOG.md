@@ -123,6 +123,7 @@ Check these settings before the update:
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
 * Bugfix - Keep long account names readable in the user list: [#8799162](https://github.com/BWTECH-github/owncloud.online/commit/8799162)
 * Bugfix - Accept values pasted into the settings of an external storage: [#770a3c4](https://github.com/BWTECH-github/owncloud.online/commit/770a3c4)
+* Bugfix - Sort the list of external storages by storage type and scope: [#e6631c6](https://github.com/BWTECH-github/owncloud.online/commit/e6631c6)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
 * Change - Shorter wait for other accounts behind the same address: [#54c84b9](https://github.com/BWTECH-github/owncloud.online/commit/54c84b9)
@@ -857,6 +858,13 @@ Check these settings before the update:
    saved. The page looked at the field before the value was in it.
 
    https://github.com/BWTECH-github/owncloud.online/commit/770a3c4
+
+* Bugfix - Sort the list of external storages by storage type and scope
+
+   The two column headers sorted by name, and the server refused to store the
+   order. Sorting this list also changed the order of the files view.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/e6631c6
 
 * Bugfix - Correct Spanish texts in the sharing dialog
 
