@@ -27,8 +27,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - chunk index and chunk count as integers, size of all pending chunks
  *   - make the chunked-upload transfer lock actually engage
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
@@ -78,6 +79,11 @@ class OC_FileChunking {
 	 * chunkcount. Die Längenprüfung vor dem Umwandeln verhindert, dass riesige
 	 * Ziffernfolgen als float durchrutschen.
 	 *
+	 * chunkcount und index kommen als Ganzzahl zurück. Der Index wird Teil des
+	 * Dateinamens im Zwischenspeicher: Mit führenden Nullen ("01", "001") entstand
+	 * aus demselben Chunk jedes Mal eine weitere Datei, die beim Zählen der
+	 * Übertragung fehlte und nie zusammengesetzt wurde.
+	 *
 	 * @param string $name
 	 * @return array
 	 */
@@ -93,6 +99,8 @@ class OC_FileChunking {
 		) {
 			return [];
 		}
+		$matches['chunkcount'] = (int)$count;
+		$matches['index'] = (int)$index;
 		return $matches;
 	}
 
@@ -375,6 +383,25 @@ class OC_FileChunking {
 			// ignorieren — dann wird beim nächsten Aufruf erneut gezählt
 		}
 		return $total;
+	}
+
+	/**
+	 * Größe von allem, was im Zwischenspeicher des Nutzers wartet - über alle
+	 * Übertragungen, nicht nur diese.
+	 *
+	 * @param bool $exact die Dateien im Ordner zählen, statt die Summe aus dem Datei-Cache zu nehmen
+	 * @return int|float Größe in Bytes
+	 */
+	public function getPendingSize($exact = false) {
+		return $this->getCache()->getTotalSize($exact);
+	}
+
+	/**
+	 * Entfernt, was im Zwischenspeicher des Nutzers abgelaufen ist - über alle
+	 * Übertragungen.
+	 */
+	public function removeExpired() {
+		$this->getCache()->gc();
 	}
 
 	/**

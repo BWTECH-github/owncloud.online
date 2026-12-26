@@ -26,15 +26,17 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-08.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - let the server remove the chunks it keeps in the cache folder of the
+ *     owner, also for links without the permission to delete
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
  *   - FS might have been wrongly initialized during authentication (#41453)
  */
 
 // load needed apps
 use OC\Files\Filesystem;
-use OC\Files\Storage\Wrapper\PermissionsMask;
+use OC\Files\Storage\Wrapper\PublicLinkPermissionsMask;
 use OC\Files\View;
 use OCA\DAV\Connector\Sabre\AutorenamePlugin;
 use OCA\DAV\Files\Sharing\PublicLinkCheckPlugin;
@@ -97,8 +99,14 @@ $server = $serverFactory->createServer($baseuri, $requestUri, $authBackend, func
 
 	// FIXME: should not add storage wrappers outside of preSetup, need to find a better way
 	$previousLog = Filesystem::logWarningWhenAddingStorageWrapper(false);
-	Filesystem::addStorageWrapper('sharePermissions', function ($mountPoint, $storage) use ($share) {
-		return new PermissionsMask(['storage' => $storage, 'mask' => $share->getPermissions() | Constants::PERMISSION_SHARE]);
+	Filesystem::addStorageWrapper('sharePermissions', function ($mountPoint, $storage) use ($share, $owner) {
+		return new PublicLinkPermissionsMask([
+			'storage' => $storage,
+			'mask' => $share->getPermissions() | Constants::PERMISSION_SHARE,
+			'mountPoint' => $mountPoint,
+			// dort lagert OC\Cache\File die Chunks des Besitzers zwischen
+			'cacheDir' => '/' . $owner . '/cache/',
+		]);
 	});
 	Filesystem::logWarningWhenAddingStorageWrapper($previousLog);
 

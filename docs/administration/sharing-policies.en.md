@@ -82,6 +82,26 @@ sudo -u www-data php8.4 occ config:app:set core shareapi_allow_links --value yes
 sudo -u www-data php8.4 occ config:app:set core shareapi_allow_public_upload --value no
 ```
 
+### Large files through upload links {#grosse-dateien-links}
+
+The web interface sends large files in parts. Until all parts have arrived, they
+wait in the `cache` folder of the owner, which does not count towards the owner's
+quota. To keep anyone from storing more through a link than the owner has free,
+the following applies since 11.1.5:
+
+- All waiting parts together have to fit into the free space of the owner.
+  Otherwise the server answers with 507, and the web interface reports that there
+  is not enough space.
+- The parts of aborted uploads count as well until they expire: one hour after
+  the time set with `cache_chunk_gc_ttl` in `config.php`. The default is 86400
+  seconds, so about 25 hours after the upload. A smaller value applies to future
+  uploads and must not be shorter than the longest upload takes.
+- A program that sends a part without `Content-Length` gets 411. Browsers always
+  send the length.
+
+Storages that do not report their free space have no such limit. This is the case
+for object storage without a quota and for some external storages.
+
 ## Enforcing passwords for links
 
 Passwords are not enforced across the board but per link role. The server
@@ -437,6 +457,7 @@ a later version.
 | The desktop or mobile client reports a group restriction that the server does not enforce | The capabilities report the default `yes` for `shareapi_only_share_with_group_members` and `shareapi_only_share_with_membership_groups`, while enforcement in the core assumes `no` | Set both keys explicitly instead of relying on the default |
 | A link password is rejected even though it is long enough | The `password_policy` app also checks character classes | Read the message in the dialog and adjust the policy under *Admin → Security* |
 | A link cannot be saved because an expiration date is missing | An expiration rule of the `password_policy` app is on and requires a date | Set an expiration date, or turn off `spv_expiration_password_checked` or `spv_expiration_nopassword_checked` |
+| An upload through a link reports too little space although the owner has enough free | Parts of aborted uploads take up the free space until they expire | Wait or, if no upload is running, delete the files `*-chunking-*` in the `cache` folder of the owner, see [Large files through upload links](#grosse-dateien-links) |
 | A guest cannot be invited | The domain is listed in `guests`/`blockdomains` | Remove the entry or use a different address |
 | A guest has no *Deleted files* and no versions | `files_trashbin` or `files_versions` is missing from the guest whitelist | Add them to the whitelist or set `guests`/`usewhitelist` to `false` |
 | The *Federated Cloud Sharing* panel is missing | The `federatedfilesharing` app is not enabled | Enable the app or set the keys directly with `occ` |

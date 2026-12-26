@@ -23,8 +23,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-17.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - chunks sent through a public link: all pending chunks have to fit into
+ *     the free space, the real Content-Length counts, second check after the
+ *     chunk is stored
  *   - translate QuotaPlugin comments to English
  *   - Quota checks can be bypassed for chunked uploads via public links.
  *   - resolve CI failures from upload hardening
@@ -36,6 +39,7 @@ use OCA\DAV\Upload\FutureFile;
 use OCP\Files\FileInfo;
 use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\Exception\InsufficientStorage;
+use Sabre\DAV\Exception\LengthRequired;
 use Sabre\DAV\Exception\ServiceUnavailable;
 use Sabre\DAV\INode;
 
@@ -60,10 +64,25 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 	private $server;
 
 	/**
-	 * @param \OC\Files\View $view
+	 * @var bool
 	 */
-	public function __construct($view) {
+	private $isPublicAccess;
+
+	/**
+	 * Chunk eines öffentlichen Links, den diese Anfrage gerade ablegt, mit dem
+	 * Platz, der vor dem Schreiben frei war: [\OC_FileChunking, Index, Bytes]
+	 *
+	 * @var array|null
+	 */
+	private $publicChunk;
+
+	/**
+	 * @param \OC\Files\View $view
+	 * @param bool $isPublicAccess whether DAV is accessed through a public link
+	 */
+	public function __construct($view, $isPublicAccess = false) {
 		$this->view = $view;
+		$this->isPublicAccess = $isPublicAccess;
 	}
 
 	/**
@@ -82,6 +101,7 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 
 		$server->on('beforeWriteContent', [$this, 'handleBeforeWriteContent'], 10);
 		$server->on('beforeCreateFile', [$this, 'handleBeforeCreateFile'], 10);
+		$server->on('afterCreateFile', [$this, 'handleAfterCreateFile'], 10);
 		$server->on('beforeMove', [$this, 'handleBeforeMove'], 10);
 		$server->on('beforeCopy', [$this, 'handleBeforeCopy'], 10);
 	}
@@ -195,7 +215,15 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 	 * @return bool
 	 */
 	public function checkQuota($path, $length = null, $extraSpace = 0) {
+		$req = $this->server->httpRequest;
+		// Wie File::put(): Der Kopf macht die Anfrage zum Chunk, gleich mit welchem
+		// Wert. Mit "OC-Chunked: 0" galt sie hier als gewöhnlicher Upload, wurde aber
+		// als Chunk abgelegt - jeder für sich gegen den freien Platz geprüft.
+		$isChunk = $req->hasHeader('OC-Chunked');
 		if ($length === null) {
+			if ($isChunk && $this->isPublicAccess) {
+				return $this->checkPublicChunk($path);
+			}
 			$length = $this->getLength();
 		}
 		if ($length !== null) {
@@ -203,8 +231,7 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 			if ($parentPath === null) {
 				$parentPath = '';
 			}
-			$req = $this->server->httpRequest;
-			if ($req->getHeader('OC-Chunked')) {
+			if ($isChunk) {
 				$info = \OC_FileChunking::decodeName($newName);
 				if (empty($info)) {
 					// kein gültiger Chunk-Name (z. B. chunkcount über der Obergrenze)
@@ -250,6 +277,97 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 		return true;
 	}
 
+	/**
+	 * Chunk des alten Chunk-Verfahrens über einen öffentlichen Link.
+	 *
+	 * Die Chunks warten im Ordner cache/ des Besitzers, der nicht zum Kontingent
+	 * zählt. Wer einen Link mit Upload-Recht hat, konnte deshalb Übertragungen
+	 * beginnen, ohne sie zu beenden, und so die Platte füllen: Geprüft wurde nur
+	 * die Summe der eigenen Übertragung. Hier muss alles, was dort wartet,
+	 * zusammen mit diesem Chunk in den freien Platz passen.
+	 *
+	 * Gemessen wird mit der Content-Length der Anfrage. OC-Total-Length und
+	 * X-Expected-Entity-Length sind Angaben des Aufrufers, mit denen sich die
+	 * Prüfung kleinrechnen ließ.
+	 *
+	 * @param string $path Pfad des Chunks
+	 * @throws InsufficientStorage
+	 * @throws InvalidChunkName
+	 * @throws LengthRequired
+	 * @return bool
+	 */
+	private function checkPublicChunk($path) {
+		list($parentPath, $newName) = \Sabre\Uri\split($path);
+		$info = \OC_FileChunking::decodeName((string)$newName);
+		if (empty($info)) {
+			throw new InvalidChunkName();
+		}
+		$length = $this->server->httpRequest->getHeader('Content-Length');
+		if ($length === null || !\ctype_digit($length)) {
+			// Transfer-Encoding: chunked - wie groß der Chunk wird, weiß vor dem Schreiben niemand
+			throw new LengthRequired('Chunks sent through a public link need a Content-Length');
+		}
+		$length = 0 + $length;
+
+		// Platz am Ziel der fertigen Datei, bei geteilten Ordnern der ihres Eigentümers
+		$target = \rtrim((string)$parentPath, '/') . '/' . $info['name'];
+		$freeSpace = $this->getKnownFreeSpace($target);
+		if ($freeSpace === null) {
+			// kein Maß, etwa ein externer Speicher ohne Angabe: wie bisher keine Grenze
+			return true;
+		}
+
+		$chunkHandler = $this->getFileChunking($info);
+		// ein wiederholter Chunk ersetzt den liegenden mit demselben Index
+		$needed = $length + $chunkHandler->getPendingSize() - $chunkHandler->getChunkSize($info['index']);
+		if ($needed > $freeSpace || $freeSpace <= 0) {
+			// Abgelaufene Reste dürfen keinen neuen Upload blockieren: erst sie entfernen,
+			// dann die Dateien im Ordner zählen. Ohne Kontingent ist der freie Platz der
+			// der Platte und wächst dabei, also wird auch er neu gelesen.
+			$chunkHandler->removeExpired();
+			$freeSpace = $this->getKnownFreeSpace($target);
+			if ($freeSpace === null) {
+				return true;
+			}
+			$needed = $length + $chunkHandler->getPendingSize(true) - $chunkHandler->getChunkSize($info['index']);
+			if ($needed > $freeSpace || $freeSpace <= 0) {
+				$chunkHandler->cleanup();
+				throw new InsufficientStorage();
+			}
+		}
+		$this->publicChunk = [$chunkHandler, $info['index'], $freeSpace];
+		return true;
+	}
+
+	/**
+	 * Zweite Prüfung, sobald der Chunk eines öffentlichen Links liegt.
+	 *
+	 * Die Prüfung vor dem Schreiben sieht nur, was schon fertig im Ordner liegt.
+	 * Gleichzeitige Anfragen bestehen sie alle und legten zusammen ein Vielfaches
+	 * des freien Platzes ab. Deshalb muss auch danach alles Wartende in den Platz
+	 * passen, der vorher frei war; sonst wird die Übertragung verworfen.
+	 *
+	 * @param string $uri
+	 * @param INode $parent
+	 * @throws InsufficientStorage
+	 */
+	public function handleAfterCreateFile($uri, $parent) {
+		if ($this->publicChunk === null) {
+			return;
+		}
+		list($chunkHandler, $index, $freeSpace) = $this->publicChunk;
+		$this->publicChunk = null;
+		// Mit dem letzten Chunk ist die Datei zusammengesetzt und zählt zum Kontingent,
+		// ihre Chunks sind weg. Die Anfrage darf dann nicht mehr scheitern.
+		if ($chunkHandler->getChunkSize($index) > 0
+			&& $chunkHandler->getPendingSize() > $freeSpace
+			&& $chunkHandler->getPendingSize(true) > $freeSpace
+		) {
+			$chunkHandler->cleanup();
+			throw new InsufficientStorage();
+		}
+	}
+
 	public function getFileChunking($info) {
 		// FIXME: need a factory for better mocking support
 		return new \OC_FileChunking($info);
@@ -283,5 +401,21 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 		} catch (StorageNotAvailableException $e) {
 			throw new ServiceUnavailable($e->getMessage());
 		}
+	}
+
+	/**
+	 * @param string $uri
+	 * @return int|float|null freier Platz in Bytes, null wenn der Speicher keinen nennt oder keine Grenze hat
+	 * @throws ServiceUnavailable
+	 */
+	private function getKnownFreeSpace($uri) {
+		$freeSpace = $this->getFreeSpace($uri);
+		if ($freeSpace === FileInfo::SPACE_UNKNOWN || $freeSpace === FileInfo::SPACE_UNLIMITED) {
+			return null;
+		}
+		if ($freeSpace === false || $freeSpace === null) {
+			return 0;
+		}
+		return $freeSpace;
 	}
 }

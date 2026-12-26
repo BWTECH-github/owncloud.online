@@ -22,8 +22,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-17.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - chunks sent through a public link: all pending chunks count, the real
+ *     Content-Length is required, second check after the chunk is stored
  *   - Quota checks can be bypassed for chunked uploads via public links.
  */
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
@@ -336,6 +338,362 @@ class QuotaPluginTest extends TestCase {
 		$headers = ['CONTENT-LENGTH' => '500', 'OC-CHUNKED' => 1];
 		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
 		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+	}
+
+	public function chunkHeaderValueProvider() {
+		return [
+			['0'],
+			[''],
+		];
+	}
+
+	/**
+	 * File::put() legt einen Chunk ab, sobald der Kopf OC-Chunked da ist - auch
+	 * leer oder mit "0". Die Prüfung muss dieselbe Frage stellen: Sonst gilt die
+	 * Anfrage hier als gewöhnlicher Upload, und jeder Chunk wird nur für sich
+	 * gegen den freien Platz gehalten.
+	 *
+	 * @dataProvider chunkHeaderValueProvider
+	 */
+	public function testChunkHeaderCountsWithAnyValue($headerValue) {
+		$this->init(1000, 'sub/test.txt');
+
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->method('getCurrentSize')->willReturn(800);
+		$mockChunking->method('getChunkSize')->willReturn(0);
+		$this->plugin->expects($this->once())
+			->method('getFileChunking')
+			->willReturn($mockChunking);
+
+		$headers = ['CONTENT-LENGTH' => '512', 'OC-CHUNKED' => $headerValue];
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+
+		$this->expectException(InsufficientStorage::class);
+		$this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1');
+	}
+
+	private function initPublic($freeSpace, $checkedPath = 'sub/test.txt') {
+		$view = $this->buildFileViewMock($freeSpace, $checkedPath);
+		$this->server = new \Sabre\DAV\Server();
+		$this->plugin = $this->getMockBuilder(QuotaPlugin::class)
+			->setConstructorArgs([$view, true])
+			->setMethods(['getFileChunking'])
+			->getMock();
+		$this->plugin->initialize($this->server);
+	}
+
+	/**
+	 * @param int|float $pending Summe im Zwischenspeicher laut Datei-Cache
+	 * @param int|float|null $counted Summe der gezählten Dateien, null = wie $pending
+	 * @param int $stored Größe des schon liegenden Chunks mit demselben Index
+	 * @return \OC_FileChunking|\PHPUnit\Framework\MockObject\MockObject
+	 */
+	private function getPublicChunkingMock($pending, $counted = null, $stored = 0) {
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->method('getPendingSize')
+			->willReturnCallback(function ($exact = false) use ($pending, $counted) {
+				return ($exact && $counted !== null) ? $counted : $pending;
+			});
+		$mockChunking->method('getChunkSize')
+			->with(1)
+			->willReturn($stored);
+		// die Summe der eigenen Übertragung ist für öffentliche Links kein Maß mehr
+		$mockChunking->expects($this->never())->method('getCurrentSize');
+		$this->plugin->method('getFileChunking')->willReturn($mockChunking);
+		return $mockChunking;
+	}
+
+	public function publicChunkOkProvider() {
+		return [
+			'empty cache' => [1024, 0, ['CONTENT-LENGTH' => '512']],
+			'fits exactly' => [1024, 512, ['CONTENT-LENGTH' => '512']],
+			'announced sizes do not count' => [1024, 0, ['CONTENT-LENGTH' => '512', 'OC-TOTAL-LENGTH' => '4096', 'X-EXPECTED-ENTITY-LENGTH' => '4096']],
+			'free space unknown' => [FileInfo::SPACE_UNKNOWN, 4096, ['CONTENT-LENGTH' => '512']],
+			'free space unlimited' => [FileInfo::SPACE_UNLIMITED, 4096, ['CONTENT-LENGTH' => '512']],
+		];
+	}
+
+	/**
+	 * @dataProvider publicChunkOkProvider
+	 */
+	public function testPublicChunkOk($freeSpace, $pending, $headers) {
+		$this->initPublic($freeSpace);
+		$mockChunking = $this->getPublicChunkingMock($pending);
+		$mockChunking->expects($this->never())->method('removeExpired');
+		$mockChunking->expects($this->never())->method('cleanup');
+
+		$headers['OC-CHUNKED'] = 1;
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+		$this->assertTrue($this->server->emit('afterCreateFile', ['sub/test.txt-chunking-12345-3-1', $this->createMock(Directory::class)]));
+	}
+
+	public function publicChunkFailProvider() {
+		return [
+			'chunks of other transfers fill the space' => [1024, 1000, ['CONTENT-LENGTH' => '512']],
+			'OC-Total-Length: 1' => [1024, 1000, ['CONTENT-LENGTH' => '512', 'OC-TOTAL-LENGTH' => '1']],
+			'X-Expected-Entity-Length: 1' => [1024, 1000, ['CONTENT-LENGTH' => '512', 'X-EXPECTED-ENTITY-LENGTH' => '1']],
+			'one byte too many' => [1024, 513, ['CONTENT-LENGTH' => '512']],
+			'no space left' => [0, 0, ['CONTENT-LENGTH' => '0']],
+			'space not computed' => [FileInfo::SPACE_NOT_COMPUTED, 0, ['CONTENT-LENGTH' => '512']],
+		];
+	}
+
+	/**
+	 * Chunks eines öffentlichen Links warten im Ordner cache/ des Besitzers, der
+	 * nicht zum Kontingent zählt. Deshalb zählt alles, was dort wartet - nicht
+	 * nur die Chunks derselben Übertragung -, und die Größenangaben des
+	 * Aufrufers ändern daran nichts.
+	 *
+	 * @dataProvider publicChunkFailProvider
+	 */
+	public function testPublicChunkFail($freeSpace, $pending, $headers) {
+		$this->initPublic($freeSpace);
+		$mockChunking = $this->getPublicChunkingMock($pending);
+		$mockChunking->expects($this->once())->method('removeExpired');
+		$mockChunking->expects($this->once())->method('cleanup');
+
+		$headers['OC-CHUNKED'] = 1;
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+
+		$this->expectException(InsufficientStorage::class);
+		$this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1');
+	}
+
+	public function publicChunkWithoutLengthProvider() {
+		return [
+			'no size at all' => [[]],
+			'X-Expected-Entity-Length only' => [['X-EXPECTED-ENTITY-LENGTH' => '512']],
+			'OC-Total-Length only' => [['OC-TOTAL-LENGTH' => '512']],
+			'not a number' => [['CONTENT-LENGTH' => 'A']],
+			'empty' => [['CONTENT-LENGTH' => '']],
+			'negative' => [['CONTENT-LENGTH' => '-1']],
+			'exponent' => [['CONTENT-LENGTH' => '1e3']],
+		];
+	}
+
+	/**
+	 * Ohne Content-Length (Transfer-Encoding: chunked) ist vor dem Schreiben
+	 * nicht bekannt, wie groß der Chunk wird - auch nicht, wenn der Speicher
+	 * seinen freien Platz nicht nennt.
+	 *
+	 * @dataProvider publicChunkWithoutLengthProvider
+	 */
+	public function testPublicChunkNeedsContentLength($headers) {
+		$this->initPublic(FileInfo::SPACE_UNKNOWN);
+		$this->plugin->expects($this->never())->method('getFileChunking');
+
+		$headers['OC-CHUNKED'] = 1;
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+
+		$this->expectException(\Sabre\DAV\Exception\LengthRequired::class);
+		$this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1');
+	}
+
+	/**
+	 * @dataProvider invalidChunkNameProvider
+	 */
+	public function testPublicChunkRejectsInvalidChunkNames($path) {
+		$this->initPublic(1000);
+		$this->plugin->expects($this->never())->method('getFileChunking');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '0']);
+
+		$this->expectException(\OCA\DAV\Connector\Sabre\Exception\InvalidChunkName::class);
+		$this->plugin->checkQuota($path);
+	}
+
+	/**
+	 * Abgelaufene Reste dürfen keinen neuen Upload blockieren: Wird der Platz
+	 * knapp, werden sie zuerst entfernt, danach zählen die Dateien im Ordner.
+	 */
+	public function testPublicChunkRemovesExpiredChunksBeforeItRefuses() {
+		$this->initPublic(1024);
+		$mockChunking = $this->getPublicChunkingMock(1000, 100);
+		$mockChunking->expects($this->once())->method('removeExpired');
+		$mockChunking->expects($this->never())->method('cleanup');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+	}
+
+	/**
+	 * Ohne Kontingent ist der freie Platz der der Platte: Mit den entfernten
+	 * Resten wächst er, also wird er danach neu gelesen.
+	 */
+	public function testPublicChunkReadsTheFreeSpaceAgainAfterRemovingExpiredChunks() {
+		$view = $this->getMockBuilder(View::class)
+			->setMethods(['free_space'])
+			->setConstructorArgs([])
+			->getMock();
+		$view->expects($this->exactly(2))
+			->method('free_space')
+			->with($this->identicalTo('sub/test.txt'))
+			->willReturnOnConsecutiveCalls(100, 4096);
+		$this->server = new \Sabre\DAV\Server();
+		$this->plugin = $this->getMockBuilder(QuotaPlugin::class)
+			->setConstructorArgs([$view, true])
+			->setMethods(['getFileChunking'])
+			->getMock();
+		$this->plugin->initialize($this->server);
+
+		$mockChunking = $this->getPublicChunkingMock(2000, 0);
+		$mockChunking->expects($this->once())->method('removeExpired');
+		$mockChunking->expects($this->never())->method('cleanup');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+	}
+
+	/**
+	 * Ein wiederholter Chunk ersetzt den liegenden mit demselben Index und
+	 * zählt deshalb nur mit dem, was er mehr braucht.
+	 */
+	public function testPublicChunkRetryReplacesTheStoredChunk() {
+		$this->initPublic(1024);
+		// 512 + 900 - 400 = 1012 <= 1024
+		$mockChunking = $this->getPublicChunkingMock(900, null, 400);
+		$mockChunking->expects($this->never())->method('removeExpired');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+	}
+
+	/**
+	 * Die Prüfung vor dem Schreiben sieht nur, was schon fertig im Ordner
+	 * liegt. Gleichzeitige Anfragen bestehen sie alle. Liegt der Chunk, muss
+	 * deshalb noch immer alles in den Platz passen, der vorher frei war.
+	 */
+	public function testPublicChunkIsDroppedWhenOtherRequestsFilledTheSpaceMeanwhile() {
+		$this->initPublic(1024);
+		$pending = 0;
+		$stored = 0;
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->method('getPendingSize')->willReturnCallback(function () use (&$pending) {
+			return $pending;
+		});
+		$mockChunking->method('getChunkSize')->willReturnCallback(function () use (&$stored) {
+			return $stored;
+		});
+		$mockChunking->expects($this->once())->method('cleanup');
+		$this->plugin->method('getFileChunking')->willReturn($mockChunking);
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+
+		// der eigene Chunk liegt, drei gleichzeitige Anfragen haben ihre ebenfalls abgelegt
+		$stored = 512;
+		$pending = 2048;
+		$this->expectException(InsufficientStorage::class);
+		$this->server->emit('afterCreateFile', ['sub/test.txt-chunking-12345-3-1', $this->createMock(Directory::class)]);
+	}
+
+	public function testPublicChunkStaysWhenEverythingStillFits() {
+		$this->initPublic(1024);
+		$pending = 256;
+		$stored = 0;
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->method('getPendingSize')->willReturnCallback(function () use (&$pending) {
+			return $pending;
+		});
+		$mockChunking->method('getChunkSize')->willReturnCallback(function () use (&$stored) {
+			return $stored;
+		});
+		$mockChunking->expects($this->never())->method('cleanup');
+		$this->plugin->method('getFileChunking')->willReturn($mockChunking);
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+
+		$stored = 512;
+		$pending = 1024;
+		$this->assertTrue($this->server->emit('afterCreateFile', ['sub/test.txt-chunking-12345-3-1', $this->createMock(Directory::class)]));
+	}
+
+	/**
+	 * Mit dem letzten Chunk ist die Datei zusammengesetzt und liegt im
+	 * Kontingent. Was dann noch von anderen wartet, darf diese Anfrage nicht
+	 * mehr scheitern lassen.
+	 */
+	public function testPublicChunkIsNotCheckedAgainAfterTheFileWasAssembled() {
+		$this->initPublic(1024);
+		$pending = 0;
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->method('getPendingSize')->willReturnCallback(function () use (&$pending) {
+			return $pending;
+		});
+		// nach dem Zusammensetzen gibt es den Chunk nicht mehr
+		$mockChunking->method('getChunkSize')->willReturn(0);
+		$mockChunking->expects($this->never())->method('cleanup');
+		$this->plugin->method('getFileChunking')->willReturn($mockChunking);
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+
+		$pending = 4096;
+		$this->assertTrue($this->server->emit('afterCreateFile', ['sub/test.txt-chunking-12345-3-1', $this->createMock(Directory::class)]));
+	}
+
+	/**
+	 * Angemeldete Nutzer laden weiter wie bisher: Es zählt die eigene
+	 * Übertragung, eine Content-Length ist nicht nötig, nach dem Schreiben wird
+	 * nichts geprüft.
+	 */
+	public function testChunksOfSignedInUsersAreCheckedAsBefore() {
+		$this->init(1024, 'sub/test.txt');
+		$mockChunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->disableOriginalConstructor()
+			->getMock();
+		$mockChunking->expects($this->once())->method('getCurrentSize')->willReturn(256);
+		$mockChunking->method('getChunkSize')->willReturn(0);
+		$mockChunking->expects($this->never())->method('getPendingSize');
+		$mockChunking->expects($this->never())->method('removeExpired');
+		$mockChunking->expects($this->never())->method('cleanup');
+		$this->plugin->method('getFileChunking')->willReturn($mockChunking);
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1, 'CONTENT-LENGTH' => '512']);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-1'));
+		$this->assertTrue($this->server->emit('afterCreateFile', ['sub/test.txt-chunking-12345-3-1', $this->createMock(Directory::class)]));
+
+		// ohne jede Größenangabe gibt es weiter keine Prüfung und keinen Fehler
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', ['OC-CHUNKED' => 1]);
+		$this->assertTrue($this->plugin->checkQuota('/sub/test.txt-chunking-12345-3-2'));
+	}
+
+	/**
+	 * Gewöhnliche Uploads über einen öffentlichen Link landen im Kontingent
+	 * und werden wie bisher geprüft - auch ohne Content-Length.
+	 *
+	 * @dataProvider quotaOkayProvider
+	 */
+	public function testPlainUploadThroughPublicLinkIsCheckedAsBefore($quota, $headers) {
+		$this->initPublic($quota, '');
+		$this->plugin->expects($this->never())->method('getFileChunking');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+		$this->assertTrue($this->plugin->checkQuota(''));
+	}
+
+	/**
+	 * @dataProvider quotaExceededProvider
+	 */
+	public function testPlainUploadThroughPublicLinkFailsAsBefore($quota, $headers) {
+		$this->initPublic($quota, '');
+		$this->plugin->expects($this->never())->method('getFileChunking');
+
+		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
+		$this->expectException(InsufficientStorage::class);
+		$this->plugin->checkQuota('');
 	}
 
 	private function buildFileViewMock($quota, $checkedPath) {

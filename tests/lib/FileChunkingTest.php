@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - chunk index and chunk count as integers, size of all pending chunks
  *   - make the chunk cache mock store bytes and pin the encryption help link
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
  */
@@ -222,6 +223,68 @@ class FileChunkingTest extends \Test\TestCase {
 		} else {
 			$this->assertSame([], $info);
 		}
+	}
+
+	public function dataDecodeNameNumbers() {
+		return [
+			['file.txt-chunking-42-3-0', 3, 0],
+			['file.txt-chunking-42-3-2', 3, 2],
+			['file.txt-chunking-42-3-02', 3, 2],
+			['file.txt-chunking-42-3-000', 3, 0],
+			['file.txt-chunking-42-0003-0000000000000000000002', 3, 2],
+			['file.txt-chunking-42-100000-099999', 100000, 99999],
+		];
+	}
+
+	/**
+	 * Der Index wird Teil des Dateinamens im Zwischenspeicher. Mit führenden
+	 * Nullen entstand aus einem Chunk eine zweite Datei, die bei der Größe der
+	 * Übertragung nicht mitzählte und nie zusammengesetzt wurde.
+	 *
+	 * @dataProvider dataDecodeNameNumbers
+	 */
+	public function testDecodeNameReducesCountAndIndexToIntegers($name, $count, $index) {
+		$info = \OC_FileChunking::decodeName($name);
+		$this->assertSame($count, $info['chunkcount']);
+		$this->assertSame($index, $info['index']);
+	}
+
+	public function testLeadingZerosAddressTheSameChunk() {
+		$store = [];
+		$fileChunking = $this->getChunkingWithCache($store);
+
+		foreach (['file-chunking-42-3-1', 'file-chunking-42-3-01', 'file-chunking-42-3-0001'] as $name) {
+			$info = \OC_FileChunking::decodeName($name);
+			$fileChunking->store($info['index'], $this->chunkStream(1000));
+		}
+
+		$this->assertSame(['file-chunking-42-1'], \array_keys($store));
+		$this->assertEquals(1000, $fileChunking->getCurrentSize());
+	}
+
+	/**
+	 * Für öffentliche Links zählt alles, was im Zwischenspeicher wartet, über
+	 * alle Übertragungen: aus dem Datei-Cache oder im Ordner gezählt.
+	 */
+	public function testPendingSizeCoversTheWholeCache() {
+		$cache = $this->createMock('\OC\Cache\File');
+		$cache->expects($this->exactly(2))->method('getTotalSize')
+			->willReturnCallback(function ($recount = false) {
+				return $recount ? 4000 : 5000;
+			});
+		$cache->expects($this->never())->method('getNumberedKeys');
+
+		$fileChunking = $this->getChunkingWithCount(3, $cache);
+		$this->assertSame(5000, $fileChunking->getPendingSize());
+		$this->assertSame(4000, $fileChunking->getPendingSize(true));
+	}
+
+	public function testRemoveExpiredRunsTheGarbageCollectionOfTheCache() {
+		$cache = $this->createMock('\OC\Cache\File');
+		$cache->expects($this->once())->method('gc');
+		$cache->expects($this->never())->method('remove');
+
+		$this->getChunkingWithCount(3, $cache)->removeExpired();
 	}
 
 	/**

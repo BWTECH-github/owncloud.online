@@ -20,6 +20,7 @@
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
  *   - trusted_proxies: the header is read from the right, list every proxy of a chain
+ *   - cache_chunk_gc_ttl: waiting chunks count for uploads through public links
  *   - close the open items from the v11.0.0 security delta
  *   - harden public preview permission check and backend user homes
  *   - Pregenerate image previews in the background
@@ -1375,6 +1376,10 @@ $CONFIG = [
  * garbage collection (in seconds). Increase this value if users have
  * issues uploading very large files via the ownCloud Client as upload isn't
  * completed within one day.
+ *
+ * When a file is uploaded through a public link, all chunks waiting in the cache
+ * folder of the owner have to fit into the free space of the owner. The chunks of
+ * an aborted upload count until they expire, one hour after this time.
  */
 'cache_chunk_gc_ttl' => 86400, // 60*60*24 = 1 day
 

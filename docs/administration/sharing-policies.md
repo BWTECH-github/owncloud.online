@@ -85,6 +85,27 @@ sudo -u www-data php8.4 occ config:app:set core shareapi_allow_links --value yes
 sudo -u www-data php8.4 occ config:app:set core shareapi_allow_public_upload --value no
 ```
 
+### Große Dateien über Upload-Links {#grosse-dateien-links}
+
+Große Dateien schickt die Weboberfläche in Teilen. Bis alle Teile da sind, warten
+sie im Ordner `cache` des Eigentümers, der nicht zu seinem Kontingent zählt.
+Damit über einen Link niemand mehr ablegt, als der Eigentümer frei hat, gilt seit
+11.1.5:
+
+- Alle wartenden Teile zusammen müssen in den freien Platz des Eigentümers
+  passen. Sonst antwortet der Server mit 507, und die Weboberfläche meldet, dass
+  der Speicherplatz nicht reicht.
+- Auch die Teile abgebrochener Uploads zählen mit, bis sie ablaufen: eine Stunde
+  nach der Frist aus `cache_chunk_gc_ttl` in der `config.php`. Der Standard sind
+  86400 Sekunden, also gut 25 Stunden nach dem Hochladen. Ein kleinerer Wert gilt
+  für künftige Uploads und darf nicht unter der Dauer des längsten Uploads
+  liegen.
+- Ein Programm, das einen Teil ohne `Content-Length` schickt, bekommt 411.
+  Browser geben die Länge immer an.
+
+Speicher, die ihren freien Platz nicht nennen, haben keine solche Grenze. Das
+gilt für Objektspeicher ohne Kontingent und für manche externen Speicher.
+
 ## Passwortzwang für Links
 
 Der Passwortzwang wird nicht pauschal gesetzt, sondern je Link-Rolle. Der Server
@@ -458,6 +479,7 @@ in einer späteren Version ändert.
 | Desktop- oder Mobil-Client meldet eine Gruppenbeschränkung, die der Server nicht durchsetzt | Die Fähigkeitsauskunft meldet für `shareapi_only_share_with_group_members` und `shareapi_only_share_with_membership_groups` den Vorgabewert `yes`, während die Durchsetzung im Kern von `no` ausgeht | Beide Schlüssel ausdrücklich setzen, statt sich auf den Standard zu verlassen |
 | Link-Passwort wird trotz erfüllter Länge abgelehnt | Die App `password_policy` prüft zusätzlich Zeichenklassen | Meldung im Dialog lesen und die Richtlinie unter *Administration → Sicherheit* anpassen |
 | Link lässt sich nicht speichern, es fehle ein Ablaufdatum | Eine Ablaufregel der App `password_policy` ist aktiv und verlangt zwingend ein Datum | Ablaufdatum setzen oder `spv_expiration_password_checked` bzw. `spv_expiration_nopassword_checked` abschalten |
+| Upload über einen Link meldet zu wenig Speicherplatz, obwohl der Eigentümer genug frei hat | Teile abgebrochener Uploads belegen den freien Platz, bis sie ablaufen | Abwarten oder, wenn kein Upload läuft, die Dateien `*-chunking-*` im Ordner `cache` des Eigentümers löschen, siehe [Große Dateien über Upload-Links](#grosse-dateien-links) |
 | Gast kann nicht eingeladen werden | Die Domain steht in `guests`/`blockdomains` | Eintrag entfernen oder eine andere Adresse verwenden |
 | Gast hat keinen Papierkorb und keine Versionen | `files_trashbin` bzw. `files_versions` fehlen in der Gast-Whitelist | Whitelist ergänzen oder `guests`/`usewhitelist` auf `false` setzen |
 | Panel *Federated-Cloud-Sharing* fehlt | Die App `federatedfilesharing` ist nicht aktiv | App aktivieren oder die Schlüssel direkt per `occ` setzen |

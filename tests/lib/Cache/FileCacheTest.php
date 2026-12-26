@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public
  * License along with this library.  If not, see <http://www.gnu.org/licenses/>.
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - size of all entries, from the file cache and counted in the folder
  */
 
 namespace Test\Cache;
@@ -164,5 +169,65 @@ class FileCacheTest extends TestCache {
 		$this->instance->set('key2', 'value2');
 
 		$this->instance->gc();
+	}
+
+	public function testTotalSizeAddsUpAllEntries() {
+		$this->instance->set('key1', 'value1');
+		$this->instance->set('key2', \str_repeat('x', 1000));
+
+		// "hack" aus setUp() liegt auch im Ordner
+		$this->assertEquals(1010, $this->instance->getTotalSize());
+		$this->assertEquals(1010, $this->instance->getTotalSize(true));
+
+		$this->instance->remove('key2');
+		$this->assertEquals(10, $this->instance->getTotalSize());
+		$this->assertEquals(10, $this->instance->getTotalSize(true));
+	}
+
+	/**
+	 * Der Datei-Cache kennt nur, was über ihn geschrieben und gelöscht wurde.
+	 * Gezählt wird dagegen, was im Ordner liegt: auch Teil-Dateien laufender
+	 * Schreibvorgänge, und nichts, was am Server vorbei entfernt wurde.
+	 */
+	public function testTotalSizeRecountLooksAtTheFolderItself() {
+		$this->instance->set('key1', 'value1');
+		$this->instance->set('key2', \str_repeat('x', 1000));
+		list($storage, $folder) = $this->rootView->resolvePath('/test/cache');
+
+		$storage->file_put_contents($folder . '/key3.AbCdEfGhIjKlMnOp.part', \str_repeat('y', 300));
+		$storage->unlink($folder . '/key2');
+
+		$this->assertEquals(1010, $this->instance->getTotalSize());
+		$this->assertEquals(310, $this->instance->getTotalSize(true));
+	}
+
+	/**
+	 * Führt der Datei-Cache für den Ordner keine Summe, wird gezählt.
+	 */
+	public function testTotalSizeWithoutSizeInTheFileCache() {
+		$this->instance->set('key1', 'value1');
+		list($storage, $folder) = $this->rootView->resolvePath('/test/cache');
+		$cache = $storage->getCache();
+		$cache->update($cache->getId($folder), ['size' => -1]);
+
+		$this->assertEquals(10, $this->instance->getTotalSize());
+	}
+
+	/**
+	 * Was gc() entfernt, zählt danach nicht mehr - weder im Ordner noch im
+	 * Datei-Cache. Die Zeit wird gesetzt statt abgewartet.
+	 */
+	public function testGarbageCollectFreesTheSpaceOfExpiredEntries() {
+		$this->instance->set('key1', 'value1');
+		$this->instance->set('key2', \str_repeat('x', 1000));
+		list($storage, $folder) = $this->rootView->resolvePath('/test/cache');
+		$storage->touch($folder . '/key2', 1000000000);
+
+		$this->instance->gc();
+
+		$this->assertFalse($this->instance->hasKey('key2'));
+		$this->assertTrue($this->instance->hasKey('key1'));
+		$this->assertEquals(10, $this->instance->getTotalSize());
+		$this->assertEquals(10, $this->instance->getTotalSize(true));
 	}
 }

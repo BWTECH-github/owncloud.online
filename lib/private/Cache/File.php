@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-07.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - size of all entries, from the file cache and counted in the folder
  *   - allow chunk cache on public-link uploads
  */
 
@@ -187,6 +188,51 @@ class File implements ICache {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * Platz, den alle Einträge zusammen belegen.
+	 *
+	 * Ohne $recount kommt die Summe aus dem Datei-Cache: eine Abfrage statt eines
+	 * Durchlaufs über den Ordner. Der Datei-Cache kennt aber nur, was über ihn
+	 * geschrieben und gelöscht wurde. Mit $recount zählen die Dateien im Ordner
+	 * selbst, auch Teil-Dateien laufender Schreibvorgänge (.part) - teurer, dafür
+	 * unabhängig davon, ob am Server vorbei aufgeräumt wurde.
+	 *
+	 * @param bool $recount
+	 * @return int|float Größe in Bytes
+	 * @throws \OC\ForbiddenException
+	 */
+	public function getTotalSize($recount = false) {
+		$storage = $this->getStorage();
+		if (!$recount) {
+			$info = $storage->getFileInfo('/', false);
+			if ($info === false) {
+				// den Ordner gibt es nicht
+				return 0;
+			}
+			$size = $info->getSize();
+			if (\is_numeric($size) && $size >= 0) {
+				return 0 + $size;
+			}
+			// der Datei-Cache führt für den Ordner keine Summe: zählen
+		}
+		$total = 0;
+		if ($storage->is_dir('/')) {
+			$dh = $storage->opendir('/');
+			if (\is_resource($dh)) {
+				while (($file = \readdir($dh)) !== false) {
+					if ($file !== '.' && $file !== '..') {
+						$size = $storage->filesize('/' . $file);
+						if (\is_numeric($size) && $size > 0) {
+							$total += $size;
+						}
+					}
+				}
+				\closedir($dh);
+			}
+		}
+		return $total;
 	}
 
 	/**
