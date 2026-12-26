@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - isUrlTrusted: refuse addresses that browsers read differently
  */
 
 namespace OC\Security;
@@ -56,16 +61,35 @@ class TrustedDomainHelper {
 		return $host;
 	}
 
+	/**
+	 * Zeigt eine vollständige Adresse auf diesen Server?
+	 *
+	 * Browser lesen Adressen nachsichtiger als parse_url(): Einen Backslash
+	 * nehmen sie als Schrägstrich, Tabulatoren und Zeilenumbrüche lassen sie
+	 * weg, und was vor dem @ steht, ist nur ein Benutzername. Eine Adresse mit
+	 * solchen Teilen kann deshalb woanders enden, als parse_url() sagt. In den
+	 * Adressen, die der Server selbst bildet, kommt nichts davon vor - sie gilt
+	 * nicht als vertraut.
+	 *
+	 * @param string $url
+	 * @return bool
+	 */
 	public function isUrlTrusted(string $url): bool {
-		$host = parse_url($url, PHP_URL_HOST);
-		$port = parse_url($url, PHP_URL_PORT);
-		if (!$host) {
+		if (\preg_match('/[\x00-\x20\x7F\\\\]/', $url) === 1) {
 			return false;
 		}
-		if ($port) {
-			return $this->isTrustedDomain("$host:$port");
+		$parts = \parse_url($url);
+		if (!\is_array($parts) || !isset($parts['scheme'], $parts['host']) || $parts['host'] === '') {
+			return false;
 		}
-		return $this->isTrustedDomain((string)$host);
+		if (!\in_array(\strtolower($parts['scheme']), ['http', 'https'], true)) {
+			return false;
+		}
+		if (isset($parts['user']) || isset($parts['pass'])) {
+			return false;
+		}
+		$host = $parts['host'];
+		return $this->isTrustedDomain(isset($parts['port']) ? "$host:{$parts['port']}" : $host);
 	}
 
 	/**

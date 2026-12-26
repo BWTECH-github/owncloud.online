@@ -147,7 +147,65 @@ class MailNotificationsTest extends TestCase {
 		$share->method('getNodeId')->willReturn(1);
 		$share->method('getNode')->willReturn($node);
 		$share->method('getShareOwner')->willReturn('testuser');
+		$share->method('getToken')->willReturn('TOKEN');
+		// dieselbe Route wie das Feld "url" der Freigabe-Schnittstelle
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->with('files_sharing.sharecontroller.showShare', ['token' => 'TOKEN'])
+			->willReturn('https://cloud.example/index.php/s/TOKEN');
 		return $share;
+	}
+
+	public function linksOfTheClient() {
+		return [
+			'the address the web interface sends' => ['https://cloud.example/index.php/s/TOKEN'],
+			'another host' => ['https://evil.example/index.php/s/TOKEN'],
+			'host behind a user name' => ['https://cloud.example@evil.example/s/TOKEN'],
+			'host behind a backslash' => ['https://evil.example\\@cloud.example/s/TOKEN'],
+			'other scheme' => ['javascript://cloud.example/%0Aalert(1)/TOKEN'],
+		];
+	}
+
+	/**
+	 * Aus der Anfrage zaehlt nur das Token. Die Adresse in der Mail bildet der
+	 * Server - sonst verschickte er im eigenen Namen, was der Aufrufer angibt.
+	 *
+	 * @dataProvider linksOfTheClient
+	 */
+	public function testLinkInTheMailIsGeneratedByTheServer($clientLink) {
+		$this->config
+			->method('getAppValue')
+			->withConsecutive(
+				['core', 'shareapi_allow_public_notification', 'no'],
+				['core', 'shareapi_public_notification_lang', null]
+			)
+			->willReturnOnConsecutiveCalls('yes', null);
+		$bodies = [];
+		$message = $this->createMock(Message::class);
+		$message->method('setHtmlBody')->willReturnCallback(function ($body) use (&$bodies, $message) {
+			$bodies['html'] = $body;
+			return $message;
+		});
+		$message->method('setPlainBody')->willReturnCallback(function ($body) use (&$bodies, $message) {
+			$bodies['text'] = $body;
+			return $message;
+		});
+		$this->mailer->method('createMessage')->willReturn($message);
+		$this->mailer->method('send')->willReturn([]);
+		$this->shareManager->expects($this->once())->method('getShareByToken')
+			->with('TOKEN')->willReturn($this->createMockShare('MyFile', 3600));
+		$eventLink = null;
+		$this->eventDispatcher->addListener('share.sendmail', function (GenericEvent $event) use (&$eventLink) {
+			$eventLink = $event->getArgument('link');
+		});
+
+		$this->assertSame([], $this->mailNotifications->sendLinkShareMail($this->user, ['lukas@owncloud.com'], $clientLink));
+
+		foreach (['html', 'text'] as $part) {
+			$this->assertStringContainsString('https://cloud.example/index.php/s/TOKEN', $bodies[$part]);
+			$this->assertStringNotContainsString('evil.example', $bodies[$part]);
+			$this->assertStringNotContainsString('javascript', $bodies[$part]);
+		}
+		$this->assertSame('https://cloud.example/index.php/s/TOKEN', $eventLink);
 	}
 
 	public function testSendLinkShareMailWithoutReplyTo() {
@@ -264,7 +322,7 @@ class MailNotificationsTest extends TestCase {
 		$this->assertEquals('share.sendmail', $calledEvent[0]);
 		$this->assertInstanceOf(GenericEvent::class, $calledEvent[1]);
 		$this->assertArrayHasKey('link', $calledEvent[1]);
-		$this->assertEquals('https://owncloud.com/file/?foo=bar', $calledEvent[1]->getArgument('link'));
+		$this->assertEquals('https://cloud.example/index.php/s/TOKEN', $calledEvent[1]->getArgument('link'));
 		$this->assertArrayHasKey('to', $calledEvent[1]);
 		$this->assertEquals('lukas@owncloud.com', $calledEvent[1]->getArgument('to'));
 	}

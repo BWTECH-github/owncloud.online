@@ -42,6 +42,36 @@ class TrustedDomainHelperTest extends TestCase {
 		$this->assertTrue($trustedDomainHelper->isUrlTrusted("http://host.one.test:1234/index.php/s/123456"));
 		$this->assertTrue($trustedDomainHelper->isUrlTrusted("http://host.three.test:443/index.php/s/123456"));
 		$this->assertFalse($trustedDomainHelper->isUrlTrusted(""));
+		$this->assertTrue($trustedDomainHelper->isUrlTrusted("HTTPS://host.two.test/s/123456?path=/%C3%A4#x"));
+		$this->assertTrue($trustedDomainHelper->isUrlTrusted("https://[1fff:0:a88:85a3::ac1f]/s/123456"));
+	}
+
+	public function untrustedUrls(): array {
+		return [
+			'other host' => ['https://evil.test/s/123456'],
+			'user name in front of another host' => ['https://host.one.test@evil.test/s/123456'],
+			'user name in front of the host' => ['https://evil.test@host.one.test/s/123456'],
+			'empty user name' => ['https://@host.one.test/s/123456'],
+			'password' => ['https://a:b@host.one.test/s/123456'],
+			'backslash, a slash for browsers' => ['https://evil.test\\@host.one.test/s/123456'],
+			'backslash in the path' => ['https://host.one.test/\\evil.test/123456'],
+			'line break' => ["https://host.one.test/s/\nhttps://evil.test/123456"],
+			'tab, removed by browsers' => ["https://host.one.test\t.evil.test/s/123456"],
+			'space' => ['https://host.one.test/s/ https://evil.test/123456'],
+			'null byte' => ["https://host.one.test/s/123456\0"],
+			'no scheme' => ['//host.one.test/s/123456'],
+			'script' => ['javascript://host.one.test/%0Aalert(1)/123456'],
+			'other scheme' => ['ftp://host.one.test/s/123456'],
+			'no host' => ['https:///s/123456'],
+		];
+	}
+
+	/**
+	 * @dataProvider untrustedUrls
+	 */
+	public function testIsUrlTrustedRefusesWhatBrowsersReadDifferently(string $url): void {
+		$this->config->method('getSystemValue')->with('trusted_domains')->willReturn(['host.one.test']);
+		$this->assertFalse((new TrustedDomainHelper($this->config))->isUrlTrusted($url));
 	}
 
 	/**

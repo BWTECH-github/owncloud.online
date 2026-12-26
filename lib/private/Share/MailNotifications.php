@@ -26,6 +26,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - sendLinkShareMail: generate the address on the server
  */
 
 namespace OC\Share;
@@ -229,7 +234,8 @@ class MailNotifications {
 	 *
 	 * @param IUser $sender
 	 * @param string[] $recipients recipient email addresses
-	 * @param string $link the share link
+	 * @param string $link the share link; nur das Token am Ende zählt, die
+	 *                     Adresse in der Mail bildet der Server
 	 * @param string $personalNote sender note
 	 * @param string|null $password Klartextpasswort des Links für die Mail;
 	 *                              nur der Dialog kennt es, hier wird es weder
@@ -264,6 +270,13 @@ class MailNotifications {
 		} catch (ShareNotFound $e) {
 			return $recipients;
 		}
+		// Aus der Anfrage zählt nur das Token. Die Adresse bildet der Server selbst,
+		// über dieselbe Route wie das Feld "url" der Freigabe-Schnittstelle. Früher
+		// ging der Link des Aufrufers in die Mail - im Namen dieses Servers.
+		$link = $this->urlGenerator->linkToRouteAbsolute(
+			'files_sharing.sharecontroller.showShare',
+			['token' => $share->getToken()]
+		);
 		$l10n = \OC::$server->getL10N('lib', $notificationLang);
 		$expirationDate = null;
 		if ($share->getExpirationDate()) {
