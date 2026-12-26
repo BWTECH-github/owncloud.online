@@ -125,7 +125,7 @@ Release-Paket, bevor Sie es auspacken:
   gebaut wurde. Prüfen lässt sie sich mit der GitHub-Kommandozeile `gh`:
 
     ```bash
-    gh attestation verify owncloud-online-11.1.5.tar.gz \
+    gh attestation verify owncloud-online-11.1.4.tar.gz \
       --repo BWTECH-github/owncloud.online
     ```
 
@@ -506,7 +506,8 @@ in den Proxy.
 Bei externen Speichern bestimmt, wer sie anlegt, welchen Rechner der Server
 anspricht. Ab Werk ist jeder erlaubt, weil Betriebe damit ihre eigenen Dateiserver
 einbinden. Dürfen Personen Speicher anlegen, die das Netz hinter dem Server nicht
-erreichen sollen, gehört dieser Schalter in die `config.php`:
+erreichen sollen, gehört dieser Schalter in die `config.php`. Er wirkt ab 11.1.5,
+ältere Versionen beachten ihn nicht:
 
 ```php
 'files_external_allow_local_hosts' => false,

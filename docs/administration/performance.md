@@ -120,14 +120,14 @@ Betrieb aktiviert, deaktiviert und aktualisiert werden.
 
 Das Skript liegt im Quellcode-Repository, nicht im Release-Paket. Für eine
 Installation aus dem Release-Paket legen Sie es passend zur installierten
-Version unter `build/` im Installationsverzeichnis ab, hier für 11.1.5. Es
+Version unter `build/` im Installationsverzeichnis ab, hier für 11.1.4. Es
 bestimmt das Installationsverzeichnis über seinen eigenen Ablageort und muss
 deshalb genau dort liegen:
 
 ```bash
 sudo -u www-data mkdir -p /var/www/owncloud.online/build
 sudo -u www-data curl -fLo /var/www/owncloud.online/build/preload.php \
-  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.5/build/preload.php
+  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.4/build/preload.php
 ```
 
 Von außen ist die Datei nicht abrufbar: Die `.htaccess` und die
@@ -180,8 +180,8 @@ Auf einer Instanz mit warmem OPcache bewegt der kompilierte Routen-Cache
 (`route.cache`) die Antwortzeit nicht messbar: OPcache hält die Routen-Dateien
 bereits vor, und der Router baut ohnehin nur die Routen bereits geladener Apps.
 Der Routen-Cache hilft vor allem bei kaltem oder abgeschaltetem OPcache und
-frisch gestarteten FPM-Workern. Er liegt als JSON-Datei mit Prüfsumme im
-Ordner `route-cache` des Datenverzeichnisses und darf jederzeit gelöscht werden:
+frisch gestarteten FPM-Workern. Er liegt seit 11.1.5 als JSON-Datei mit Prüfsumme
+im Ordner `route-cache` des Datenverzeichnisses und darf jederzeit gelöscht werden:
 Der nächste Aufruf legt ihn neu an.
 
 Den größten Teil der Kosten einer angemeldeten Anfrage verursachen das

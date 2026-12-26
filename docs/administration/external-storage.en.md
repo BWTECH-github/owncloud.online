@@ -280,7 +280,8 @@ By default, an external storage may point to any host, including the server
 itself and the network behind it. For a file server in your own building, that is
 intended. It is not if people who must not reach that network may add storages:
 accounts with `allow_user_mounting`, or customers with administrator rights on a
-hosted instance. For such instances there is a switch in `config.php`:
+hosted instance. For such instances 11.1.5 adds a switch to `config.php`. Older
+versions ignore it:
 
 ```php
 'files_external_allow_local_hosts' => false,

@@ -292,8 +292,8 @@ Ein externer Speicher darf ab Werk auf jeden Rechner zeigen, auch auf den Server
 selbst und in das Netz dahinter. Für einen Dateiserver im eigenen Haus ist das so
 gewollt. Es ist nicht gewollt, wenn Personen Speicher anlegen dürfen, die dieses
 Netz nicht erreichen sollen: Konten mit `allow_user_mounting` oder Kunden mit
-Verwaltungsrechten auf einer gehosteten Instanz. Für solche Instanzen gibt es
-einen Schalter in der `config.php`:
+Verwaltungsrechten auf einer gehosteten Instanz. Für solche Instanzen gibt es ab
+11.1.5 einen Schalter in der `config.php`. Ältere Versionen beachten ihn nicht:
 
 ```php
 'files_external_allow_local_hosts' => false,

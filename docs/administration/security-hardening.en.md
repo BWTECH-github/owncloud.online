@@ -122,7 +122,7 @@ before you unpack it instead:
   it with the GitHub command line tool `gh`:
 
     ```bash
-    gh attestation verify owncloud-online-11.1.5.tar.gz \
+    gh attestation verify owncloud-online-11.1.4.tar.gz \
       --repo BWTECH-github/owncloud.online
     ```
 
@@ -494,7 +494,8 @@ into the proxy.
 Whoever adds an external storage decides which host the server contacts. By
 default every host is allowed, because organizations mount their own file servers
 this way. If people who must not reach the network behind the server may add
-storages, put this switch into `config.php`:
+storages, put this switch into `config.php`. It works from 11.1.5 on; older
+versions ignore it:
 
 ```php
 'files_external_allow_local_hosts' => false,

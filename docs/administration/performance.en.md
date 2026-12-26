@@ -117,14 +117,14 @@ is running.
 
 The script is in the source repository, not in the release package. For an
 installation from the release package, place it under `build/` in the
-installation directory, matching the installed version, here 11.1.5. The
+installation directory, matching the installed version, here 11.1.4. The
 script finds the installation directory from its own location, so it must be
 exactly there:
 
 ```bash
 sudo -u www-data mkdir -p /var/www/owncloud.online/build
 sudo -u www-data curl -fLo /var/www/owncloud.online/build/preload.php \
-  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.5/build/preload.php
+  https://raw.githubusercontent.com/BWTECH-github/owncloud.online/v11.1.4/build/preload.php
 ```
 
 The file cannot be fetched from outside: `.htaccess` and the nginx
@@ -175,8 +175,8 @@ On an instance with a warm OPcache, the compiled route cache (`route.cache`)
 makes no measurable difference to response times: OPcache already holds the
 route files, and the router only builds the routes of apps that are already
 loaded. The route cache helps mainly with a cold or disabled OPcache and with
-freshly started FPM workers. It is a JSON file with a checksum in the folder
-`route-cache` of the data directory and can be deleted at any time: the next
+freshly started FPM workers. Since 11.1.5, it is a JSON file with a checksum in
+the folder `route-cache` of the data directory and can be deleted at any time: the next
 request creates it again.
 
 Most of the cost of an authenticated request comes from repeated password
