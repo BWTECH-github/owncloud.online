@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - shares_create_user stores the user id of the account, not the input
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - add oco_mcp — Model Context Protocol server for AI assistants
  */
@@ -21,6 +22,7 @@ use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Share;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
@@ -35,6 +37,7 @@ class SharesTool {
 	private IShareManager $shareManager;
 	private IRootFolder $rootFolder;
 	private IURLGenerator $urlGenerator;
+	private IUserManager $userManager;
 	private string $userId;
 	private ?IConfig $config;
 	private ?IGroupManager $groupManager;
@@ -65,6 +68,7 @@ class SharesTool {
 		IShareManager $shareManager,
 		IRootFolder $rootFolder,
 		IURLGenerator $urlGenerator,
+		IUserManager $userManager,
 		string $userId,
 		bool $writeEnabled,
 		?IConfig $config = null,
@@ -74,6 +78,7 @@ class SharesTool {
 		$this->shareManager = $shareManager;
 		$this->rootFolder = $rootFolder;
 		$this->urlGenerator = $urlGenerator;
+		$this->userManager = $userManager;
 		$this->userId = $userId;
 		$this->writeEnabled = $writeEnabled;
 		$this->config = $config;
@@ -153,15 +158,21 @@ class SharesTool {
 	public function createUser(string $path, string $share_with, int $permissions = Constants::PERMISSION_ALL): array {
 		$this->assertWrite();
 		$node = $this->node($path);
+		// Der Kern findet „BOB“ als Konto „bob“, vergleicht Empfänger aber genau. Ab
+		// hier zählt deshalb nur die Kennung des Kontos, wie bei der OCS-API.
+		$recipient = $this->userManager->get($share_with);
+		if ($recipient === null) {
+			throw new ToolCallException('User not found: ' . $share_with);
+		}
 		$share = $this->shareManager->newShare();
 		$share->setNode($node)
 			->setShareType(Share::SHARE_TYPE_USER)
 			->setSharedBy($this->userId)
-			->setSharedWith($share_with)
+			->setSharedWith($recipient->getUID())
 			->setPermissions($permissions);
 		// Wie die OCS-API: Ist die automatische Annahme global oder beim
 		// Empfänger aus, bleibt die Freigabe ausstehend, bis er sie annimmt.
-		$share->setState($this->recipientAutoAccepts($share_with) ? Share::STATE_ACCEPTED : Share::STATE_PENDING);
+		$share->setState($this->recipientAutoAccepts($recipient->getUID()) ? Share::STATE_ACCEPTED : Share::STATE_PENDING);
 		return $this->describe($this->shareManager->createShare($share));
 	}
 

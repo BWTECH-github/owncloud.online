@@ -96,6 +96,8 @@ namespace OCP {
 		public const SHARE_TYPE_USER = 0;
 		public const SHARE_TYPE_GROUP = 1;
 		public const SHARE_TYPE_LINK = 3;
+		public const STATE_ACCEPTED = 0;
+		public const STATE_PENDING = 1;
 	}
 }
 
@@ -120,6 +122,8 @@ namespace OCP\Files {
 
 namespace OCP\Share {
 	interface IManager {
+	}
+	interface IShare {
 	}
 }
 
@@ -195,6 +199,10 @@ namespace {
 
 		public function getAppValue(string $app, string $key, string $default = ''): string {
 			return $this->werte[$key] ?? $default;
+		}
+
+		public function getUserValue($uid, $app, $key, $default = null) {
+			return $default;
 		}
 
 		public function setAppValue(string $app, string $key, string $value): void {
@@ -483,9 +491,9 @@ namespace {
 	 */
 	function baueFabrik(string $datenverzeichnis, array $ersatz = []): \OCA\OcoMcp\Mcp\ServerFactory {
 		return new \OCA\OcoMcp\Mcp\ServerFactory(
-			new class implements \OCP\Files\IRootFolder {
+			$ersatz[\OCP\Files\IRootFolder::class] ?? new class implements \OCP\Files\IRootFolder {
 			},
-			new class implements \OCP\Share\IManager {
+			$ersatz[\OCP\Share\IManager::class] ?? new class implements \OCP\Share\IManager {
 			},
 			$ersatz[\OCP\IUserManager::class] ?? new class implements \OCP\IUserManager {
 			},
@@ -507,6 +515,8 @@ namespace {
 				}
 			},
 			$ersatz[\OCP\ILogger::class] ?? new class implements \OCP\ILogger {
+				public function __call($stufe, $args) {
+				}
 			}
 		);
 	}
@@ -646,9 +656,9 @@ namespace {
 
 	/* ---------- Verkabelung: der gebaute Server trennt die Sitzungen der Konten ---------- */
 	/** Jede Anfrage baut den Server neu, wie McpController::handle(). */
-	$anfrage = static function (string $konto, ?array $nachricht, ?\Symfony\Component\Uid\Uuid $sitzung = null, array $ersatz = []) use ($datenverzeichnis): TestAnfrage {
+	$anfrage = static function (string $konto, ?array $nachricht, ?\Symfony\Component\Uid\Uuid $sitzung = null, array $ersatz = [], bool $schreiben = false) use ($datenverzeichnis): TestAnfrage {
 		$anfrage = new TestAnfrage($nachricht, $sitzung);
-		baueFabrik($datenverzeichnis, $ersatz)->build(new TestUser($konto), true, false)->run($anfrage);
+		baueFabrik($datenverzeichnis, $ersatz)->build(new TestUser($konto), true, $schreiben)->run($anfrage);
 		return $anfrage;
 	};
 	$anmelden = ['method' => 'initialize', 'params' => [
@@ -684,6 +694,57 @@ namespace {
 	check('Sitzung: danach geht sie weiter', $anfrage('alice', $ping, $letzte->sitzung)->status === 200);
 	$bytes = \array_map('filesize', $sitzungsdateien());
 	check('Sitzung: die Antwort hat die Sitzungsdatei nicht vergrößert', $bytes !== [] && \max($bytes) < 1024);
+
+	/* ---------- Verkabelung: shares_create_user schlägt den Empfänger nach ---------- */
+	/** Freigabe-Attrappe: gibt zurück, was gesetzt wurde. */
+	final class TestFreigabe implements \OCP\Share\IShare {
+		private array $werte = [];
+
+		public function __call(string $name, array $args): mixed {
+			$feld = \substr($name, 3);
+			if (\str_starts_with($name, 'set')) {
+				$this->werte[$feld] = $args[0];
+				return $this;
+			}
+			return $this->werte[$feld] ?? null;
+		}
+	}
+	$freigaben = new class implements \OCP\Share\IManager {
+		/** @var TestFreigabe[] */
+		public array $angelegt = [];
+
+		public function newShare() {
+			return new TestFreigabe();
+		}
+
+		public function createShare($share) {
+			return $this->angelegt[] = $share;
+		}
+	};
+	$dateien = new class implements \OCP\Files\IRootFolder {
+		public function getUserFolder($uid) {
+			return new class implements \OCP\Files\Folder {
+				public function get($pfad) {
+					return new class implements \OCP\Files\Node {
+					};
+				}
+			};
+		}
+	};
+	$bob = new class implements \OCP\IUserManager {
+		public function get($uid) {
+			return \strtolower($uid) === 'bob' ? new TestUser('bob') : null;
+		}
+	};
+	$geteilt = $anfrage('alice', ['method' => 'tools/call', 'params' => ['name' => 'shares_create_user', 'arguments' => ['path' => '/datei.txt', 'share_with' => 'BOB', 'permissions' => 1]]], $letzte->sitzung, [
+		\OCP\IUserManager::class => $bob,
+		\OCP\Share\IManager::class => $freigaben,
+		\OCP\Files\IRootFolder::class => $dateien,
+	], true);
+	check(
+		'Freigabe an "BOB": der gebaute Server speichert die Kennung "bob"',
+		\count($freigaben->angelegt) === 1 && $freigaben->angelegt[0]->getSharedWith() === 'bob' && \str_contains($geteilt->antwort, '"isError":false')
+	);
 
 	entferneVerzeichnis($datenverzeichnis);
 

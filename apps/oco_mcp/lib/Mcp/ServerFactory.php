@@ -7,6 +7,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - pass the user manager to SharesTool, which looks up share recipients
  *   - every account has its own MCP sessions (UserSessionStore)
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - require app-token authentication
@@ -91,7 +92,7 @@ class ServerFactory {
 		// instances are used and every tool runs strictly as this user.
 		$map = [
 			FilesTool::class => new FilesTool($this->rootFolder, $uid, $writeEnabled),
-			SharesTool::class => new SharesTool($this->shareManager, $this->rootFolder, $this->urlGenerator, $uid, $writeEnabled, $this->config, $this->groupManager, $user),
+			SharesTool::class => new SharesTool($this->shareManager, $this->rootFolder, $this->urlGenerator, $this->userManager, $uid, $writeEnabled, $this->config, $this->groupManager, $user),
 			TagsTool::class => new TagsTool($this->tagManager, $this->tagMapper, $this->rootFolder, $user, $isAdmin, $writeEnabled),
 			CommentsTool::class => new CommentsTool($this->commentsManager, $this->rootFolder, $uid, $writeEnabled),
 			UsersTool::class => new UsersTool($this->userManager, $isAdmin, $writeEnabled, $uid),

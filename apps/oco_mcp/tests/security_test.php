@@ -3,8 +3,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - shares_create_user stores the user id of the account
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - 1.0.1 — read-only tool gating + request/path hardening
  */
@@ -24,6 +25,8 @@ declare(strict_types=1);
  */
 namespace OCP {
 	interface IUser {
+	}
+	interface IUserManager {
 	}
 	// SharesTool::TYPES ist eine Klassenkonstante aus OCP\Share; sie wird schon
 	// beim Erzeugen der Klasse ausgewertet, deshalb muss die Attrappe die Werte
@@ -616,11 +619,13 @@ namespace {
 	// S4: Gruppenliste für öffentliche Links. S5: nur die Link-Rollen der
 	// Oberfläche, sonst greift die Kennwortpflicht nicht. S6: Ist die
 	// automatische Annahme aus, bleibt eine Benutzerfreigabe ausstehend.
+	// S7: Empfänger ist die Kennung des Kontos, nicht die Eingabe.
 
 	final class FakeShareObj implements \OCP\Share\IShare {
 		public ?int $permissions = null;
 		public ?int $state = null;
 		public ?string $password = null;
+		public ?string $sharedWith = null;
 		public $node = null;
 
 		public function setNode($n) {
@@ -637,6 +642,7 @@ namespace {
 		}
 
 		public function setSharedWith($u) {
+			$this->sharedWith = $u;
 			return $this;
 		}
 
@@ -672,7 +678,7 @@ namespace {
 		}
 
 		public function getSharedWith() {
-			return null;
+			return $this->sharedWith;
 		}
 
 		public function getShareOwner() {
@@ -717,6 +723,25 @@ namespace {
 		}
 	}
 
+	/** Findet ein Konto wie User\Manager::get(): ohne Rücksicht auf Groß- und Kleinschreibung. */
+	final class FakeUserManager implements \OCP\IUserManager {
+		public function get($uid) {
+			foreach (['bob', 'Max.Muster@Firma'] as $account) {
+				if (\strtolower($uid) === \strtolower($account)) {
+					return new class($account) implements \OCP\IUser {
+						public function __construct(private string $uid) {
+						}
+
+						public function getUID() {
+							return $this->uid;
+						}
+					};
+				}
+			}
+			return null;
+		}
+	}
+
 	$shareRoot = new FakeDir('', $own, [
 		'/Ordner' => new FakeDir('/Ordner', $own),
 		'/datei.txt' => new FakeFile('/datei.txt', $own),
@@ -734,6 +759,7 @@ namespace {
 	$sharesTool = buildTool(\OCA\OcoMcp\Tools\SharesTool::class, [
 		'shareManager' => $shareManager,
 		'rootFolder' => $shareRootFolder,
+		'userManager' => new FakeUserManager(),
 		'userId' => 'alice',
 		'writeEnabled' => true,
 		'config' => $shareConfig,
@@ -768,6 +794,31 @@ namespace {
 	$shareConfig->app['core/shareapi_auto_accept_share'] = 'no';
 	$sharesTool->createUser('/datei.txt', 'bob', 1);
 	check('Benutzerfreigabe, global keine automatische Annahme: ausstehend', ($shareManager->created[2]->state ?? null) === 1);
+	unset($shareConfig->app['core/shareapi_auto_accept_share']);
+
+	// S7: Der Kern findet „BOB“, vergleicht Empfänger aber genau. Mit der Eingabe
+	// gespeichert, kam die Freigabe bei „bob“ nie an und ließ sich wiederholen.
+	$shareManager->created = [];
+	foreach (['BOB' => 'bob', 'bob' => 'bob', 'max.muster@firma' => 'Max.Muster@Firma'] as $input => $account) {
+		$answer = $sharesTool->createUser('/datei.txt', $input, 1);
+		check(
+			"Benutzerfreigabe an \"{$input}\": Empfänger ist \"{$account}\"",
+			\end($shareManager->created)->sharedWith === $account && $answer['shared_with'] === $account
+		);
+	}
+	$shareConfig->user['bob/files_sharing/auto_accept_share'] = 'no';
+	$sharesTool->createUser('/datei.txt', 'Bob', 1);
+	check('Benutzerfreigabe an "Bob": die Einstellung von "bob" zur Annahme gilt', \end($shareManager->created)->state === 1);
+	unset($shareConfig->user['bob/files_sharing/auto_accept_share']);
+
+	$shareManager->created = [];
+	$message = '';
+	try {
+		$sharesTool->createUser('/datei.txt', 'niemand', 1);
+	} catch (\Mcp\Exception\ToolCallException $e) {
+		$message = $e->getMessage();
+	}
+	check('Benutzerfreigabe an ein unbekanntes Konto: klare Meldung, keine Freigabe', $message === 'User not found: niemand' && $shareManager->created === []);
 
 	// --- Result ----------------------------------------------------------------
 
