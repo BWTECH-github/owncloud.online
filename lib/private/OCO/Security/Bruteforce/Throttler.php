@@ -15,8 +15,9 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - count attempts against names the database column cannot store
  *   - never let the brute-force throttler break authentication
  *   - detect password spraying across a whole IP subnet, not just one IP
  *   - throttle password spraying per-IP, reset delay on successful auth
@@ -60,6 +61,9 @@ use OCP\ILogger;
  */
 class Throttler {
 	public const DB_TABLE = 'bruteforce_attempts';
+
+	/** Länge der Spalte identifier in DB_TABLE */
+	private const IDENTIFIER_MAX_BYTES = 255;
 
 	/** How far back failed attempts are still counted. */
 	private const LOOKBACK_SECONDS = 12 * 3600;
@@ -264,10 +268,30 @@ class Throttler {
 			// Zeichenkette. Dann lieber den getrimmten Rohwert behalten, als
 			// alle solchen Kennungen auf denselben Zaehler zu werfen.
 			if ($klein !== '' || $identifier === '') {
-				return $klein;
+				return $this->fitIdentifier($klein);
 			}
 		}
-		return \strtolower($identifier);
+		return $this->fitIdentifier(\strtolower($identifier));
+	}
+
+	/**
+	 * Was die Spalte nicht aufnimmt, zählt unter seiner Prüfsumme.
+	 *
+	 * Den Namen bestimmt der Aufrufer, auch ohne Anmeldung. Ist er zu lang,
+	 * enthält er ein Nullbyte (PostgreSQL) oder ein Zeichen aus vier Byte
+	 * (MySQL ohne utf8mb4), weist die Datenbank die Zeile ab: Der Versuch bliebe
+	 * ungezählt, und jeder stünde mit Stapelabzug im Protokoll.
+	 *
+	 * @param string $identifier
+	 * @return string
+	 */
+	private function fitIdentifier($identifier) {
+		if (\strlen($identifier) <= self::IDENTIFIER_MAX_BYTES
+			&& \preg_match('/^[\x{20}-\x{FFFF}]*$/u', $identifier) === 1
+		) {
+			return $identifier;
+		}
+		return 'sha256:' . \hash('sha256', $identifier);
 	}
 
 	/**

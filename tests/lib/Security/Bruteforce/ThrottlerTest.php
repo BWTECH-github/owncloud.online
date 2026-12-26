@@ -210,6 +210,43 @@ class ThrottlerTest extends TestCase {
 		$this->assertSame(5, $this->throttler->getDelay('login', '1.2.3.4', 'alice'));
 	}
 
+	public function identifiersTheColumnCannotStore() {
+		return [
+			'longer than the column' => [\str_repeat('a', 300)],
+			'longer than the column in bytes' => [\str_repeat('ä', 200)],
+			'null byte' => ["al\0ice"],
+			'four-byte character' => ["alice\u{1F600}"],
+		];
+	}
+
+	/**
+	 * Der Name kommt vom Aufrufer, auch ohne Anmeldung. Was die Spalte nicht
+	 * aufnimmt, weisen MySQL und PostgreSQL ab: Der Versuch bliebe ungezählt,
+	 * und jeder stünde mit Stapelabzug im Protokoll. SQLite speichert alles,
+	 * deshalb prüft der Test, was gespeichert wird.
+	 *
+	 * @dataProvider identifiersTheColumnCannotStore
+	 */
+	public function testIdentifierTheColumnCannotStoreIsCounted($identifier) {
+		for ($i = 0; $i < 4; $i++) {
+			$this->throttler->registerAttempt('login', '1.2.3.4', $identifier);
+		}
+
+		$this->assertSame(5, $this->throttler->getDelay('login', '1.2.3.4', $identifier));
+		$this->assertSame(0, $this->throttler->getDelay('login', '1.2.3.4', $identifier . 'b'), 'another name has its own counter');
+
+		$qb = $this->db->getQueryBuilder();
+		$result = $qb->select('identifier')->from(Throttler::DB_TABLE)->execute();
+		$stored = \array_unique(\array_column($result->fetchAllAssociative(), 'identifier'));
+		$result->free();
+		$this->assertCount(1, $stored);
+		$this->assertLessThanOrEqual(255, \strlen($stored[0]));
+		$this->assertSame(1, \preg_match('/^[\x{20}-\x{FFFF}]+$/u', $stored[0]));
+
+		$this->throttler->resetDelay('login', '1.2.3.4', $identifier);
+		$this->assertSame(0, $this->throttler->getDelay('login', '1.2.3.4', $identifier));
+	}
+
 	/**
 	 * Die Kehrseite muss ebenfalls stimmen: Wer sich erfolgreich anmeldet, wird
 	 * seinen Zaehler los - auch wenn er sich anders geschrieben hat als beim
