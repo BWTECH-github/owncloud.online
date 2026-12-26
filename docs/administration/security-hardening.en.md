@@ -156,20 +156,24 @@ together with `ServerSignature Off`.
 
 ## Update check
 
-By default, the update checker queries the update server of the upstream
-project (the default value of `updater.server.url`) with the channel `bwtech`.
-That service knows neither the channel nor the owncloud.online versions.
-Administrators therefore **never** get an update notice, but with every check
-the instance sends its version, installation and update time, channel,
-edition, and build to a third-party server. Set your own endpoint
-(`'updater.server.url' => '…'`) or turn the check off:
+New versions are published at
+<https://github.com/BWTECH-github/owncloud.online/releases>. The server only looks
+for them itself if an update server is set:
 
 ```php
-'updatechecker' => false,
+'updater.server.url' => 'https://updates.example.com/server/',
 ```
 
-New versions are published at
-<https://github.com/BWTECH-github/owncloud.online/releases>.
+Without this entry, the server sends no request since 11.1.5, and the "Version"
+card in the admin settings says that the check is switched off. The configured
+server receives the version, installation and update time, channel, edition, and
+build. With `'updatechecker' => false`, the check stays off even if a server is
+set.
+
+Up to 11.1.4, the server asked the update server of the upstream project when no
+entry was set. That service knows neither the channel `bwtech` nor the
+owncloud.online versions, so administrators never got a notice. If this address is
+still in your `config.php`, remove the entry.
 
 ## PHP security updates
 

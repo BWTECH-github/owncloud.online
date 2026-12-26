@@ -151,6 +151,7 @@ class AdminController extends Controller implements ISettings {
 		$newVersionString = ($updateState === []) ? '' : $updateState['updateVersion'];
 		
 		$params = [
+			'isCheckEnabled' => $this->updateChecker->isEnabled(),
 			'isNewVersionAvailable' => $isNewVersionAvailable,
 			'lastChecked' => $lastUpdateCheck,
 			'currentChannel' => $currentChannel,

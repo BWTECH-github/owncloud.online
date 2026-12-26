@@ -28,6 +28,8 @@ use OCP\Util;
 use Test\TestCase;
 
 class VersionCheckTest extends TestCase {
+	private const SERVER = 'https://updates.example.com/server/';
+
 	/** @var IConfig| \PHPUnit\Framework\MockObject\MockObject */
 	private $config;
 	/** @var VersionCheck | \PHPUnit\Framework\MockObject\MockObject*/
@@ -56,7 +58,46 @@ class VersionCheckTest extends TestCase {
 		return $baseUrl . '?version='.\implode('x', Util::getVersion()).'xinstalledatxlastupdatedatx'.\OC_Util::getChannel().'x'.\OC_Util::getEditionString().'x'.\OC_Util::getBuild();
 	}
 
+	/**
+	 * @param mixed $server updater.server.url
+	 * @param mixed $enabled updatechecker
+	 */
+	private function configure($server = self::SERVER, $enabled = true) {
+		$this->config->method('getSystemValue')->willReturnMap([
+			['updatechecker', true, $enabled],
+			['updater.server.url', '', $server],
+		]);
+	}
+
+	public function switchedOff() {
+		return [
+			'no server configured, the default' => ['', true],
+			'only a space' => [' ', true],
+			'not a text' => [null, true],
+			'switched off' => [self::SERVER, false],
+			'switched off as text' => [self::SERVER, 'false'],
+		];
+	}
+
+	/**
+	 * Ohne eingetragenen Server oder mit updatechecker auf false geht keine
+	 * Anfrage hinaus, gleich wer prüft: Oberfläche, Verwaltung oder der
+	 * tägliche Auftrag. Auch eine alte Antwort zählt dann nicht mehr.
+	 *
+	 * @dataProvider switchedOff
+	 */
+	public function testNoRequestWhenTheCheckIsOff($server, $enabled) {
+		$this->configure($server, $enabled);
+		$this->config->expects($this->never())->method('getAppValue');
+		$this->config->expects($this->never())->method('setAppValue');
+		$this->updater->expects($this->never())->method('getUrlContent');
+
+		$this->assertFalse($this->updater->isEnabled());
+		$this->assertSame([], $this->updater->check());
+	}
+
 	public function testCheckInCache() {
+		$this->configure();
 		$expectedResult = [
 			'version' => '8.0.4.2',
 			'versionstring' => 'ownCloud 8.0.4',
@@ -79,7 +120,7 @@ class VersionCheckTest extends TestCase {
 		$this->assertSame($expectedResult, $this->updater->check());
 	}
 
-	public function testCheckWithoutUpdateUrl() {
+	public function testCheckAsksTheConfiguredServer() {
 		$expectedResult = [
 			'version' => '8.0.4.2',
 			'versionstring' => 'ownCloud 8.0.4',
@@ -87,11 +128,7 @@ class VersionCheckTest extends TestCase {
 			'web' => 'http://doc.owncloud.com/server/8.0/admin_manual/maintenance/upgrade.html',
 		];
 
-		$this->config
-			->expects($this->once())
-			->method('getSystemValue')
-			->with('updater.server.url', 'https://updates.owncloud.com/server/')
-			->willReturn('https://updates.owncloud.com/server/');
+		$this->configure();
 		$this->config
 			->expects($this->exactly(4))
 			->method('getAppValue')
@@ -125,18 +162,14 @@ class VersionCheckTest extends TestCase {
 		$this->updater
 			->expects($this->once())
 			->method('getUrlContent')
-			->with($this->buildUpdateUrl('https://updates.owncloud.com/server/'))
+			->with($this->buildUpdateUrl(self::SERVER))
 			->will($this->returnValue($updateXml));
 
 		$this->assertSame($expectedResult, $this->updater->check());
 	}
 
 	public function testCheckWithInvalidXml() {
-		$this->config
-			->expects($this->once())
-			->method('getSystemValue')
-			->with('updater.server.url', 'https://updates.owncloud.com/server/')
-			->willReturn('https://updates.owncloud.com/server/');
+		$this->configure();
 		$this->config
 			->expects($this->exactly(4))
 			->method('getAppValue')
@@ -164,7 +197,7 @@ class VersionCheckTest extends TestCase {
 		$this->updater
 			->expects($this->once())
 			->method('getUrlContent')
-			->with($this->buildUpdateUrl('https://updates.owncloud.com/server/'))
+			->with($this->buildUpdateUrl(self::SERVER))
 			->will($this->returnValue($updateXml));
 
 		$this->assertSame([], $this->updater->check());
@@ -178,11 +211,7 @@ class VersionCheckTest extends TestCase {
 			'web' => '',
 		];
 
-		$this->config
-			->expects($this->once())
-			->method('getSystemValue')
-			->with('updater.server.url', 'https://updates.owncloud.com/server/')
-			->willReturn('https://updates.owncloud.com/server/');
+		$this->configure();
 		$this->config
 			->expects($this->exactly(4))
 			->method('getAppValue')
@@ -215,7 +244,7 @@ class VersionCheckTest extends TestCase {
 		$this->updater
 			->expects($this->once())
 			->method('getUrlContent')
-			->with($this->buildUpdateUrl('https://updates.owncloud.com/server/'))
+			->with($this->buildUpdateUrl(self::SERVER))
 			->will($this->returnValue($updateXml));
 
 		$this->assertSame($expectedResult, $this->updater->check());
@@ -224,11 +253,7 @@ class VersionCheckTest extends TestCase {
 	public function testCheckWithEmptyInvalidXmlResponse() {
 		$expectedResult = [];
 
-		$this->config
-			->expects($this->once())
-			->method('getSystemValue')
-			->with('updater.server.url', 'https://updates.owncloud.com/server/')
-			->willReturn('https://updates.owncloud.com/server/');
+		$this->configure();
 		$this->config
 			->expects($this->exactly(4))
 			->method('getAppValue')
@@ -256,7 +281,7 @@ class VersionCheckTest extends TestCase {
 		$this->updater
 			->expects($this->once())
 			->method('getUrlContent')
-			->with($this->buildUpdateUrl('https://updates.owncloud.com/server/'))
+			->with($this->buildUpdateUrl(self::SERVER))
 			->will($this->returnValue($updateXml));
 
 		$this->assertSame($expectedResult, $this->updater->check());

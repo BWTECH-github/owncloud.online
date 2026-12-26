@@ -21,6 +21,7 @@
  * Changes:
  *   - trusted_proxies: the header is read from the right, list every proxy of a chain
  *   - cache_chunk_gc_ttl: waiting chunks count for uploads through public links
+ *   - updater.server.url: no default server any more
  *   - close the open items from the v11.0.0 security delta
  *   - harden public preview permission check and backend user homes
  *   - Pregenerate image previews in the background
@@ -794,14 +795,19 @@ $CONFIG = [
  * Enable or disable updatechecker
  * Check if ownCloud is up-to-date and shows a notification if a new version is available.
  * This option is only applicable to ownCloud core. It is not applicable to app updates.
+ *
+ * The check runs only if `updater.server.url` is set.
  */
 'updatechecker' => true,
 
 /**
  * Define the updatechecker URL
- * The URL that ownCloud should use to look for updates
+ * The URL that ownCloud should use to look for updates. There is no default: without
+ * this entry, the server does not look for updates and sends no request. The update
+ * server receives the version, the channel, the edition and the time of the
+ * installation.
  */
-'updater.server.url' => 'https://updates.owncloud.com/server/',
+'updater.server.url' => '',
 
 /**
  * Check for an internet connection

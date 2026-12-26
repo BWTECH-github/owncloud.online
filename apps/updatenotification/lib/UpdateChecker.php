@@ -36,6 +36,13 @@ class UpdateChecker {
 	}
 
 	/**
+	 * @return bool
+	 */
+	public function isEnabled() {
+		return $this->updater->isEnabled();
+	}
+
+	/**
 	 * @return array
 	 */
 	public function getUpdateState() {

@@ -81,6 +81,7 @@ Siehe [Performance](performance.md).
 | Schlüssel | Bedeutung |
 | --- | --- |
 | `updatechecker` | Update-Prüfung; auf `false`, wenn Updates zentral gesteuert werden |
+| `updater.server.url` | Adresse des Update-Servers; ohne Eintrag gibt es keine Update-Prüfung |
 | `upgrade.disable-web` | Upgrades nur über `occ` erlauben (empfohlen) |
 | `skeletondirectory` | Vorlagenordner für neue Konten; eine leere Zeichenkette (`''`) lässt neue Konten ohne Vorlage starten |
 | `user.home_base_dirs` | Zusätzlich erlaubte Basisverzeichnisse für Benutzer-Homes aus dem Backend (z. B. LDAP) |

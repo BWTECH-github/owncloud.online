@@ -160,20 +160,23 @@ mit `ServerSignature Off`.
 
 ## Update-Prüfung
 
-Ab Werk fragt der Update-Checker den Update-Server des Ursprungsprojekts ab
-(Vorgabe von `updater.server.url`), und zwar mit dem Kanal `bwtech`. Dieser
-Dienst kennt weder den Kanal noch die Versionen von owncloud.online. Betreiber
-erhalten so **nie** einen Update-Hinweis. Die Instanz sendet aber bei jeder
-Prüfung Version, Installations- und Update-Zeitpunkt, Kanal, Edition und Build
-an einen fremden Server. Hinterlegen Sie deshalb einen eigenen Endpunkt
-(`'updater.server.url' => '…'`) oder schalten Sie die Prüfung ab:
+Neue Versionen erscheinen unter
+<https://github.com/BWTECH-github/owncloud.online/releases>. Der Server prüft nur
+dann selbst darauf, wenn ein Update-Server eingetragen ist:
 
 ```php
-'updatechecker' => false,
+'updater.server.url' => 'https://updates.example.com/server/',
 ```
 
-Neue Versionen erscheinen unter
-<https://github.com/BWTECH-github/owncloud.online/releases>.
+Ohne diesen Eintrag geht seit 11.1.5 keine Anfrage hinaus, und die Karte „Version“
+in der Verwaltung nennt die Prüfung abgeschaltet. Der eingetragene Server bekommt
+Version, Installations- und Update-Zeitpunkt, Kanal, Edition und Build. Mit
+`'updatechecker' => false` bleibt die Prüfung auch mit eingetragenem Server aus.
+
+Bis 11.1.4 fragte der Server ohne Eintrag den Update-Server des Ursprungsprojekts.
+Der kennt weder den Kanal `bwtech` noch die Versionen von owncloud.online, einen
+Hinweis bekamen Betreiber so nie. Steht diese Adresse noch in Ihrer `config.php`,
+entfernen Sie den Eintrag.
 
 ## PHP-Sicherheitsupdates
 

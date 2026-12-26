@@ -20,8 +20,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - no default update server; updatechecker applies to every caller
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -52,17 +53,46 @@ class VersionCheck {
 	}
 
 	/**
+	 * Prüft diese Instanz auf neue Versionen?
+	 *
+	 * Nur wenn der Betreiber einen Server eingetragen und die Prüfung nicht
+	 * abgeschaltet hat. Einen voreingestellten Server gibt es nicht: Der frühere
+	 * (updates.owncloud.com) kennt diese Versionen nicht, bekam aber Version,
+	 * Kanal und Installationszeitpunkt jeder Instanz.
+	 *
+	 * Die Frage steht hier und nicht bei den Aufrufern: Der tägliche Auftrag und
+	 * die Verwaltung fragten sonst trotz "updatechecker" => false weiter.
+	 *
+	 * @return bool
+	 */
+	public function isEnabled() {
+		return $this->config->getSystemValue('updatechecker', true) === true && $this->getServerUrl() !== '';
+	}
+
+	/**
+	 * @return string leer, wenn kein Server eingetragen ist
+	 */
+	private function getServerUrl() {
+		$url = $this->config->getSystemValue('updater.server.url', '');
+		return \is_string($url) ? \trim($url) : '';
+	}
+
+	/**
 	 * Check if a new version is available
 	 *
 	 * @return array|bool
 	 */
 	public function check() {
+		if (!$this->isEnabled()) {
+			return [];
+		}
+
 		// Look up the cache - it is invalidated all 30 minutes
 		if (((int)$this->config->getAppValue('core', 'lastupdatedat') + 1800) > \time()) {
 			return \json_decode($this->config->getAppValue('core', 'lastupdateResult'), true);
 		}
 
-		$updaterUrl = $this->config->getSystemValue('updater.server.url', 'https://updates.owncloud.com/server/');
+		$updaterUrl = $this->getServerUrl();
 
 		$this->config->setAppValue('core', 'lastupdatedat', \time());
 

@@ -2,6 +2,8 @@
 script('updatenotification', 'admin');
 
 /** @var array $_ */
+/** @var bool $isCheckEnabled */
+$isCheckEnabled = $_['isCheckEnabled'];
 /** @var bool $isNewVersionAvailable */
 $isNewVersionAvailable = $_['isNewVersionAvailable'];
 /** @var string $newVersionString */
@@ -19,6 +21,10 @@ $currentChannel = $_['currentChannel'];
 
 	<?php if ($isNewVersionAvailable === true): ?>
 		<strong><?php p($l->t('A new version is available: %s', [$newVersionString])); ?></strong>
+	<?php elseif (!$isCheckEnabled): ?>
+		<?php /* Ohne Prüfung weiß niemand, ob die Version aktuell ist. Der Text ist
+				 derselbe wie in der Karte „Version“ und kommt aus deren Katalog. */ ?>
+		<strong><?php p(\OC::$server->getL10N('settings')->t('The update check is switched off in the configuration.')); ?></strong>
 	<?php else: ?>
 		<strong><?php print_unescaped($l->t('Your version is up to date.')); ?></strong>
 		<span class="icon-info svg" title="<?php p($l->t('Checked on %s', [$lastCheckedDate])) ?>"></span>

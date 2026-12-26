@@ -122,8 +122,10 @@ class AdminControllerTest extends TestCase {
 			->expects($this->once())
 			->method('getUpdateState')
 			->willReturn(['updateVersion' => 'ownCloud 10.7.0']);
+		$this->updateChecker->method('isEnabled')->willReturn(true);
 
 		$params = [
+			'isCheckEnabled' => true,
 			'isNewVersionAvailable' => true,
 			'lastChecked' => 'LastCheckedReturnValue',
 			'currentChannel' => \OCP\Util::getChannel(),
@@ -170,8 +172,10 @@ class AdminControllerTest extends TestCase {
 			->expects($this->once())
 			->method('getUpdateState')
 			->willReturn([]);
+		$this->updateChecker->method('isEnabled')->willReturn(false);
 
 		$params = [
+			'isCheckEnabled' => false,
 			'isNewVersionAvailable' => false,
 			'lastChecked' => 'LastCheckedReturnValue',
 			'currentChannel' => \OCP\Util::getChannel(),

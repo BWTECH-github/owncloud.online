@@ -80,6 +80,7 @@ See [Performance](performance.en.md).
 | Key | Meaning |
 | --- | --- |
 | `updatechecker` | Update check; set to `false` if updates are managed centrally |
+| `updater.server.url` | Address of the update server; without this entry, there is no update check |
 | `upgrade.disable-web` | Allow upgrades only through `occ` (recommended) |
 | `skeletondirectory` | Skeleton folder for new accounts; an empty string (`''`) starts new accounts without any files |
 | `user.home_base_dirs` | Additional allowed base directories for user homes that come from the backend (for example LDAP) |

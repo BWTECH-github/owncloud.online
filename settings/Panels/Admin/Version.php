@@ -19,6 +19,7 @@
 namespace OC\Settings\Panels\Admin;
 
 use OCP\Defaults;
+use OC\Updater\VersionCheck;
 use OCP\IConfig;
 use OCP\Settings\ISettings;
 use OCP\Template;
@@ -70,7 +71,8 @@ class Version implements ISettings {
 		// Der Kanal sagt, woher Aktualisierungen kommen. Steht er auf 'git',
 		// gibt es keine - das ist eine Arbeitskopie.
 		$tmpl->assign('channel', \OC_Util::getChannel());
-		$tmpl->assign('updaterAktiv', $this->config->getSystemValue('updatechecker', true) === true);
+		$versionCheck = new VersionCheck(\OC::$server->getHTTPClientService(), $this->config);
+		$tmpl->assign('updaterAktiv', $versionCheck->isEnabled());
 		return $tmpl;
 	}
 }
