@@ -153,7 +153,8 @@ curl -s -u 'alice:<app-passwort>' \
 Der Server kennt die Protokollversionen `2024-11-05`, `2025-03-26`,
 `2025-06-18` und `2025-11-25` und antwortet mit der Version, die der Client
 anfragt. Eine Sitzung verfällt nach einer Stunde ohne Anfrage. Ein `DELETE` auf
-den Endpunkt mit der Sitzungs-ID beendet sie sofort.
+den Endpunkt mit der Sitzungs-ID beendet sie sofort. Sie gilt nur für das Konto,
+das sie eröffnet hat.
 
 ## Nutzung
 
@@ -184,6 +185,10 @@ Die genauen Parameter liefert `tools/list`.
 - `files_delete` löscht über die normale Datei-Schnittstelle. Ist die App
   `files_trashbin` aktiv, landet die Datei unter **Gelöschte Dateien**.
 - `files_move` und `files_copy` überschreiben kein vorhandenes Ziel.
+- Neue Namen müssen dieselben Regeln erfüllen wie über WebDAV. Die Endungen
+  `.part` und `.filepart` sind für unfertige Uploads reserviert.
+- Dateien, die ein anderes Programm per WebDAV gesperrt hat, ändern, verschieben
+  und löschen die Werkzeuge nicht.
 - Freigaben entstehen nach denselben Regeln wie über die Weboberfläche und die
   OCS-Schnittstelle. Die Vorgaben unter **Einstellungen → Administration →
   Teilen** gelten auch hier.
@@ -232,7 +237,9 @@ Documents fehlt das Werkzeug, ein Fehler ist das nicht.
 - Fehler aus AI Documents erreichen den Client nur als allgemeine Meldung. Die
   Ursache steht im [Serverprotokoll](../../administration/logging.md) unter
   `oco_mcp`.
-- Sitzungen liegen als Dateien im Datenverzeichnis unter `oco_mcp-sessions`.
+- Sitzungen liegen als Dateien im Datenverzeichnis unter `oco_mcp-sessions`. Je
+  Konto sind es höchstens 50 zu je höchstens 1 MiB; die 51. beendet die am
+  längsten unbenutzte.
 - Wie Sie eigene Werkzeuge ergänzen, beschreibt die
   [README der App](https://github.com/BWTECH-github/owncloud.online/blob/main/apps/oco_mcp/README.md)
   im Server-Repository.
@@ -246,6 +253,9 @@ Documents fehlt das Werkzeug, ein Fehler ist das nicht.
 | HTTP 403, „Forbidden: Invalid Host header.“ oder „Forbidden: Invalid Origin header.“ | Hostname oder Origin nicht in `trusted_domains`, oder nur über einen Eintrag mit `*` erfasst | den Endpunkt über einen ausdrücklich eingetragenen Hostnamen aufrufen |
 | HTTP 413, „MCP request body is too large.“ | Anfrage größer als 2 MiB | kleinere Anfragen |
 | „A valid session id is REQUIRED for non-initialize requests.“ | Kopfzeile `Mcp-Session-Id` fehlt | erst `initialize` senden, dann die ID aus dessen Antwort bei jeder Anfrage mitschicken |
+| HTTP 404, „Session not found or has expired.“ | Sitzung verfallen, von neueren verdrängt oder die eines anderen Kontos | neu mit `initialize` beginnen, notfalls den Client neu verbinden |
+| „This extension is reserved for unfinished uploads and not allowed: …“ oder „This name is not allowed …“ | Der Name ist auch über WebDAV verboten | einen anderen Namen wählen |
+| „The item is locked (WebDAV lock) and cannot be changed until the lock is released: …“ | Ein anderes Programm hat die Datei oder einen Ordner darüber gesperrt | dort schließen und erneut versuchen, oder die Sperre in den Details der Datei lösen |
 | Fehler `-32601`, etwa „Tool not found: "files_write".“ | Das Konto hat keinen Schreibzugriff, oder er wurde nach dem Verbinden entzogen | `enable_write` und `write_groups` setzen, Konto in eine der Gruppen aufnehmen, Client neu verbinden (siehe [Schreibzugriff freischalten](#schreibzugriff)) |
 | Fehler `-32601` bei `users_*` und `groups_*` | Das Konto ist kein Administrator | mit einem Administrator-Konto verbinden |
 | Werkzeug `ai_ask` fehlt | AI Documents ist nicht eingeschaltet | gewollt, bei Bedarf AI Documents einschalten |

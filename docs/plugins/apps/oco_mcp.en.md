@@ -150,7 +150,8 @@ curl -s -u 'alice:<app-password>' \
 The server supports the protocol versions `2024-11-05`, `2025-03-26`,
 `2025-06-18`, and `2025-11-25` and answers with the version the client asks for.
 A session expires after one hour without a request. A `DELETE` on the endpoint
-with the session ID ends it at once.
+with the session ID ends it at once. It is only valid for the account that opened
+it.
 
 ## Usage
 
@@ -180,6 +181,10 @@ returns the exact parameters.
 - `files_delete` deletes through the regular file API. If the `files_trashbin`
   app is enabled, the file goes to **Deleted files**.
 - `files_move` and `files_copy` do not overwrite an existing target.
+- New names have to follow the same rules as over WebDAV. The extensions `.part`
+  and `.filepart` are reserved for unfinished uploads.
+- The tools do not change, move, or delete files that another program has locked
+  over WebDAV.
 - Shares are created under the same rules as in the web interface and the OCS
   API. The rules under **Settings → Admin → Sharing** apply here too.
 - Received shares without download permission cannot be read over MCP either.
@@ -224,7 +229,9 @@ is missing, which is not an error.
 - The server rejects paths with `.` or `..`.
 - Errors from AI Documents only reach the client as a general message. The
   cause is in the [server log](../../administration/logging.en.md) under `oco_mcp`.
-- Sessions are stored as files in the data directory under `oco_mcp-sessions`.
+- Sessions are stored as files in the data directory under `oco_mcp-sessions`. An
+  account has at most 50 of them, up to 1 MiB each; the 51st ends the one that has
+  been idle the longest.
 - The [README of the app](https://github.com/BWTECH-github/owncloud.online/blob/main/apps/oco_mcp/README.md)
   in the server repository describes how to add your own tools.
 
@@ -237,6 +244,9 @@ is missing, which is not an error.
 | HTTP 403, "Forbidden: Invalid Host header." or "Forbidden: Invalid Origin header." | Host name or origin not in `trusted_domains`, or only covered by an entry with `*` | call the endpoint through a host name that is listed explicitly |
 | HTTP 413, "MCP request body is too large." | Request larger than 2 MiB | send smaller requests |
 | "A valid session id is REQUIRED for non-initialize requests." | The `Mcp-Session-Id` header is missing | send `initialize` first, then send the ID from its response with every request |
+| HTTP 404, "Session not found or has expired." | Session expired, replaced by newer ones, or that of another account | start again with `initialize`, or reconnect the client |
+| "This extension is reserved for unfinished uploads and not allowed: …" or "This name is not allowed …" | The name is forbidden over WebDAV too | choose another name |
+| "The item is locked (WebDAV lock) and cannot be changed until the lock is released: …" | Another program has locked the file or a folder above it | close it there and try again, or release the lock in the details of the file |
 | Error `-32601`, for example "Tool not found: "files_write"." | The account has no write access, or it was removed after connecting | set `enable_write` and `write_groups`, add the account to one of the groups, reconnect the client (see [Allow write access](#schreibzugriff)) |
 | Error `-32601` for `users_*` and `groups_*` | The account is not an administrator | connect with an administrator account |
 | The `ai_ask` tool is missing | AI Documents is not enabled | intended; enable AI Documents if needed |

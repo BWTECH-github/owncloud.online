@@ -7,7 +7,7 @@ comments of the logged-in user, with exactly that user's permissions and
 **read-only** by default.
 
 The app lives in `apps/oco_mcp/` in the server repository and is part of the
-core; owncloud.online 11.1.5 ships version 1.1.2. A short version with the setup
+core; owncloud.online 11.1.5 ships version 1.1.3. A short version with the setup
 is under [MCP Connector](apps/oco_mcp.en.md).
 
 ---
@@ -91,7 +91,7 @@ Mcp-Session-Id: f1fff858-70bc-49ed-bdfc-bed963d5b57b
 
 {"jsonrpc":"2.0","id":1,"result":{
   "protocolVersion":"2025-11-25",
-  "serverInfo":{"name":"owncloud.online","version":"1.1.2"},
+  "serverInfo":{"name":"owncloud.online","version":"1.1.3"},
   "instructions":"You are connected to an owncloud.online instance as user \"…\" …"}}
 ```
 
@@ -117,7 +117,12 @@ Tool call:
 **Step 3: end the session (optional).** A `DELETE` on the endpoint with the
 session ID ends the session. Otherwise, sessions expire automatically after
 **one hour** of inactivity (file-based session store in the server's data
-directory).
+directory, folder `oco_mcp-sessions`).
+
+A session is only valid for the account that opened it. An account can have at
+most **50 sessions**; the 51st ends the one that has been idle the longest. If a
+session was ended, has expired, or belongs to another account, the server answers
+with **404**. The client then has to `initialize` again.
 
 Ready-made MCP clients (Claude, `mcp-remote`, MCP SDKs) do all of this
 automatically; the curl examples only show what happens under the hood.
@@ -158,6 +163,20 @@ client only as a short, general message; the full cause is written only to the
 [server log](../administration/logging.en.md). This way, neither gateway
 addresses nor database errors nor internal file paths can leak through an MCP
 client.
+
+**New names** have to follow the same rules as over WebDAV. The extensions
+`.part` and `.filepart` are reserved for unfinished uploads and forbidden
+anywhere in the target path, also as a folder. Names blocked by the server
+(default: `.htaccess`), control characters, and names over 255 bytes are
+forbidden too. A refused call creates nothing, not even parent folders. Existing
+files and folders with the two extensions can still be read, renamed, and deleted
+(`.part` without the trash bin).
+
+**Locked files:** if another program has locked a file over WebDAV (`LOCK`), for
+example because it is open in an office program, the tools do not overwrite,
+move, or delete it. If a folder is locked together with its contents, they do not
+create anything in it either. Copying out of a locked file works. Your own locks
+count as well, because an MCP client cannot send a lock token.
 
 ## 6. Tool reference {#6-werkzeug-referenz-tools}
 
@@ -339,20 +358,29 @@ entirely from owncloud.online itself.
   cannot change anything.
 - **User scope:** every tool runs with the identity and permissions of the
   authenticated user, never beyond.
+- **Log:** write calls appear in the
+  [server log](../administration/logging.en.md) with account and target, errors
+  with their cause. The connector does not write passwords, file contents, the
+  text of comments, or questions to the AI from the calls to the log, not even
+  with `loglevel` 0 or 1.
 - **Vendor isolation:** the bundled libraries (MCP SDK and others) are loaded
   **lazily**, only for MCP requests, and through composer `replace` contain
   **no Guzzle and no psr/* duplicates**; by design they cannot shadow core
   libraries.
 - **Limits:** requests at most 2 MiB, `files_write` at most 1 MiB, read limits
   (1 MB default / 10 MB maximum for `files_read`, 5 MB for pictures and
-  resources), deleting goes to the trash bin when the trash bin app is enabled,
-  sessions expire after 1 hour.
+  resources), deleting goes to the trash bin when the trash bin app is enabled.
+- **Sessions:** each one belongs to one account and expires after 1 hour without a
+  request. An account has at most 50 sessions of up to 1 MiB each, so no account
+  can fill the data directory with them. The answers of the tools are not part of
+  the session files.
 
 ## 12. Troubleshooting {#12-fehlerbehebung}
 
 | Symptom | Cause / fix |
 |---|---|
 | `A valid session id is REQUIRED for non-initialize requests.` | The `Mcp-Session-Id` header is missing. Call `initialize` first, take the ID from the response header, and send it with every following request. |
+| HTTP 404, `Session not found or has expired.` | The session has expired (1 hour without a request), was replaced by newer ones (at most 50 per account), or belongs to another account. Call `initialize` again, or reconnect the client. This can also happen once to connected clients right after an update. |
 | HTTP 401 | Wrong Basic credentials, a browser cookie was used, or a bearer header was sent. Use Basic auth with an app password. |
 | `MCP requires HTTP Basic authentication …` | The Basic header is missing or invalid. Send the login name and an app password. |
 | `-32601` / "Tool not found" for `files_write`, `shares_create_*`, `tags_assign` … | Read-only mode: write tools are not visible. Admin: set **both** keys, `occ config:app:set oco_mcp enable_write --value=yes` and `occ config:app:set oco_mcp write_groups --value=<group>`, add the calling user to this group, and reconnect the client (initialize) so that the tool list is loaded again. |
@@ -362,6 +390,8 @@ entirely from owncloud.online itself.
 | The `ai_ask` tool is missing | The `ai_documents` app is not installed or not enabled; intended, not an error. |
 | `AI query failed. Ask an administrator to check the server log.` | Deliberately general. The real cause (gateway not reachable, wrong model or key, empty index) is in the [server log](../administration/logging.en.md) under `app: oco_mcp`, with the full stack trace. |
 | `Relative path segments (".", "..") are forbidden.` | The client sent a non-canonical path. Always give paths relative to the user's root and without `.`/`..`. |
+| `This extension is reserved for unfinished uploads and not allowed: …` / `This name is not allowed …` | The name is forbidden over WebDAV too (see [section 5](#5-rechte-modell)). Choose another one. If an existing folder in the path has such a name, rename it with `files_move` first. |
+| `The item is locked (WebDAV lock) and cannot be changed until the lock is released: …` | Another program has locked the file or a folder above it. Close it there and try again. The web interface shows the lock in the details of the file under **Locks** and can release it there. |
 | The client reports SSE or stream errors | Set the transport to HTTP (only); the server offers no SSE GET stream. |
 
 ## 13. Adding your own tools {#13-eigene-tools-erganzen}
