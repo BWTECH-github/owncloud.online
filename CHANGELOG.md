@@ -60,11 +60,12 @@
 
 The following sections list the changes in owncloud.online 11.1.5 relevant to
 admins and users. Security issues found in internal code reviews are fixed,
-libraries with published security advisories are updated, uploads to another
-server that never arrived are no longer reported as stored, the settings show
-what the server stored instead of what was clicked, the group search in the
-settings no longer hangs when typing quickly, and group administrators no
-longer get an error message in the user list options.
+libraries with published security advisories are updated, visitors can upload
+through upload-only links again, uploads to another server that never arrived
+are no longer reported as stored, the settings show what the server stored
+instead of what was clicked, the group search in the settings no longer hangs
+when typing quickly, and group administrators no longer get an error message in
+the user list options.
 
 Check these settings before the update:
 
@@ -83,6 +84,7 @@ Check these settings before the update:
 * Security - Check the target of every request to a federated share: [#f73a67b](https://github.com/BWTECH-github/owncloud.online/commit/f73a67b)
 * Security - Check the remote of incoming federated shares and of messages to it: [#a28b245](https://github.com/BWTECH-github/owncloud.online/commit/a28b245)
 * Security - Limit redirects of federated shares to the web ports: [#faf7c3c](https://github.com/BWTECH-github/owncloud.online/commit/faf7c3c)
+* Security - Add a switch against external storages in the internal network: [#5f41223](https://github.com/BWTECH-github/owncloud.online/commit/5f41223)
 * Security - Read X-Forwarded-For from the right: [#cfdd025](https://github.com/BWTECH-github/owncloud.online/commit/cfdd025)
 * Security - Count failed attempts with names the database cannot store: [#60065f2](https://github.com/BWTECH-github/owncloud.online/commit/60065f2)
 * Security - Count all pending chunks of uploads through public links: [#2102ebe](https://github.com/BWTECH-github/owncloud.online/commit/2102ebe)
@@ -102,10 +104,14 @@ Check these settings before the update:
 * Security - Hide secrets of apps in the output of occ config:list: [#888b3b2](https://github.com/BWTECH-github/owncloud.online/commit/888b3b2)
 * Security - Hide the parameters of all methods that take passwords in the log: [#ab57d6a](https://github.com/BWTECH-github/owncloud.online/commit/ab57d6a)
 * Security - Do not ask a foreign server for updates by default: [#54dc406](https://github.com/BWTECH-github/owncloud.online/commit/54dc406)
+* Security - Store the route cache as data, not as PHP code: [#61dc6ba](https://github.com/BWTECH-github/owncloud.online/commit/61dc6ba)
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22: [#8809fce](https://github.com/BWTECH-github/owncloud.online/commit/8809fce)
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
 * Security - Update the Market app to 1.2.6: [#bee2327](https://github.com/BWTECH-github/owncloud.online/commit/bee2327)
+* Bugfix - Let visitors upload through upload-only links again: [#c341804](https://github.com/BWTECH-github/owncloud.online/commit/c341804)
+* Bugfix - Keep the password page of a link when attempts are slowed down: [#d16f860](https://github.com/BWTECH-github/owncloud.online/commit/d16f860)
+* Bugfix - Show the icon of the file type on a link page without a preview: [#3f9ab37](https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37)
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
@@ -115,6 +121,8 @@ Check these settings before the update:
 * Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
+* Bugfix - Keep long account names readable in the user list: [#8799162](https://github.com/BWTECH-github/owncloud.online/commit/8799162)
+* Bugfix - Accept values pasted into the settings of an external storage: [#770a3c4](https://github.com/BWTECH-github/owncloud.online/commit/770a3c4)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
 * Change - Shorter wait for other accounts behind the same address: [#54c84b9](https://github.com/BWTECH-github/owncloud.online/commit/54c84b9)
@@ -196,6 +204,23 @@ Check these settings before the update:
    never runs without the check.
 
    https://github.com/BWTECH-github/owncloud.online/commit/faf7c3c
+
+* Security - Add a switch against external storages in the internal network
+
+   An external storage may point to any host, also to the server itself and to the
+   network behind it. That is intended for a file server in the own network. It is
+   not if people who must not reach that network may add storages. With
+   'files_external_allow_local_hosts' => false in the config.php, storages on this
+   server or in an internal network are refused when they are saved. WebDAV and
+   owncloud.online storages then also check every connection and every redirect.
+   All other storages are only checked when they are saved, and storages added
+   with occ are not checked. Nothing changes without the switch.
+
+   If the server refuses the settings of a storage, the page now names the reason
+   instead of referring to the log. If a WebDAV storage cannot be reached, the log
+   now says why.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/5f41223
 
 * Security - Read X-Forwarded-For from the right
 
@@ -547,6 +572,21 @@ Check these settings before the update:
 
    https://github.com/BWTECH-github/owncloud.online/commit/54dc406
 
+* Security - Store the route cache as data, not as PHP code
+
+   The server kept its table of routes as a PHP file in the data directory and ran
+   that file on every request. Code to be run does not belong into the directory
+   that also receives the files of the users. The cache is now a JSON file with a
+   checksum that only this instance can calculate. A file that was changed, or
+   that belongs to another set of apps, is ignored and written again. PHP files
+   from earlier versions are deleted when the new cache is written. No way to
+   place a foreign file there was known.
+
+   The names route-cache and oco_mcp-sessions belong to folders the server creates
+   in the data directory. They can no longer be used for new accounts.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/61dc6ba
+
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
 
    phpseclib 3.0.60 fixes 13 advisories published on 21 December 2026: one
@@ -618,6 +658,37 @@ Check these settings before the update:
    marketplace, its packages always came with a checksum.
 
    https://github.com/BWTECH-github/owncloud.online/commit/bee2327
+
+* Bugfix - Let visitors upload through upload-only links again
+
+   Since 11.1.1 the page of a public link that only allows uploading ("anonymous
+   upload") accepted a file but never sent it: nothing arrived and no message was
+   shown. The uploader asked the page's file list for a row, and this page has no
+   file list. Uploading works again, in parts for large files. Other links, the
+   files page and the clients were not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/c341804
+
+* Bugfix - Keep the password page of a link when attempts are slowed down
+
+   After several wrong passwords for a public link the next attempt ended on an
+   error page in English with nothing but a link to the login page. The password
+   page now stays, names the waiting time in the language of the visitor and
+   accepts the next attempt afterwards. Installations with the app
+   brute_force_protection already did this.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/d16f860
+
+* Bugfix - Show the icon of the file type on a link page without a preview
+
+   The page of a public link to a single image showed an empty box when the server
+   could not create a preview, for example for an HEIC photo without the decoder
+   or for a damaged image. It now shows the icon of the file type, as for every
+   other file. Each visit of such a page also wrote an error about a file that
+   could not be opened into the log, because the server tried to read the icon as
+   a picture. That attempt never worked and is gone.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37
 
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive
 
@@ -767,6 +838,25 @@ Check these settings before the update:
    "Please enter a whole number of 0 or greater."
 
    https://github.com/BWTECH-github/owncloud.online/commit/87fe63b
+
+* Bugfix - Keep long account names readable in the user list
+
+   Since 11.1.1 an account name of more than about 14 characters ran under the
+   "Guest" label and the "More" button into the next column of the user
+   management. Guests were always affected, because their name is their mail
+   address. The name now has a box of its own and wraps, preferably behind the @,
+   with the label below it. Screen readers announce the buttons of a row with the
+   name only and no longer with the entries of the menu in it. The entry "Delete"
+   of the menu no longer looks disabled.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/8799162
+
+* Bugfix - Accept values pasted into the settings of an external storage
+
+   A value pasted with the mouse stayed marked as missing, although it had been
+   saved. The page looked at the field before the value was in it.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/770a3c4
 
 * Bugfix - Correct Spanish texts in the sharing dialog
 
