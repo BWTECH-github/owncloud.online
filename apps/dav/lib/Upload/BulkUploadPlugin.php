@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-24.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - leave alone what is locked over WebDAV: check the locks for every file
  *   - check every folder name of a bulk upload path, not only the file name
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
@@ -34,6 +35,7 @@
 namespace OCA\DAV\Upload;
 
 use OCP\Files\ForbiddenException;
+use OCP\Files\Storage\IPersistentLockingStorage;
 use OCP\IUserSession;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
@@ -328,6 +330,10 @@ class BulkUploadPlugin extends ServerPlugin {
 			// this gate a read-only share recipient could create or overwrite files
 			// in the owner's storage through the bulk endpoint.
 			$exists = $view->file_exists($path);
+			// für die Sperrprüfung: was es vom Pfad schon gibt und der erste Eintrag
+			// darunter, der noch fehlt
+			$existingPath = $path;
+			$missingName = '';
 			if ($exists) {
 				if (!$view->isUpdatable($path)) {
 					return ['error' => true, 'message' => 'Permission denied'];
@@ -336,7 +342,9 @@ class BulkUploadPlugin extends ServerPlugin {
 				// walk up to the nearest existing ancestor and require create rights
 				// there (intermediate directories are created via mkdir below)
 				$checkDir = \dirname($path);
+				$missingName = \basename($path);
 				while ($checkDir !== '' && $checkDir !== '.' && $checkDir !== '/' && !$view->file_exists($checkDir)) {
+					$missingName = \basename($checkDir);
 					$checkDir = \dirname($checkDir);
 				}
 				if ($checkDir === '' || $checkDir === '.') {
@@ -345,6 +353,11 @@ class BulkUploadPlugin extends ServerPlugin {
 				if (!$view->isCreatable($checkDir)) {
 					return ['error' => true, 'message' => 'Permission denied'];
 				}
+				$existingPath = $checkDir;
+			}
+
+			if ($this->isLocked($view, $existingPath, $missingName)) {
+				return ['error' => true, 'message' => 'File is locked'];
 			}
 
 			list($targetStorage, $targetInternalPath) = $view->resolvePath($path);
@@ -472,6 +485,37 @@ class BulkUploadPlugin extends ServerPlugin {
 			// degrades to a per-file error rather than 500-ing the entire batch.
 			return ['error' => true, 'message' => $e->getMessage()];
 		}
+	}
+
+	/**
+	 * Liegt auf dem Ziel eine WebDAV-Sperre (LOCK) oder, mit Tiefe infinity, auf
+	 * einem Ordner darüber?
+	 *
+	 * Sonst prüft das nur das Sperr-Plugin des DAV-Servers
+	 * (Sabre\DAV\Locks\Plugin::validateTokens()), und zwar für die Adresse der
+	 * Anfrage - hier "bulk", nicht für die einzelnen Dateien. Der Sammel-Upload
+	 * überschrieb deshalb, was ein anderes Programm gesperrt hatte, und legte
+	 * unter gesperrten Ordnern Neues an. Gefragt wird wie in
+	 * FileLocksBackend::getLocks() bei PUT und MKCOL: der Speicher des Pfads mit
+	 * dessen internem Pfad. Was es noch nicht gibt, hat keine eigene Sperre;
+	 * dafür wird wie dort der Speicher des vorhandenen Ordners darüber gefragt,
+	 * mit dem Pfad des ersten Eintrags, der darin fehlt.
+	 *
+	 * Auch Sperren des eigenen Kontos zählen: Der Sammel-Upload kann kein
+	 * Sperr-Token mitschicken, und ein PUT ohne Token wird genauso abgewiesen.
+	 *
+	 * @param string $existingPath die Datei oder der nächste vorhandene Ordner darüber
+	 * @param string $missingName der erste Eintrag darin, den es noch nicht gibt; leer bei einer vorhandenen Datei
+	 */
+	private function isLocked(\OC\Files\View $view, string $existingPath, string $missingName): bool {
+		list($storage, $internalPath) = $view->resolvePath($existingPath);
+		if ($storage === null || !$storage->instanceOfStorage(IPersistentLockingStorage::class)) {
+			return false;
+		}
+		if ($missingName !== '') {
+			$internalPath .= '/' . $missingName;
+		}
+		return $storage->getLocks($internalPath, false) !== [];
 	}
 
 	/**

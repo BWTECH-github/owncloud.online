@@ -10,6 +10,11 @@
  * OP-366 (24.12.2026): files_write und files_mkdir legen nur dort etwas an, wo
  * der Zielordner das Erstellen-Recht hat.
  *
+ * OP-383 (26.12.2026): Was per WebDAV gesperrt ist (LOCK), ändert kein
+ * Schreibwerkzeug - die Datei selbst, alles unter einem mit Tiefe infinity
+ * gesperrten Ordner und, beim Verschieben und Löschen, ein Ordner mit
+ * gesperrtem Inhalt.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -57,6 +62,7 @@ namespace {
 	require_once __DIR__ . '/../lib/Tools/PathHelper.php';
 	require_once __DIR__ . '/../lib/Tools/WriteGuard.php';
 	require_once __DIR__ . '/../lib/Tools/DownloadGuard.php';
+	require_once __DIR__ . '/../lib/Tools/LockGuard.php';
 	require_once __DIR__ . '/../lib/Tools/FilesTool.php';
 	require_once __DIR__ . '/../lib/Tools/UsersTool.php';
 	require_once __DIR__ . '/../lib/Tools/GroupsTool.php';
@@ -90,15 +96,40 @@ namespace {
 	}
 
 	final class Speicher {
+		/** @var array<string, int> WebDAV-Sperren: interner Pfad → Tiefe (0 oder -1 für infinity) */
+		public array $sperren = [];
+
 		public function __construct(public ?object $share = null) {
 		}
 
 		public function instanceOfStorage($class) {
+			if ($class === 'OCP\Files\Storage\IPersistentLockingStorage') {
+				return true;
+			}
 			return $this->share !== null && $class === 'OCA\Files_Sharing\SharedStorage';
 		}
 
 		public function getShare() {
 			return $this->share;
+		}
+
+		/**
+		 * Wie der Kern (LockMapper::getLocksByPath): die Sperre am Pfad selbst,
+		 * Sperren an Ordnern darüber nur mit Tiefe infinity, Sperren darunter
+		 * nur auf Wunsch.
+		 */
+		public function getLocks($internalPath, $returnChildLocks = false) {
+			$internalPath = \rtrim($internalPath, '/');
+			$treffer = [];
+			foreach ($this->sperren as $pfad => $tiefe) {
+				if ($pfad === $internalPath
+					|| ($tiefe !== 0 && \str_starts_with($internalPath, $pfad . '/'))
+					|| ($returnChildLocks && \str_starts_with($pfad, $internalPath . '/'))
+				) {
+					$treffer[] = $pfad;
+				}
+			}
+			return $treffer;
 		}
 	}
 
@@ -202,6 +233,11 @@ namespace {
 			$neu = clone $this;
 			$neu->pfad = $rel;
 			Baum::$knoten[$rel] = $neu;
+		}
+
+		public function delete() {
+			Baum::$protokoll[] = 'delete ' . $this->pfad;
+			unset(Baum::$knoten[$this->pfad]);
 		}
 	}
 
@@ -513,9 +549,114 @@ namespace {
 	check('files_write ohne vorhandenen Zielordner wird abgewiesen', refuses(static fn () => $files->write('/Fehlt/neu.txt', 'x')) && $stand() === $vorher);
 	check('files_write auf einen Ordner wird abgewiesen', refuses(static fn () => $files->write('/Eigen/a', 'x')) && $stand() === $vorher);
 
+	// 9. OP-383: WebDAV-Sperren (LOCK) gelten auch für die Schreibwerkzeuge
+	$lager = new Speicher();
+	/** Jede Prüfung beginnt mit demselben Baum, damit keine von der vorigen abhängt. */
+	$aufbau = static function () use ($lager): void {
+		foreach (\array_keys(Baum::$knoten) as $pfad) {
+			if (\str_starts_with($pfad, '/Sperre') || \str_starts_with($pfad, '/Offen')) {
+				unset(Baum::$knoten[$pfad]);
+			}
+		}
+		new Ordner('/Sperre', $lager, 'files/Sperre');
+		new Datei('/Sperre/Brief.txt', $lager, 'files/Sperre/Brief.txt');
+		new Ordner('/Sperre/Akte', $lager, 'files/Sperre/Akte');
+		new Datei('/Sperre/Akte/Blatt.txt', $lager, 'files/Sperre/Akte/Blatt.txt');
+		new Ordner('/Offen', $lager, 'files/Offen');
+		new Datei('/Offen/Notiz.txt', $lager, 'files/Offen/Notiz.txt');
+	};
+	$abgewiesen = static function (string $lage, array $aufrufe) use ($aufbau, $stand): void {
+		foreach ($aufrufe as $name => $aufruf) {
+			$aufbau();
+			$vorher = $stand();
+			check($lage . ': ' . $name . ' wird abgewiesen, nichts ändert sich', refuses($aufruf) && $stand() === $vorher);
+		}
+	};
+	/** Der Aufruf läuft durch und hinterlässt genau die genannten Einträge im Protokoll. */
+	$gelingt = static function (string $lage, array $aufrufe) use ($aufbau): void {
+		foreach ($aufrufe as $name => [$aufruf, $eintraege]) {
+			$aufbau();
+			$ab = \count(Baum::$protokoll);
+			try {
+				$aufruf();
+				$ok = \array_slice(Baum::$protokoll, $ab) === $eintraege;
+			} catch (\Throwable $e) {
+				$ok = false;
+			}
+			check($lage . ': ' . $name, $ok);
+		}
+	};
+
+	// a) Eine Datei ist gesperrt
+	$lager->sperren = ['files/Sperre/Brief.txt' => 0];
+	$abgewiesen('gesperrte Datei', [
+		'files_write' => static fn () => $files->write('/Sperre/Brief.txt', 'neu'),
+		'files_move im selben Ordner' => static fn () => $files->move('/Sperre/Brief.txt', '/Sperre/Brief-2.txt'),
+		'files_move in einen anderen Ordner' => static fn () => $files->move('/Sperre/Brief.txt', '/Offen/Brief.txt'),
+		'files_delete' => static fn () => $files->delete('/Sperre/Brief.txt'),
+		// die beiden folgenden scheitern schon daran, dass es das Ziel gibt
+		'files_copy auf die Datei' => static fn () => $files->copy('/Offen/Notiz.txt', '/Sperre/Brief.txt'),
+		'files_mkdir auf die Datei' => static fn () => $files->mkdir('/Sperre/Brief.txt'),
+	]);
+	$abgewiesen('Ordner mit gesperrter Datei', [
+		'files_move' => static fn () => $files->move('/Sperre', '/Offen/Sperre'),
+		'files_delete' => static fn () => $files->delete('/Sperre'),
+	]);
+	$gelingt('gesperrte Datei', [
+		'Kopieren aus ihr heraus geht weiter' => [static fn () => $files->copy('/Sperre/Brief.txt', '/Offen/Brief-Kopie.txt'), ['copy /Sperre/Brief.txt -> /Offen/Brief-Kopie.txt']],
+		'andere Dateien bleiben schreibbar' => [static fn () => $files->write('/Sperre/Akte/Blatt.txt', 'geändert'), ['put /Sperre/Akte/Blatt.txt = geändert']],
+		'daneben entsteht Neues' => [static fn () => $files->write('/Sperre/neu.txt', 'x'), ['newFile /Sperre/neu.txt', 'put /Sperre/neu.txt = x']],
+	]);
+
+	// b) Ein Ordner ist mit Tiefe infinity gesperrt: nichts darin ändert sich, nichts Neues entsteht
+	$lager->sperren = ['files/Sperre' => -1];
+	$abgewiesen('Ordner mit Tiefe infinity gesperrt', [
+		'files_write für eine neue Datei' => static fn () => $files->write('/Sperre/neu.txt', 'x'),
+		'files_write für eine vorhandene Datei' => static fn () => $files->write('/Sperre/Brief.txt', 'x'),
+		'files_write im Unterordner' => static fn () => $files->write('/Sperre/Akte/neu.txt', 'x'),
+		'files_mkdir' => static fn () => $files->mkdir('/Sperre/Neu'),
+		'files_mkdir mit fehlenden Elternordnern' => static fn () => $files->mkdir('/Sperre/a/b'),
+		'files_mkdir im Unterordner' => static fn () => $files->mkdir('/Sperre/Akte/Neu'),
+		'files_move hinein' => static fn () => $files->move('/Offen/Notiz.txt', '/Sperre/Notiz.txt'),
+		'files_move heraus' => static fn () => $files->move('/Sperre/Brief.txt', '/Offen/Brief.txt'),
+		'files_move des Ordners' => static fn () => $files->move('/Sperre', '/Offen/Sperre'),
+		'files_copy hinein' => static fn () => $files->copy('/Offen/Notiz.txt', '/Sperre/Notiz.txt'),
+		'files_copy in den Unterordner' => static fn () => $files->copy('/Offen/Notiz.txt', '/Sperre/Akte/Notiz.txt'),
+		'files_delete darin' => static fn () => $files->delete('/Sperre/Akte/Blatt.txt'),
+		'files_delete des Ordners' => static fn () => $files->delete('/Sperre'),
+	]);
+	$gelingt('Ordner mit Tiefe infinity gesperrt', [
+		'Kopieren heraus geht weiter' => [static fn () => $files->copy('/Sperre/Akte/Blatt.txt', '/Offen/Blatt-Kopie.txt'), ['copy /Sperre/Akte/Blatt.txt -> /Offen/Blatt-Kopie.txt']],
+		'andere Ordner bleiben schreibbar' => [static fn () => $files->write('/Offen/Notiz.txt', 'geändert'), ['put /Offen/Notiz.txt = geändert']],
+	]);
+
+	// c) Tiefe 0 schützt wie bei WebDAV nur den Ordner selbst, nicht den Inhalt
+	$lager->sperren = ['files/Sperre' => 0];
+	$abgewiesen('Ordner mit Tiefe 0 gesperrt', [
+		'files_move des Ordners' => static fn () => $files->move('/Sperre', '/Offen/Sperre'),
+		'files_delete des Ordners' => static fn () => $files->delete('/Sperre'),
+	]);
+	$gelingt('Ordner mit Tiefe 0 gesperrt', [
+		'der Inhalt bleibt schreibbar' => [static fn () => $files->write('/Sperre/Brief.txt', 'Tiefe 0'), ['put /Sperre/Brief.txt = Tiefe 0']],
+		'darin entsteht Neues' => [static fn () => $files->mkdir('/Sperre/Neu'), ['newFolder /Sperre/Neu']],
+	]);
+
+	// d) Nach UNLOCK gehen alle Aufrufe wieder
+	$lager->sperren = [];
+	$gelingt('nach dem Entsperren', [
+		'files_write für eine vorhandene Datei geht wieder' => [static fn () => $files->write('/Sperre/Brief.txt', 'frei'), ['put /Sperre/Brief.txt = frei']],
+		'files_write für eine neue Datei geht wieder' => [static fn () => $files->write('/Sperre/neu.txt', 'frei'), ['newFile /Sperre/neu.txt', 'put /Sperre/neu.txt = frei']],
+		'files_mkdir geht wieder' => [static fn () => $files->mkdir('/Sperre/Neu'), ['newFolder /Sperre/Neu']],
+		'files_copy hinein geht wieder' => [static fn () => $files->copy('/Offen/Notiz.txt', '/Sperre/Notiz.txt'), ['copy /Offen/Notiz.txt -> /Sperre/Notiz.txt']],
+		'files_move heraus geht wieder' => [static fn () => $files->move('/Sperre/Brief.txt', '/Offen/Brief.txt'), ['move /Sperre/Brief.txt -> /Offen/Brief.txt']],
+		'files_move des Ordners geht wieder' => [static fn () => $files->move('/Sperre', '/Offen/Sperre'), ['move /Sperre -> /Offen/Sperre']],
+		'files_delete darin geht wieder' => [static fn () => $files->delete('/Sperre/Akte/Blatt.txt'), ['delete /Sperre/Akte/Blatt.txt']],
+		'files_delete des Ordners geht wieder' => [static fn () => $files->delete('/Sperre'), ['delete /Sperre']],
+	]);
+
 	if ($failures !== []) {
 		echo "FAIL:\n - " . \implode("\n - ", $failures) . "\n";
 		exit(1);
 	}
-	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut und Anlegen ohne Recht\n";
+	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht und Ändern gesperrter Dateien\n";
 }

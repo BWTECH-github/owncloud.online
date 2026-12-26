@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-12-24.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - the write tools leave alone what is locked over WebDAV (LockGuard)
  *   - files_write and files_mkdir check the create permission on the target folder
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - 1.0.1 — read-only tool gating + request/path hardening
@@ -194,6 +195,7 @@ class FilesTool {
 			if (!$node instanceof File) {
 				throw new ToolCallException('Path is a directory: ' . $path);
 			}
+			LockGuard::assertUnlocked($node, $path);
 		} catch (NotFoundException) {
 			$parent = $this->targetParent($folder, $path);
 			$this->assertCreatable($parent, $path);
@@ -203,6 +205,7 @@ class FilesTool {
 			if (!$parent->isUpdateable()) {
 				throw new ToolCallException('Writing a file is not permitted here: ' . $path);
 			}
+			LockGuard::assertUnlockedForNew($parent, \basename($path), $path);
 			$node = $parent->newFile(\basename($path));
 		}
 		$node->putContent($data);
@@ -240,6 +243,7 @@ class FilesTool {
 				continue;
 			}
 			$this->assertCreatable($current, $path);
+			LockGuard::assertUnlockedForNew($current, $name, $path);
 			$current = $current->newFolder($name);
 		}
 		return $this->describe($current);
@@ -271,6 +275,9 @@ class FilesTool {
 			}
 		}
 		DownloadGuard::assertMayMove($node, $parent, $source);
+		// Wie MOVE über WebDAV: An der Quelle zählen auch Sperren darunter.
+		LockGuard::assertUnlocked($node, $source, true);
+		LockGuard::assertUnlockedForNew($parent, \basename($target), $target);
 		$node->move($folder->getFullPath($target));
 		return $this->describe($folder->get($target));
 	}
@@ -292,6 +299,9 @@ class FilesTool {
 		$this->assertTargetFree($folder, $target);
 		// Eine Kopie ist ein Download in den eigenen Speicher.
 		DownloadGuard::assertDownloadable($node, $source);
+		// Wie COPY über WebDAV: Nur das Ziel zählt, aus einer gesperrten Datei
+		// heraus darf kopiert werden.
+		LockGuard::assertUnlockedForNew($this->targetParent($folder, $target), \basename($target), $target);
 		$node->copy($folder->getFullPath($target));
 		return $this->describe($folder->get($target));
 	}
@@ -309,6 +319,8 @@ class FilesTool {
 			throw new ToolCallException('Deleting the user root is forbidden.');
 		}
 		$node = $this->getNode($path);
+		// Wie DELETE über WebDAV: Auch Sperren unterhalb zählen.
+		LockGuard::assertUnlocked($node, $path, true);
 		$rel = $this->relPath($node);
 		$node->delete();
 		return ['deleted' => $rel];
