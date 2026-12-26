@@ -189,6 +189,12 @@
 					findFile: function() {
 						return null;
 					},
+					// Zeilen gibt es auf dieser Seite nicht. Ohne diese Methode
+					// brach _isReceivedSharedFile() (file-upload.js) jedes
+					// Hochladen ab.
+					findFileEl: function() {
+						return $();
+					},
 					inList: function() {
 						return false;
 					}

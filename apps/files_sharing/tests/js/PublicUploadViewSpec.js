@@ -109,3 +109,43 @@ describe('OCA.Sharing.PublicUploadView tests', function() {
 	});
 	
 });
+
+// Mit dem echten Uploader: Die Ablageseite gibt ihm nur eine Ersatzliste mit.
+// Fehlt dort eine Methode, die er aufruft, bricht jedes Hochladen ab – der
+// Platzhalter oben merkt das nicht.
+describe('OCA.Sharing.PublicUploadView tests with the real uploader', function() {
+	var view;
+	var currentUserStub;
+
+	beforeEach(function() {
+		currentUserStub = sinon.stub(OC, 'getCurrentUser').returns({uid: null});
+		view = new OCA.Sharing.PublicUploadView({
+			shareToken: 'tehtoken'
+		});
+		$('#testArea').append(view.$el);
+		view.render();
+	});
+
+	afterEach(function() {
+		view._uploader.destroy();
+		view.remove();
+		currentUserStub.restore();
+	});
+
+	it('submits every selected file', function() {
+		var files = [{name: 'one.txt', size: 5000}, {name: 'two.bin', size: 25 * 1024 * 1024}];
+		_.each(files, function(file) {
+			var upload = {
+				originalFiles: files,
+				files: [file],
+				submit: sinon.stub(),
+				abort: sinon.stub()
+			};
+			view._uploader.fileUploadParam.add.call(view.$('.uploader')[0], {}, upload);
+			files.uploads = (files.uploads || []).concat(upload);
+		});
+
+		expect(files.uploads[0].submit.calledOnce).toEqual(true);
+		expect(files.uploads[1].submit.calledOnce).toEqual(true);
+	});
+});
