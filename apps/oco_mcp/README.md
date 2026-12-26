@@ -76,6 +76,21 @@ it opens another one, the session that has been idle the longest ends. An
 expired, ended or foreign session id is answered with `404`, and the client has
 to `initialize` again.
 
+## File names and locks
+
+New names have to pass the same checks as over WebDAV. The extensions `.part`
+and `.filepart` are reserved for unfinished uploads and refused anywhere in the
+target path, also as a folder. Blocked names (`.htaccess` by default), control
+characters and names over 255 bytes are refused too. A refused call creates
+nothing, not even missing parent folders. Existing files and folders with the
+two extensions can still be read, renamed and deleted (`.part` without the trash
+bin).
+
+The write tools leave alone what is locked over WebDAV (`LOCK`), for example a
+file that an office program has open, and everything in a folder that is locked
+together with its contents. Copying out of a locked file works. Locks held by
+the own account count too, because an MCP client cannot send a lock token.
+
 ## Resources
 
 Besides tools, the server exposes the user's files as MCP **resources**, so

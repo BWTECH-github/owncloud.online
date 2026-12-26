@@ -22,6 +22,9 @@
  * 50 Sitzungen, keine Sitzungsdatei wird größer als 1 MiB, und das Aufräumen
  * fasst nur Sitzungsdateien an.
  *
+ * 26.12.2026: Über MCP entstehen nur Namen, die auch WebDAV zulässt. Endungen
+ * unfertiger Uploads (.part, .filepart) sind im ganzen Zielpfad verboten.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -38,9 +41,35 @@ namespace OCP\Files {
 	}
 	class NotFoundException extends \Exception {
 	}
+	class InvalidPathException extends \Exception {
+	}
 	class FileInfo {
 		public const TYPE_FOLDER = 'dir';
 		public const TYPE_FILE = 'file';
+		public const BLACKLIST_FILES_REGEX = '\.(part|filepart)$';
+	}
+}
+
+namespace OC\Files {
+	class View {
+		/**
+		 * Wie der Kern: reservierte Endungen, Länge, Steuerzeichen und "*", dazu die
+		 * Regeln des Speichers, in dem der Ordner liegt. Hier verbietet der Speicher
+		 * von /Sperre den Doppelpunkt, wie es ein Windows-Laufwerk täte.
+		 */
+		public function verifyPath($path, $fileName) {
+			if (\preg_match('/' . \OCP\Files\FileInfo::BLACKLIST_FILES_REGEX . '|^\*$|[\x00-\x1f]/', $fileName) === 1
+				|| \strlen($fileName) > 255
+				|| (\str_starts_with($path, '/alice/files/Sperre') && \str_contains($fileName, ':'))
+			) {
+				throw new \OCP\Files\InvalidPathException('Text aus dem Kern');
+			}
+		}
+	}
+	class Filesystem {
+		public static function isForbiddenFileOrDir($path) {
+			return \strtolower(\basename($path)) === '.htaccess';
+		}
 	}
 }
 
@@ -287,11 +316,23 @@ namespace {
 			if (isset(Baum::$knoten[$path])) {
 				return Baum::$knoten[$path];
 			}
+			// Wie der Kern (View::getPartFileInfo): Pfade unfertiger Uploads gibt es
+			// immer, als Datei mit allen Rechten, auch wenn im Speicher nichts liegt.
+			if (\preg_match('~\.part(/|$)~', $path) === 1) {
+				$unfertig = new Datei($path, new Speicher());
+				unset(Baum::$knoten[$path]);
+				return $unfertig;
+			}
 			throw new \OCP\Files\NotFoundException('kein Knoten');
 		}
 
 		public function nodeExists($path) {
-			return isset(Baum::$knoten[$path]);
+			try {
+				$this->get($path);
+				return true;
+			} catch (\OCP\Files\NotFoundException $e) {
+				return false;
+			}
 		}
 
 		public function search($q) {
@@ -889,9 +930,131 @@ namespace {
 	$entferne($ablage);
 	$entferne($ausserhalb);
 
+	// 11. Über MCP entstehen nur Namen, die auch WebDAV zulässt
+	$lager->sperren = [];
+	/** Zum Baum aus 9. kommen Reste mit Namen, die heute nicht mehr entstehen dürfen. */
+	$altbestand = static function () use ($aufbau, $lager): void {
+		$aufbau();
+		new Ordner('/Offen/Rest.part', $lager, 'files/Offen/Rest.part');
+		new Datei('/Offen/Rest.part/Blatt.txt', $lager, 'files/Offen/Rest.part/Blatt.txt');
+		new Ordner('/Offen/Rest.filepart', $lager, 'files/Offen/Rest.filepart');
+		new Datei('/Offen/Blatt.part', $lager, 'files/Offen/Blatt.part');
+		new Datei('/Offen/Blatt.filepart', $lager, 'files/Offen/Blatt.filepart');
+		new Ordner("/Offen/Alt\x01", $lager, "files/Offen/Alt\x01");
+		new Datei('/Offen/*', $lager, 'files/Offen/*');
+	};
+	/** Abgewiesen wird wegen des Namens; die Meldung nennt ihn und keinen Text aus dem Kern. */
+	$verboten = static function (string $lage, string $name, array $aufrufe) use ($altbestand, $stand): void {
+		foreach ($aufrufe as $was => $aufruf) {
+			$altbestand();
+			$vorher = $stand();
+			$meldung = '';
+			try {
+				$aufruf();
+			} catch (\Mcp\Exception\ToolCallException $e) {
+				$meldung = $e->getMessage();
+			} catch (\Throwable $e) {
+				$meldung = \get_class($e);
+			}
+			check("{$lage}: {$was}: nichts entsteht oder ändert sich", $stand() === $vorher);
+			check(
+				"{$lage}: {$was}: die Meldung nennt den verbotenen Namen",
+				\str_contains($meldung, 'not allowed') && \str_ends_with($meldung, ': ' . $name) && !\str_contains($meldung, 'Kern')
+			);
+		}
+	};
+
+	// a) Endungen unfertiger Uploads: als Datei, als Ordner und mitten im Pfad
+	foreach (['part', 'filepart'] as $endung) {
+		$verboten("Endung .{$endung}", "neu.{$endung}", [
+			'files_write' => static fn () => $files->write("/Offen/neu.{$endung}", 'x'),
+			'files_write in einen solchen Ordner' => static fn () => $files->write("/Offen/neu.{$endung}/Datei.txt", 'x'),
+			'files_mkdir' => static fn () => $files->mkdir("/Offen/neu.{$endung}"),
+			'files_mkdir mitten im Pfad' => static fn () => $files->mkdir("/Offen/a/neu.{$endung}/b"),
+			'files_move' => static fn () => $files->move('/Offen/Notiz.txt', "/Sperre/neu.{$endung}"),
+			'files_move eines Ordners' => static fn () => $files->move('/Sperre/Akte', "/Sperre/neu.{$endung}"),
+			'files_move in einen solchen Ordner' => static fn () => $files->move('/Offen/Notiz.txt', "/Offen/neu.{$endung}/Notiz.txt"),
+			'files_copy' => static fn () => $files->copy('/Offen/Notiz.txt', "/Offen/neu.{$endung}"),
+			'files_copy in einen solchen Ordner' => static fn () => $files->copy('/Offen/Notiz.txt', "/Offen/neu.{$endung}/Notiz.txt"),
+		]);
+		$verboten("vorhandener Ordner Rest.{$endung}", "Rest.{$endung}", [
+			'files_write' => static fn () => $files->write("/Offen/Rest.{$endung}/neu.txt", 'x'),
+			'files_mkdir' => static fn () => $files->mkdir("/Offen/Rest.{$endung}/neu"),
+			'files_move' => static fn () => $files->move('/Offen/Notiz.txt', "/Offen/Rest.{$endung}/Notiz.txt"),
+			'files_copy' => static fn () => $files->copy('/Offen/Notiz.txt', "/Offen/Rest.{$endung}/Notiz.txt"),
+		]);
+		$verboten("vorhandene Datei Blatt.{$endung}", "Blatt.{$endung}", [
+			'files_write' => static fn () => $files->write("/Offen/Blatt.{$endung}", 'x'),
+		]);
+	}
+	$verboten('nur lesbare Freigabe', 'neu.part', [
+		'files_write' => static fn () => $files->write('/Lesen/neu.part', 'x'),
+	]);
+	$altbestand();
+	$ab = \count(Baum::$protokoll);
+	$files->delete('/Offen/Rest.part');
+	$files->delete('/Offen/Rest.filepart');
+	$files->move('/Offen/Blatt.part', '/Offen/Blatt-1.txt');
+	$files->move('/Offen/Blatt.filepart', '/Offen/Blatt-2.txt');
+	check('Reste mit reservierter Endung lassen sich löschen und umbenennen', \array_slice(Baum::$protokoll, $ab) === [
+		'delete /Offen/Rest.part',
+		'delete /Offen/Rest.filepart',
+		'move /Offen/Blatt.part -> /Offen/Blatt-1.txt',
+		'move /Offen/Blatt.filepart -> /Offen/Blatt-2.txt',
+	]);
+
+	// b) Die übrigen Regeln von WebDAV; fehlende Elternordner bleiben nicht liegen
+	$namen = [
+		'Name mit 256 Zeichen' => \str_repeat('n', 256),
+		'Name mit Steuerzeichen' => "a\x01b.txt",
+		'Name "*"' => '*',
+		'vom Betreiber gesperrter Name' => '.htaccess',
+		'im Zielspeicher verbotener Name' => 'a:b.txt',
+	];
+	foreach ($namen as $lage => $name) {
+		$verboten($lage, $name, [
+			'files_write' => static fn () => $files->write("/Sperre/{$name}", 'x'),
+			'files_mkdir' => static fn () => $files->mkdir("/Sperre/{$name}"),
+			'files_mkdir unter fehlenden Ordnern' => static fn () => $files->mkdir("/Sperre/a/b/{$name}"),
+			'files_mkdir mitten im Pfad' => static fn () => $files->mkdir("/Sperre/{$name}/b"),
+			'files_move' => static fn () => $files->move('/Offen/Notiz.txt', "/Sperre/{$name}"),
+			'files_copy' => static fn () => $files->copy('/Offen/Notiz.txt', "/Sperre/{$name}"),
+		]);
+	}
+
+	// c) Vorhandenes bleibt benutzbar, auch wenn sein Name heute verboten wäre
+	$altbestand();
+	$ab = \count(Baum::$protokoll);
+	$files->write("/Offen/Alt\x01/neu.txt", 'x');
+	$files->mkdir("/Offen/Alt\x01/Neu");
+	$files->copy('/Offen/Notiz.txt', "/Offen/Alt\x01/Kopie.txt");
+	$files->move('/Offen/Notiz.txt', "/Offen/Alt\x01/Notiz.txt");
+	$files->write('/Offen/*', 'x');
+	check('In vorhandenen Ordnern und Dateien mit verbotenem Namen geht alles wie bisher', \array_slice(Baum::$protokoll, $ab) === [
+		"newFile /Offen/Alt\x01/neu.txt",
+		"put /Offen/Alt\x01/neu.txt = x",
+		"newFolder /Offen/Alt\x01/Neu",
+		"copy /Offen/Notiz.txt -> /Offen/Alt\x01/Kopie.txt",
+		"move /Offen/Notiz.txt -> /Offen/Alt\x01/Notiz.txt",
+		'put /Offen/* = x',
+	]);
+
+	// d) Erlaubte Namen, darunter solche, die einer reservierten Endung nur ähneln
+	foreach (['Übersicht Größe & Maß.txt', '100% fertig.txt', 'a:b.txt', 'Teil.part.txt', 'Teil.PART', 'Teil.partner', 'part', '.versteckt', \str_repeat('n', 255)] as $name) {
+		$gelingt('Name "' . \mb_substr($name, 0, 30) . '"', [
+			'files_write geht' => [static fn () => $files->write("/Offen/{$name}", 'x'), ["newFile /Offen/{$name}", "put /Offen/{$name} = x"]],
+			'files_mkdir geht' => [static fn () => $files->mkdir("/Offen/{$name}/{$name}"), ["newFolder /Offen/{$name}", "newFolder /Offen/{$name}/{$name}"]],
+			'files_move geht' => [static fn () => $files->move('/Sperre/Brief.txt', "/Offen/{$name}"), ["move /Sperre/Brief.txt -> /Offen/{$name}"]],
+			'files_copy geht' => [static fn () => $files->copy('/Sperre/Brief.txt', "/Offen/{$name}"), ["copy /Sperre/Brief.txt -> /Offen/{$name}"]],
+		]);
+	}
+	$gelingt('files_mkdir', [
+		'ein Ordner "0" und ein doppelter Schrägstrich im Pfad gehen' => [static fn () => $files->mkdir('/Offen//0/a'), ['newFolder /Offen/0', 'newFolder /Offen/0/a']],
+	]);
+
 	if ($failures !== []) {
 		echo "FAIL:\n - " . \implode("\n - ", $failures) . "\n";
 		exit(1);
 	}
-	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht, Ändern gesperrter Dateien und fremden Sitzungen\n";
+	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht, Ändern gesperrter Dateien, fremden Sitzungen und verbotenen Namen\n";
 }

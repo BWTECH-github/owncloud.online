@@ -5,6 +5,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - stubs for the name checks in FilesTool
  *   - shares_create_user stores the user id of the account
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - 1.0.1 — read-only tool gating + request/path hardening
@@ -96,6 +97,22 @@ namespace OCP\Files {
 	class NotPermittedException extends \Exception {
 	}
 	class InvalidPathException extends \Exception {
+	}
+	interface FileInfo {
+		public const BLACKLIST_FILES_REGEX = '\.(part|filepart)$';
+	}
+}
+
+namespace OC\Files {
+	// Hier ist jeder Name erlaubt; die Namensregeln prüft safety_test.php.
+	class View {
+		public function verifyPath($path, $fileName) {
+		}
+	}
+	class Filesystem {
+		public static function isForbiddenFileOrDir($path) {
+			return false;
+		}
 	}
 }
 

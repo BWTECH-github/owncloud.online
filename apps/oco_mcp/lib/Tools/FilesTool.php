@@ -7,6 +7,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - new names must pass the checks of WebDAV, reserved extensions are refused
  *   - the write tools leave alone what is locked over WebDAV (LockGuard)
  *   - files_write and files_mkdir check the create permission on the target folder
  *   - route every MCP path through one strict gate and stop leaking backend errors
@@ -18,8 +19,12 @@ namespace OCA\OcoMcp\Tools;
 
 use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Content\ImageContent;
+use OC\Files\Filesystem;
+use OC\Files\View;
 use OCP\Files\File;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
+use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
@@ -189,6 +194,7 @@ class FilesTool {
 		if (\strlen($data) > self::MAX_WRITE_BYTES) {
 			throw new ToolCallException('File content is too large (max 1 MiB).');
 		}
+		$this->assertNotReserved($path);
 		$folder = $this->userFolder();
 		try {
 			$node = $folder->get($path);
@@ -198,6 +204,7 @@ class FilesTool {
 			LockGuard::assertUnlocked($node, $path);
 		} catch (NotFoundException) {
 			$parent = $this->targetParent($folder, $path);
+			$this->assertNameAllowed($parent, \basename($path));
 			$this->assertCreatable($parent, $path);
 			// newFile() legt die Datei leer an, erst putContent() prüft das
 			// Änderungsrecht. Ohne diese Prüfung bliebe nach einem abgewiesenen
@@ -224,24 +231,27 @@ class FilesTool {
 		if ($path === '/') {
 			throw new ToolCallException('Cannot create the user root.');
 		}
+		$this->assertNotReserved($path);
 		$folder = $this->userFolder();
 		// Vom Wurzelordner aus Ebene für Ebene: Vorhandene Ordner werden
 		// durchlaufen, fehlende einzeln in ihrem Elternordner angelegt.
 		$current = $folder;
 		$currentPath = '';
-		foreach (\explode('/', \ltrim($path, '/')) as $name) {
-			if ($name === '') {
-				continue;
+		$missing = \array_values(\array_filter(\explode('/', $path), 'strlen'));
+		while ($missing !== [] && $folder->nodeExists($currentPath . '/' . $missing[0])) {
+			$currentPath .= '/' . \array_shift($missing);
+			$node = $this->getNode($currentPath);
+			if (!$node instanceof Folder) {
+				throw new ToolCallException('Path is a file: ' . $currentPath);
 			}
-			$currentPath .= '/' . $name;
-			if ($folder->nodeExists($currentPath)) {
-				$node = $this->getNode($currentPath);
-				if (!$node instanceof Folder) {
-					throw new ToolCallException('Path is a file: ' . $currentPath);
-				}
-				$current = $node;
-				continue;
-			}
+			$current = $node;
+		}
+		// Erst alle Namen prüfen, dann anlegen: Bei einem verbotenen Namen weiter
+		// hinten blieben sonst die Ordner davor liegen.
+		foreach ($missing as $name) {
+			$this->assertNameAllowed($current, $name);
+		}
+		foreach ($missing as $name) {
 			$this->assertCreatable($current, $path);
 			LockGuard::assertUnlockedForNew($current, $name, $path);
 			$current = $current->newFolder($name);
@@ -262,9 +272,11 @@ class FilesTool {
 		$source = $this->clean($source);
 		$target = $this->clean($target);
 		$this->assertMutablePath($source, $target);
+		$this->assertNotReserved($target);
 		$node = $this->getNode($source);
 		$this->assertTargetFree($folder, $target);
 		$parent = $this->targetParent($folder, $target);
+		$this->assertNameAllowed($parent, \basename($target));
 		// Wie WebDAV (ObjectTree::move): Umbenennen im selben Ordner braucht das
 		// Änderungsrecht, Verschieben in einen anderen Ordner das Löschrecht an
 		// der Quelle. Einhängepunkte (empfangene Freigaben) wandern frei.
@@ -295,13 +307,16 @@ class FilesTool {
 		$source = $this->clean($source);
 		$target = $this->clean($target);
 		$this->assertMutablePath($source, $target);
+		$this->assertNotReserved($target);
 		$node = $this->getNode($source);
 		$this->assertTargetFree($folder, $target);
+		$parent = $this->targetParent($folder, $target);
+		$this->assertNameAllowed($parent, \basename($target));
 		// Eine Kopie ist ein Download in den eigenen Speicher.
 		DownloadGuard::assertDownloadable($node, $source);
 		// Wie COPY über WebDAV: Nur das Ziel zählt, aus einer gesperrten Datei
 		// heraus darf kopiert werden.
-		LockGuard::assertUnlockedForNew($this->targetParent($folder, $target), \basename($target), $target);
+		LockGuard::assertUnlockedForNew($parent, \basename($target), $target);
 		$node->copy($folder->getFullPath($target));
 		return $this->describe($folder->get($target));
 	}
@@ -363,6 +378,38 @@ class FilesTool {
 			throw new ToolCallException('The target folder does not exist: ' . $dir);
 		}
 		return $parent;
+	}
+
+	/**
+	 * Endungen unfertiger Uploads, im ganzen Zielpfad und vor jedem Zugriff: Einen
+	 * Pfad mit ".part" meldet der Kern immer als vorhandene Datei mit allen Rechten
+	 * (View::getPartFileInfo). files_write schrieb damit an Datei-Cache und Kontingent
+	 * vorbei, sogar in eine nur lesbar empfangene Freigabe.
+	 */
+	private function assertNotReserved(string $path): void {
+		foreach (\explode('/', $path) as $name) {
+			if (\preg_match('/' . FileInfo::BLACKLIST_FILES_REGEX . '/', $name) === 1) {
+				throw new ToolCallException('This extension is reserved for unfinished uploads and not allowed: ' . $name);
+			}
+		}
+	}
+
+	/**
+	 * Ein neuer Name muss die beiden Prüfungen bestehen, die WebDAV vor dem Anlegen
+	 * macht (Sabre\Directory, ObjectTree::copy). newFile(), newFolder() und copy()
+	 * prüfen ihn nicht. Die Meldung nennt nur den Namen: Der Text der Ausnahme
+	 * kommt aus dem Kern oder vom Speicher.
+	 */
+	private function assertNameAllowed(Folder $parent, string $name): void {
+		try {
+			(new View())->verifyPath($parent->getPath(), $name);
+			$allowed = !Filesystem::isForbiddenFileOrDir($name);
+		} catch (InvalidPathException) {
+			$allowed = false;
+		}
+		if (!$allowed) {
+			throw new ToolCallException('This name is not allowed (blocked, too long or with invalid characters): ' . $name);
+		}
 	}
 
 	/**
