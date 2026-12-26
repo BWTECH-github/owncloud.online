@@ -1,8 +1,9 @@
 name: Security Net
 
 # Die billigen Sicherheitsnetze als EIN wiederverwendbarer Baustein:
-# Composer-Audit ueber alle drei Lockfiles, Advisory-Abgleich der
-# JS-Abhaengigkeiten und die eigenstaendigen oco_mcp-Suiten. Aufgerufen
+# Composer-Audit über alle Lockfiles (Kern, oco_mcp und jede mitgelieferte
+# App), Advisory-Abgleich der JS-Abhängigkeiten und die eigenständigen
+# oco_mcp-Suiten. Aufgerufen
 # vom woechentlichen ci.yml-Lauf und von lint-and-codestyle.yml - vorher
 # standen dieselben Schritte wortgleich in beiden Dateien und waeren
 # unweigerlich auseinandergedriftet (R11).
@@ -31,6 +32,17 @@ jobs:
           composer audit --locked --no-interaction
           composer audit --locked --no-interaction -d apps/oco_mcp
           composer audit --locked --no-interaction -d apps-external/market
+          # Jede weitere mitgelieferte App bringt eigene Bibliotheken mit, die
+          # keiner der Läufe oben sieht. Ausgeliefert werden nur ihre
+          # Laufzeit-Abhängigkeiten, deshalb --no-dev.
+          for lock in apps-external/*/composer.lock; do
+            [ -f "$lock" ] || continue
+            dir=$(dirname "$lock")
+            [ "$dir" = apps-external/market ] && continue
+            echo "::group::$dir"
+            composer audit --locked --no-dev --no-interaction -d "$dir"
+            echo "::endgroup::"
+          done
 
       # Composer audit sieht kein JavaScript. Die eingecheckten Bower-Kopien
       # in core/vendor erkennt kein Scanner mit ihrer echten Version, und
