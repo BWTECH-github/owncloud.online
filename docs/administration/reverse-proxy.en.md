@@ -59,8 +59,9 @@ The throttle in `lib/private/OCO/Security/Bruteforce/Throttler.php` counts in
 three dimensions and applies the strictest: per (address, identifier), per
 address across all identifiers, and per subnet (`/24` for IPv4, `/64` for
 IPv6). The subnet count detects attacks that try passwords from many addresses
-(password spraying). A wrong address source therefore affects all three
-dimensions.
+(password spraying). The account whose login fails waits at most two minutes,
+everyone else behind the same address or in the same subnet at most 10 seconds. A
+wrong address source therefore affects all three dimensions.
 
 | Setup | Result |
 | --- | --- |

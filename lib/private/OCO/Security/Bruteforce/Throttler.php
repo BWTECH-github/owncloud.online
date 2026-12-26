@@ -17,6 +17,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - cap the wait for everybody else behind the same IP at 10s
  *   - count attempts against names the database column cannot store
  *   - never let the brute-force throttler break authentication
  *   - detect password spraying across a whole IP subnet, not just one IP
@@ -90,9 +91,21 @@ class Throttler {
 	 * having a bad morning does not slow down everyone behind a shared address
 	 * (office NAT, computer lab, family router). Getting there alone takes real
 	 * persistence, because their own escalating cooldown paces them long before
-	 * the twentieth try - and even then their colleagues only pay 5 seconds.
+	 * the twentieth try - and even then their colleagues pay at most
+	 * IP_MAX_DELAY_SECONDS.
 	 */
 	private const IP_FREE_ATTEMPTS = 20;
+
+	/**
+	 * Obergrenze je Adresse über alle Kennungen, deutlich unter
+	 * MAX_DELAY_SECONDS: Hinter einer Adresse sitzt oft ein ganzes Büro oder
+	 * eine Schule, und ein einziges Gerät mit altem Passwort fragt den ganzen
+	 * Tag weiter. Das darf nicht alle anderen minutenlang aussperren. Wer von
+	 * einer Adresse aus viele Konten durchprobiert, kommt damit auf höchstens
+	 * 360 Versuche in der Stunde; für das einzelne Konto bleibt es bei
+	 * MAX_DELAY_SECONDS.
+	 */
+	private const IP_MAX_DELAY_SECONDS = 10;
 
 	/**
 	 * Freiversuche je Kennung über alle Adressen (getRetryAfterForIdentifier()).
@@ -139,8 +152,7 @@ class Throttler {
 	/**
 	 * Upper bound for the subnet-bucket dimension, deliberately lower than
 	 * MAX_DELAY_SECONDS: a false positive here punishes bystanders sharing
-	 * the origin's subnet, not just the attacker, so the worst case must be
-	 * less severe than the per-IP cap.
+	 * the origin's subnet, not just the attacker.
 	 */
 	private const BUCKET_MAX_DELAY_SECONDS = 10;
 
@@ -518,7 +530,7 @@ class Throttler {
 		$now = $this->timeFactory->getTime();
 		$dimensions = [
 			[$this->countAttempts($action, $ip, $identifier), self::IDENTIFIER_FREE_ATTEMPTS, self::MAX_DELAY_SECONDS],
-			[$this->countAttemptsByIp($action, $ip), self::IP_FREE_ATTEMPTS, self::MAX_DELAY_SECONDS],
+			[$this->countAttemptsByIp($action, $ip), self::IP_FREE_ATTEMPTS, self::IP_MAX_DELAY_SECONDS],
 			[$this->countAttemptsByIpBucket($action, $ip), self::BUCKET_FREE_ATTEMPTS, self::BUCKET_MAX_DELAY_SECONDS],
 		];
 

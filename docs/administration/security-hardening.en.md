@@ -340,12 +340,16 @@ attempts of the last 12 hours in three dimensions and applies the strictest:
 | Counted per | Without delay | After that |
 | --- | --- | --- |
 | Address and identifier (account name or share token) | 3 failed attempts | 5 seconds, doubling with every further failed attempt, at most 120 seconds |
-| Address, across all identifiers | 20 failed attempts | same as above |
+| Address, across all identifiers | 20 failed attempts | at most 10 seconds |
 | Subnet (`/24` for IPv4, `/64` for IPv6) | 20 failed attempts | at most 10 seconds |
 
 For the codes of the second factor, the core also counts per account across
 all addresses; there, 10 failed attempts cause no delay, see
 [Two-factor authentication](two-factor.en.md).
+
+Many users often share one address, for example in an office or a school. If
+someone tries out passwords there, the attacked account waits up to two minutes,
+everyone else behind the same address at most 10 seconds.
 
 There is no permanent lockout; every delay expires on its own. Meanwhile, the
 login page shows "Login paused for a moment" and the remaining time. During a

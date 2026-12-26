@@ -349,12 +349,16 @@ letzten 12 Stunden in drei Dimensionen und wendet die strengste an:
 | Gezählt pro | Ohne Wartezeit | Danach |
 | --- | --- | --- |
 | Adresse und Kennung (Kontoname oder Freigabe-Token) | 3 Fehlversuche | 5 Sekunden, bei jedem weiteren Fehlversuch doppelt so lang, höchstens 120 Sekunden |
-| Adresse, über alle Kennungen | 20 Fehlversuche | wie oben |
+| Adresse, über alle Kennungen | 20 Fehlversuche | höchstens 10 Sekunden |
 | Subnetz (`/24` bei IPv4, `/64` bei IPv6) | 20 Fehlversuche | höchstens 10 Sekunden |
 
 Bei den Codes des zweiten Faktors zählt der Kern zusätzlich je Konto über alle
 Adressen hinweg; dort bleiben 10 Fehlversuche ohne Wartezeit, siehe
 [Zwei-Faktor-Anmeldung](two-factor.md).
+
+Viele Benutzer teilen sich oft eine Adresse, etwa in einem Büro oder einer
+Schule. Probiert dort jemand Passwörter durch, wartet das angegriffene Konto bis
+zu zwei Minuten, alle anderen hinter derselben Adresse höchstens 10 Sekunden.
 
 Eine dauerhafte Sperre gibt es nicht, jede Wartezeit läuft von selbst ab. Die
 Anmeldeseite zeigt währenddessen „Anmeldung kurz angehalten“ und die

@@ -312,6 +312,24 @@ class ThrottlerTest extends TestCase {
 	}
 
 	/**
+	 * Ein Gerät mit altem Passwort fragt den ganzen Tag weiter. Das Konto selbst
+	 * wartet dann zwei Minuten, die anderen hinter derselben Adresse höchstens
+	 * zehn Sekunden.
+	 */
+	public function testAPersistentDeviceDoesNotLockOutTheWholeAddress() {
+		for ($i = 0; $i < 60; $i++) {
+			$this->throttler->registerAttempt('login', '1.2.3.4', 'alice');
+		}
+
+		$this->assertSame(120, $this->throttler->getRetryAfter('login', '1.2.3.4', 'alice'));
+		$this->assertSame(10, $this->throttler->getRetryAfter('login', '1.2.3.4', 'bob'));
+
+		$this->now += 10;
+		$this->assertSame(110, $this->throttler->getRetryAfter('login', '1.2.3.4', 'alice'));
+		$this->assertSame(0, $this->throttler->getRetryAfter('login', '1.2.3.4', 'bob'));
+	}
+
+	/**
 	 * A legitimate user who mistyped their password a few times must not
 	 * stay throttled after they finally log in correctly.
 	 */
@@ -474,11 +492,11 @@ class ThrottlerTest extends TestCase {
 	}
 
 	/**
-	 * The subnet-bucket dimension has its own, lower cap than the per-IP
-	 * dimension - a false positive here punishes bystanders sharing the
+	 * The subnet-bucket dimension has its own, lower cap than a single
+	 * account - a false positive here punishes bystanders sharing the
 	 * origin's subnet, not just the attacker.
 	 */
-	public function testBucketDimensionCapIsLowerThanPerIpCap() {
+	public function testBucketDimensionCapIsLowerThanPerAccountCap() {
 		for ($i = 1; $i <= 100; $i++) {
 			$this->throttler->registerAttempt('login', "10.0.0.{$i}", "victim{$i}");
 		}

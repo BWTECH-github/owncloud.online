@@ -62,8 +62,10 @@ Die Bremse in `lib/private/OCO/Security/Bruteforce/Throttler.php` zählt in drei
 Dimensionen und wendet die strengste an: pro (Adresse, Kennung), pro Adresse über
 alle Kennungen hinweg und pro Subnetz (`/24` bei IPv4, `/64` bei IPv6). Die
 Subnetz-Zählung erkennt Angriffe, die Passwörter von vielen Adressen aus
-durchprobieren (Password Spraying). Eine falsche Adressquelle wirkt sich damit
-auf alle drei Dimensionen aus.
+durchprobieren (Password Spraying). Das Konto, dessen Anmeldung scheitert, wartet
+höchstens zwei Minuten; alle anderen hinter derselben Adresse oder im selben
+Subnetz höchstens 10 Sekunden. Eine falsche Adressquelle wirkt sich damit auf alle
+drei Dimensionen aus.
 
 | Konstellation | Folge |
 | --- | --- |
