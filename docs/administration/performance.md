@@ -180,7 +180,9 @@ Auf einer Instanz mit warmem OPcache bewegt der kompilierte Routen-Cache
 (`route.cache`) die Antwortzeit nicht messbar: OPcache hält die Routen-Dateien
 bereits vor, und der Router baut ohnehin nur die Routen bereits geladener Apps.
 Der Routen-Cache hilft vor allem bei kaltem oder abgeschaltetem OPcache und
-frisch gestarteten FPM-Workern.
+frisch gestarteten FPM-Workern. Er liegt als JSON-Datei mit Prüfsumme im
+Ordner `route-cache` des Datenverzeichnisses und darf jederzeit gelöscht werden:
+Der nächste Aufruf legt ihn neu an.
 
 Den größten Teil der Kosten einer angemeldeten Anfrage verursachen das
 wiederholte Passwort-Hashing (bcrypt) und der Aufbau von Sitzung und

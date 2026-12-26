@@ -15,13 +15,15 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
- * Modified by BW-Tech GmbH on 2026-07-02.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - store the tables as data with a checksum, not as PHP code
  *   - compiled route cache — stop rebuilding 400+ routes on every request
  */
 
 namespace OC\Route;
 
+use OCP\IConfig;
 use Symfony\Component\Routing\Generator\Dumper\CompiledUrlGeneratorDumper;
 use Symfony\Component\Routing\Matcher\Dumper\CompiledUrlMatcherDumper;
 use Symfony\Component\Routing\RouteCollection;
@@ -33,12 +35,18 @@ use Symfony\Component\Routing\RouteCollection;
  * (also /, /login, /ocs/..., Public-Links, Avatare, cron) sämtliche
  * appinfo/routes.php und baut ~400 Symfony-Routen samt DIContainer-Instanzen
  * neu auf — gemessen 4-24 ms pro Request. Hier werden stattdessen die
- * kompilierten Matcher-/Generator-Tabellen (reine Arrays, opcache-freundlich)
- * zusammen mit einer Route→Besitzer-App-Karte nach
- * <datadir>/route-cache/routes-<sig>.php gedumpt. Closures und
- * RouteActionHandler-Objekte sind nicht serialisierbar; sie werden beim
- * Cache-Hit rekonstruiert, indem nur die Routen der Besitzer-App nachgeladen
- * werden.
+ * kompilierten Matcher-/Generator-Tabellen (reine Arrays) zusammen mit einer
+ * Route→Besitzer-App-Karte nach <datadir>/route-cache/routes-<sig>.json
+ * geschrieben. Closures und RouteActionHandler-Objekte sind nicht
+ * serialisierbar; sie werden beim Cache-Hit rekonstruiert, indem nur die
+ * Routen der Besitzer-App nachgeladen werden.
+ *
+ * Bis 11.1.4 war die Datei PHP-Code und wurde per include geladen. Damit lag im
+ * Datenverzeichnis, das auch die Dateien der Nutzer aufnimmt, Code, den der
+ * Server ausführt. JSON allein genügt nicht: Der Router ruft auf, was in einer
+ * Route unter "action" steht, und bindet ein, was unter "file" steht. Darum
+ * trägt die Datei eine Prüfsumme mit dem Geheimnis der Instanz, die auch die
+ * Signatur umfasst. Passt sie nicht, gilt die Datei als nicht vorhanden.
  *
  * Fail-open by design: jede Unstimmigkeit (Signatur-Miss, fehlende Route,
  * nicht ladbare App) führt zurück auf den klassischen Voll-Load-Pfad.
@@ -47,36 +55,54 @@ class RouteCache {
 	/** Besitzer-Marker: Route gehört core/settings — kein App-Nachladen nötig. */
 	public const OWNER_CORE = '';
 
+	/**
+	 * Aufbau der Datei: {"mac":"<64 Zeichen>","routes":{…}}. Die Prüfsumme steht
+	 * an fester Stelle, damit sie VOR dem Lesen des JSON geprüft werden kann.
+	 */
+	private const FILE_START = '{"mac":"';
+	private const FILE_MIDDLE = '","routes":';
+	private const FILE_END = '}';
+
+	/** @var IConfig */
+	private $config;
 	/** @var string|null */
 	private $dir;
+	/** @var string */
+	private $secret;
 	/** @var string|null */
 	private $signature;
 
-	public function __construct() {
-		$dataDir = \OC::$server->getConfig()->getSystemValue('datadirectory', null);
+	/**
+	 * @param IConfig|null $config ohne Angabe die Konfiguration der Instanz
+	 */
+	public function __construct(?IConfig $config = null) {
+		$this->config = $config ?? \OC::$server->getConfig();
+		$dataDir = $this->config->getSystemValue('datadirectory', null);
 		$this->dir = \is_string($dataDir) && $dataDir !== '' ? $dataDir . '/route-cache' : null;
+		$secret = $this->config->getSystemValue('secret', '');
+		$this->secret = \is_string($secret) ? $secret : '';
 	}
 
 	/**
 	 * Cache nur nutzen, wenn die Umgebung stabil ist: nicht im Debug-Modus,
 	 * nicht in Maintenance/Upgrade (dort ändert sich der Routenbestand gerade),
-	 * abschaltbar per config 'route.cache' => false.
+	 * abschaltbar per config 'route.cache' => false. Ohne Geheimnis der Instanz
+	 * wäre die Prüfsumme für jeden zu berechnen, dann also gar nicht.
 	 */
 	public function isUsable() {
-		if ($this->dir === null) {
+		if ($this->dir === null || $this->secret === '') {
 			return false;
 		}
 		if (!\class_exists(CompiledUrlMatcherDumper::class)) {
 			return false;
 		}
-		$config = \OC::$server->getConfig();
-		if ($config->getSystemValue('route.cache', true) === false) {
+		if ($this->config->getSystemValue('route.cache', true) === false) {
 			return false;
 		}
-		if ($config->getSystemValue('debug', false)) {
+		if ($this->config->getSystemValue('debug', false)) {
 			return false;
 		}
-		if ($config->getSystemValue('maintenance', false) || \OCP\Util::needUpgrade()) {
+		if ($this->config->getSystemValue('maintenance', false) || \OCP\Util::needUpgrade()) {
 			return false;
 		}
 		return true;
@@ -109,7 +135,17 @@ class RouteCache {
 	}
 
 	private function cacheFile($signature) {
-		return $this->dir . '/routes-' . $signature . '.php';
+		return $this->dir . '/routes-' . $signature . '.json';
+	}
+
+	/**
+	 * Die Signatur geht mit ein: Sonst ließe sich die Datei einer anderen
+	 * App-Kombination unterschieben, die Apps enthält, die dieser Nutzer nicht
+	 * sehen darf. Der Vorsatz trennt die Prüfsumme von anderen, die dasselbe
+	 * Geheimnis verwenden.
+	 */
+	private function checksum($signature, $json) {
+		return \hash_hmac('sha256', "route-cache\n" . $signature . "\n" . $json, $this->secret);
 	}
 
 	/**
@@ -121,7 +157,17 @@ class RouteCache {
 		if (!@\is_file($file)) {
 			return null;
 		}
-		$data = @include $file;
+		$content = @\file_get_contents($file);
+		if (!\is_string($content)) {
+			return null;
+		}
+		$start = \strlen(self::FILE_START);
+		$jsonStart = $start + 64 + \strlen(self::FILE_MIDDLE);
+		$json = (string)\substr($content, $jsonStart, -\strlen(self::FILE_END));
+		if (!\hash_equals($this->checksum($signature, $json), (string)\substr($content, $start, 64))) {
+			return null;
+		}
+		$data = \json_decode($json, true);
 		if (!\is_array($data)
 			|| !isset($data['matcher'], $data['generator'], $data['routeApps'])
 			|| !\is_array($data['matcher']) || !\is_array($data['generator']) || !\is_array($data['routeApps'])
@@ -172,8 +218,8 @@ class RouteCache {
 		}
 
 		// Klon deep-copied die Routen; Objekt-Defaults (Closures, ActionHandler)
-		// müssen raus, sie sind nicht var_export-bar und werden beim Hit lazy
-		// über das App-Nachladen rekonstruiert.
+		// müssen raus, sie sind nicht speicherbar und werden beim Hit lazy über
+		// das App-Nachladen rekonstruiert.
 		$dumpCollection = clone $root;
 		foreach ($dumpCollection->all() as $route) {
 			$defaults = $route->getDefaults();
@@ -200,11 +246,22 @@ class RouteCache {
 			return;
 		}
 
-		$payload = '<?php return ' . \var_export([
+		$data = [
 			'matcher' => $matcherDump,
 			'generator' => $generatorDump,
 			'routeApps' => $routeApps,
-		], true) . ';';
+		];
+		$json = \json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+		// Was JSON nicht genau so wiedergibt (ein Objekt, eine Zeichenkette, die
+		// kein UTF-8 ist), käme als andere Route zurück - dann lieber kein Cache.
+		if (!\is_string($json) || \json_decode($json, true) !== $data) {
+			\OC::$server->getLogger()->warning(
+				'route cache not written: a route holds a value that cannot be stored',
+				['app' => 'core']
+			);
+			return;
+		}
+		$payload = self::FILE_START . $this->checksum($signature, $json) . self::FILE_MIDDLE . $json . self::FILE_END;
 
 		$file = $this->cacheFile($signature);
 		$tmp = @\tempnam($this->dir, 'routes-');
@@ -216,8 +273,10 @@ class RouteCache {
 			return;
 		}
 		@\rename($tmp, $file);
-		if (\function_exists('opcache_invalidate')) {
-			@\opcache_invalidate($file, true);
+
+		// Dateien des alten Aufbaus liest niemand mehr.
+		foreach ((array)@\glob($this->dir . '/routes-*.php') as $old) {
+			@\unlink($old);
 		}
 
 		// Mehrere Signaturen sind hier NORMAL und muessen koexistieren: die
@@ -228,7 +287,7 @@ class RouteCache {
 		// die Principal-Klassen den Cache gegenseitig wegraeumen und jeder Miss
 		// zahlte den vollen Build. Deshalb nur ein bounded Cleanup der aeltesten
 		// Dateien; veraltete Signaturen verschwinden darueber automatisch.
-		$all = (array)@\glob($this->dir . '/routes-*.php');
+		$all = (array)@\glob($this->dir . '/routes-*.json');
 		if (\count($all) > 8) {
 			\usort($all, function ($a, $b) {
 				return (int)@\filemtime($a) <=> (int)@\filemtime($b);

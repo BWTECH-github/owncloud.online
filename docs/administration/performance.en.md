@@ -175,7 +175,9 @@ On an instance with a warm OPcache, the compiled route cache (`route.cache`)
 makes no measurable difference to response times: OPcache already holds the
 route files, and the router only builds the routes of apps that are already
 loaded. The route cache helps mainly with a cold or disabled OPcache and with
-freshly started FPM workers.
+freshly started FPM workers. It is a JSON file with a checksum in the folder
+`route-cache` of the data directory and can be deleted at any time: the next
+request creates it again.
 
 Most of the cost of an authenticated request comes from repeated password
 hashing (bcrypt) and from setting up the session and the file system. A client

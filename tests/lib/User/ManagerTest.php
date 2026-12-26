@@ -508,6 +508,8 @@ class ManagerTest extends TestCase {
 			['meta'],
 			['files_external'],
 			['files_encryption'],
+			['route-cache'],
+			['oco_mcp-sessions'],
 			['.htaccess'],
 			['.ocdata'],
 			['owncloud.db'],
