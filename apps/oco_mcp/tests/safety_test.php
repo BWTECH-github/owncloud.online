@@ -541,6 +541,11 @@ namespace {
 	$sauber = LogAdapter::redact($roh);
 	check('Kennwort im Protokoll ersetzt', $sauber['arguments']['password'] === '***' && $sauber['arguments']['content'] === '***' && $sauber['arguments']['nested']['client_secret'] === '***');
 	check('übrige Werte bleiben lesbar', $sauber['arguments']['user_id'] === 'neu' && $sauber['tool'] === 'users_create');
+	$sauber = LogAdapter::redact(['tool' => 'comments_add', 'arguments' => ['path' => '/Plan.txt', 'message' => 'vertraulich', 'Question' => 'vertraulich'], 'message_id' => 7]);
+	check(
+		'Kommentartext und Frage an die KI ersetzt, Pfad und Nummer der Nachricht bleiben',
+		$sauber === ['tool' => 'comments_add', 'arguments' => ['path' => '/Plan.txt', 'message' => '***', 'Question' => '***'], 'message_id' => 7]
+	);
 
 	// So meldet das SDK jede eingehende Anfrage (Protocol::processInput): ganzer
 	// Text unter "message", darin sieht die Schwärzung nach Schlüsselnamen nichts.

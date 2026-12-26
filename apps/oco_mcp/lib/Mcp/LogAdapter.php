@@ -7,6 +7,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - texts of comments and AI questions are replaced as well
  *   - info messages of the SDK are dropped, they contain the whole request
  */
 namespace OCA\OcoMcp\Mcp;
@@ -20,8 +21,9 @@ use Psr\Log\LoggerInterface;
  * Ohne sie schrieb das SDK in einen NullLogger: Fehler der Werkzeuge
  * (Speicherausfall, fehlende Rechte, Ausnahmen aus Kern-Managern) sah der
  * Betrieb nie. Das SDK legt bei Fehlern die vollständigen Argumente eines
- * Aufrufs in den Kontext (CallToolHandler) - Kennwörter (users_create) und
- * Dateiinhalte (files_write) werden hier vorher ersetzt.
+ * Aufrufs in den Kontext (CallToolHandler) - Kennwörter (users_create),
+ * Dateiinhalte (files_write), Kommentare und Fragen an die KI werden hier
+ * vorher ersetzt.
  *
  * Info- und Debug-Meldungen des SDK gehen nicht weiter. Auf Info-Stufe meldet
  * es jede eingehende Anfrage als einen Text (Protocol::processInput()), und
@@ -35,6 +37,8 @@ use Psr\Log\LoggerInterface;
 final class LogAdapter implements LoggerInterface {
 	/** Schlüssel, deren Werte nie ins Protokoll gehören (Teilwort, ohne Groß-/Kleinschreibung) */
 	private const GEHEIM = ['password', 'secret', 'token', 'content', 'base64', 'data', 'authorization'];
+	/** Ebenso der Text eines Kommentars (comments_add) und die Frage an die KI (ai_ask); hier zählt der ganze Schlüssel */
+	private const TEXTE = ['message', 'question'];
 	/** Stufen, die weitergehen; info und debug fehlen mit Absicht (siehe oben) */
 	private const STUFEN = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice'];
 
@@ -97,7 +101,7 @@ final class LogAdapter implements LoggerInterface {
 		$aus = [];
 		foreach ($context as $schluessel => $wert) {
 			$name = \strtolower((string)$schluessel);
-			$geheim = false;
+			$geheim = \in_array($name, self::TEXTE, true);
 			foreach (self::GEHEIM as $teil) {
 				if (\str_contains($name, $teil)) {
 					$geheim = true;
