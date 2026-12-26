@@ -116,6 +116,29 @@ Schalten Sie `--level 0` (Debug) nur vorübergehend zur Fehlersuche ein: Es
 erzeugt sehr viele Einträge und kann Details enthalten, die nicht dauerhaft
 gespeichert werden sollten. Stellen Sie danach wieder `2` ein.
 
+## Kennwörter in Stapelabzügen {#kennwoerter}
+
+Zu einer Ausnahme schreibt der Server den Stapelabzug ins Protokoll. PHP nennt
+darin die Parameter jeder Methode, bei Texten die ersten 15 Zeichen. Für
+Methoden, die Kennwörter, Token oder Schlüssel bekommen, ersetzt der Server die
+Parameter durch `*** sensitive parameters replaced ***`. Er erkennt sie am Namen
+der Methode; was eine App in eigenen Methoden weiterreicht, kennt er nicht.
+
+Verlässlich ist nur, dass PHP die Parameter gar nicht erst aufnimmt:
+
+```ini
+zend.exception_ignore_args = On
+```
+
+Die `php.ini-production` von PHP und die Pakete von Debian und Ubuntu setzen das
+schon. Ohne `php.ini` ist die Einstellung aus. Prüfen Sie beide Betriebsarten,
+denn PHP-FPM und die Kommandozeile haben eigene Dateien:
+
+```bash
+php8.4 -i | grep exception_ignore_args
+grep -r exception_ignore_args /etc/php/8.4/fpm/
+```
+
 ## Was in einen Fehlerbericht gehört
 
 Damit sich ein Problem ohne Rückfragen bearbeiten lässt:

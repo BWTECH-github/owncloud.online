@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - replace the parameters of all methods that take a password, token or shared secret
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -78,10 +79,34 @@ class Log implements ILogger {
 	 */
 	private $inEvent = false;
 
+	/**
+	 * Methoden, deren Parameter nicht im Protokoll stehen dürfen, als Teile eines
+	 * regulären Ausdrucks. Ein Eintrag trifft jede Methode dieses Namens; Namen,
+	 * die auch anderswo vorkommen, stehen deshalb mit ihrer Klasse hier, sonst
+	 * wären fremde Stapelabzüge unlesbar.
+	 *
+	 * Nicht aufgenommen: Token von Freigaben und Sperren (sie stehen in den
+	 * Adressen) und Methoden, die ein Geheimnis nur als Objekt oder Hash bekommen.
+	 *
+	 * Verlässlich ist die Liste nur für Namen, die sie kennt. Mit
+	 * zend.exception_ignore_args = On schreibt PHP gar keine Parameter in den
+	 * Stapelabzug, siehe docs/administration/logging.md.
+	 */
 	protected static $methodsWithSensitiveParameters = [
 		// Session/User
 		'login',
+		'loginUser',
+		'loginWithToken',
+		'loginWithCookie',
 		'checkPassword',
+		'checkStoredPassword',
+		'createUser',
+		'createUserFromBackend',
+		'updateSessionTokenPassword',
+		'checkTokenCredentials',
+		'checkAuthModuleCredential',
+		'clearRememberMeTokensForLoggedInUser',
+		'setMagicInCookie',
 		'updatePrivateKeyPassword',
 		'validateUserPass',
 		'loginWithPassword',
@@ -96,7 +121,10 @@ class Log implements ILogger {
 		'getToken',
 		'isTokenPassword',
 		'getPassword',
+		'getTokenForAppPassword',
+		'encryptPassword',
 		'decryptPassword',
+		'hashToken',
 		'logClientIn',
 		'generateToken',
 		'validateToken',
@@ -109,9 +137,46 @@ class Log implements ILogger {
 		'calculateHMAC',
 		'encrypt',
 		'decrypt',
+		'Hasher->(?:hash|verify|legacyHashVerify)',
+		'CredentialsManager->store',
+		'CryptoSessionData->__construct',
 
 		//LoginController
 		'tryLogin',
+
+		// Zurücksetzen des Kennworts: Wer das Token kennt, setzt ein neues
+		'checkPasswordResetToken',
+		'resetform',
+		'LostController->sendEmail',
+
+		// updater.secret: erlaubt occ über das Web
+		'OccController->(?:execute|validateRequest)',
+
+		//OcsController
+		'checkPerson',
+
+		// Kennwörter öffentlicher Links
+		'verifyPassword',
+		'checkSharePassword',
+		'linkShareAuth',
+		'setupFromToken',
+		'ShareController->authenticate',
+		'Helper::authenticate',
+		'notifyPublicLinkRecipientsByEmail',
+		'sendLinkShareMail',
+		'createMailBody',
+		'SharesTool->createLink',
+		'External\\\\Manager->addShare',
+
+		// gemeinsames Geheimnis vertrauter Server
+		'addSharedSecret',
+		'getSharedSecret',
+		'requestSharedSecret',
+		'isValidToken',
+		'DbHandler->(?:addToken|auth)',
+		'syncRemoteAddressBook',
+		'requestSyncReport',
+		'SyncService->download',
 
 		//User_LDAP\Connection
 		'bind',
@@ -124,6 +189,18 @@ class Log implements ILogger {
 
 		//UserManagement\Controller\UsersController
 		'setPassword',
+		'setPasswordForm',
+		'checkPasswordSetToken',
+		'checkEmailChangeToken',
+		'changeMail',
+		'UsersController->create',
+		'UsersTool->create',
+
+		//MailSettingsController
+		'storeCredentials',
+
+		// Zugangsdaten externer Speicher (SMB)
+		'BasicAuth->__construct',
 
 		//any closure can leak passwords
 		'{closure:.*?}'

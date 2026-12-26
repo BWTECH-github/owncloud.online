@@ -376,6 +376,115 @@ class LoggerTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Zeilen, wie PHP sie in einen Stapelabzug schreibt, mit einem Geheimnis.
+	 */
+	public function traceLinesWithSecrets(): array {
+		$lines = [
+			"OC\\User\\Manager->checkStoredPassword('alice', 'geheim')",
+			"OC\\User\\Manager->createUser('alice', 'geheim')",
+			"OC\\User\\Manager->createUserFromBackend('alice', 'geheim', Object(OC\\User\\Database))",
+			"OC\\User\\Session->loginUser(Object(OC\\User\\User), 'geheim')",
+			"OC\\User\\Session->loginWithToken('geheim')",
+			"OC\\User\\Session->loginWithCookie('alice', 'geheim')",
+			"OC\\User\\Session->updateSessionTokenPassword('geheim')",
+			"OC\\Authentication\\Token\\DefaultTokenProvider->encryptPassword('geheim', 'geheim')",
+			"OC\\Security\\Hasher->hash('geheim')",
+			"OC\\Security\\Hasher->verify('geheim', '1|\$2y\$10...', '')",
+			"OC\\Share20\\Manager->verifyPassword('geheim')",
+			"OCA\\DAV\\Connector\\PublicAuth->checkSharePassword(Object(OC\\Share20\\Share), 'geheim')",
+			"OCA\\Files_Sharing\\Controllers\\ShareController->authenticate('token', 'geheim')",
+			"OCA\\Files_Sharing\\Helper::authenticate(Array, 'geheim')",
+			"OC\\Share\\MailNotifications->sendLinkShareMail(Object(OC\\User\\User), Array, 'https://...', '', 'geheim')",
+			"OC\\Core\\Controller\\LostController->resetform('geheim', 'alice')",
+			"OC\\Core\\Controller\\OccController->execute('status', 'geheim')",
+			"OC\\Settings\\Controller\\UsersController->create('alice', 'geheim', Array)",
+			"OC\\Settings\\Controller\\MailSettingsController->storeCredentials('user', 'geheim')",
+			"OCA\\Federation\\DbHandler->addSharedSecret('https://...', 'geheim')",
+			"OCA\\Federation\\Controller\\OCSAuthAPIController->requestSharedSecret('https://...', 'geheim')",
+			"OCA\\OcoMcp\\Tools\\UsersTool->create('alice', 'geheim')",
+			"Icewind\\SMB\\BasicAuth->__construct('user', 'workgroup', 'geheim')",
+			"OCA\\Files_Sharing\\External\\Manager->addShare('https://...', 'token', 'geheim', '/a', 'bob')",
+		];
+		return \array_combine($lines, \array_map(static function ($line) {
+			return [$line];
+		}, $lines));
+	}
+
+	/**
+	 * @dataProvider traceLinesWithSecrets
+	 */
+	public function testSecretsInStackTracesAreReplaced(string $line): void {
+		$trace = "#0 /srv/a.php(12): Foo->bar('lesbar')\n#1 /srv/b.php(34): $line\n#2 {main}";
+		$replaced = Log::replaceSensitiveData($trace);
+
+		$this->assertStringNotContainsString('geheim', $replaced);
+		$this->assertStringContainsString('(*** sensitive parameters replaced ***)', $replaced);
+		$this->assertStringContainsString("#0 /srv/a.php(12): Foo->bar('lesbar')\n", $replaced);
+		$this->assertStringEndsWith("\n#2 {main}", $replaced);
+	}
+
+	/**
+	 * Allgemeine Namen stehen nur mit ihrer Klasse in der Liste, damit andere
+	 * Stapelabzuege lesbar bleiben.
+	 */
+	public function testCommonMethodNamesOfOtherClassesStayReadable(): void {
+		$trace = "#0 a.php(1): OC\\Share20\\Manager->create('x')\n#1 b.php(2): Symfony\\Command->execute('y')\n#2 c.php(3): OC\\Files\\View->hash('md5', 'z')";
+		$this->assertSame($trace, Log::replaceSensitiveData($trace));
+	}
+
+	/**
+	 * Klassen, durch deren Methoden Kennwoerter und Token gehen.
+	 */
+	public function classesHandlingSecrets(): array {
+		return [
+			[\OC\User\Session::class],
+			[\OC\User\Manager::class],
+			[\OC\User\User::class],
+			[\OC\User\Database::class],
+			[\OC\User\TokenAuthModule::class],
+			[\OC\Authentication\Token\DefaultTokenProvider::class],
+			[\OC\Share20\Manager::class],
+			[\OC\Share\MailNotifications::class],
+			[\OC\Core\Controller\LoginController::class],
+			[\OC\Core\Controller\LostController::class],
+			[\OC\Core\Controller\OccController::class],
+			[\OC\Core\Controller\OcsController::class],
+			[\OC\Settings\Controller\UsersController::class],
+			[\OC\Settings\Controller\MailSettingsController::class],
+		];
+	}
+
+	/**
+	 * Bekommt eine dieser Klassen eine neue Methode mit einem Kennwort oder
+	 * Token, faellt sie hier auf, solange sie nicht in der Liste in OC\Log steht.
+	 *
+	 * @dataProvider classesHandlingSecrets
+	 */
+	public function testMethodsTakingSecretsAreOnTheList(string $class): void {
+		// Token einer Freigabe: steht in jeder Adresse der Freigabe und im Zugriffsprotokoll
+		$noSecret = ['OC\Share20\Manager->getShareByToken'];
+		$missing = [];
+		foreach ((new \ReflectionClass($class))->getMethods() as $method) {
+			if ($method->getDeclaringClass()->getName() !== $class) {
+				continue;
+			}
+			foreach ($method->getParameters() as $parameter) {
+				$type = $parameter->getType();
+				$isObject = $type instanceof \ReflectionNamedType && !$type->isBuiltin();
+				$isSwitch = $type instanceof \ReflectionNamedType && $type->getName() === 'bool';
+				if ($isObject || $isSwitch || \preg_match('/passw(or)?d$|secret$|token$/i', $parameter->getName()) !== 1) {
+					continue;
+				}
+				$call = $class . ($method->isStatic() ? '::' : '->') . $method->getName();
+				if (!\in_array($call, $noSecret, true) && Log::replaceSensitiveData("$call('x')") === "$call('x')") {
+					$missing[] = "$call(\${$parameter->getName()})";
+				}
+			}
+		}
+		$this->assertSame([], $missing, 'add these methods to OC\Log::$methodsWithSensitiveParameters');
+	}
+
 	public function testPasswordInCallback(): void {
 		$config = $this->createMock(IConfig::class);
 		$logger = $this->createMock(ILogger::class);

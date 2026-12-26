@@ -112,6 +112,29 @@ Turn on `--level 0` (debug) only temporarily for troubleshooting: it produces a
 lot of entries and can contain details that should not be stored permanently.
 Set it back to `2` afterwards.
 
+## Passwords in stack traces {#kennwoerter}
+
+For an exception, the server writes the stack trace to the log. PHP lists the
+parameters of every method in it, for texts the first 15 characters. For methods
+that receive passwords, tokens, or keys, the server replaces the parameters with
+`*** sensitive parameters replaced ***`. It recognizes them by the name of the
+method; it does not know what an app passes on in methods of its own.
+
+The only reliable way is to keep PHP from recording the parameters at all:
+
+```ini
+zend.exception_ignore_args = On
+```
+
+The `php.ini-production` of PHP and the packages of Debian and Ubuntu already set
+this. Without a `php.ini`, the setting is off. Check both ways of running PHP,
+because PHP-FPM and the command line have files of their own:
+
+```bash
+php8.4 -i | grep exception_ignore_args
+grep -r exception_ignore_args /etc/php/8.4/fpm/
+```
+
 ## What belongs in an error report {#fehlerbericht}
 
 So that a problem can be handled without follow-up questions:
