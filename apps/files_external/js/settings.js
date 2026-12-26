@@ -798,9 +798,11 @@ MountConfigListView.prototype = _.extend({
 		var self = this;
 
 		var onChangeHandler = _.bind(this._onChange, this);
-		//this.$el.on('input', 'td input', onChangeHandler);
 		this.$el.on('keyup', 'td input', onChangeHandler);
-		this.$el.on('paste', 'td input', onChangeHandler);
+		// Einsetzen mit der Maus, Ausfüllhilfen und hineingezogener Text. Nicht
+		// „paste“: Das kommt, bevor der Wert im Feld steht, und ein gefülltes
+		// Pflichtfeld blieb darum als fehlend markiert.
+		this.$el.on('input', 'td input', onChangeHandler);
 		this.$el.on('change', 'td input:checkbox', onChangeHandler);
 		this.$el.on('change', '.applicable', onChangeHandler);
 

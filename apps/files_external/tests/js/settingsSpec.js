@@ -261,6 +261,22 @@ describe('OCA.External.Settings tests', function() {
 
 				// TODO: respond and check data-id
 			});
+			it('takes over a value that was pasted with the mouse', function() {
+				var $field1 = $tr.find('input[data-parameter=field1]');
+				$field1.val('');
+				$field1.trigger(new $.Event('keyup', {keyCode: 8}));
+				expect($field1.hasClass('warning-input')).toEqual(true);
+
+				// Der Browser meldet erst „paste“, setzt dann den Wert und meldet „input“
+				$field1.trigger('paste');
+				$field1.val('test');
+				$field1.trigger('input');
+				expect($field1.hasClass('warning-input')).toEqual(false);
+
+				clock.tick(4000);
+				expect(fakeServer.requests.length).toEqual(1);
+				expect(JSON.parse(fakeServer.requests[0].requestBody).backendOptions.field1).toEqual('test');
+			});
 			it('saves storage after closing mount options dropdown', function() {
 				$tr.find('.mountOptionsToggle button').click();
 				$tr.find('[name=previews]').trigger(new $.Event('keyup', {keyCode: 97}));
@@ -308,7 +324,7 @@ describe('OCA.External.Settings tests', function() {
 			// TODO: tests with "applicableUsers" and "applicableGroups"
 			// TODO: test with missing mount point value
 			// TODO: test with personal mounts (no applicable fields)
-			// TODO: test save triggers: paste, keyup, checkbox
+			// TODO: test save trigger: checkbox
 			// TODO: test "custom" field with addScript
 			// TODO: status indicator
 		});
