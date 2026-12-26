@@ -207,6 +207,101 @@ class ClientTest extends \Test\TestCase {
 		}
 	}
 
+	/**
+	 * Prüfung, Bindung und Aufruf bekommen denselben Namen. Früher prüfte die
+	 * eine Seite "fass.example", während curl "xn--fa-hia.example" anfragte.
+	 */
+	public function testCheckedRequestCallsTheNameThatWasChecked(): void {
+		$calls = $this->recordGuzzleRequests([
+			new Response(302, ['Location' => 'https://münchen.example/y']),
+			new Response(200),
+		]);
+		$checked = [];
+
+		$this->client->get('https://faß.example/x', [
+			Client::REMOTE_CHECK => function (string $url) use (&$checked) {
+				$checked[] = $url;
+				return ['8.8.8.8'];
+			},
+		]);
+
+		$this->assertSame(['https://xn--fa-hia.example/x', 'https://xn--mnchen-3ya.example/y'], $checked);
+		$this->assertSame($checked, [$calls[0][1], $calls[1][1]]);
+		$this->assertSame(['xn--fa-hia.example:443:8.8.8.8'], $calls[0][2]['curl'][CURLOPT_RESOLVE]);
+		$this->assertSame(['xn--mnchen-3ya.example:443:8.8.8.8'], $calls[1][2]['curl'][CURLOPT_RESOLVE]);
+	}
+
+	/**
+	 * Eine Weiterleitung auf denselben Rechner in anderer Schreibweise ist
+	 * keine auf einen anderen.
+	 */
+	public function testCheckedRequestKeepsCredentialsForAnotherSpellingOfTheSameHost(): void {
+		$calls = $this->recordGuzzleRequests([
+			new Response(302, ['Location' => 'https://MÜNCHEN.example/y']),
+			new Response(200),
+		]);
+		$this->client->get('https://xn--mnchen-3ya.example/x', [
+			'auth' => ['token', 'password'],
+			Client::REMOTE_CHECK => static function () {
+				return ['8.8.8.8'];
+			},
+		]);
+		$this->assertSame(['token', 'password'], $calls[1][2]['auth'] ?? null);
+	}
+
+	public function testCheckedRequestRefusesWhatCannotBeAHost(): void {
+		$this->guzzleClient->expects($this->never())->method('request');
+		$this->expectException(RemoteNotAllowedException::class);
+		$this->client->get("https://bad\u{202E}name.example/x", [
+			Client::REMOTE_CHECK => function () {
+				$this->fail('there is nothing to check');
+			},
+		]);
+	}
+
+	public function hostNames(): array {
+		return [
+			'Name' => ['cloud.example', 'cloud.example'],
+			'Großbuchstaben' => ['Cloud.Example', 'cloud.example'],
+			'Punkt am Ende' => ['cloud.example.', 'cloud.example.'],
+			'Unterstrich' => ['my_cloud.example', 'my_cloud.example'],
+			'Umlaut' => ['münchen.example', 'xn--mnchen-3ya.example'],
+			'Umlaut, groß' => ['MÜNCHEN.example', 'xn--mnchen-3ya.example'],
+			'Umlaut in Prozentzeichen' => ['m%C3%BCnchen.example', 'xn--mnchen-3ya.example'],
+			'scharfes s bleibt ein eigener Buchstabe' => ['faß.example', 'xn--fa-hia.example'],
+			'Sigma am Wortende' => ['βόλος.example', 'xn--nxasmm1c.example'],
+			'schon umgeschrieben' => ['xn--fa-hia.example', 'xn--fa-hia.example'],
+			'ostasiatischer Punkt' => ["cloud\u{3002}example", 'cloud.example'],
+			'vollbreite Ziffern' => ["\u{FF11}\u{FF12}\u{FF17}.0.0.1", '127.0.0.1'],
+			'IPv4-Adresse' => ['8.8.8.8', '8.8.8.8'],
+			'IPv6-Adresse' => ['[2001:DB8::1]', '[2001:db8::1]'],
+			'leer' => ['', null],
+			'IPv6-Adresse mit Zone' => ['[fe80::1%25eth0]', null],
+			'Schrägstrich in Prozentzeichen' => ['cloud.example%2Fx', null],
+			'Klammeraffe in Prozentzeichen' => ['a%40cloud.example', null],
+			'Zeilenumbruch' => ["cloud.example\n", null],
+			'Leerzeichen' => ['my cloud.example', null],
+			'kein UTF-8' => ["m\xFCnchen.example", null],
+		];
+	}
+
+	/**
+	 * @dataProvider hostNames
+	 */
+	public function testAsciiHost(string $host, ?string $expected): void {
+		$this->assertSame($expected, Client::asciiHost($host));
+	}
+
+	public function testWithAsciiHostChangesOnlyTheHost(): void {
+		$this->assertSame(
+			'https://xn--mnchen-3ya.example:8443/dav/a%20b/?x=%C3%BC',
+			Client::withAsciiHost('https://münchen.example:8443/dav/a%20b/?x=%C3%BC')
+		);
+		$unchanged = 'https://cloud.example/dav/ä ö/?x=1';
+		$this->assertSame($unchanged, Client::withAsciiHost($unchanged));
+		$this->assertNull(Client::withAsciiHost('https:///nohost'));
+	}
+
 	public function testCheckedStreamOverHttpConnectsToTheCheckedAddress(): void {
 		$calls = $this->recordGuzzleRequests([new Response(200)]);
 

@@ -25,10 +25,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-12.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
  *   - Undefined array key "password" (#41499)
  *   - check the target of every request to the remote and of every redirect
+ *   - no check without a share manager means no access; redirects only to the
+ *     web ports and to the port of the share
  */
 
 namespace OCA\Files_Sharing\External;
@@ -135,13 +137,22 @@ class Storage extends DAV implements ISharedStorage {
 	 * umziehen. Darum wird bei JEDEM Zugriff geprüft, nicht nur beim
 	 * Hinzufügen der Freigabe - siehe Manager::getAllowedAddresses().
 	 *
+	 * Ohne Verwaltung der Freigaben gibt es niemanden, der prüfen könnte. Dann
+	 * ist kein Ziel erlaubt - ein Speicher ohne Prüfung wäre genau die Lücke.
+	 *
 	 * {@inheritdoc}
 	 */
 	protected function getRemoteCheck(): ?callable {
-		if ($this->manager instanceof Manager) {
-			return [$this->manager, 'getAllowedAddresses'];
+		$manager = $this->manager;
+		if (!$manager instanceof Manager) {
+			return static function (string $url): ?array {
+				return null;
+			};
 		}
-		return null;
+		$remote = $this->remote;
+		return static function (string $url) use ($manager, $remote): ?array {
+			return $manager->getAllowedAddresses($url, $remote);
+		};
 	}
 
 	/** {@inheritdoc} */

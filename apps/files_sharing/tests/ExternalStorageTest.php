@@ -96,6 +96,88 @@ class ExternalStorageTest extends \Test\TestCase {
 	public function testUsePartFile() {
 		$this->assertFalse($this->getTestStorage('https://remoteserver/')->usePartFile());
 	}
+
+	/**
+	 * Ohne Verwaltung der Freigaben kann niemand ein Ziel prüfen - dann ist
+	 * keines erlaubt. Vorher lief der Speicher in diesem Fall ungeprüft.
+	 */
+	public function testNoTargetIsAllowedWithoutShareManager() {
+		$check = $this->getTestStorage('https://remoteserver/')->remoteCheck();
+		$this->assertIsCallable($check);
+		$this->assertNull($check('https://8.8.8.8/public.php/webdav/x'));
+	}
+
+	/**
+	 * Die Prüfung, die an den WebDAV-Client und an jeden Aufruf über den
+	 * HTTP-Client geht, fragt die Verwaltung der Freigaben - mit der Adresse der
+	 * Freigabe. Die Endpunktsuche bekommt dieselbe Prüfung; sie läuft im Test
+	 * nicht, siehe DiscoveryManagerTest.
+	 */
+	public function testEveryRequestOfTheStorageIsChecked() {
+		$remote = 'https://remote.example:8443/cloud';
+		$asked = [];
+		$manager = $this->createMock(\OCA\Files_Sharing\External\Manager::class);
+		$manager->method('getAllowedAddresses')->willReturnCallback(function ($url, $share = null) use (&$asked) {
+			$asked[] = [$url, $share];
+			return ['8.8.8.8'];
+		});
+
+		$requests = [];
+		$response = $this->createMock(\OCP\Http\Client\IResponse::class);
+		$response->method('getStatusCode')->willReturn(200);
+		$response->method('getBody')->willReturn('{}');
+		$httpClient = $this->createMock(\OCP\Http\Client\IClient::class);
+		foreach (['get', 'put'] as $method) {
+			$httpClient->method($method)->willReturnCallback(function ($url, $options) use (&$requests, $response, $method) {
+				$requests[] = [$method, $url, $options];
+				return $response;
+			});
+		}
+		$httpClientService = $this->createMock(\OCP\Http\Client\IClientService::class);
+		$httpClientService->method('newClient')->willReturn($httpClient);
+		$davSettings = null;
+		$webDavClientService = $this->createMock(\OCP\Http\Client\IWebDavClientService::class);
+		$webDavClientService->method('newClient')->willReturnCallback(function ($settings) use (&$davSettings) {
+			$davSettings = $settings;
+			return $this->createMock(\Sabre\DAV\Client::class);
+		});
+		$this->overwriteService('HttpClientService', $httpClientService);
+		$this->overwriteService('WebDavClientService', $webDavClientService);
+		try {
+			$storage = new TestSharingExternalStorage([
+				'remote' => $remote,
+				'owner' => 'testOwner',
+				'mountpoint' => 'remoteshare',
+				'token' => 'abcdef',
+				'password' => '',
+				'manager' => $manager,
+				'certificateManager' => \OC::$server->getCertificateManager(),
+			]);
+			// WebDAV-Client
+			$storage->getBaseUri();
+			$this->assertIsCallable($davSettings['remoteCheck'] ?? null, 'the WebDAV client gets the check');
+			// Datei lesen und Datei schreiben
+			$storage->fopen('file.txt', 'r');
+			$source = \tempnam(\sys_get_temp_dir(), 'ext');
+			$storage->upload($source, 'new.txt');
+			\unlink($source);
+		} finally {
+			$this->restoreService('HttpClientService');
+			$this->restoreService('WebDavClientService');
+		}
+
+		$this->assertSame(['get', 'put'], \array_column($requests, 0));
+		$checks = [$davSettings['remoteCheck']];
+		foreach ($requests as [$method, $url, $options]) {
+			$this->assertIsCallable($options[\OC\Http\Client\Client::REMOTE_CHECK] ?? null, "$method $url goes out unchecked");
+			$checks[] = $options[\OC\Http\Client\Client::REMOTE_CHECK];
+		}
+		foreach ($checks as $check) {
+			$asked = [];
+			$this->assertSame(['8.8.8.8'], $check('https://elsewhere.example:9000/x'));
+			$this->assertSame([['https://elsewhere.example:9000/x', $remote]], $asked);
+		}
+	}
 }
 
 /**
@@ -111,5 +193,13 @@ class TestSharingExternalStorage extends \OCA\Files_Sharing\External\Storage {
 			return true;
 		}
 		return parent::stat($path);
+	}
+
+	public function remoteCheck() {
+		return $this->getRemoteCheck();
+	}
+
+	public function upload($path, $target) {
+		$this->uploadFile($path, $target);
 	}
 }

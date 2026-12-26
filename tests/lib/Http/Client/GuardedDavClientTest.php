@@ -68,8 +68,8 @@ class RecordingGuardedDavClient extends GuardedDavClient {
 }
 
 class GuardedDavClientTest extends \Test\TestCase {
-	private function newClient(callable $check): RecordingGuardedDavClient {
-		$client = new RecordingGuardedDavClient(['baseUri' => 'https://remote.example/public.php/webdav/'], $check);
+	private function newClient(callable $check, string $baseUri = 'https://remote.example/public.php/webdav/'): RecordingGuardedDavClient {
+		$client = new RecordingGuardedDavClient(['baseUri' => $baseUri], $check);
 		$client->setThrowExceptions(true);
 		return $client;
 	}
@@ -145,6 +145,32 @@ class GuardedDavClientTest extends \Test\TestCase {
 		$this->assertSame(200, $response['statusCode']);
 		$this->assertSame(['remote.example:443:8.8.8.8'], $client->connections[0][\CURLOPT_RESOLVE]);
 		$this->assertSame(['other.example:8443:8.8.4.4'], $client->connections[1][\CURLOPT_RESOLVE]);
+	}
+
+	/**
+	 * Sabre ersetzt Umlaute im Rechnernamen durch Prozentzeichen. So ließ sich
+	 * eine Freigabe unter einem solchen Namen weder prüfen noch erreichen.
+	 */
+	public function testInternationalHostNamesAreCheckedAndCalledAlike(): void {
+		$checked = [];
+		$client = $this->newClient(function (string $url) use (&$checked) {
+			$checked[] = $url;
+			return ['8.8.8.8'];
+		}, 'https://faß.example/public.php/webdav/');
+		$client->rawResponses = [
+			"HTTP/1.1 307 Temporary Redirect\r\nLocation: https://münchen.example/dav/file.txt\r\n\r\n",
+			"HTTP/1.1 200 OK\r\n\r\nok",
+		];
+
+		$response = $client->request('GET', 'file.txt');
+
+		$this->assertSame(200, $response['statusCode']);
+		$this->assertSame(['https://xn--fa-hia.example/public.php/webdav/file.txt', 'https://xn--mnchen-3ya.example/dav/file.txt'], $checked);
+		foreach ($client->connections as $i => $connection) {
+			$this->assertSame($checked[$i], $connection[\CURLOPT_URL]);
+		}
+		$this->assertSame(['xn--fa-hia.example:443:8.8.8.8'], $client->connections[0][\CURLOPT_RESOLVE]);
+		$this->assertSame(['xn--mnchen-3ya.example:443:8.8.8.8'], $client->connections[1][\CURLOPT_RESOLVE]);
 	}
 
 	public function testNoBindingWithoutAddresses(): void {

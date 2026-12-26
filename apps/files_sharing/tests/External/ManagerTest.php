@@ -455,7 +455,10 @@ class ManagerTest extends TestCase {
 	public function providesAccessTargets(): array {
 		return [
 			'oeffentliche Adresse' => ['https://8.8.8.8/public.php/webdav/x', ['8.8.8.8']],
-			'oeffentliche Adresse, anderer Port' => ['https://8.8.8.8:8443/x', ['8.8.8.8']],
+			'öffentliche Adresse, Web-Port ausgeschrieben' => ['https://8.8.8.8:443/x', ['8.8.8.8']],
+			'öffentliche Adresse, Port 80 über https' => ['https://8.8.8.8:80/x', ['8.8.8.8']],
+			'öffentliche Adresse, anderer Port' => ['https://8.8.8.8:8443/x', null],
+			'öffentliche Adresse, Port eines Überwachungsdienstes' => ['http://8.8.8.8:19999/api/v1/info', null],
 			'oeffentliche IPv6-Adresse' => ['https://[2001:4860:4860::8888]/x', ['2001:4860:4860::8888']],
 			'Rueckschleife' => ['http://127.0.0.1/x', null],
 			'Rueckschleife, IPv6' => ['http://[::1]/x', null],
@@ -469,7 +472,224 @@ class ManagerTest extends TestCase {
 			'gopher' => ['gopher://8.8.8.8/x', null],
 			'ohne Schema' => ['8.8.8.8/x', null],
 			'kein Rechner' => ['http:///x', null],
+			'Klammern um einen Namen' => ['http://[ab.be]/x', null],
+			'Klammern um eine IPv4-Adresse' => ['http://[8.8.8.8]/x', null],
+			'NAT64 für den lokalen Gebrauch' => ['http://[64:ff9b:1::7f00:1]/x', null],
+			'Teredo' => ['http://[2001::1]/x', null],
+			'früher standortlokal' => ['http://[fec0::1]/x', null],
+			'übersetzte IPv4-Adresse' => ['http://[::ffff:0:7f00:1]/x', null],
 		];
+	}
+
+	/**
+	 * Legt fest, was der Auflöser antwortet und welche Adressen dieser Rechner hat.
+	 *
+	 * @param array<string, string[]> $hosts
+	 * @param string[] $ownAddresses
+	 */
+	private function presetNetwork(array $hosts, array $ownAddresses = []): void {
+		$property = new \ReflectionProperty(Manager::class, 'resolvedHosts');
+		$property->setAccessible(true);
+		$property->setValue($this->manager, $hosts);
+		$property = new \ReflectionProperty(Manager::class, 'ownAddresses');
+		$property->setAccessible(true);
+		$property->setValue($this->manager, \array_map('inet_pton', $ownAddresses));
+	}
+
+	/**
+	 * Setzt trusted_domains für die Dauer eines Aufrufs.
+	 */
+	private function withTrustedDomains(array $domains, callable $do): void {
+		$config = \OC::$server->getConfig();
+		$before = $config->getSystemValue('trusted_domains', null);
+		$config->setSystemValue('trusted_domains', $domains);
+		try {
+			$do();
+		} finally {
+			if ($before === null) {
+				$config->deleteSystemValue('trusted_domains');
+			} else {
+				$config->setSystemValue('trusted_domains', $before);
+			}
+		}
+	}
+
+	public function targetsOfAShare(): array {
+		$share = 'https://partner.example:8443/cloud';
+		return [
+			'Port der Freigabe' => ['https://partner.example:8443/x', $share, true],
+			'Port der Freigabe, andere Schreibweise des Namens' => ['https://PARTNER.example.:8443/x', $share, true],
+			'Web-Port desselben Rechners' => ['https://partner.example/x', $share, true],
+			'Web-Port eines anderen Rechners' => ['http://other.example/x', $share, true],
+			'anderer Port desselben Rechners' => ['https://partner.example:8444/x', $share, false],
+			// Die Gegenstelle hat ihre Freigabe unter dem Port angeboten, den sie
+			// erreichen will, und leitet jetzt auf einen anderen Rechner weiter.
+			'Port der Freigabe, anderer Rechner' => ['https://other.example:8443/x', $share, false],
+			'Port der Freigabe, Adresse statt Name' => ['https://8.8.8.8:8443/x', $share, false],
+			// Ohne Zertifikat könnte der Name inzwischen auf einen anderen
+			// Rechner zeigen.
+			'Port der Freigabe, unverschlüsselt' => ['http://partner.example:8443/x', $share, false],
+			'Freigabe unverschlüsselt unter eigenem Port' => ['http://partner.example:8080/x', 'http://partner.example:8080', false],
+			'eigener Port ohne Freigabe' => ['https://partner.example:8443/x', null, false],
+			'interne Adresse unter dem Port der Freigabe' => ['https://127.0.0.1:8443/x', 'https://127.0.0.1:8443', false],
+		];
+	}
+
+	/**
+	 * Der Port, unter dem eine Freigabe eingetragen ist, gilt nur für ihren
+	 * eigenen Rechner und nur über https. Sonst wählte ihn die Gegenstelle: Sie
+	 * bietet eine Freigabe unter Port 19999 an und leitet auf den Port 19999
+	 * dieses Servers weiter.
+	 *
+	 * @dataProvider targetsOfAShare
+	 */
+	public function testPortOfTheShareIsOnlyForItsOwnHost(string $url, ?string $share, bool $allowed): void {
+		$this->presetNetwork([
+			'partner.example' => ['8.8.8.8'],
+			'partner.example.' => ['8.8.8.8'],
+			'other.example' => ['8.8.8.8'],
+		]);
+		$this->assertSame($allowed ? ['8.8.8.8'] : null, $this->manager->getAllowedAddresses($url, $share));
+	}
+
+	/**
+	 * Geprüft wird der Name, den der HTTP-Client anfragt. "fass.example" und
+	 * "xn--fa-hia.example" sind zwei Rechner, auch wenn beide als "faß.example"
+	 * eingegeben sein können.
+	 */
+	public function testInternationalNamesAreCheckedAsTheyAreCalled(): void {
+		$this->presetNetwork([
+			'fass.example' => ['8.8.8.8'],
+			'xn--fa-hia.example' => ['10.0.0.5'],
+			'xn--mnchen-3ya.example' => ['8.8.4.4'],
+		]);
+		$this->assertNull($this->manager->getAllowedAddresses('https://faß.example/x'), 'another host than the one that is called was checked');
+		$this->assertSame(['8.8.4.4'], $this->manager->getAllowedAddresses('https://münchen.example/x'));
+		$this->assertSame(
+			['8.8.4.4'],
+			$this->manager->getAllowedAddresses('https://xn--mnchen-3ya.example:8443/x', 'https://münchen.example:8443')
+		);
+	}
+
+	public function requestsToThisMachine(): array {
+		$partner = 'https://partner.example';
+		$neighbour = 'https://neighbour.example';
+		return [
+			// eine zweite Instanz auf demselben Rechner
+			'Freigabe einer Instanz auf diesem Rechner' => ['https://neighbour.example/x', $neighbour, true],
+			'Weiterleitung zwischen zwei Namen dieses Rechners' => ['https://renamed.example/x', $neighbour, true],
+			'Freigabe dieser Instanz selbst' => ['https://this.example/x', 'https://this.example', true],
+			'Freigabe dieser Instanz selbst, unverschlüsselt' => ['http://this.example/x', 'http://this.example', true],
+			// Dienste dieses Rechners halten die Anfrage für eine von innen
+			'Weiterleitung von außen auf die Adresse' => ['http://8.8.4.4/server-status', $partner, false],
+			'Weiterleitung von außen auf den Namen dieser Instanz' => ['https://this.example/server-status', $partner, false],
+			'Weiterleitung von außen auf einen Nachbarn' => ['https://neighbour.example/server-status', $partner, false],
+			'fremder Name, hierher umgezogen, unverschlüsselt' => ['http://neighbour.example/server-status', 'http://neighbour.example', false],
+			'Name mit Adressen drinnen und draußen' => ['http://both.example/server-status', 'http://both.example', false],
+			'Weiterleitung von einem Namen mit Adressen drinnen und draußen' => ['https://this.example/server-status', 'https://both.example', false],
+			'ohne Freigabe' => ['https://neighbour.example/x', null, false],
+		];
+	}
+
+	/**
+	 * @dataProvider requestsToThisMachine
+	 */
+	public function testRequestsToThisMachine(string $url, ?string $share, bool $allowed): void {
+		$this->presetNetwork([
+			'partner.example' => ['8.8.8.8'],
+			'neighbour.example' => ['8.8.4.4'],
+			'renamed.example' => ['8.8.4.4', '2001:4860:4860::8844'],
+			'this.example' => ['8.8.4.4'],
+			'both.example' => ['8.8.8.8', '8.8.4.4'],
+		], ['127.0.0.1', '8.8.4.4', '2001:4860:4860::8844']);
+		$this->withTrustedDomains(['localhost', '8.8.4.4', 'this.example'], function () use ($url, $share, $allowed) {
+			$addresses = $this->manager->getAllowedAddresses($url, $share);
+			$this->assertSame($allowed, $addresses !== null, \json_encode($addresses));
+		});
+	}
+
+	/**
+	 * Hinter einem Router zeigt der eigene Name oft auf eine interne Adresse.
+	 * Eine Freigabe an ein Konto desselben Servers geht trotzdem - und nur sie.
+	 */
+	public function testOwnInstanceBehindAnInternalAddress(): void {
+		$this->presetNetwork([
+			'this.example' => ['192.168.1.10'],
+			'intranet.example' => ['192.168.1.11'],
+			'partner.example' => ['8.8.8.8'],
+		], ['127.0.0.1', '192.168.1.10']);
+		$this->withTrustedDomains(['localhost', '192.168.1.10', 'this.example:8443', 'this.example'], function () {
+			$allowed = function (string $url, ?string $share): ?array {
+				return $this->manager->getAllowedAddresses($url, $share);
+			};
+			$this->assertSame(['192.168.1.10'], $allowed('https://this.example/x', 'https://this.example'));
+			$this->assertSame(['192.168.1.10'], $allowed('https://this.example:8443/x', 'https://this.example:8443'));
+
+			$this->assertNull($allowed('http://this.example/x', 'http://this.example'), 'not encrypted');
+			$this->assertNull($allowed('https://this.example/x', 'https://partner.example'), 'redirected from outside');
+			$this->assertNull($allowed('https://this.example/x', null), 'no share');
+			$this->assertNull($allowed('https://192.168.1.10/x', 'https://192.168.1.10'), 'an address is not a name');
+			$this->assertNull($allowed('https://localhost/x', 'https://localhost'), 'localhost is not the name of an instance');
+			$this->assertNull($allowed('https://intranet.example/x', 'https://intranet.example'), 'another machine');
+		});
+	}
+
+	/**
+	 * Für den Nutzer sieht ein abgewiesenes Ziel aus wie ein ausgefallener
+	 * Server. Der Betreiber findet den Grund im Protokoll, je Ziel einmal.
+	 */
+	public function testRefusedTargetIsLoggedOnce(): void {
+		$logged = [];
+		$logger = $this->createMock(\OCP\ILogger::class);
+		$logger->method('warning')->willReturnCallback(static function ($message, $context) use (&$logged) {
+			$logged[] = [$message, $context];
+		});
+		$this->presetNetwork(['partner.example' => ['10.0.0.5']]);
+		// getLogger() merkt sich den Protokollschreiber, ein ausgetauschter
+		// Dienst käme dort nicht an.
+		$property = new \ReflectionProperty(\OC\Server::class, 'logger');
+		$property->setAccessible(true);
+		$before = \OC::$server->getLogger();
+		$property->setValue(\OC::$server, $logger);
+		try {
+			$this->manager->getAllowedAddresses('https://user:secret@partner.example/a');
+			$this->manager->getAllowedAddresses('https://partner.example/b');
+			$this->manager->getAllowedAddresses('https://8.8.8.8:19999/c');
+			$this->manager->getAllowedAddresses('https://8.8.8.8/d');
+		} finally {
+			$property->setValue(\OC::$server, $before);
+		}
+
+		$this->assertCount(2, $logged);
+		$this->assertStringContainsString('https://partner.example:443', $logged[0][0]);
+		$this->assertStringContainsString('sharing.federation.allowLocalRemotes', $logged[0][0]);
+		$this->assertStringNotContainsString('secret', $logged[0][0]);
+		$this->assertStringContainsString('https://8.8.8.8:19999', $logged[1][0]);
+		$this->assertSame(['app' => 'files_sharing'], $logged[0][1]);
+	}
+
+	/**
+	 * Die Probe einer neuen Gegenstelle geht an die Adresse, die geprüft wurde.
+	 */
+	public function testProbeIsBoundToTheCheckedAddress(): void {
+		$checks = [];
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn('{"version":"10.0.0"}');
+		$client = $this->createMock(IClient::class);
+		$client->method('get')->willReturnCallback(function ($url, $options) use (&$checks, $response) {
+			$checks[] = \is_callable($options[\OC\Http\Client\Client::REMOTE_CHECK] ?? null)
+				? $options[\OC\Http\Client\Client::REMOTE_CHECK]($url)
+				: 'no check';
+			return $response;
+		});
+		$clientService = $this->createMock(IClientService::class);
+		$clientService->method('newClient')->willReturn($client);
+
+		$this->assertSame('https', $this->manager->testRemoteUrl($clientService, '8.8.8.8'));
+		$this->assertNotEmpty($checks);
+		foreach ($checks as $check) {
+			$this->assertSame(['8.8.8.8'], $check);
+		}
 	}
 
 	/**
@@ -651,6 +871,9 @@ class ManagerTest extends TestCase {
 			['cloud.example.org', true],
 			['a-b.example.co.uk', true],
 			['owncloud.com.', true],
+			// kein Rechnername nach Norm, im DNS aber möglich und in Gebrauch
+			['my_cloud.example.org', true],
+			['_cloud.example.org', true],
 			// Diese nicht - jede Frage waere verschenkte Wartezeit auf einer
 			// unangemeldeten Route.
 			['127.1', false],
@@ -659,6 +882,7 @@ class ManagerTest extends TestCase {
 			['localhost', false],
 			['beispiel.123', false],
 			['beispiel.a', false],
+			['beispiel.a_b', false],
 			['-anfang.example.org', false],
 			['ende-.example.org', false],
 			['leer..example.org', false],
@@ -718,6 +942,21 @@ class ManagerTest extends TestCase {
 			['fe80::1', false],
 			['ff02::1', false],
 			['2001:db8::1', false],
+			// Sonderbereiche von IPv6, die in einem Netz geroutet sein können
+			['fec0::1', false],
+			['64:ff9b:1::7f00:1', false],
+			['64:ff9b:1::808:808', false],
+			['::ffff:0:7f00:1', false],
+			['100:0:0:1::1', false],
+			['2001::1', false],
+			['2001:0:4136:e378:8000:63bf:3fff:fdd2', false],
+			['2001:1ff:ffff::1', false],
+			['3fff::1', false],
+			['5f00::1', false],
+			// vergebene Netze direkt dahinter und gewöhnliche öffentliche Adressen
+			['2001:200::1', true],
+			['2001:4860:4860::8888', true],
+			['2606:4700:4700::1111', true],
 			['kein.name', false],
 		];
 	}

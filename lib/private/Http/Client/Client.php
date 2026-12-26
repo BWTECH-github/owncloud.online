@@ -20,11 +20,13 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-23.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
  *   - request option 'remote_check': check the target of a request and of every
  *     redirect, and bind the connection to the checked addresses
  *   - 'remote_check': follow 307 and 308 for every method, sending the body again
+ *   - 'remote_check': convert international host names once, so that the checked
+ *     name is the one that is called
  */
 
 namespace OC\Http\Client;
@@ -269,7 +271,11 @@ class Client implements IClient {
 
 		$uri = Psr7Utils::uriFor($uri);
 		for ($redirects = 0; ; $redirects++) {
-			$addresses = $check((string)$uri->withUserInfo(''));
+			$host = self::asciiHost($uri->getHost());
+			if ($host !== null) {
+				$uri = $uri->withHost($host);
+			}
+			$addresses = $host === null ? null : $check((string)$uri->withUserInfo(''));
 			if ($addresses === null) {
 				throw new RemoteNotAllowedException(
 					'Target of the request is not an allowed remote: ' . $uri->getScheme() . '://' . $uri->withUserInfo('')->getAuthority(),
@@ -305,7 +311,7 @@ class Client implements IClient {
 			$next = UriResolver::resolve($uri, new Uri($response->getHeaderLine('Location')));
 			$response->getBody()->close();
 			if ($next->getScheme() !== $uri->getScheme()
-				|| $next->getHost() !== $uri->getHost()
+				|| self::asciiHost($next->getHost()) !== $uri->getHost()
 				|| $next->getPort() !== $uri->getPort()
 			) {
 				// Zugangsdaten gelten für den Rechner, für den sie gedacht waren.
@@ -425,6 +431,50 @@ class Client implements IClient {
 			$uri = $uri->withHost(\strpos($address, ':') !== false ? '[' . $address . ']' : $address);
 		}
 		return [$uri, $options];
+	}
+
+	/**
+	 * Der Name eines Rechners in der Schreibweise, unter der das DNS ihn führt.
+	 *
+	 * Namen mit Umlauten schreibt jede Bibliothek selbst um, und nicht jede
+	 * gleich: Aus "faß.example" machte die Prüfung "fass.example", curl fragte
+	 * nach "xn--fa-hia.example". Geprüft war damit ein anderer Rechner als der,
+	 * zu dem die Verbindung ging, und an die geprüfte Adresse gebunden war bei
+	 * Umlauten keine. Darum wird der Name hier einmal umgeschrieben; Prüfung,
+	 * Bindung und Aufruf bekommen dieselbe Schreibweise.
+	 *
+	 * @param string $host Name oder Adresse, IPv6 in eckigen Klammern
+	 * @return string|null null: Das kann kein Rechner sein
+	 */
+	public static function asciiHost(string $host): ?string {
+		// Der WebDAV-Client ersetzt Umlaute durch Prozentzeichen.
+		$host = \rawurldecode($host);
+		if (\preg_match('/[\x80-\xFF]/', $host) === 1) {
+			$host = \function_exists('idn_to_ascii')
+				? (string)@\idn_to_ascii($host, \IDNA_NONTRANSITIONAL_TO_ASCII, \INTL_IDNA_VARIANT_UTS46)
+				: '';
+		}
+		$host = \strtolower($host);
+		return \preg_match('/^(?:[a-z0-9._-]+|\[[0-9a-f:.]+\])\z/', $host) === 1 ? $host : null;
+	}
+
+	/**
+	 * Dieselbe Adresse, der Rechner in der Schreibweise von asciiHost().
+	 *
+	 * @param string $url
+	 * @return string|null null: Der Rechner in $url kann keiner sein
+	 */
+	public static function withAsciiHost(string $url): ?string {
+		try {
+			$uri = new Uri($url);
+		} catch (\InvalidArgumentException $e) {
+			return null;
+		}
+		$host = self::asciiHost($uri->getHost());
+		if ($host === null) {
+			return null;
+		}
+		return $host === \parse_url($url, PHP_URL_HOST) ? $url : (string)$uri->withHost($host);
 	}
 
 	/**

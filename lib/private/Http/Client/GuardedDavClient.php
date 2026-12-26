@@ -44,6 +44,9 @@ class GuardedDavClient extends \Sabre\DAV\Client {
 	 * @param callable $remoteCheck siehe Client::REMOTE_CHECK
 	 */
 	public function __construct(array $settings, callable $remoteCheck) {
+		// Sabre ersetzt Umlaute im Rechnernamen durch Prozentzeichen, und so
+		// ließe sich der Name weder prüfen noch auflösen.
+		$settings['baseUri'] = Client::withAsciiHost($settings['baseUri']) ?? $settings['baseUri'];
 		parent::__construct($settings);
 		$this->remoteCheck = $remoteCheck;
 	}
@@ -54,14 +57,15 @@ class GuardedDavClient extends \Sabre\DAV\Client {
 	protected function createCurlSettingsArray(RequestInterface $request): array {
 		$settings = parent::createCurlSettingsArray($request);
 
-		$url = $request->getUrl();
-		$addresses = ($this->remoteCheck)($url);
+		$url = Client::withAsciiHost($request->getUrl());
+		$addresses = $url === null ? null : ($this->remoteCheck)($url);
 		if ($addresses === null) {
 			// Derselbe Fehlercode wie bei einem nicht erreichbaren Rechner: Die
 			// Aufrufer behandeln ein gesperrtes Ziel damit wie ein ausgefallenes.
 			throw new ClientException('Target of the request is not an allowed remote', \CURLE_COULDNT_CONNECT);
 		}
 
+		$settings[\CURLOPT_URL] = $url;
 		$entry = Client::curlResolveEntry($url, $addresses);
 		if ($entry !== null) {
 			$settings[\CURLOPT_RESOLVE] = [$entry];

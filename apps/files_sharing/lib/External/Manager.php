@@ -27,11 +27,16 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-09.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
  *   - support federation between systems in subdirectories (#41599)
  *   - doctrine/dbal:3 (#41450)
  *   - getAllowedAddresses(): the address check for every later access to a share
+ *   - address check: only the web ports and, over https, the port of the share
+ *     itself on its own host, more special IPv6 ranges, brackets only around
+ *     IPv6 addresses; the probe of a new remote is bound to the checked address
+ *   - address check: this machine only as a federation partner, the own
+ *     instance also behind an internal address; refused targets are logged
  */
 
 namespace OCA\Files_Sharing\External;
@@ -39,6 +44,7 @@ namespace OCA\Files_Sharing\External;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use GuzzleHttp\Exception\ConnectException;
 use OC\Files\Filesystem;
+use OC\Http\Client\Client as HttpClient;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\Helper;
 use OCP\Files;
@@ -93,6 +99,20 @@ class Manager {
 	private $resolvedHosts = [];
 
 	/**
+	 * Adressen der Netzwerkschnittstellen dieses Rechners, 4 oder 16 Byte lang.
+	 *
+	 * @var string[]|null null: noch nicht ermittelt
+	 */
+	private $ownAddresses;
+
+	/**
+	 * Abgewiesene Ziele, die schon im Protokoll stehen.
+	 *
+	 * @var array<string, bool>
+	 */
+	private $loggedTargets = [];
+
+	/**
 	 * Netze, die kein Foederationsziel sein koennen - sie fuehren zurueck in
 	 * den Rechner selbst oder in das Netz dahinter. Ausgeschrieben statt ueber
 	 * FILTER_FLAG_NO_PRIV_RANGE, weil dessen Liste Luecken hat; siehe
@@ -114,11 +134,19 @@ class Manager {
 		'203.0.113.0/24',     // Beispielnetz TEST-NET-3
 		'224.0.0.0/4',        // Mehrfachsendung
 		'240.0.0.0/4',        // reserviert, einschliesslich 255.255.255.255
-		// IPv6 - eingebettete IPv4-Adressen sind schon zurueckgefuehrt.
+		// IPv6 - eingebettete IPv4-Adressen sind schon zurückgeführt. Die
+		// Liste folgt dem IANA-Register der Sonderadressen.
+		'::ffff:0:0:0/96',    // übersetzte IPv4-Adressen, RFC 2765
+		'64:ff9b:1::/48',     // NAT64 für den lokalen Gebrauch, RFC 8215
 		'100::/64',           // Verwurf, RFC 6666
+		'100:0:0:1::/64',     // Platzhalterpräfix, RFC 9780
+		'2001::/23',          // IETF-Protokollzuweisungen, darunter Teredo; vergebene Netze beginnen bei 2001:200::
 		'2001:db8::/32',      // Beispielnetz
+		'3fff::/20',          // Beispielnetz, RFC 9637
+		'5f00::/16',          // Segment Routing, RFC 9602
 		'fc00::/7',           // eindeutig lokal
 		'fe80::/10',          // Link-Local
+		'fec0::/10',          // früher standortlokal, RFC 3879
 		'ff00::/8',           // Mehrfachsendung
 	];
 
@@ -604,6 +632,11 @@ class Manager {
 					// Weiterleitung verlängerte ihn um ein weiteres Zeitlimit und führte den
 					// Server an beliebige, auch interne Adressen
 					'allow_redirects' => false,
+					// Die Verbindung geht an die Adresse, die isRemoteAllowed() geprüft hat:
+					// Sonst löste die HTTP-Bibliothek den Namen ein zweites Mal auf.
+					HttpClient::REMOTE_CHECK => function (string $url): ?array {
+						return $this->getAllowedAddresses($url, $url);
+					},
 				]
 			)->getBody());
 
@@ -727,20 +760,12 @@ class Manager {
 	 * [2002:7f00:1::] allesamt in 0,000 s abgelehnt. Warum das wichtig ist,
 	 * steht bei isPossibleHostName().
 	 *
-	 * GRENZEN, beide bewusst:
-	 *
-	 * 1. Zwischen dieser Pruefung und dem Verbindungsaufbau kann ein Name neu
-	 *    aufgeloest werden (DNS-Rebinding). Das schliesst erst eine Bindung
-	 *    der aufgeloesten Adresse an den Aufruf (curl-resolve); der
-	 *    Erkenntnisgewinn fuer den Angreifer bliebe dabei derselbe wie hier
-	 *    verhindert, der Aufwand ist ungleich groesser. Der Portscanner ist
-	 *    zu, die Rebinding-Variante ist notiert.
-	 * 2. Fuer einen Namen, der die Formpruefung besteht, bleibt EIN
-	 *    getaddrinfo() uebrig. Dessen Dauer haengt am Aufloeser des Systems -
-	 *    auf der Messinstanz 0,03-0,15 s. Kuerzer geht es in PHP nicht: es
-	 *    gibt keine Zeitschranke fuer die Namensaufloesung. Deshalb sitzt vor
-	 *    dieser Route zusaetzlich die Mengenbegrenzung in
-	 *    ExternalSharesController::testRemote().
+	 * GRENZE, bewusst: Fuer einen Namen, der die Formpruefung besteht, bleibt
+	 * EIN getaddrinfo() uebrig. Dessen Dauer haengt am Aufloeser des Systems -
+	 * auf der Messinstanz 0,03-0,15 s. Kuerzer geht es in PHP nicht: es gibt
+	 * keine Zeitschranke fuer die Namensaufloesung. Deshalb sitzt vor dieser
+	 * Route zusaetzlich die Mengenbegrenzung in
+	 * ExternalSharesController::testRemote().
 	 *
 	 * @param string $remote host[:port][/pfad], bereits normalisiert
 	 * @return bool
@@ -790,28 +815,191 @@ class Manager {
 	 * Server lieferte die interne Antwort als Dateiinhalt aus.
 	 *
 	 * Aufgerufen wird sie vom HTTP-Client selbst, siehe
-	 * \OC\Http\Client\Client::REMOTE_CHECK und GuardedDavClient. Die Regel fuer
-	 * den Port aus isRemoteAllowed() gilt hier nicht: Sie nimmt der oeffentlichen
-	 * Probe den Portscanner, waehrend eine bestehende Freigabe auf einem anderen
-	 * Port einer oeffentlichen Adresse nichts Internes erreicht.
+	 * \OC\Http\Client\Client::REMOTE_CHECK und GuardedDavClient.
+	 *
+	 * DER PORT: Erlaubt sind die beiden Web-Ports. Dazu kommt der Port, unter dem
+	 * die Freigabe selbst eingetragen ist - eine bestehende Freigabe auf Port
+	 * 8443 bleibt erreichbar -, aber nur auf ihrem eigenen Rechner und nur über
+	 * https. Dort muss die Gegenstelle ein Zertifikat für ihren Namen vorzeigen,
+	 * und das kann ein fremder Dienst auf demselben Port nicht, auch wenn sie auf
+	 * ihn weiterleitet oder ihren Namen auf ihn umzieht. Ohne diese Bedingung
+	 * wählte sie den Port selbst: Sie bietet die Freigabe einfach unter ihm an.
+	 *
+	 * Jeder andere Port wäre allein das Ziel einer Weiterleitung, und dort liegt
+	 * die Lücke: Die öffentliche Adresse dieses Rechners ist "öffentlich", der
+	 * Verkehr dorthin läuft aber über die Rückschleife an der Firewall vorbei.
+	 * Eine Gegenstelle konnte so auf Dienste dieses Rechners weiterleiten, die
+	 * auf allen Schnittstellen lauschen und nur nach außen gesperrt sind, und
+	 * deren Antwort kam als Dateiinhalt zurück.
+	 *
+	 * DIESER RECHNER auf einem Web-Port: siehe isThisMachineAllowed().
+	 *
+	 * DIE EIGENE INSTANZ: Unter ihrem eigenen Namen und über https ist sie auch
+	 * dann erlaubt, wenn der Name auf eine interne Adresse zeigt. Hinter einem
+	 * Router ist das üblich (eigener Nameserver, /etc/hosts), und wer eine Datei
+	 * föderiert an ein Konto desselben Servers freigibt, landet hier.
 	 *
 	 * @param string $url vollstaendige Adresse mit Schema
+	 * @param string|null $remote Adresse der Freigabe, zu der der Zugriff
+	 *   gehört, mit Schema. Ohne sie gelten die Ausnahmen für ihren Rechner nicht
 	 * @return string[]|null null: Ziel nicht erlaubt. Sonst die geprueften
 	 *   Adressen, an die der Aufrufer die Verbindung bindet; leer, wenn nicht
 	 *   gebunden wird (Proxy loest auf, oder lokale Ziele sind freigegeben).
 	 */
-	public function getAllowedAddresses(string $url): ?array {
-		$parts = \parse_url($url);
-		if (!\is_array($parts) || !isset($parts['scheme'], $parts['host']) || $parts['host'] === '') {
-			return null;
-		}
-		if (!\in_array(\strtolower($parts['scheme']), ['http', 'https'], true)) {
+	public function getAllowedAddresses(string $url, ?string $remote = null): ?array {
+		$target = $this->splitAddress($url);
+		if ($target === null) {
 			return null;
 		}
 		if ($this->allowsLocalRemotes()) {
 			return [];
 		}
-		return $this->resolvePublicAddresses($parts['host']);
+		[$scheme, $host, $port] = $target;
+		$share = $remote === null ? null : $this->splitAddress($remote);
+		$isHostOfShare = $share !== null && $this->isSameHost($share[1], $host);
+
+		if ($port !== 80 && $port !== 443
+			&& !($scheme === 'https' && $isHostOfShare && $port === $share[2])
+		) {
+			$this->logRefusedTarget($target, 'only the ports 80 and 443 are allowed, and the port of the share itself over https');
+			return null;
+		}
+
+		$isOwnInstance = $isHostOfShare && $scheme === 'https' && $this->isOwnName($host, $port);
+		$addresses = $this->resolvePublicAddresses($host, $isOwnInstance);
+		if ($addresses === null) {
+			$this->logRefusedTarget($target, 'the name cannot be resolved, or it leads to an address inside the own network (see sharing.federation.allowLocalRemotes)');
+			return null;
+		}
+		if (!$isOwnInstance && $this->isOnThisMachine($addresses) && !$this->isThisMachineAllowed($target, $share)) {
+			$this->logRefusedTarget($target, 'it leads to this machine itself');
+			return null;
+		}
+		return $addresses;
+	}
+
+	/**
+	 * Schema, Rechner und Port einer Adresse.
+	 *
+	 * @param string $url
+	 * @return array{0: string, 1: string, 2: int}|null null: keine http- oder
+	 *   https-Adresse, oder der Rechner kann keiner sein
+	 */
+	private function splitAddress(string $url): ?array {
+		$parts = \parse_url($url);
+		$scheme = \is_array($parts) ? \strtolower($parts['scheme'] ?? '') : '';
+		if (($scheme !== 'http' && $scheme !== 'https') || !isset($parts['host'])) {
+			return null;
+		}
+		$host = HttpClient::asciiHost($parts['host']);
+		return $host === null ? null : [$scheme, $host, $parts['port'] ?? ($scheme === 'https' ? 443 : 80)];
+	}
+
+	/**
+	 * Derselbe Rechner? Der Punkt am Ende steht für die Wurzel des DNS und
+	 * macht keinen anderen Namen daraus.
+	 *
+	 * @param string $a
+	 * @param string $b beide aus splitAddress()
+	 * @return bool
+	 */
+	private function isSameHost(string $a, string $b): bool {
+		return \rtrim($a, '.') === \rtrim($b, '.');
+	}
+
+	/**
+	 * Steht dieser Name in den eigenen trusted_domains? Adressen und
+	 * Einwortnamen wie localhost zählen nicht dazu, auch wenn sie dort stehen.
+	 *
+	 * @param string $host
+	 * @param int $port
+	 * @return bool
+	 */
+	private function isOwnName(string $host, int $port): bool {
+		$host = \rtrim($host, '.');
+		return $this->isPossibleHostName($host)
+			&& \OC::$server->getTrustedDomainHelper()->isTrustedDomain($host . ':' . $port);
+	}
+
+	/**
+	 * Darf eine Anfrage an einen Web-Port dieses Rechners gehen?
+	 *
+	 * Für die Dienste hier kommt sie von innen. Apache zum Beispiel zählt eine
+	 * Anfrage, bei der beide Seiten dieselbe Adresse haben, zu "Require local",
+	 * und so ist /server-status von Haus aus geschützt. Eine Gegenstelle konnte
+	 * dorthin weiterleiten oder ihren Namen auf diesen Rechner umziehen und
+	 * bekam die Liste der laufenden Anfragen als Dateiinhalt, samt den Token
+	 * öffentlicher Links.
+	 *
+	 * Es bleibt, was zwei Instanzen auf einem Rechner brauchen: der Rechner der
+	 * Freigabe selbst, über https. Auf dem Weg weist sein Zertifikat nach, dass
+	 * er hier zu Hause ist; ein hierher umgezogener fremder Name hat keines.
+	 * Unverschlüsselt geht es nur unter dem Namen dieser Instanz.
+	 *
+	 * @param array $target Ziel aus splitAddress()
+	 * @param array|null $share Adresse der Freigabe aus splitAddress()
+	 * @return bool
+	 */
+	private function isThisMachineAllowed(array $target, ?array $share): bool {
+		[$scheme, $host, $port] = $target;
+		if ($share === null || ($scheme !== 'https' && !$this->isOwnName($host, $port))) {
+			return false;
+		}
+		if ($this->isSameHost($share[1], $host)) {
+			return true;
+		}
+		// Eine Weiterleitung zwischen zwei Namen dieses Rechners, etwa nach einer
+		// Umbenennung. Von außen führt keine hierher.
+		$addresses = $this->resolvePublicAddresses($share[1]);
+		return $addresses !== null && $addresses !== [] && $this->isOnThisMachine($addresses, true);
+	}
+
+	/**
+	 * Gehört eine dieser Adressen zu einer Netzwerkschnittstelle hier?
+	 *
+	 * @param string[] $addresses
+	 * @param bool $all true: Gehören alle hierher?
+	 * @return bool
+	 */
+	private function isOnThisMachine(array $addresses, bool $all = false): bool {
+		if ($this->ownAddresses === null) {
+			$this->ownAddresses = [];
+			$interfaces = \function_exists('net_get_interfaces') ? @\net_get_interfaces() : false;
+			foreach (\is_array($interfaces) ? $interfaces : [] as $interface) {
+				foreach ($interface['unicast'] ?? [] as $entry) {
+					$binary = @\inet_pton($entry['address'] ?? '');
+					if ($binary !== false) {
+						$this->ownAddresses[] = $binary;
+					}
+				}
+			}
+		}
+		$found = 0;
+		foreach ($addresses as $address) {
+			$found += (int)\in_array(@\inet_pton($address), $this->ownAddresses, true);
+		}
+		return $all ? $found === \count($addresses) : $found > 0;
+	}
+
+	/**
+	 * Ein abgewiesenes Ziel sieht für den Nutzer aus wie ein ausgefallener
+	 * Server. Den Grund erfährt der Betreiber aus dem Protokoll, je Ziel und
+	 * Anfrage einmal.
+	 *
+	 * @param array $target Ziel aus splitAddress()
+	 * @param string $reason
+	 */
+	private function logRefusedTarget(array $target, string $reason): void {
+		[$scheme, $host, $port] = $target;
+		$address = \substr($scheme . '://' . $host, 0, 270) . ':' . $port;
+		if (isset($this->loggedTargets[$address])) {
+			return;
+		}
+		$this->loggedTargets[$address] = true;
+		\OC::$server->getLogger()->warning(
+			"Federated sharing: access to $address was refused: $reason",
+			['app' => 'files_sharing']
+		);
 	}
 
 	/**
@@ -819,25 +1007,29 @@ class Manager {
 	 * erlaubtes Ziel ist.
 	 *
 	 * @param string $host Name oder Adresse, IPv6 auch in eckigen Klammern
+	 * @param bool $acceptInternal auch Adressen im eigenen Netz annehmen; nur
+	 *   für die eigene Instanz, siehe getAllowedAddresses()
 	 * @return string[]|null null: nicht erlaubt; leer: erlaubt, aber hier nicht
 	 *   aufloesbar, weil ein Proxy aufloest
 	 */
-	private function resolvePublicAddresses(string $host): ?array {
-		$host = \strtolower(\trim($host, '[]'));
+	private function resolvePublicAddresses(string $host, bool $acceptInternal = false): ?array {
+		// Dieselbe Schreibweise, in der der HTTP-Client den Namen anfragt.
+		$host = HttpClient::asciiHost($host);
+		if ($host === null) {
+			return null;
+		}
+		if ($host[0] === '[') {
+			// Eckige Klammern stehen nur um eine IPv6-Adresse. Früher fielen sie
+			// von jedem Namen ab: "[ab.be]" wurde als "ab.be" geprüft, während
+			// die HTTP-Bibliothek die Adresse in ihrer Schreibweise bekam.
+			$host = \substr($host, 1, -1);
+			if (\filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+				return null;
+			}
+		}
 
 		if (\filter_var($host, FILTER_VALIDATE_IP) !== false) {
 			return $this->isPublicAddress($host) ? [$host] : null;
-		}
-
-		// Umlautdomaenen in die Punycode-Form bringen, bevor die Form geprueft
-		// wird - sonst faellt "muenchen" mit echtem Umlaut durch das Raster
-		// unten, obwohl curl den Namen spaeter genauso umschreibt und
-		// erreicht.
-		if (\function_exists('idn_to_ascii') && \preg_match('/[^\x20-\x7f]/', $host) === 1) {
-			$ascii = @\idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
-			if (\is_string($ascii) && $ascii !== '') {
-				$host = \strtolower($ascii);
-			}
 		}
 
 		// Ein Name kommt nur dann zur Aufloesung, wenn er ueberhaupt ein Name
@@ -877,7 +1069,7 @@ class Manager {
 			return $this->hasHttpProxy() ? [] : null;
 		}
 		foreach ($addresses as $address) {
-			if (!$this->isPublicAddress($address)) {
+			if (!$acceptInternal && !$this->isPublicAddress($address)) {
 				return null;
 			}
 		}
@@ -918,7 +1110,9 @@ class Manager {
 	 * und RFC 3696 Abschnitt 2:
 	 *
 	 *   - hoechstens 253 Zeichen, Punkte trennen Marken zu je 1-63 Zeichen aus
-	 *     Buchstaben, Ziffern und Bindestrich, nicht am Rand;
+	 *     Buchstaben, Ziffern und Bindestrich, nicht am Rand. Dazu der
+	 *     Unterstrich: Die Norm kennt ihn in Rechnernamen nicht, das DNS schon,
+	 *     und es gibt Server mit solchen Namen;
 	 *   - mindestens zwei Marken - ein Foederationspartner steht unter einem
 	 *     vollstaendigen Namen. Das schliesst zugleich "localhost" und andere
 	 *     Einwortnamen des eigenen Netzes aus, ohne zu fragen;
@@ -940,12 +1134,12 @@ class Manager {
 			return false;
 		}
 		foreach ($labels as $label) {
-			if (\preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/', $label) !== 1) {
+			if (\preg_match('/^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$/', $label) !== 1) {
 				return false;
 			}
 		}
 		$tld = \end($labels);
-		return \strlen($tld) >= 2 && \preg_match('/^[a-z]/', $tld) === 1;
+		return \strlen($tld) >= 2 && \preg_match('/^[a-z][a-z0-9-]*$/', $tld) === 1;
 	}
 
 	/**
