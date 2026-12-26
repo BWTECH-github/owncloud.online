@@ -30,10 +30,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-10-07.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
  *   - file sizes with the decimal separator of the language
  *   - drop 1 MB of duplicate/readme-only images from the webroot
+ *   - keep the password page when the throttler rejects an attempt
  */
 
 namespace OCA\Files_Sharing\Controllers;
@@ -42,6 +43,7 @@ use OC;
 use OC_Files;
 use OC_Util;
 use OCA\Files_Sharing\Activity;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\NotFoundResponse;
@@ -183,8 +185,17 @@ class ShareController extends Controller {
 			// Fehlerseite ohne Formular, deren Freigabe-Skripte ohne
 			// Konfiguration Seitenfehler warfen. Die Passwortseite bleibt
 			// stehen und nennt die Sperre.
-			$response = new TemplateResponse($this->appName, 'authenticate', ['throttled' => $e->getMessage()], 'guest');
-			$response->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
+			return $this->throttledResponse($e->getMessage());
+		} catch (TooManyAttemptsException $e) {
+			// Dasselbe bei der Bremse des Kerns, sonst antwortete die
+			// Middleware: englischer Text, kein Formular, als einziger Weg
+			// „Zur Anmeldung“. Der Text ist der der Anmeldeseite.
+			$l = \OC::$server->getL10N('core');
+			$response = $this->throttledResponse((string)$l->t(
+				'You can try again in %s.',
+				[$l->n('%n second', '%n seconds', $e->getRetryAfter())]
+			));
+			$response->addHeader('Retry-After', (string)$e->getRetryAfter());
 			return $response;
 		}
 
@@ -196,6 +207,15 @@ class ShareController extends Controller {
 		}
 
 		return new TemplateResponse($this->appName, 'authenticate', ['wrongpw' => true], 'guest');
+	}
+
+	/**
+	 * Die Passwortseite mit einem Sperrhinweis statt der Fehlermeldung.
+	 */
+	private function throttledResponse(string $message): TemplateResponse {
+		$response = new TemplateResponse($this->appName, 'authenticate', ['throttled' => $message], 'guest');
+		$response->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
+		return $response;
 	}
 
 	/**

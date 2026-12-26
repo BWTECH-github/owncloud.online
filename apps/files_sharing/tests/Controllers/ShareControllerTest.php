@@ -31,6 +31,7 @@ namespace OCA\Files_Sharing\Tests\Controllers;
 
 use OC\Files\Filesystem;
 use OCA\Files_Sharing\Controllers\ShareController;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\Http\NotFoundResponse;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -356,6 +357,35 @@ class ShareControllerTest extends \Test\TestCase {
 		$expectedResponse = new TemplateResponse($this->appName, 'authenticate', ['throttled' => 'Too many failed attempts. Try again in 5 minutes.'], 'guest');
 		$expectedResponse->setStatus(\OCP\AppFramework\Http::STATUS_TOO_MANY_REQUESTS);
 		$this->assertEquals($expectedResponse, $response);
+	}
+
+	/**
+	 * Bremse des Kerns (ohne brute_force_protection): Die Passwortseite bleibt
+	 * stehen und nennt die Wartezeit, statt einer Fehlerseite ohne Formular.
+	 */
+	public function testAuthenticateThrottledByCore() {
+		$share = \OC::$server->getShareManager()->newShare();
+		$share->setId(42);
+
+		$this->shareManager
+			->expects($this->once())
+			->method('getShareByToken')
+			->with('token')
+			->willReturn($share);
+		$this->shareManager
+			->expects($this->once())
+			->method('checkPassword')
+			->with($share, 'wrongpassword')
+			->willThrowException(new TooManyAttemptsException('share_password', 7));
+		$this->session->expects($this->never())->method('set');
+
+		$response = $this->shareController->authenticate('token', 'wrongpassword');
+
+		$this->assertInstanceOf(TemplateResponse::class, $response);
+		$this->assertSame('authenticate', $response->getTemplateName());
+		$this->assertSame(['throttled' => 'You can try again in 7 seconds.'], $response->getParams());
+		$this->assertSame(429, $response->getStatus());
+		$this->assertSame('7', $response->getHeaders()['Retry-After']);
 	}
 
 	public function testShowShareInvalidToken() {
