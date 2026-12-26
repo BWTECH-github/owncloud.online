@@ -1436,13 +1436,16 @@ MountConfigListView.prototype = _.extend({
 					}
 				}
 			},
-			error: function() {
+			error: function(xhr) {
 				if (concurrentTimer === undefined
 					|| $tr.data('save-timer') === concurrentTimer
 				) {
-					OC.Notification.show(t('files_external', 'An error occurred while adding the external storage please check the logs'),
+					// Weist der Server die Angaben ab, nennt er den Grund; im
+					// Protokoll stünde dazu nichts.
+					var message = xhr && xhr.responseJSON && xhr.responseJSON.message;
+					OC.Notification.show(message || t('files_external', 'An error occurred while adding the external storage please check the logs'),
 					{ type: "error", timeout: 7 });
-					self.updateStatus($tr, StorageConfig.Status.ERROR);
+					self.updateStatus($tr, StorageConfig.Status.ERROR, message);
 				}
 			}
 		});

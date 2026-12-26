@@ -1872,6 +1872,19 @@ $CONFIG = [
 'files_external_allow_create_new_local' => false,
 
 /**
+ * Allow external storages on this server and in its internal network
+ * Set this property to `false` if people who must not reach services on this
+ * server or in the network behind it may add external storages. Storages with
+ * such a host are then refused when they are saved.
+ *
+ * WebDAV and owncloud.online storages also check every connection and every
+ * redirect. SFTP, SMB and all other storages are only checked when they are
+ * saved, storages added with occ are not checked.
+ * Default: `true`
+ */
+'files_external_allow_local_hosts' => true,
+
+/**
  * Enable or disable debug logging for SMB access
  * Set this property to true if you want to enable debug logging for SMB access.
  */

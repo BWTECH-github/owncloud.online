@@ -274,6 +274,37 @@ describe('OCA.External.Settings tests', function() {
 				// but after closing the dropdown
 				expect(fakeServer.requests.length).toEqual(1);
 			});
+			describe('refused by the server', function() {
+				var notification, updateStatus;
+
+				beforeEach(function() {
+					notification = sinon.stub(OC.Notification, 'show');
+					updateStatus = sinon.spy(view, 'updateStatus');
+					$tr.find('input[data-parameter=field1]').val('test');
+					view.saveStorageConfig($tr);
+				});
+				afterEach(function() {
+					notification.restore();
+					updateStatus.restore();
+				});
+
+				it('names the reason the server gives', function() {
+					fakeServer.requests[0].respond(422, {'Content-Type': 'application/json'},
+						JSON.stringify({message: 'This host is <b>not</b> allowed'}));
+
+					expect(notification.calledOnce).toEqual(true);
+					expect(notification.firstCall.args[0]).toEqual('This host is <b>not</b> allowed');
+					expect(updateStatus.lastCall.args[1]).toEqual(1); // StorageConfig.Status.ERROR
+					expect(updateStatus.lastCall.args[2]).toEqual('This host is <b>not</b> allowed');
+				});
+				it('refers to the logs without a reason', function() {
+					fakeServer.requests[0].respond(500, {'Content-Type': 'text/html'}, '<html></html>');
+
+					expect(notification.calledOnce).toEqual(true);
+					expect(notification.firstCall.args[0])
+						.toEqual('An error occurred while adding the external storage please check the logs');
+				});
+			});
 			// TODO: tests with "applicableUsers" and "applicableGroups"
 			// TODO: test with missing mount point value
 			// TODO: test with personal mounts (no applicable fields)

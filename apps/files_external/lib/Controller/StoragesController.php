@@ -29,10 +29,14 @@
  *   - satisfy the code style check on the two touched files
  *   - close the open items from the v11.0.0 security delta
  *   - check for the identifier alias for the storage backend (#41538)
+ *   - refuse hosts in the own network with 'files_external_allow_local_hosts' => false
  */
 
 namespace OCA\Files_External\Controller;
 
+use OC\Files\Storage\DAV;
+use OC\Http\Client\PublicAddressCheck;
+use OCA\Files_External\Lib\Storage\SFTP;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
@@ -224,7 +228,41 @@ abstract class StoragesController extends Controller {
 			);
 		}
 
+		if (!$this->isHostAllowed($storage)) {
+			return new DataResponse(
+				[
+					'message' => (string)$this->l10n->t('This host is not allowed: it is this server itself, belongs to an internal network or its name cannot be resolved.')
+				],
+				Http::STATUS_UNPROCESSABLE_ENTITY
+			);
+		}
+
 		return null;
+	}
+
+	/**
+	 * Darf der Speicher auf den angegebenen Rechner zeigen? Ab Werk auf jeden,
+	 * mit 'files_external_allow_local_hosts' => false nur auf öffentliche.
+	 *
+	 * WebDAV prüft danach noch jede Verbindung und jede Weiterleitung, siehe
+	 * \OC\Files\Storage\DAV::getRemoteCheck(). SFTP, SMB und die Speicher
+	 * anderer Apps werden nur hier geprüft, also beim Speichern.
+	 */
+	private function isHostAllowed(IStorageConfig $storage): bool {
+		$check = PublicAddressCheck::forExternalStorages(\OC::$server->getConfig());
+		if ($check === null) {
+			return true;
+		}
+		$class = $storage->getBackend()->getStorageClass();
+		$mayHaveScheme = \is_a($class, DAV::class, true) || \is_a($class, SFTP::class, true);
+		// "hostname" heißt das Feld bei files_external_s3
+		foreach (['host', 'hostname'] as $option) {
+			$host = $storage->getBackendOption($option);
+			if ($host !== null && $host !== '' && !(\is_string($host) && $check->isOutside($host, $mayHaveScheme))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	protected function manipulateStorageConfig(IStorageConfig $storage) {

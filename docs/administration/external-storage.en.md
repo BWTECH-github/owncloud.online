@@ -274,6 +274,35 @@ If `allow_user_mount_sharing` is `no`, owncloud.online sets `enable_sharing` to
 The occ commands do not check these settings. `files_external:create --user`
 creates a personal mount even when `allow_user_mounting` is `no`.
 
+## Blocking storages in the internal network {#speicher-im-eigenen-netz}
+
+By default, an external storage may point to any host, including the server
+itself and the network behind it. For a file server in your own building, that is
+intended. It is not if people who must not reach that network may add storages:
+accounts with `allow_user_mounting`, or customers with administrator rights on a
+hosted instance. For such instances there is a switch in `config.php`:
+
+```php
+'files_external_allow_local_hosts' => false,
+```
+
+```bash
+sudo -u www-data php8.4 occ config:system:set files_external_allow_local_hosts --value=false --type=boolean
+```
+
+| Storage | When saved in the web interface | Afterwards |
+| --- | --- | --- |
+| WebDAV, owncloud.online | checked | every connection and every redirect is checked, also for existing mounts |
+| SFTP, SMB, S3, Windows Network Drive | checked | not checked |
+| Adding and changing with `occ` | not checked | as above |
+
+The server refuses itself (also under its public address), the loopback range,
+private networks, link-local addresses, host names without a domain such as
+`fileserver`, and names that cannot be resolved. If a name points to an internal
+address later on, only WebDAV notices. For all other storages, the outgoing
+firewall remains the barrier, see
+[Security hardening](security-hardening.en.md#externe-speicher-ziele).
+
 ## External storage or primary object storage {#externer-oder-primaerer-speicher}
 
 Both are storage outside the local file system, but the two have nothing to do
@@ -361,6 +390,7 @@ If you leave out the password, the command asks for it without echoing it.
 | "Note: "smbclient" is not installed. Mounting of … is not possible." | Neither the PHP extension `smbclient` nor the program of the same name is installed | Install the extension or the program, reload PHP-FPM, reload the storage page |
 | A backend is missing from the list although the app is enabled | Missing dependency; the storage page hides backends with unmet dependencies | Install the dependency; read the message above the table |
 | *Local* is not offered | `files_external_allow_create_new_local` is not set | Set the key to `true` in `config/config.php`, or choose another backend |
+| "This host is not allowed: it is this server itself, belongs to an internal network or …" | `files_external_allow_local_hosts` is `false` | Enter a host that can be reached from the internet, with its full name; see [Blocking storages in the internal network](#speicher-im-eigenen-netz) |
 | Red row, dialog *Credentials required* | The mechanism expects credentials per account and has none for this account yet | Enter the credentials in the dialog. It only appears for mechanisms that take input per account, such as *User entered, stored in database*. For other mechanisms the server refuses to save with "Storage with id "…" is not user editable". |
 | Red row in the file list; clicking it reports "Insufficient data" | Mechanism *Log-in credentials, save in session*, and the session holds no credentials | Log out and log in again with a password; for access without a password login, choose a mechanism with stored credentials |
 | `files_external:verify` reports missing data, the web interface shows the storage as green | `occ` has no session that a session-based mechanism could read | Supply the values with `-c user=… -c password=…` |

@@ -45,13 +45,13 @@
     "Save" : "Speichern",
     "Storage with id \"%i\" not found" : "Der Speicher mit der ID „%i“ wurde nicht gefunden",
     "Invalid backend or authentication mechanism class" : "Ungültiges Backend oder falscher Authentifizierungsmodus",
-    "Invalid mount point" : "Ungültiger mount point",
+    "Invalid mount point" : "Ungültiger Ordnername",
     "Objectstore forbidden" : "Objekt nicht erlaubt",
     "Invalid storage backend \"%s\"" : "Ungültiges Speicher-Backend „%s“",
-    "Not permitted to use backend \"%s\"" : "Es ist nicht zulässig Backend \"%s\" zu verwenden",
-    "Not permitted to use authentication mechanism \"%s\"" : "Nicht erlaubter Autentifizierungsmechanismus \"%s\"",
-    "Unsatisfied backend parameters" : "Unbefriedigende Backend-Parameter",
-    "Unsatisfied authentication mechanism parameters" : "Unbefriedigende Autentifizierungs-Mechanismus Parameter",
+    "Not permitted to use backend \"%s\"" : "Der Speichertyp „%s“ ist nicht erlaubt",
+    "Not permitted to use authentication mechanism \"%s\"" : "Die Anmeldeart „%s“ ist nicht erlaubt",
+    "Unsatisfied backend parameters" : "Die Angaben zum Speicher sind unvollständig oder ungültig",
+    "Unsatisfied authentication mechanism parameters" : "Die Angaben zur Anmeldung sind unvollständig oder ungültig",
     "Insufficient data: %s" : "Unzureichende Daten: %s",
     "Insufficient data" : "Unzureichende Daten",
     "Storage connection error. See server log for details." : "Fehler bei der Speicherverbindung. Einzelheiten stehen im Serverprotokoll.",
@@ -138,6 +138,7 @@
     "The configuration is incomplete." : "Die Konfiguration ist unvollständig.",
     "Sign-in rejected. Check user name and password." : "Anmeldung abgelehnt. Prüfen Sie Benutzername und Passwort.",
     "The server does not respond." : "Der Server antwortet nicht.",
-    "The server cannot be reached." : "Der Server ist nicht erreichbar."
+    "The server cannot be reached." : "Der Server ist nicht erreichbar.",
+    "This host is not allowed: it is this server itself, belongs to an internal network or its name cannot be resolved." : "Dieser Rechner ist nicht erlaubt: Er ist dieser Server selbst, gehört zu einem internen Netz oder sein Name lässt sich nicht auflösen."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

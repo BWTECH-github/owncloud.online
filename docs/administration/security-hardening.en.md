@@ -489,6 +489,23 @@ Leave out the services the server needs, for example the database, Redis, the
 office server and the mail server. If a proxy is in front, the same block belongs
 into the proxy.
 
+## External storages: targets in your own network {#externe-speicher-ziele}
+
+Whoever adds an external storage decides which host the server contacts. By
+default every host is allowed, because organizations mount their own file servers
+this way. If people who must not reach the network behind the server may add
+storages, put this switch into `config.php`:
+
+```php
+'files_external_allow_local_hosts' => false,
+```
+
+WebDAV storages then check every connection and every redirect, by the same rules
+as federated shares, but without a restriction on ports. SFTP, SMB and the
+storages of other apps are only checked when they are saved; they still need the
+outgoing block from the previous section. What exactly is refused is described
+under [External storage](external-storage.en.md#speicher-im-eigenen-netz).
+
 ## File permissions of the installation {#dateirechte}
 
 The program code only needs to be readable for the web server user. If that

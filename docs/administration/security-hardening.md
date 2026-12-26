@@ -501,6 +501,23 @@ Ausgenommen bleiben die Dienste, die der Server braucht, zum Beispiel Datenbank,
 Redis, Office-Server und Mailserver. Steht ein Proxy davor, gehört dieselbe Sperre
 in den Proxy.
 
+## Externe Speicher: Ziele im eigenen Netz {#externe-speicher-ziele}
+
+Bei externen Speichern bestimmt, wer sie anlegt, welchen Rechner der Server
+anspricht. Ab Werk ist jeder erlaubt, weil Betriebe damit ihre eigenen Dateiserver
+einbinden. Dürfen Personen Speicher anlegen, die das Netz hinter dem Server nicht
+erreichen sollen, gehört dieser Schalter in die `config.php`:
+
+```php
+'files_external_allow_local_hosts' => false,
+```
+
+WebDAV-Speicher prüfen dann jede Verbindung und jede Weiterleitung, nach denselben
+Regeln wie föderierte Freigaben, aber ohne Einschränkung der Ports. SFTP, SMB und
+die Speicher anderer Apps werden nur beim Speichern geprüft; für sie bleibt die
+ausgehende Sperre aus dem vorigen Abschnitt nötig. Was genau abgelehnt wird, steht
+unter [Externe Speicher](external-storage.md#speicher-im-eigenen-netz).
+
 ## Dateirechte der Installation {#dateirechte}
 
 Der Programmcode muss für den Benutzer des Webservers nur lesbar sein. Kann er

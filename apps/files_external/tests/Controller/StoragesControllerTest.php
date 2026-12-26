@@ -57,6 +57,7 @@ abstract class StoragesControllerTest extends \Test\TestCase {
 	public function tearDown(): void {
 		\OC_Mount_Config::$skipTest = false;
 		\OC::$server->getSystemConfig()->setValue('files_external_allow_create_new_local', false);
+		\OC::$server->getSystemConfig()->deleteValue('files_external_allow_local_hosts');
 	}
 
 	/**
@@ -386,6 +387,77 @@ abstract class StoragesControllerTest extends \Test\TestCase {
 
 		$this->assertEquals(Http::STATUS_OK, $response->getStatus());
 		$this->assertEquals($storageConfig, $response->getData());
+	}
+
+	public function hostsOfStorages(): array {
+		$dav = '\OC\Files\Storage\DAV';
+		$ownCloud = '\OCA\Files_External\Lib\Storage\OwnCloud';
+		$sftp = '\OCA\Files_External\Lib\Storage\SFTP';
+		$smb = '\OCA\Files_External\Lib\Storage\SMB';
+		return [
+			// Speicherklasse, Angaben, mit der Sperre erlaubt
+			'WebDAV' => [$dav, ['host' => 'https://8.8.8.8:8443/remote.php/webdav'], true],
+			'WebDAV intern' => [$dav, ['host' => 'http://10.0.0.5/dav'], false],
+			'ownCloud intern' => [$ownCloud, ['host' => '127.0.0.1/owncloud'], false],
+			'SFTP' => [$sftp, ['host' => '8.8.8.8:2222'], true],
+			'SFTP intern' => [$sftp, ['host' => '192.168.1.10'], false],
+			'SMB' => [$smb, ['host' => '8.8.8.8'], true],
+			'SMB intern' => [$smb, ['host' => 'fileserver'], false],
+			'SMB, Rechner namens http' => [$smb, ['host' => 'http://8.8.8.8'], false],
+			'S3' => ['\OCA\Files_External_S3\Lib\Storage\AmazonS3', ['hostname' => '8.8.8.8'], true],
+			'S3 intern' => ['\OCA\Files_External_S3\Lib\Storage\AmazonS3', ['hostname' => '169.254.169.254'], false],
+			'kein Text' => [$smb, ['host' => ['127.0.0.1']], false],
+			'ohne Rechner' => ['\OCA\Files_External\Lib\Storage\Google', ['root' => 'x'], true],
+		];
+	}
+
+	/**
+	 * Ab Werk darf ein Speicher in das eigene Netz zeigen, mit
+	 * 'files_external_allow_local_hosts' => false nicht - weder neu noch
+	 * nachträglich geändert.
+	 *
+	 * @dataProvider hostsOfStorages
+	 */
+	public function testHostsInTheOwnNetwork(string $storageClass, array $options, bool $allowed): void {
+		$backend = $this->getBackendMock('\OCA\Files_External\Lib\Backend\Any', $storageClass);
+		$backend->method('validateStorage')->willReturn(true);
+		$backend->method('isVisibleFor')->willReturn(true);
+		$authMech = $this->getAuthMechMock();
+		$authMech->method('validateStorage')->willReturn(true);
+		$authMech->method('isVisibleFor')->willReturn(true);
+		$storageConfig = new StorageConfig(1);
+		$storageConfig->setMountPoint('mount');
+		$storageConfig->setBackend($backend);
+		$storageConfig->setAuthMechanism($authMech);
+		$storageConfig->setBackendOptions($options);
+
+		$saved = 0;
+		$save = static function () use ($storageConfig, &$saved) {
+			$saved++;
+			return $storageConfig;
+		};
+		$this->service->method('createStorage')->willReturn($storageConfig);
+		$this->service->method('addStorage')->willReturnCallback($save);
+		$this->service->method('updateStorage')->willReturnCallback($save);
+
+		$status = function () use ($options): array {
+			$create = $this->controller->create('mount', 'any', 'any', $options, [], [], [], null);
+			$update = $this->controller->update(1, 'mount', 'any', 'any', $options, [], [], [], null);
+			return [$create->getStatus(), $update->getStatus()];
+		};
+
+		$this->assertSame([Http::STATUS_CREATED, Http::STATUS_OK], $status(), 'without the switch');
+		$this->assertSame(2, $saved);
+
+		\OC::$server->getSystemConfig()->setValue('files_external_allow_local_hosts', false);
+		$this->assertSame(
+			$allowed
+				? [Http::STATUS_CREATED, Http::STATUS_OK]
+				: [Http::STATUS_UNPROCESSABLE_ENTITY, Http::STATUS_UNPROCESSABLE_ENTITY],
+			$status(),
+			'with the switch'
+		);
+		$this->assertSame($allowed ? 4 : 2, $saved);
 	}
 
 	public function validateStorageProvider() {

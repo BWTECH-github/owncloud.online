@@ -165,6 +165,51 @@ class DavTest extends TestCase {
 		$this->instance->mkdir('/test');
 	}
 
+	/**
+	 * Mit 'files_external_allow_local_hosts' => false prüft der Speicher jedes
+	 * Ziel: das der Aufrufe über Sabre und das der Aufrufe über den HTTP-Client,
+	 * die beide auch Weiterleitungen damit prüfen.
+	 */
+	public function testNoTargetsInTheOwnNetwork(): void {
+		$config = \OC::$server->getConfig();
+		$config->setSystemValue('files_external_allow_local_hosts', false);
+		try {
+			$checks = [];
+			$this->restoreService('WebDavClientService');
+			$this->webDavClientService = $this->createMock(IWebDavClientService::class);
+			$this->overwriteService('WebDavClientService', $this->webDavClientService);
+			$this->webDavClientService->expects($this->once())
+				->method('newClient')
+				->willReturnCallback(function (array $settings) use (&$checks) {
+					$checks[] = $settings['remoteCheck'] ?? null;
+					return $this->davClient;
+				});
+			$response = $this->createMock(\Psr\Http\Message\ResponseInterface::class);
+			$response->method('getStatusCode')->willReturn(Http::STATUS_OK);
+			$response->method('getBody')->willReturn(new Stream(\fopen('data://text/plain,x', 'r')));
+			$this->httpClient->expects($this->once())
+				->method('get')
+				->willReturnCallback(static function ($url, array $options) use (&$checks, $response) {
+					$checks[] = $options[\OC\Http\Client\Client::REMOTE_CHECK] ?? null;
+					return $response;
+				});
+
+			$storage = new DAV(['user' => 'davuser', 'password' => 'davpassword', 'host' => '8.8.8.8', 'root' => 'davroot']);
+			$storage->mkdir('/test');
+			$storage->fopen('/file.txt', 'r');
+		} finally {
+			$config->deleteSystemValue('files_external_allow_local_hosts');
+		}
+
+		$this->assertCount(2, $checks);
+		foreach ($checks as $check) {
+			$this->assertIsCallable($check);
+			$this->assertSame(['8.8.8.8'], $check('https://8.8.8.8:8443/davroot/'));
+			$this->assertNull($check('http://127.0.0.1/server-status'));
+			$this->assertNull($check('http://10.0.0.5/'));
+		}
+	}
+
 	public function invalidConfigDataProvider() {
 		return [
 			[[
@@ -1454,6 +1499,31 @@ class DavTest extends TestCase {
 
 		$response = self::invokePrivate($this->instance, 'propfind', ['']);
 		$this->assertEquals(false, $response);
+	}
+
+	/**
+	 * Ein gesperrtes Ziel sieht für die Aufrufer aus wie ein ausgefallener
+	 * Rechner. Im Protokoll muss der Unterschied stehen.
+	 */
+	public function testPropfindLogsWhyTheHostIsNotReachable(): void {
+		$this->davClient->expects($this->once())
+			->method('propfind')
+			->willThrowException(new \Exception('Target of the request is not an allowed remote', \CURLE_COULDNT_CONNECT));
+		$logger = $this->createMock(\OCP\ILogger::class);
+		$logger->expects($this->once())
+			->method('warning')
+			->with(
+				$this->stringContains('{hostName} ({reason})'),
+				['hostName' => 'davhost', 'reason' => 'Target of the request is not an allowed remote']
+			);
+		// Der Server hält den Dienst fest, ihn neu zu registrieren hilft nicht.
+		$original = \OC::$server->getLogger();
+		self::invokePrivate(\OC::$server, 'logger', [$logger]);
+		try {
+			self::invokePrivate($this->instance, 'propfind', ['']);
+		} finally {
+			self::invokePrivate(\OC::$server, 'logger', [$original]);
+		}
 	}
 
 	public function testPropfindStorageNotAvailableExceptionOnCurlExceptionWithStrictCheck() {

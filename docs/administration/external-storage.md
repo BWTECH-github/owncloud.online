@@ -286,6 +286,36 @@ Die occ-Befehle prüfen diese Einstellungen nicht. `files_external:create --user
 legt eine persönliche Einbindung auch dann an, wenn `allow_user_mounting` auf
 `no` steht.
 
+## Speicher im eigenen Netz sperren {#speicher-im-eigenen-netz}
+
+Ein externer Speicher darf ab Werk auf jeden Rechner zeigen, auch auf den Server
+selbst und in das Netz dahinter. Für einen Dateiserver im eigenen Haus ist das so
+gewollt. Es ist nicht gewollt, wenn Personen Speicher anlegen dürfen, die dieses
+Netz nicht erreichen sollen: Konten mit `allow_user_mounting` oder Kunden mit
+Verwaltungsrechten auf einer gehosteten Instanz. Für solche Instanzen gibt es
+einen Schalter in der `config.php`:
+
+```php
+'files_external_allow_local_hosts' => false,
+```
+
+```bash
+sudo -u www-data php8.4 occ config:system:set files_external_allow_local_hosts --value=false --type=boolean
+```
+
+| Speicher | Beim Speichern in der Oberfläche | Danach |
+| --- | --- | --- |
+| WebDAV, owncloud.online | geprüft | jede Verbindung und jede Weiterleitung geprüft, auch bei vorhandenen Einbindungen |
+| SFTP, SMB, S3, Windows-Netzlaufwerk | geprüft | nicht geprüft |
+| Anlegen und Ändern mit `occ` | nicht geprüft | wie oben |
+
+Abgelehnt werden der Server selbst (auch unter seiner öffentlichen Adresse), die
+Rückschleife, private Netze, Link-Local-Adressen, Rechnernamen ohne Domäne wie
+`fileserver` und Namen, die sich nicht auflösen lassen. Zeigt ein Name später auf
+eine interne Adresse, merkt das nur WebDAV. Für alle anderen Speicher bleibt die
+ausgehende Firewall die Sperre, siehe
+[Härtung](security-hardening.md#externe-speicher-ziele).
+
 ## Externer Speicher oder primärer Objektspeicher
 
 Beides ist Speicher außerhalb des lokalen Dateisystems, aber die beiden Wege
@@ -376,6 +406,7 @@ Wird das Passwort weggelassen, fragt der Befehl es verdeckt ab.
 | „Hinweis: "smbclient" ist nicht installiert. Das Hinzufügen von … ist nicht möglich.“ | weder die PHP-Erweiterung `smbclient` noch das gleichnamige Programm vorhanden | Erweiterung oder Programm installieren, PHP-FPM neu laden, Speicherseite neu laden |
 | Backend fehlt in der Auswahl, obwohl die App aktiv ist | fehlende Abhängigkeit; die Speicherseite blendet Backends mit unerfüllten Abhängigkeiten aus | Abhängigkeit nachinstallieren; Meldung oberhalb der Tabelle beachten |
 | *Lokal* wird nicht angeboten | `files_external_allow_create_new_local` ist nicht gesetzt | Schlüssel in `config/config.php` auf `true` setzen, oder ein anderes Backend wählen |
+| „Dieser Rechner ist nicht erlaubt: Er ist dieser Server selbst, gehört zu einem internen Netz oder …" | `files_external_allow_local_hosts` steht auf `false` | öffentlich erreichbaren Rechner mit vollständigem Namen angeben; siehe [Speicher im eigenen Netz sperren](#speicher-im-eigenen-netz) |
 | Rote Zeile, Dialog *Anmeldeinformationen benötigt* | Der Mechanismus erwartet Zugangsdaten je Konto und hat für dieses Konto noch keine | Zugangsdaten im Dialog eintragen. Er erscheint nur bei Mechanismen, die Eingaben je Konto entgegennehmen, etwa *Vom Benutzer eingegeben, in der Datenbank gespeichert*. Bei anderen Mechanismen lehnt der Server das Speichern mit „Speicher mit der ID "…" kann nicht vom Benutzer bearbeitet werden“ ab. |
 | Rote Zeile in der Dateiliste, ein Klick darauf meldet „Unzureichende Daten“ | Mechanismus *Anmeldedaten in Sitzung speichern*, in der Sitzung liegen keine Anmeldedaten | ab- und wieder mit Passwort anmelden; für Zugriffe ohne Passwort-Anmeldung einen Mechanismus mit gespeicherten Zugangsdaten wählen |
 | `files_external:verify` meldet fehlende Daten, die Oberfläche zeigt den Speicher grün | `occ` hat keine Sitzung, aus der ein sitzungsgebundener Mechanismus lesen könnte | Werte mit `-c user=… -c password=…` nachreichen |

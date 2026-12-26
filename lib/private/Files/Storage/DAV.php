@@ -34,6 +34,7 @@
  * Changes:
  *   - restore PHP 8.4 preview generation, app-info freshness and DAV stat
  *   - hook for a check of every request target (getRemoteCheck)
+ *   - no targets in the own network with 'files_external_allow_local_hosts' => false
  *   - an upload answered with a redirect or left without a connection is a
  *     failed upload
  */
@@ -44,6 +45,7 @@ use Exception;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use OC\Http\Client\Client as HttpClient;
+use OC\Http\Client\PublicAddressCheck;
 use Psr\Http\Message\ResponseInterface;
 use OC\Files\Filesystem;
 use OC\Files\Stream\Close;
@@ -94,6 +96,9 @@ class DAV extends Common {
 
 	/** @var \OCP\Http\Client\IWebDavClientService */
 	private $webDavClientService;
+
+	/** @var PublicAddressCheck|false|null siehe getRemoteCheck(); false: noch nicht nachgesehen */
+	private $addressCheck = false;
 
 	/**
 	 * @param array $params
@@ -165,15 +170,19 @@ class DAV extends Common {
 	 * Verbindung zu ihr aufbaut - auch das Ziel einer Weiterleitung. Signatur
 	 * siehe \OC\Http\Client\Client::REMOTE_CHECK.
 	 *
-	 * Hier keine: Die Adresse eines WebDAV-Speichers legt der Betreiber oder der
-	 * Nutzer selbst fest, und sie darf im eigenen Netz liegen. Speicher, deren
-	 * Adresse eine fremde Gegenstelle bestimmt (föderierte Freigaben),
+	 * Hier ab Werk keine: Die Adresse eines WebDAV-Speichers legt der Betreiber
+	 * oder der Nutzer selbst fest, und sie darf im eigenen Netz liegen. Mit
+	 * 'files_external_allow_local_hosts' => false darf sie das nicht. Speicher,
+	 * deren Adresse eine fremde Gegenstelle bestimmt (föderierte Freigaben),
 	 * überschreiben die Methode.
 	 *
 	 * @return callable|null
 	 */
 	protected function getRemoteCheck(): ?callable {
-		return null;
+		if ($this->addressCheck === false) {
+			$this->addressCheck = PublicAddressCheck::forExternalStorages(\OC::$server->getConfig());
+		}
+		return $this->addressCheck === null ? null : [$this->addressCheck, 'getOutsideAddressesOfUrl'];
 	}
 
 	/**
@@ -323,8 +332,8 @@ class DAV extends Common {
 			} catch (\Exception $e) {
 				if ($e->getCode() === \CURLE_COULDNT_CONNECT || $e->getCode() === \CURLE_OPERATION_TIMEDOUT) {
 					\OC::$server->getLogger()->warning(
-						'Storage is not available due to the connection timeout to {hostName}',
-						['hostName' => $this->host]
+						'Storage is not available due to the connection timeout to {hostName} ({reason})',
+						['hostName' => $this->host, 'reason' => $e->getMessage()]
 					);
 					if ($strictNotFoundCheck) {
 						throw new StorageNotAvailableException('Storage is not available due to the connection timeout');

@@ -33,6 +33,7 @@ namespace OCA\Files_Sharing\Tests\External;
 
 use Doctrine\DBAL\Result;
 use OC\Files\Storage\StorageFactory;
+use OC\Http\Client\PublicAddressCheck;
 use OCA\Files_Sharing\External\Manager;
 use OCA\Files_Sharing\External\MountProvider;
 use OCA\Files_Sharing\Tests\TestCase;
@@ -488,12 +489,15 @@ class ManagerTest extends TestCase {
 	 * @param string[] $ownAddresses
 	 */
 	private function presetNetwork(array $hosts, array $ownAddresses = []): void {
-		$property = new \ReflectionProperty(Manager::class, 'resolvedHosts');
+		$property = new \ReflectionProperty(Manager::class, 'addressCheck');
 		$property->setAccessible(true);
-		$property->setValue($this->manager, $hosts);
-		$property = new \ReflectionProperty(Manager::class, 'ownAddresses');
+		$check = $property->getValue($this->manager);
+		$property = new \ReflectionProperty(PublicAddressCheck::class, 'resolvedHosts');
 		$property->setAccessible(true);
-		$property->setValue($this->manager, \array_map('inet_pton', $ownAddresses));
+		$property->setValue($check, $hosts);
+		$property = new \ReflectionProperty(PublicAddressCheck::class, 'ownAddresses');
+		$property->setAccessible(true);
+		$property->setValue($check, \array_map('inet_pton', $ownAddresses));
 	}
 
 	/**
@@ -862,114 +866,6 @@ class ManagerTest extends TestCase {
 			->method('newClient');
 
 		$this->assertFalse($this->manager->testRemoteUrl($clientService, $remoteAddress));
-	}
-
-	public function providesHostNameShape() {
-		return [
-			// Diese Formen duerfen den Aufloeser erreichen.
-			['owncloud.com', true],
-			['cloud.example.org', true],
-			['a-b.example.co.uk', true],
-			['owncloud.com.', true],
-			// kein Rechnername nach Norm, im DNS aber möglich und in Gebrauch
-			['my_cloud.example.org', true],
-			['_cloud.example.org', true],
-			// Diese nicht - jede Frage waere verschenkte Wartezeit auf einer
-			// unangemeldeten Route.
-			['127.1', false],
-			['0177.0.0.1', false],
-			['2130706433', false],
-			['localhost', false],
-			['beispiel.123', false],
-			['beispiel.a', false],
-			['beispiel.a_b', false],
-			['-anfang.example.org', false],
-			['ende-.example.org', false],
-			['leer..example.org', false],
-			[\str_repeat('a', 250) . '.example.org', false],
-		];
-	}
-
-	/**
-	 * Das Tor vor der Namensaufloesung. Es entscheidet ueber die Wartezeit
-	 * einer oeffentlichen Route, deshalb hat es eigene Proben.
-	 *
-	 * @dataProvider providesHostNameShape
-	 * @param string $host
-	 * @param bool $expected
-	 */
-	public function testHostNameShape($host, $expected): void {
-		$method = new \ReflectionMethod(Manager::class, 'isPossibleHostName');
-		$method->setAccessible(true);
-		$this->assertSame($expected, $method->invoke($this->manager, $host), $host);
-	}
-
-	public function providesAddressReachability() {
-		return [
-			// Oeffentlich routbar.
-			['8.8.8.8', true],
-			['1.1.1.1', true],
-			['93.184.216.34', true],
-			['2606:4700:4700::1111', true],
-			// Nicht routbar oder zurueck in das eigene Netz.
-			['0.0.0.0', false],
-			['10.1.2.3', false],
-			['100.64.0.1', false],
-			['100.127.255.255', false],
-			['100.128.0.1', true],
-			['127.0.0.1', false],
-			['169.254.169.254', false],
-			['172.16.0.1', false],
-			['172.32.0.1', true],
-			['192.0.0.1', false],
-			['192.0.2.1', false],
-			['192.168.1.1', false],
-			['198.18.0.1', false],
-			['198.20.0.1', true],
-			['198.51.100.1', false],
-			['203.0.113.1', false],
-			['224.0.0.1', false],
-			['240.0.0.1', false],
-			['255.255.255.255', false],
-			['::', false],
-			['::1', false],
-			['::ffff:127.0.0.1', false],
-			['::ffff:8.8.8.8', true],
-			['2002:7f00:1::', false],
-			['64:ff9b::7f00:1', false],
-			['fc00::1', false],
-			['fd00::1', false],
-			['fe80::1', false],
-			['ff02::1', false],
-			['2001:db8::1', false],
-			// Sonderbereiche von IPv6, die in einem Netz geroutet sein können
-			['fec0::1', false],
-			['64:ff9b:1::7f00:1', false],
-			['64:ff9b:1::808:808', false],
-			['::ffff:0:7f00:1', false],
-			['100:0:0:1::1', false],
-			['2001::1', false],
-			['2001:0:4136:e378:8000:63bf:3fff:fdd2', false],
-			['2001:1ff:ffff::1', false],
-			['3fff::1', false],
-			['5f00::1', false],
-			// vergebene Netze direkt dahinter und gewöhnliche öffentliche Adressen
-			['2001:200::1', true],
-			['2001:4860:4860::8888', true],
-			['2606:4700:4700::1111', true],
-			['kein.name', false],
-		];
-	}
-
-	/**
-	 * @dataProvider providesAddressReachability
-	 * @param string $address
-	 * @param bool $expected
-	 */
-	public function testPublicAddress($address, $expected): void {
-		$method = new \ReflectionMethod(Manager::class, 'isPublicAddress');
-		$method->setAccessible(true);
-		$this->assertSame($expected, $method->invoke($this->manager, $address), $address);
 	}
 
 	public function testRemoteIsCleanedUp(): void {
