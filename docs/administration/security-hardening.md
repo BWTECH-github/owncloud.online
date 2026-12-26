@@ -432,15 +432,34 @@ darüber nichts.
 
 Bei einer föderierten Freigabe bestimmt der andere Server, welche Adresse Ihr
 Server abruft. Ihr Server prüft deshalb jedes Ziel, bevor er eine Verbindung
-aufbaut: beim Hinzufügen der Freigabe, bei jedem späteren Zugriff und bei jeder
-Weiterleitung. Abgelehnt werden der eigene Rechner, private Netze,
-Link-Local-Adressen und alle anderen Bereiche, die nicht öffentlich erreichbar
-sind.
+aufbaut: beim Hinzufügen der Freigabe, bei jedem späteren Zugriff, bei jeder
+Weiterleitung und bei jeder Nachricht an den anderen Server, etwa beim Annehmen
+oder Ablehnen. Eine eingehende Freigabe speichert er gar nicht erst, wenn er auf
+den anderen Server nicht zugreifen darf.
+
+Abgelehnt werden die Rückschleife, private Netze, Link-Local-Adressen und alle
+anderen Bereiche, die nicht öffentlich erreichbar sind. Erlaubt sind nur die
+Ports 80 und 443. Eine Weiterleitung auf einen anderen Port könnte sonst über die
+öffentliche Adresse Ihres Servers Dienste erreichen, die nur die Firewall nach
+außen sperrt. Läuft der andere Server unter einem eigenen Port, etwa 8443, geht
+das weiterhin, aber nur über HTTPS und nur für diesen Rechner.
+
+Auch auf den Ports 80 und 443 lehnt Ihr Server Weiterleitungen ab, die von außen
+auf ihn selbst zeigen. Manche Dienste geben Anfragen vom eigenen Rechner ohne
+Rückfrage Auskunft, zum Beispiel die Statusseite von Apache mit `Require local`.
+Eine zweite Instanz auf demselben Rechner bleibt über HTTPS erreichbar. Freigaben
+an ein Konto derselben Instanz funktionieren über HTTPS auch dann, wenn ihr Name
+im eigenen Netz auf eine interne Adresse zeigt.
+
+Für die Benutzer sieht ein abgelehntes Ziel aus wie ein Server, der nicht
+antwortet. Den Grund nennt eine Warnung im Protokoll („Federated sharing: access
+to … was refused“).
 
 **Föderieren Sie innerhalb Ihres eigenen Netzes, schalten Sie die Prüfung in der
 `config.php` ab.** Bis 11.1.4 war das nur zum Hinzufügen einer solchen Freigabe
 nötig. Seit 11.1.5 sind ohne diesen Eintrag auch vorhandene Freigaben nicht
-erreichbar, deren Gegenstelle eine interne Adresse hat:
+erreichbar, deren Gegenstelle eine interne Adresse hat. Auch ein Server, der
+Freigaben nur verschickt, braucht den Eintrag:
 
 ```php
 'sharing.federation.allowLocalRemotes' => true,

@@ -27,6 +27,7 @@ use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Stream;
 use Psr\Http\Message\ResponseInterface;
 use OC\AppFramework\Http;
+use OCA\FederatedFileSharing\Address;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\DiscoveryManager;
 use OCA\FederatedFileSharing\Notifications;
@@ -208,6 +209,140 @@ class NotificationsTest extends \Test\TestCase {
 	}
 
 	/**
+	 * Wohin eine Nachricht geht, bestimmt die Gegenstelle. Mit einer Prüfung
+	 * geht sie an jeden Aufruf mit und bekommt den Port der Gegenstelle.
+	 */
+	public function testEveryMessageToAnotherServerIsChecked() {
+		$asked = [];
+		$notifications = new Notifications(
+			$this->addressHandler,
+			$this->httpClientService,
+			$this->discoveryManager,
+			$this->notificationManager,
+			$this->jobList,
+			$this->config,
+			static function (string $url, ?string $remote = null) use (&$asked): ?array {
+				$asked[] = [$url, $remote];
+				return ['8.8.8.8'];
+			}
+		);
+		$this->discoveryManager->method('getShareEndpoint')->willReturn('/ocs/v2.php/cloud/shares');
+		$sent = null;
+		$clientMock = $this->createMock(IClient::class);
+		$clientMock->method('post')->willReturnCallback(function ($url, $options) use (&$sent) {
+			$sent = [$url, $options];
+			return $this->createMock(IResponse::class);
+		});
+		$this->httpClientService->method('newClient')->willReturn($clientMock);
+
+		self::invokePrivate($notifications, 'tryHttpPostToShareEndpoint', ['remote.example:8443/cloud', '/7/accept', ['token' => 't']]);
+
+		$this->assertSame('https://remote.example:8443/cloud/ocs/v2.php/cloud/shares/7/accept?format=json', $sent[0]);
+		$check = $sent[1][\OC\Http\Client\Client::REMOTE_CHECK] ?? null;
+		$this->assertIsCallable($check, 'the message goes out unchecked');
+		$this->assertSame(['8.8.8.8'], $check('https://elsewhere.example/x'));
+		$this->assertSame([['https://elsewhere.example/x', 'https://remote.example:8443/cloud']], $asked);
+	}
+
+	/**
+	 * Ein abgewiesenes Ziel ist ein Fehlschlag wie ein nicht erreichbarer Rechner.
+	 */
+	public function testMessageToRefusedTargetFails() {
+		$notifications = new Notifications(
+			$this->addressHandler,
+			$this->httpClientService,
+			$this->discoveryManager,
+			$this->notificationManager,
+			$this->jobList,
+			$this->config,
+			static function (): ?array {
+				return null;
+			}
+		);
+		$clientMock = $this->createMock(IClient::class);
+		$clientMock->method('post')->willThrowException(new \OC\Http\Client\RemoteNotAllowedException(
+			'Target of the request is not an allowed remote: https://10.0.0.5',
+			new \GuzzleHttp\Psr7\Request('POST', 'https://10.0.0.5/')
+		));
+		$this->httpClientService->method('newClient')->willReturn($clientMock);
+
+		$result = self::invokePrivate($notifications, 'tryHttpPostToShareEndpoint', ['10.0.0.5', '/7/decline', ['token' => 't']]);
+		$this->assertFalse($result['success']);
+	}
+
+	public function answersToAShare(): array {
+		$ocm = static function ($message): array {
+			return ['success' => false, 'result' => \json_encode(['message' => $message])];
+		};
+		$ocs = static function (int $status, string $message): array {
+			$meta = ['status' => 'failure', 'statuscode' => $status, 'message' => $message];
+			return ['success' => false, 'result' => \json_encode(['ocs' => ['meta' => $meta, 'data' => []]])];
+		};
+		$notFound = ['success' => false, 'result' => '<html>404</html>'];
+		$tooMany = 'Too many requests, try again in 5 seconds';
+		return [
+			// Die Gegenstelle zählt die erste Absage und bremst die zweite Anfrage.
+			'zweite Anfrage gebremst' => [$ocm('User does not exist'), $ocs(429, $tooMany), 'User does not exist'],
+			'beide gebremst' => [$ocm($tooMany), $ocs(429, $tooMany), $tooMany],
+			'ohne OCM, gebremst' => [$notFound, $ocs(429, $tooMany), $tooMany],
+			'Grund ist kein Text' => [$ocm(['x']), $ocs(429, $tooMany), $tooMany],
+			// Sonst zählt die letzte Antwort: Manche Server verstehen die erste
+			// Anfrage nicht und lehnen sie deshalb ab.
+			'beide abgewiesen' => [$ocm('Missing arguments'), $ocs(400, 'User does not exist'), 'User does not exist'],
+		];
+	}
+
+	/**
+	 * @dataProvider answersToAShare
+	 */
+	public function testTheReasonOfARefusedShareIsKept(array $ocmAnswer, array $ocsAnswer, string $expectedReason): void {
+		$notifications = $this->getInstance(['tryHttpPostToShareEndpoint']);
+		$notifications->expects($this->exactly(2))
+			->method('tryHttpPostToShareEndpoint')
+			->willReturnOnConsecutiveCalls($ocmAnswer, $ocsAnswer);
+
+		$result = $notifications->sendRemoteShare(
+			new Address('bob@remote.example'),
+			new Address('alice@this.example'),
+			new Address('alice@this.example'),
+			'token',
+			'file.txt',
+			'7'
+		);
+		$this->assertSame($expectedReason, $result['ocs']['meta']['message']);
+		$this->assertSame('failure', $result['ocs']['meta']['status']);
+	}
+
+	public function acceptedShares(): array {
+		$accepted = ['success' => true, 'statusCode' => 200, 'result' => '{"ocs":{"meta":{"status":"ok","statuscode":200}}}'];
+		return [
+			'über OCM' => [[['success' => true, 'statusCode' => 201, 'result' => '']]],
+			'über OCS' => [[['success' => false, 'result' => ''], $accepted]],
+		];
+	}
+
+	/**
+	 * Ein Erfolg ist immer true, nie die Antwort der Gegenstelle.
+	 *
+	 * @dataProvider acceptedShares
+	 */
+	public function testAnAcceptedShareIsReportedAsTrue(array $answers): void {
+		$notifications = $this->getInstance(['tryHttpPostToShareEndpoint']);
+		$notifications->expects($this->exactly(\count($answers)))
+			->method('tryHttpPostToShareEndpoint')
+			->willReturnOnConsecutiveCalls(...$answers);
+
+		$this->assertTrue($notifications->sendRemoteShare(
+			new Address('bob@remote.example'),
+			new Address('alice@this.example'),
+			new Address('alice@this.example'),
+			'token',
+			'file.txt',
+			'7'
+		));
+	}
+
+	/**
 	 * @dataProvider dataTryHttpPostToShareEndpointInException
 	 *
 	 * @param $exception
@@ -270,23 +405,23 @@ class NotificationsTest extends \Test\TestCase {
 		$httpExceptionMock = new \Exception('Invalid SSL Certificate', 526);
 
 		return [
-			// expect client exception in post with 2 tries
+			// a refused message is not sent again
 			[
 				$postExceptionMock,
 				false,
 				false,
-				2,
+				1,
 				[
 					'success' => false,
 					'result' => 'User does not exist',
 				]
 			],
-			// expect client exception in discovery with 2 tries
+			// the same goes for a refusal during the discovery
 			[
 				$discExceptionMock,
 				true,
 				false,
-				2,
+				1,
 				[
 					'success' => false,
 					'result' => 'User does not exist',

@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-23.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - the check gets the port of the remote that is being asked
  *   - optional check of the target of every discovery request
  */
 
@@ -31,6 +32,7 @@ namespace OCA\FederatedFileSharing;
 
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
+use OCA\FederatedFileSharing\AppInfo\Application;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\ICache;
@@ -49,14 +51,17 @@ class DiscoveryManager {
 	private $client;
 	/** @var bool */
 	public $underTest = false;
-	/** @var callable|null */
+	/** @var callable */
 	private $remoteCheck;
 
 	/**
 	 * @param ICacheFactory $cacheFactory
 	 * @param IClientService $clientService
 	 * @param callable|null $remoteCheck Prüfung für das Ziel jeder Abfrage und
-	 *   jeder Weiterleitung, siehe \OC\Http\Client\Client::REMOTE_CHECK
+	 *   jeder Weiterleitung: callable(string $url, ?string $remote): ?array. Als
+	 *   zweites Argument kommt die Adresse der befragten Gegenstelle mit, siehe
+	 *   \OCA\Files_Sharing\External\Manager::getAllowedAddresses(). Ohne
+	 *   Angabe gilt die Prüfung der App, siehe Application::getRemoteCheck()
 	 */
 	public function __construct(
 		ICacheFactory $cacheFactory,
@@ -65,7 +70,9 @@ class DiscoveryManager {
 	) {
 		$this->cache = $cacheFactory->create('ocs-discovery');
 		$this->client = $clientService->newClient();
-		$this->remoteCheck = $remoteCheck;
+		// Nie ungeprüft: Der Kern setzt diese Klasse auch selbst zusammen, und
+		// dort kommt keine Angabe an.
+		$this->remoteCheck = $remoteCheck ?? Application::getRemoteCheck();
 	}
 
 	/**
@@ -191,9 +198,10 @@ class DiscoveryManager {
 				'timeout' => 10,
 				'connect_timeout' => 10,
 			];
-			if ($this->remoteCheck !== null) {
-				$options[\OC\Http\Client\Client::REMOTE_CHECK] = $this->remoteCheck;
-			}
+			$check = $this->remoteCheck;
+			$options[\OC\Http\Client\Client::REMOTE_CHECK] = static function (string $target) use ($check, $url): ?array {
+				return $check($target, $url);
+			};
 			$response = $this->client->get($url, $options);
 			if ($response->getStatusCode() === 200) {
 				$decodedService = \json_decode($response->getBody(), true);

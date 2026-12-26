@@ -122,6 +122,26 @@ class RequestSharedSecretTest extends TestCase {
 	}
 
 	/**
+	 * Was TrustedServers für Anfragen an diesen Server verlangt, gilt hier.
+	 */
+	public function testRunPassesTheCheckOn() {
+		$check = static function () {
+			return null;
+		};
+		$this->trustedServers->method('getRequestOptions')->with('https://partner.example')
+			->willReturn([\OC\Http\Client\Client::REMOTE_CHECK => $check]);
+		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://this.example/');
+		$this->response->method('getStatusCode')->willReturn(Http::STATUS_CONFLICT);
+		$this->httpClient->expects($this->once())->method('post')
+			->with($this->anything(), $this->callback(static function (array $options) use ($check): bool {
+				return $options[\OC\Http\Client\Client::REMOTE_CHECK] === $check && $options['timeout'] === 3;
+			}))
+			->willReturn($this->response);
+
+		self::invokePrivate($this->requestSharedSecret, 'run', [['url' => 'https://partner.example', 'token' => 'token']]);
+	}
+
+	/**
 	 * @dataProvider dataTestRun
 	 *
 	 * @param int $statusCode

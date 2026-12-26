@@ -47,13 +47,16 @@ class HooksTest extends TestCase {
 	 *
 	 * @param bool $autoAddEnabled is auto-add enabled
 	 * @param bool $isTrustedServer is the server already in the list of trusted servers
+	 * @param bool $isAllowedRemote may this server access the address
 	 * @param bool $addServer should the server be added
 	 */
-	public function testAddServerHook($autoAddEnabled, $isTrustedServer, $addServer) {
+	public function testAddServerHook($autoAddEnabled, $isTrustedServer, $isAllowedRemote, $addServer) {
 		$this->trustedServers->expects($this->any())->method('getAutoAddServers')
 			->willReturn($autoAddEnabled);
 		$this->trustedServers->expects($this->any())->method('isTrustedServer')
 				->with('url')->willReturn($isTrustedServer);
+		$this->trustedServers->expects($this->any())->method('isAllowedRemote')
+			->with('url')->willReturn($isAllowedRemote);
 
 		if ($addServer) {
 			$this->trustedServers->expects($this->once())->method('addServer')
@@ -67,10 +70,11 @@ class HooksTest extends TestCase {
 
 	public function dataTestAddServerHook() {
 		return [
-			[true, true, false],
-			[false, true, false],
-			[true, false, true],
-			[false, false, false],
+			[true, true, true, false],
+			[false, true, true, false],
+			[true, false, true, true],
+			[false, false, true, false],
+			[true, false, false, false],
 		];
 	}
 }

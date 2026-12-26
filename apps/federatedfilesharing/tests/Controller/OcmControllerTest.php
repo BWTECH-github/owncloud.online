@@ -219,6 +219,130 @@ class OcmControllerTest extends TestCase {
 		$this->assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 
+	private function createShareFrom(string $owner) {
+		return $this->ocmController->createShare(
+			'bob@localhost',
+			'example.txt',
+			'just a file',
+			'70',
+			$owner,
+			'incognito',
+			'sender@remote',
+			'some sender',
+			'user',
+			FileNotification::RESOURCE_TYPE_FILE,
+			[
+				'name' => 'webdav',
+				'options' => [
+					'sharedSecret' => ''
+				]
+			]
+		);
+	}
+
+	/**
+	 * Die Gegenstelle wird vor dem Empfänger geprüft, und nichts wird angelegt.
+	 */
+	public function testCreateShareFromRefusedRemote() {
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.9');
+		$this->ocmMiddleware->expects($this->once())
+			->method('assertRemoteAllowed')
+			->with('http://10.0.0.5', '203.0.113.9')
+			->willThrowException(new \OCA\FederatedFileSharing\Ocm\Exception\BadRequestException('The server of this share is not an allowed remote'));
+		$this->ocmMiddleware->expects($this->once())
+			->method('countRefusedShare')
+			->with('203.0.113.9', 'bob');
+		$this->userManager->expects($this->never())->method('userExists');
+		$this->fedShareManager->expects($this->never())->method('createShare');
+
+		$response = $this->createShareFrom('steve@http://10.0.0.5');
+		$this->assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
+	/**
+	 * Gezählt wird ohne den Server hinter dem Namen: Den wählt der Aufrufer, und
+	 * jede andere Schreibweise begänne sonst mit neuen Freiversuchen.
+	 */
+	public function testCreateShareForNotExistingUserIsCounted() {
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.9');
+		$this->userManager->method('userExists')->willReturn(false);
+		$this->ocmMiddleware->expects($this->once())
+			->method('assertNotThrottled')
+			->with('203.0.113.9', 'bob');
+		$this->ocmMiddleware->expects($this->once())
+			->method('countRefusedShare')
+			->with('203.0.113.9', 'bob');
+
+		$response = $this->createShareFrom('steve@another');
+		$this->assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
+	public function testCreateShareFromThrottledCaller() {
+		$this->ocmMiddleware->method('assertNotThrottled')
+			->willThrowException(new \OCA\FederatedFileSharing\Ocm\Exception\TooManyRequestsException(30));
+		$this->userManager->expects($this->never())->method('userExists');
+		$this->fedShareManager->expects($this->never())->method('createShare');
+
+		$response = $this->createShareFrom('steve@another');
+		$this->assertEquals(Http::STATUS_TOO_MANY_REQUESTS, $response->getStatus());
+		$this->assertSame('30', $response->getHeaders()['Retry-After']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function listsInsteadOfValues() {
+		return [
+			'Besitzer' => [['owner' => ['steve@another']]],
+			'Empfänger' => [['shareWith' => ['bob@localhost']]],
+			'Absender' => [['sender' => ['sender@remote']]],
+			'Name' => [['name' => ['example.txt']]],
+			'Kennung' => [['providerId' => ['70']]],
+			'Schlüssel' => [['protocol' => ['name' => 'webdav', 'options' => ['sharedSecret' => ['a']]]]],
+		];
+	}
+
+	/**
+	 * @dataProvider listsInsteadOfValues
+	 */
+	public function testCreateShareWithAListInsteadOfAValue(array $changed) {
+		$middleware = new OcmMiddleware(
+			$this->createMock(\OCA\FederatedFileSharing\FederatedShareProvider::class),
+			$this->appManager,
+			$this->userManager,
+			$this->addressHandler,
+			$this->logger,
+			static function () {
+				return ['8.8.8.8'];
+			}
+		);
+		$this->ocmMiddleware->method('assertPlainValues')->willReturnCallback([$middleware, 'assertPlainValues']);
+		$this->fedShareManager->expects($this->never())->method('createShare');
+		$params = $changed + [
+			'shareWith' => 'bob@localhost',
+			'name' => 'example.txt',
+			'providerId' => '70',
+			'owner' => 'steve@another',
+			'sender' => 'sender@remote',
+			'protocol' => ['name' => 'webdav', 'options' => ['sharedSecret' => '']],
+		];
+
+		$response = $this->ocmController->createShare(
+			$params['shareWith'],
+			$params['name'],
+			'just a file',
+			$params['providerId'],
+			$params['owner'],
+			'incognito',
+			$params['sender'],
+			'some sender',
+			'user',
+			FileNotification::RESOURCE_TYPE_FILE,
+			$params['protocol']
+		);
+		$this->assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
 	public function testCreateShareException() {
 		$this->userManager->expects($this->once())
 			->method('userExists')

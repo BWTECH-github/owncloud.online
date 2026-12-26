@@ -136,6 +136,35 @@ class GetSharedSecretTest extends TestCase {
 	}
 
 	/**
+	 * Die Auftragsliste baut den Auftrag ohne Angaben. Auch dann gilt die
+	 * Prüfung der Freigaben, nie keine.
+	 */
+	public function testTheJobTheCoreBuildsHasTheCheck() {
+		$trustedServers = self::invokePrivate(new GetSharedSecret(), 'trustedServers');
+		$this->assertFalse($trustedServers->isAllowedRemote('https://127.0.0.1'));
+	}
+
+	/**
+	 * Was TrustedServers für Anfragen an diesen Server verlangt, gilt hier.
+	 */
+	public function testRunPassesTheCheckOn() {
+		$check = static function () {
+			return null;
+		};
+		$this->trustedServers->method('getRequestOptions')->with('https://partner.example')
+			->willReturn([\OC\Http\Client\Client::REMOTE_CHECK => $check]);
+		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://this.example/');
+		$this->response->method('getStatusCode')->willReturn(Http::STATUS_CONFLICT);
+		$this->httpClient->expects($this->once())->method('get')
+			->with($this->anything(), $this->callback(static function (array $options) use ($check): bool {
+				return $options[\OC\Http\Client\Client::REMOTE_CHECK] === $check && $options['timeout'] === 3;
+			}))
+			->willReturn($this->response);
+
+		self::invokePrivate($this->getSharedSecret, 'run', [['url' => 'https://partner.example', 'token' => 'token']]);
+	}
+
+	/**
 	 * @dataProvider dataTestRun
 	 *
 	 * @param int $statusCode

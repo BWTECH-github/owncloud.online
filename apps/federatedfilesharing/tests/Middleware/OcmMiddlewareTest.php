@@ -261,4 +261,142 @@ class OcmMiddlewareTest extends TestCase {
 			->with('files_sharing')
 			->willReturn($state);
 	}
+
+	/**
+	 * @return array [OcmMiddleware, die Fragen an die Prüfung, die Bremse]
+	 */
+	private function middlewareWithCheck(?array $answer): array {
+		$asked = new \ArrayObject();
+		$throttler = $this->createMock(\OCO\Security\Bruteforce\Throttler::class);
+		$middleware = new OcmMiddleware(
+			$this->federatedShareProvider,
+			$this->appManager,
+			$this->userManager,
+			$this->addressHandler,
+			$this->logger,
+			static function (string $url, ?string $remote = null) use ($asked, $answer): ?array {
+				$asked[] = [$url, $remote];
+				return $answer;
+			},
+			$throttler
+		);
+		return [$middleware, $asked, $throttler];
+	}
+
+	public function allowedRemotes(): array {
+		return [
+			'mit Schema' => ['https://remote.example', 'https://remote.example'],
+			'mit eigenem Port' => ['https://remote.example:8443/cloud', 'https://remote.example:8443/cloud'],
+			// wie beim Einhängen: ohne Schema gilt https
+			'ohne Schema' => ['remote.example/cloud', 'https://remote.example/cloud'],
+			'ohne Schema, mit Port' => ['remote.example:8443', 'https://remote.example:8443'],
+		];
+	}
+
+	/**
+	 * Die Gegenstelle ist hier Ziel und Freigabe zugleich.
+	 *
+	 * @dataProvider allowedRemotes
+	 */
+	public function testAssertRemoteAllowedAsksTheCheck(string $origin, string $expectedUrl): void {
+		[$middleware, $asked] = $this->middlewareWithCheck(['8.8.8.8']);
+		$middleware->assertRemoteAllowed($origin, '203.0.113.9');
+		$this->assertSame([[$expectedUrl, $expectedUrl]], $asked->getArrayCopy());
+	}
+
+	public function testAssertRemoteAllowedRefusesWhatTheCheckRefuses(): void {
+		[$middleware] = $this->middlewareWithCheck(null);
+		$this->expectException(\OCA\FederatedFileSharing\Ocm\Exception\BadRequestException::class);
+		$middleware->assertRemoteAllowed('http://127.0.0.1', '203.0.113.9');
+	}
+
+	/**
+	 * Eine Prüfung kann rund zehn Sekunden dauern. Sie zählt deshalb schon,
+	 * während sie läuft, jede für sich - und danach nicht mehr.
+	 */
+	public function testRunningChecksCount(): void {
+		$counted = [];
+		$whileChecking = [];
+		$throttler = $this->createMock(\OCO\Security\Bruteforce\Throttler::class);
+		$throttler->method('registerAttempt')->willReturnCallback(
+			function (string $action, string $ip, ?string $identifier) use (&$counted): void {
+				$this->assertSame([OcmMiddleware::THROTTLE_ACTION, '203.0.113.9'], [$action, $ip]);
+				$counted[$identifier] = true;
+			}
+		);
+		$throttler->method('resetDelay')->willReturnCallback(
+			function (string $action, string $ip, ?string $identifier) use (&$counted): void {
+				$this->assertSame([OcmMiddleware::THROTTLE_ACTION, '203.0.113.9'], [$action, $ip]);
+				unset($counted[$identifier]);
+			}
+		);
+		$answers = [['8.8.8.8'], null, new \RuntimeException('no answer')];
+		$middleware = new OcmMiddleware(
+			$this->federatedShareProvider,
+			$this->appManager,
+			$this->userManager,
+			$this->addressHandler,
+			$this->logger,
+			static function () use (&$answers, &$counted, &$whileChecking): ?array {
+				$whileChecking[] = \array_keys($counted);
+				$answer = \array_shift($answers);
+				if ($answer instanceof \Exception) {
+					throw $answer;
+				}
+				return $answer;
+			},
+			$throttler
+		);
+
+		$ended = [];
+		for ($i = 0; $i < 3; $i++) {
+			try {
+				$middleware->assertRemoteAllowed('https://remote.example', '203.0.113.9');
+				$ended[] = 'allowed';
+			} catch (\Exception $e) {
+				$ended[] = \get_class($e);
+			}
+			$this->assertSame([], $counted, 'a finished check still counts');
+		}
+
+		$this->assertSame(['allowed', BadRequestException::class, \RuntimeException::class], $ended);
+		$this->assertSame([1, 1, 1], \array_map('count', $whileChecking));
+		$this->assertCount(3, \array_unique(\array_merge(...$whileChecking)), 'checks share the free attempts of one name');
+	}
+
+	public function testListInsteadOfAValueIsRefused(): void {
+		$this->ocmMiddleware->assertPlainValues(['owner' => 'alice', 'remoteId' => 7, 'token' => null]);
+
+		$this->expectException(BadRequestException::class);
+		$this->expectExceptionMessage('owner');
+		$this->ocmMiddleware->assertPlainValues(['remoteId' => 7, 'owner' => ['alice']]);
+	}
+
+	public function testThrottledCallerIsRefused(): void {
+		[$middleware, , $throttler] = $this->middlewareWithCheck(['8.8.8.8']);
+		$throttler->expects($this->once())->method('getRetryAfter')
+			->with(OcmMiddleware::THROTTLE_ACTION, '203.0.113.9', 'bob')
+			->willReturn(40);
+		try {
+			$middleware->assertNotThrottled('203.0.113.9', 'bob');
+			$this->fail('a throttled caller got through');
+		} catch (\OCA\FederatedFileSharing\Ocm\Exception\TooManyRequestsException $e) {
+			$this->assertSame(429, $e->getHttpStatusCode());
+			$this->assertSame(40, $e->getRetryAfter());
+		}
+	}
+
+	public function testCallerWithoutCooldownPasses(): void {
+		[$middleware, , $throttler] = $this->middlewareWithCheck(['8.8.8.8']);
+		$throttler->method('getRetryAfter')->willReturn(0);
+		$middleware->assertNotThrottled('203.0.113.9', 'bob');
+		$this->addToAssertionCount(1);
+	}
+
+	public function testRefusedShareIsCounted(): void {
+		[$middleware, , $throttler] = $this->middlewareWithCheck(['8.8.8.8']);
+		$throttler->expects($this->once())->method('registerAttempt')
+			->with(OcmMiddleware::THROTTLE_ACTION, '203.0.113.9', 'bob');
+		$middleware->countRefusedShare('203.0.113.9', 'bob');
+	}
 }

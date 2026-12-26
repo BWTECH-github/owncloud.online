@@ -420,14 +420,33 @@ you nothing about it.
 
 With a federated share, the other server determines which address your server
 requests. Your server therefore checks every target before it opens a
-connection: when the share is added, on every later access and on every
-redirect. It refuses the machine itself, private networks, link-local addresses
-and all other ranges that are not publicly reachable.
+connection: when the share is added, on every later access, on every redirect
+and for every message to the other server, for example when a share is accepted
+or declined. It does not even store an incoming share if it may not access the
+other server.
+
+It refuses the loopback range, private networks, link-local addresses and all
+other ranges that are not publicly reachable. Only the ports 80 and 443 are
+allowed. Otherwise a redirect to another port could use the public address of
+your server to reach services that only the firewall blocks from outside. If the
+other server runs on a port of its own, such as 8443, this still works, but only
+over HTTPS and only for that machine.
+
+Even on the ports 80 and 443, your server refuses redirects from outside that
+lead to itself. Some services answer requests from their own machine without
+asking, for example the status page of Apache with `Require local`. A second
+instance on the same machine stays reachable over HTTPS. Shares with an account
+of the same instance work over HTTPS even if its name leads to an internal
+address in your own network.
+
+To users, a refused target looks like a server that does not answer. A warning in
+the log names the reason ("Federated sharing: access to … was refused").
 
 **If you federate within your own network, switch the check off in
 `config.php`.** Up to 11.1.4 this was only needed to add such a share. Since
 11.1.5, existing shares whose remote server has an internal address cannot be
-reached without this entry either:
+reached without this entry either. A server that only sends shares needs the
+entry as well:
 
 ```php
 'sharing.federation.allowLocalRemotes' => true,

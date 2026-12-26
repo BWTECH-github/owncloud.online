@@ -122,14 +122,100 @@ class RequestHandlerTest extends TestCase {
 		$this->request
 			->method('getParam')
 			->willReturn('a');
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.9');
 		$this->userManager->expects($this->once())
 			->method('userExists')
 			->willReturn(false);
+		// Die Antwort verrät, dass es den Namen nicht gibt - also zählt sie.
+		$this->ocmMiddleware->expects($this->once())
+			->method('countRefusedShare')
+			->with('203.0.113.9', 'a');
 		$response = $this->requestHandlerController->createShare();
 		self::assertEquals(
 			Http::STATUS_BAD_REQUEST,
 			$response->getStatusCode()
 		);
+	}
+
+	/**
+	 * Die Gegenstelle wird vor dem Empfänger geprüft: Eine abgewiesene Adresse
+	 * verrät nichts darüber, ob es den Namen gibt, und nichts wird angelegt.
+	 */
+	public function testShareIsNotCreatedForRefusedRemote(): void {
+		$this->request
+			->method('getParam')
+			->willReturn('a');
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.9');
+		$this->ocmMiddleware->method('assertRemoteAllowed')
+			->willThrowException(new BadRequestException('The server of this share is not an allowed remote'));
+		$this->ocmMiddleware->expects($this->once())
+			->method('countRefusedShare')
+			->with('203.0.113.9', 'a');
+		$this->userManager->expects($this->never())->method('userExists');
+		$this->fedShareManager->expects($this->never())->method('createShare');
+
+		$response = $this->requestHandlerController->createShare();
+		self::assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatusCode());
+	}
+
+	/**
+	 * Gespeichert wird die Adresse aus der Kennung des Besitzers, wenn sie
+	 * mitkommt - also wird sie geprüft, nicht der Parameter "remote".
+	 */
+	public function testTheStoredRemoteIsChecked(): void {
+		$this->request->method('getParam')->willReturnCallback(function ($name, $default = null) {
+			$params = [
+				'remote' => 'https://harmless.example',
+				'ownerFederatedId' => 'alice@http://10.0.0.5',
+				'token' => self::DEFAULT_TOKEN,
+				'name' => 'file.txt',
+				'owner' => 'alice',
+				'shareWith' => 'bob',
+				'remoteId' => '7',
+			];
+			return $params[$name] ?? $default;
+		});
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.9');
+		$this->ocmMiddleware->expects($this->once())
+			->method('assertRemoteAllowed')
+			->with('http://10.0.0.5', '203.0.113.9');
+		$this->userManager->method('userExists')->willReturn(true);
+
+		$this->requestHandlerController->createShare();
+	}
+
+	public function testThrottledCallerGetsTooManyRequests(): void {
+		$this->request
+			->method('getParam')
+			->willReturn('a');
+		$this->ocmMiddleware->method('assertNotThrottled')
+			->willThrowException(new \OCA\FederatedFileSharing\Ocm\Exception\TooManyRequestsException(30));
+		$this->userManager->expects($this->never())->method('userExists');
+		$this->fedShareManager->expects($this->never())->method('createShare');
+
+		$response = $this->requestHandlerController->createShare();
+		self::assertEquals(Http::STATUS_TOO_MANY_REQUESTS, $response->getStatusCode());
+		self::assertSame('30', $response->getHeaders()['Retry-After']);
+	}
+
+	/**
+	 * owner[]=x endete in einem TypeError: Die Anfrage zählte nicht, und jede
+	 * schrieb einen Fehler mit Stapelabzug ins Protokoll.
+	 */
+	public function testShareIsNotCreatedForAListInsteadOfAValue(): void {
+		$this->request->method('getParam')->willReturnCallback(function ($name, $default = null) {
+			return $name === 'owner' ? ['alice'] : 'a';
+		});
+		$this->ocmMiddleware->expects($this->once())
+			->method('assertPlainValues')
+			->with($this->callback(static function (array $params): bool {
+				return $params['owner'] === ['alice'] && \count($params) === 9;
+			}))
+			->willThrowException(new BadRequestException('Parameter must be a single value: owner'));
+		$this->fedShareManager->expects($this->never())->method('createShare');
+
+		$response = $this->requestHandlerController->createShare();
+		self::assertEquals(Http::STATUS_BAD_REQUEST, $response->getStatusCode());
 	}
 
 	public function testShareIsNotCreatedForEmptyPath(): void {

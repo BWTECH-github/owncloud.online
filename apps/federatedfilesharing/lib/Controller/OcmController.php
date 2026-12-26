@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - createShare: check the remote before the recipient, slow down refused requests
  */
 
 namespace OCA\FederatedFileSharing\Controller;
@@ -26,6 +31,7 @@ use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\Middleware\OcmMiddleware;
 use OCA\FederatedFileSharing\Ocm\Exception\BadRequestException;
 use OCA\FederatedFileSharing\Ocm\Exception\NotImplementedException;
+use OCA\FederatedFileSharing\Ocm\Exception\TooManyRequestsException;
 use OCA\FederatedFileSharing\Ocm\Notification\FileNotification;
 use OCP\AppFramework\Http\JSONResponse;
 use OCA\FederatedFileSharing\FedShareManager;
@@ -243,6 +249,21 @@ class OcmController extends Controller {
 					'server can not add federated share, missing parameter'
 				);
 			}
+			$this->ocmMiddleware->assertPlainValues(
+				[
+					'shareWith' => $shareWith,
+					'name' => $name,
+					'providerId' => $providerId,
+					'owner' => $owner,
+					'ownerDisplayName' => $ownerDisplayName,
+					'sender' => $sender,
+					'senderDisplayName' => $senderDisplayName,
+					'shareType' => $shareType,
+					'resourceType' => $resourceType,
+					'protocol.name' => $protocol['name'],
+					'protocol.options.sharedSecret' => $protocol['options']['sharedSecret']
+				]
+			);
 			if (!\OCP\Util::isValidFileName($name)) {
 				throw new BadRequestException(
 					'The mountpoint name contains invalid characters.'
@@ -267,13 +288,26 @@ class OcmController extends Controller {
 				);
 			}
 
+			$ip = $this->request->getRemoteAddress();
 			$shareWithAddress = new Address($shareWith);
+			$recipient = $shareWithAddress->getUserId();
+			$this->ocmMiddleware->assertNotThrottled($ip, $recipient);
+			// Die Gegenstelle vor dem Empfänger prüfen: Eine abgewiesene Adresse
+			// darf nichts darüber verraten, ob es den Namen gibt.
+			$ownerAddress = new Address($owner, $ownerDisplayName);
+			try {
+				$this->ocmMiddleware->assertRemoteAllowed($ownerAddress->getOrigin(), $ip);
+			} catch (BadRequestException $e) {
+				$this->ocmMiddleware->countRefusedShare($ip, $recipient);
+				throw $e;
+			}
+
 			$localShareWith = $shareWithAddress->toLocalUid();
 			if (!$this->userManager->userExists($localShareWith)) {
+				$this->ocmMiddleware->countRefusedShare($ip, $recipient);
 				throw new BadRequestException("User $localShareWith does not exist");
 			}
 
-			$ownerAddress = new Address($owner, $ownerDisplayName);
 			$sharedByAddress = new Address($sender, $senderDisplayName);
 
 			$this->fedShareManager->createShare(
@@ -285,10 +319,14 @@ class OcmController extends Controller {
 				$protocol['options']['sharedSecret']
 			);
 		} catch (OcmException $e) {
-			return new JSONResponse(
+			$response = new JSONResponse(
 				['message' => $e->getMessage()],
 				$e->getHttpStatusCode()
 			);
+			if ($e instanceof TooManyRequestsException) {
+				$response->addHeader('Retry-After', (string)$e->getRetryAfter());
+			}
+			return $response;
 		} catch (\Exception $e) {
 			$this->logger->error(
 				"server can not add federated share, {$e->getMessage()}",

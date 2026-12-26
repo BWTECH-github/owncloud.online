@@ -67,6 +67,60 @@ class DiscoveryManagerTest extends \Test\TestCase {
 		$this->discoveryManager->underTest = true;
 	}
 
+	/**
+	 * Die Optionen jeder Abfrage: die beiden Zeitgrenzen und die Prüfung des
+	 * Ziels. Die Prüfung fehlt nie - ohne Angabe gilt die der App.
+	 *
+	 * @return \PHPUnit\Framework\Constraint\Callback
+	 */
+	private function requestOptions() {
+		return $this->callback(static function ($options) {
+			$check = $options[\OC\Http\Client\Client::REMOTE_CHECK] ?? null;
+			unset($options[\OC\Http\Client\Client::REMOTE_CHECK]);
+			return \is_callable($check) && $options === ['timeout' => 10, 'connect_timeout' => 10];
+		});
+	}
+
+	/**
+	 * Mit einer Prüfung geht sie an jede Abfrage mit - die Adresse bestimmt die
+	 * Gegenstelle, und die kann weiterleiten.
+	 */
+	public function testRemoteCheckGoesWithEveryRequest() {
+		$asked = [];
+		$check = static function (string $url, ?string $remote = null) use (&$asked): ?array {
+			$asked[] = [$url, $remote];
+			return ['8.8.8.8'];
+		};
+		$requests = [];
+		$response = $this->createMock('\OCP\Http\Client\IResponse');
+		$response->method('getStatusCode')->willReturn(404);
+		$client = $this->createMock('\OCP\Http\Client\IClient');
+		$client->method('get')->willReturnCallback(function ($url, $options) use (&$requests, $response) {
+			$requests[$url] = $options;
+			return $response;
+		});
+		$clientService = $this->createMock('\OCP\Http\Client\IClientService');
+		$clientService->method('newClient')->willReturn($client);
+		$cacheFactory = $this->createMock('\OCP\ICacheFactory');
+		$cacheFactory->method('create')->willReturn($this->createMock('\OCP\ICache'));
+
+		$discoveryManager = new DiscoveryManager($cacheFactory, $clientService, $check);
+		$discoveryManager->underTest = true;
+		$discoveryManager->getWebDavEndpoint('https://remote.example:8443');
+		$discoveryManager->getOcmShareEndpoint('https://remote.example:8443');
+
+		$this->assertNotEmpty($requests);
+		foreach ($requests as $url => $options) {
+			$passed = $options[\OC\Http\Client\Client::REMOTE_CHECK] ?? null;
+			$this->assertIsCallable($passed, "$url goes out unchecked");
+			$asked = [];
+			$this->assertSame(['8.8.8.8'], $passed('https://elsewhere.example/x'));
+			// die Prüfung erfährt, welche Gegenstelle befragt wurde
+			$this->assertSame([['https://elsewhere.example/x', $url]], $asked);
+			$this->assertStringStartsWith('https://remote.example:8443/', $url);
+		}
+	}
+
 	public function testWithMalformedFormattedEndpointCached() {
 		$response = $this->createMock('\OCP\Http\Client\IResponse');
 		$response
@@ -83,17 +137,11 @@ class DiscoveryManagerTest extends \Test\TestCase {
 			->withConsecutive(
 				[
 					'https://myhost.com/ocm-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 				[
 					'https://myhost.com/ocs-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 			)
 			->willReturnOnConsecutiveCalls(
@@ -141,17 +189,11 @@ class DiscoveryManagerTest extends \Test\TestCase {
 			->withConsecutive(
 				[
 					'https://myhost.com/ocm-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 				[
 					'https://myhost.com/ocs-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 			)
 			->willReturnOnConsecutiveCalls(
@@ -180,17 +222,11 @@ class DiscoveryManagerTest extends \Test\TestCase {
 			->withConsecutive(
 				[
 					'https://myhost.com/ocm-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 				[
 					'https://myhost.com/ocs-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 			)
 			->willReturnOnConsecutiveCalls(
@@ -215,10 +251,7 @@ class DiscoveryManagerTest extends \Test\TestCase {
 		$this->client
 			->expects($this->once())
 			->method('get')
-			->with('https://myhost.com/ocs-provider/', [
-				'timeout' => 10,
-				'connect_timeout' => 10,
-			])
+			->with('https://myhost.com/ocs-provider/', $this->requestOptions())
 			->willReturn($response);
 
 		$expectedResult = '/ocs/v2.php/cloud/MyCustomShareEndpoint';
@@ -242,17 +275,11 @@ class DiscoveryManagerTest extends \Test\TestCase {
 			->withConsecutive(
 				[
 					'https://myhost.com/ocm-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 				[
 					'https://myhost.com/ocs-provider/',
-					[
-						'timeout' => 10,
-						'connect_timeout' => 10,
-					]
+					$this->requestOptions()
 				],
 			)
 			->willReturnOnConsecutiveCalls(

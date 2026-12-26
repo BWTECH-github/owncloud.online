@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - check the target if trusted servers are added automatically
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -152,7 +153,7 @@ class RequestSharedSecret extends Job {
 					],
 					'timeout' => 3,
 					'connect_timeout' => 3,
-				]
+				] + $this->trustedServers->getRequestOptions($target)
 			);
 
 			$status = $result->getStatusCode();

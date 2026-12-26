@@ -100,6 +100,51 @@ class TrustedServersTest extends TestCase {
 	}
 
 	/**
+	 * Von selbst aufgenommene Server nennt die Gegenstelle einer Freigabe. Dann
+	 * gilt für Anfragen an sie die Prüfung der Freigaben, sonst die Angabe des
+	 * Administrators.
+	 */
+	public function testRequestsAreCheckedIfServersAreAddedAutomatically() {
+		$asked = [];
+		$trustedServers = new TrustedServers(
+			$this->dbHandler,
+			$this->httpClientService,
+			$this->logger,
+			$this->jobList,
+			$this->secureRandom,
+			$this->config,
+			$this->dispatcher,
+			static function (string $url, ?string $remote = null) use (&$asked): ?array {
+				$asked[] = [$url, $remote];
+				return \strpos($url, '10.0.0.5') === false ? ['8.8.8.8'] : null;
+			}
+		);
+		$this->config->method('getAppValue')
+			->with('federation', 'autoAddServers', '0')
+			->willReturnOnConsecutiveCalls('0', '1');
+
+		$this->assertSame([], $trustedServers->getRequestOptions('https://partner.example'));
+		$options = $trustedServers->getRequestOptions('https://partner.example');
+		$this->assertSame([\OC\Http\Client\Client::REMOTE_CHECK], \array_keys($options));
+		$check = $options[\OC\Http\Client\Client::REMOTE_CHECK];
+		$this->assertSame(['8.8.8.8'], $check('https://partner.example/x'));
+		$this->assertNull($check('http://10.0.0.5/x'));
+		$this->assertSame([
+			['https://partner.example/x', 'https://partner.example'],
+			['http://10.0.0.5/x', 'https://partner.example'],
+		], $asked);
+
+		// die Adresse aus dem Haken kommt oft ohne Schema
+		$asked = [];
+		$this->assertTrue($trustedServers->isAllowedRemote('partner.example'));
+		$this->assertFalse($trustedServers->isAllowedRemote('10.0.0.5'));
+		$this->assertSame([
+			['https://partner.example', 'https://partner.example'],
+			['https://10.0.0.5', 'https://10.0.0.5'],
+		], $asked);
+	}
+
+	/**
 	 * @dataProvider dataTrueFalse
 	 *
 	 * @param bool $success

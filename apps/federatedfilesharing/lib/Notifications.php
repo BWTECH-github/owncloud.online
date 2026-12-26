@@ -23,13 +23,17 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-12.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - check the target of every message to another server
+ *   - do not send a refused message twice, keep the reason of a refused share
  *   - PHP Deprecations (#41496)
  */
 
 namespace OCA\FederatedFileSharing;
 
+use OC\Http\Client\Client as HttpClient;
+use OCA\FederatedFileSharing\AppInfo\Application;
 use OCA\FederatedFileSharing\Ocm\NotificationManager;
 use OCP\AppFramework\Http;
 use OCP\BackgroundJob\IJobList;
@@ -58,12 +62,19 @@ class Notifications {
 	/** @var IConfig */
 	private $config;
 
+	/** @var callable */
+	private $remoteCheck;
+
 	/**
 	 * @param AddressHandler $addressHandler
 	 * @param IClientService $httpClientService
 	 * @param DiscoveryManager $discoveryManager
 	 * @param IJobList $jobList
 	 * @param IConfig $config
+	 * @param callable|null $remoteCheck Prüfung für das Ziel jeder Nachricht an
+	 *   einen anderen Server: callable(string $url, ?string $remote): ?array,
+	 *   siehe \OCA\Files_Sharing\External\Manager::getAllowedAddresses(). Ohne
+	 *   Angabe gilt die Prüfung der App, siehe Application::getRemoteCheck()
 	 */
 	public function __construct(
 		AddressHandler $addressHandler,
@@ -71,7 +82,8 @@ class Notifications {
 		DiscoveryManager $discoveryManager,
 		NotificationManager $notificationManager,
 		IJobList $jobList,
-		IConfig $config
+		IConfig $config,
+		?callable $remoteCheck = null
 	) {
 		$this->addressHandler = $addressHandler;
 		$this->httpClientService = $httpClientService;
@@ -79,6 +91,9 @@ class Notifications {
 		$this->notificationManager = $notificationManager;
 		$this->jobList = $jobList;
 		$this->config = $config;
+		// Nie ungeprüft: Der Kern setzt diese Klasse auch selbst zusammen, und
+		// dort kommt keine Angabe an.
+		$this->remoteCheck = $remoteCheck ?? Application::getRemoteCheck();
 	}
 
 	/**
@@ -107,7 +122,7 @@ class Notifications {
 	) {
 		$remoteShareSuccess = false;
 		if ($shareWithAddress->getUserId() && $shareWithAddress->getCloudId()) {
-			$remoteShareSuccess = $this->sendOcmRemoteShare(
+			$ocmAnswer = $this->sendOcmRemoteShare(
 				$shareWithAddress,
 				$ownerAddress,
 				$sharedByAddress,
@@ -115,7 +130,9 @@ class Notifications {
 				$name,
 				$remote_id
 			);
-			if (!$remoteShareSuccess) {
+			if ($ocmAnswer === true) {
+				$remoteShareSuccess = true;
+			} else {
 				$remoteShareSuccess = $this->sendPreOcmRemoteShare(
 					$shareWithAddress,
 					$ownerAddress,
@@ -124,6 +141,13 @@ class Notifications {
 					$name,
 					$remote_id
 				);
+				// Die Absage auf die erste Anfrage hat die Gegenstelle gezählt und
+				// die zweite womöglich deshalb gebremst. Dem Absender hilft der
+				// Grund aus der ersten Antwort, nicht "zu viele Anfragen".
+				$status = \is_array($remoteShareSuccess) ? ($remoteShareSuccess['ocs']['meta']['statuscode'] ?? null) : null;
+				if ($status === Http::STATUS_TOO_MANY_REQUESTS && $ocmAnswer !== '') {
+					$remoteShareSuccess['ocs']['meta']['message'] = $ocmAnswer;
+				}
 			}
 		}
 		if ($remoteShareSuccess === true) {
@@ -360,6 +384,15 @@ class Notifications {
 					'timeout' => 10,
 					'connect_timeout' => 10,
 				];
+				// Wohin die Nachricht geht, bestimmt die Gegenstelle: beim
+				// Annehmen oder Ablehnen einer Freigabe ihre gespeicherte
+				// Adresse, bei OCM zusätzlich der Endpunkt, den sie nennt.
+				// Ohne Prüfung gingen solche Anfragen auch an interne Adressen.
+				$check = $this->remoteCheck;
+				$remote = $protocol . $remoteDomain;
+				$options[HttpClient::REMOTE_CHECK] = static function (string $url) use ($check, $remote): ?array {
+					return $check($url, $remote);
+				};
 				$sendAs = $useOcm === true ? 'json' : 'form_params';
 				$options[$sendAs] = $fields;
 				$response = $client->post($endpoint, $options);
@@ -373,7 +406,9 @@ class Notifications {
 				// In that case we want to retrieve an error message.
 				$response = $e->getResponse();
 				$result['result'] = $response->getBody();
-				$try++;
+				// Dieselbe Anfrage noch einmal bekäme dieselbe Antwort und zählte
+				// bei der Gegenstelle ein zweites Mal als abgewiesen.
+				break;
 			} catch (\Exception $e) {
 				// if flat re-sharing is not supported by the remote server
 				// we re-throw the exception and fall back to the old behaviour.
@@ -401,7 +436,8 @@ class Notifications {
 	 * @param $token
 	 * @param $name
 	 * @param $remote_id
-	 * @return bool
+	 * @return true|string true, wenn die Gegenstelle die Freigabe angenommen hat,
+	 *   sonst der Grund, den sie nennt, oder eine leere Zeichenkette
 	 * @throws \Exception
 	 */
 	protected function sendOcmRemoteShare(Address $shareWithAddress, Address $ownerAddress, Address $sharedByAddress, $token, $name, $remote_id) {
@@ -429,7 +465,9 @@ class Notifications {
 		if (isset($result['statusCode']) && $result['statusCode'] === Http::STATUS_CREATED) {
 			return true;
 		}
-		return false;
+		$answer = \json_decode((string)$result['result'], true);
+		$message = \is_array($answer) ? ($answer['message'] ?? '') : '';
+		return \is_string($message) ? $message : '';
 	}
 
 	/**

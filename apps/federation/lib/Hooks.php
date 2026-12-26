@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - check the address before a server is added automatically
  */
 
 namespace OCA\Federation;
@@ -37,7 +42,8 @@ class Hooks {
 	public function addServerHook($params) {
 		if (
 			$this->trustedServers->getAutoAddServers() === true &&
-			$this->trustedServers->isTrustedServer($params['server']) === false
+			$this->trustedServers->isTrustedServer($params['server']) === false &&
+			$this->trustedServers->isAllowedRemote($params['server'])
 		) {
 			$this->trustedServers->addServer($params['server']);
 		}

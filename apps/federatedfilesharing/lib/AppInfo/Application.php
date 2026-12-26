@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - messages to other servers, endpoint discovery and incoming shares get the address check
  */
 
 namespace OCA\FederatedFileSharing\AppInfo;
@@ -67,7 +72,8 @@ class Application extends App {
 			function ($c) use ($server) {
 				return new DiscoveryManager(
 					$server->getMemCacheFactory(),
-					$server->getHTTPClientService()
+					$server->getHTTPClientService(),
+					self::getRemoteCheck()
 				);
 			}
 		);
@@ -81,7 +87,8 @@ class Application extends App {
 					$c->query('DiscoveryManager'),
 					$c->query('NotificationManager'),
 					$server->getJobList(),
-					$server->getConfig()
+					$server->getConfig(),
+					self::getRemoteCheck()
 				);
 			}
 		);
@@ -110,7 +117,9 @@ class Application extends App {
 					$server->getAppManager(),
 					$server->getUserManager(),
 					$c->query('AddressHandler'),
-					$server->getLogger()
+					$server->getLogger(),
+					self::getRemoteCheck(),
+					self::getThrottler()
 				);
 			}
 		);
@@ -177,6 +186,57 @@ class Application extends App {
 	}
 
 	/**
+	 * Die Prüfung für jedes Ziel, das eine andere Seite bestimmt: die
+	 * Gegenstelle einer eingehenden Freigabe, das Ziel einer Nachricht an sie
+	 * und die Endpunkte, die sie nennt. Es ist dieselbe wie beim Zugriff auf die
+	 * Dateien einer Freigabe.
+	 *
+	 * OcmMiddleware, Notifications und DiscoveryManager nehmen sie von selbst,
+	 * wenn ihnen keine mitgegeben wird. Darauf kommt es an: Die Regler dieser
+	 * App setzt der Kern über den Klassennamen zusammen, weil der Dienst
+	 * 'Permissions' fehlt, den 'FederatedShareManager' oben verlangt – die
+	 * Angaben aus dem Konstruktor dieser Klasse erreichen sie deshalb nicht.
+	 *
+	 * @return callable callable(string $url, ?string $remote): ?array, siehe
+	 *   \OCA\Files_Sharing\External\Manager::getAllowedAddresses()
+	 */
+	public static function getRemoteCheck(): callable {
+		return static function (string $url, ?string $remote = null): ?array {
+			static $manager = null;
+			if ($manager === null) {
+				if (!\class_exists(\OCA\Files_Sharing\External\Manager::class)) {
+					// ohne die App files_sharing gibt es keine Freigaben, auf die
+					// zuzugreifen wäre
+					return null;
+				}
+				$manager = new \OCA\Files_Sharing\External\Manager(
+					\OC::$server->getDatabaseConnection(),
+					\OC\Files\Filesystem::getMountManager(),
+					\OC\Files\Filesystem::getLoader(),
+					\OC::$server->getNotificationManager(),
+					\OC::$server->getEventDispatcher(),
+					null
+				);
+			}
+			return $manager->getAllowedAddresses($url, $remote);
+		};
+	}
+
+	/**
+	 * Die Bremse für abgewiesene eingehende Freigaben, spät aufgelöst wie in
+	 * \OCA\Files_Sharing\Controllers\ExternalSharesController.
+	 *
+	 * @return \OCO\Security\Bruteforce\Throttler|null
+	 */
+	private static function getThrottler() {
+		try {
+			return \OC::$server->query(\OCO\Security\Bruteforce\Throttler::class);
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/**
 	 * get instance of federated share provider
 	 *
 	 * @return FederatedShareProvider
@@ -198,7 +258,8 @@ class Application extends App {
 		);
 		$discoveryManager = new DiscoveryManager(
 			\OC::$server->getMemCacheFactory(),
-			\OC::$server->getHTTPClientService()
+			\OC::$server->getHTTPClientService(),
+			self::getRemoteCheck()
 		);
 		$notificationManager = new NotificationManager();
 		$notifications = new Notifications(
@@ -207,7 +268,8 @@ class Application extends App {
 			$discoveryManager,
 			$notificationManager,
 			\OC::$server->getJobList(),
-			\OC::$server->getConfig()
+			\OC::$server->getConfig(),
+			self::getRemoteCheck()
 		);
 		$tokenHandler = new TokenHandler(
 			\OC::$server->getSecureRandom()

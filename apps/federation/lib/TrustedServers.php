@@ -20,11 +20,18 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - check the requests to servers that are added automatically
  */
 
 namespace OCA\Federation;
 
 use OC\HintException;
+use OC\Http\Client\Client;
+use OCA\FederatedFileSharing\AppInfo\Application as FederatedFileSharing;
 use OCP\AppFramework\Http;
 use OCP\BackgroundJob\IJobList;
 use OCP\Http\Client\IClientService;
@@ -65,6 +72,9 @@ class TrustedServers {
 	/** @var EventDispatcherInterface */
 	private $dispatcher;
 
+	/** @var callable|null siehe FederatedFileSharing::getRemoteCheck() */
+	private $remoteCheck;
+
 	/**
 	 * @param DbHandler $dbHandler
 	 * @param IClientService $httpClientService
@@ -73,6 +83,8 @@ class TrustedServers {
 	 * @param ISecureRandom $secureRandom
 	 * @param IConfig $config
 	 * @param EventDispatcherInterface $dispatcher
+	 * @param callable|null $remoteCheck ohne Angabe gilt die Prüfung, die auch
+	 *   für Freigaben gilt
 	 */
 	public function __construct(
 		DbHandler $dbHandler,
@@ -81,7 +93,8 @@ class TrustedServers {
 		IJobList $jobList,
 		ISecureRandom $secureRandom,
 		IConfig $config,
-		EventDispatcherInterface $dispatcher
+		EventDispatcherInterface $dispatcher,
+		?callable $remoteCheck = null
 	) {
 		$this->dbHandler = $dbHandler;
 		$this->httpClientService = $httpClientService;
@@ -90,6 +103,26 @@ class TrustedServers {
 		$this->secureRandom = $secureRandom;
 		$this->config = $config;
 		$this->dispatcher = $dispatcher;
+		$this->remoteCheck = $remoteCheck;
+	}
+
+	/**
+	 * Fragt die Prüfung erst beim Gebrauch ab, nie im Konstruktor: 'occ upgrade'
+	 * lädt diese App, bevor es die Klassen von federatedfilesharing gibt. Fehlt
+	 * jene App, ist jedes Ziel abgelehnt.
+	 *
+	 * @param string $url Ziel der Anfrage
+	 * @param string $remote Adresse des Servers
+	 * @return array|null null = abgelehnt
+	 */
+	private function getAllowedAddresses(string $url, string $remote): ?array {
+		if ($this->remoteCheck === null) {
+			if (!\class_exists(FederatedFileSharing::class)) {
+				return null;
+			}
+			$this->remoteCheck = FederatedFileSharing::getRemoteCheck();
+		}
+		return ($this->remoteCheck)($url, $remote);
 	}
 
 	/**
@@ -136,6 +169,41 @@ class TrustedServers {
 	public function getAutoAddServers() {
 		$value = $this->config->getAppValue('federation', 'autoAddServers', '0');
 		return $value === '1';
+	}
+
+	/**
+	 * Darf dieser Server die Adresse ansprechen? Gefragt wird, bevor er sie von
+	 * selbst aufnimmt: Sie stammt dann aus einer Freigabe, nicht vom
+	 * Administrator.
+	 *
+	 * @param string $url
+	 * @return bool
+	 */
+	public function isAllowedRemote($url): bool {
+		$url = $this->updateProtocol($url);
+		return $this->getAllowedAddresses($url, $url) !== null;
+	}
+
+	/**
+	 * Zusätzliche Optionen für eine Anfrage an einen vertrauten Server.
+	 *
+	 * Nimmt dieser Server andere von selbst auf, bestimmt die Gegenstelle einer
+	 * Freigabe, wohin seine Anfragen gehen, und kann sie später umleiten. Dann
+	 * gilt dieselbe Prüfung wie für die Freigabe. Trägt sie allein der
+	 * Administrator ein, gilt seine Angabe, auch eine interne Adresse.
+	 *
+	 * @param string $url
+	 * @return array
+	 */
+	public function getRequestOptions($url): array {
+		if (!$this->getAutoAddServers()) {
+			return [];
+		}
+		return [
+			Client::REMOTE_CHECK => function (string $target) use ($url): ?array {
+				return $this->getAllowedAddresses($target, $url);
+			}
+		];
 	}
 
 	/**

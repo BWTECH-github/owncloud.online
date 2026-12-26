@@ -21,8 +21,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - check the target if trusted servers are added automatically
+ *   - a refused token no longer ends the own exchange
  *   - harden the edges of the v11.0.0 security batch
  *   - close the open items from the v11.0.0 security delta
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -157,7 +159,7 @@ class GetSharedSecret extends Job {
 					],
 					'timeout' => 3,
 					'connect_timeout' => 3,
-				]
+				] + $this->trustedServers->getRequestOptions($target)
 			);
 
 			$status = $result->getStatusCode();

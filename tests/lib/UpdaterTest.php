@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - test that the apps can be loaded one by one as during an upgrade
  */
 
 namespace Test;
@@ -166,5 +171,32 @@ class UpdaterTest extends TestCase {
 			->willReturn($vendor);
 
 		$this->assertSame($result, $this->updater->isUpgradePossible($oldVersion, $newVersion, $allowedVersions));
+	}
+
+	/**
+	 * doAppUpgrade() lädt die Apps einzeln. Die Klassen einer App, die erst später
+	 * an der Reihe ist, gibt es dann noch nicht: Greift eine App schon beim Laden
+	 * darauf zu, bricht 'occ upgrade' ab und der Wartungsmodus bleibt an. Dafür
+	 * ein eigener Prozess, denn hier sind längst alle Apps geladen.
+	 */
+	public function testAppsLoadOneByOneAsDuringAnUpgrade() {
+		$code = <<<'PHP'
+define('OC_CONSOLE', 1);
+if (getenv('CONFIG_DIR')) {
+	define('PHPUNIT_CONFIG_DIR', getenv('CONFIG_DIR'));
+}
+// ohne Wartungsmodus meldete lib/base.php schon die Klassen aller Apps an
+putenv('OC_maintenance=1');
+require $argv[1] . '/lib/base.php';
+$updater = new OC\Updater(OC::$server->getConfig(), OC::$server->getIntegrityCodeChecker());
+(new ReflectionMethod($updater, 'doAppUpgrade'))->invoke($updater);
+echo 'loaded: ', implode(' ', OC_App::getEnabledApps());
+PHP;
+		$command = \implode(' ', \array_map('escapeshellarg', [PHP_BINARY, '-r', $code, '--', \OC::$SERVERROOT]));
+		\exec($command . ' 2>&1', $output, $exitCode);
+
+		$output = \implode("\n", $output);
+		$this->assertSame(0, $exitCode, $output);
+		$this->assertStringContainsString('loaded: ', $output);
 	}
 }

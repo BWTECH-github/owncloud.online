@@ -1410,10 +1410,13 @@ $CONFIG = [
 /**
  * Allow federated shares with servers in the own network
  * A federated share whose other server has an internal address (loopback,
- * private or link-local network) can neither be added nor accessed, because the
- * other server determines which address this server requests. Set this to the
- * boolean `true` if you federate within your own network; the check is then
- * switched off for all federated shares.
+ * private or link-local network) can neither be sent, received nor accessed,
+ * because the other server determines which address this server requests. For
+ * the same reason, only the ports 80 and 443 are allowed; any other port only if
+ * the other server uses https there. Every refused address is logged as a
+ * warning together with the reason. Set this to the boolean `true` if you
+ * federate within your own network; the check is then switched off for all
+ * federated shares.
  */
 'sharing.federation.allowLocalRemotes' => false,
 

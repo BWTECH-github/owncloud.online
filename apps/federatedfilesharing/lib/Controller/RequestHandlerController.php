@@ -24,8 +24,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - createShare: check the remote before the recipient, slow down refused requests
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -42,6 +43,7 @@ use OCA\FederatedFileSharing\Ocm\Exception\BadRequestException;
 use OCA\FederatedFileSharing\Ocm\Exception\ForbiddenException;
 use OCA\FederatedFileSharing\Ocm\Exception\NotImplementedException;
 use OCA\FederatedFileSharing\Ocm\Exception\OcmException;
+use OCA\FederatedFileSharing\Ocm\Exception\TooManyRequestsException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\OCSController;
 use OCP\Files\InvalidPathException;
@@ -116,13 +118,26 @@ class RequestHandlerController extends OCSController {
 				'sharedByFederatedId',
 				null
 			);
+			$ownerFederatedId = $this->request->getParam('ownerFederatedId', null);
+			$this->ocmMiddleware->assertPlainValues(
+				[
+					'remote' => $remote,
+					'token' => $token,
+					'name' => $name,
+					'owner' => $owner,
+					'ownerFederatedId' => $ownerFederatedId,
+					'sharedBy' => $sharedBy,
+					'sharedByFederatedId' => $sharedByFederatedId,
+					'remoteId' => $remoteId,
+					'shareWith' => $shareWith
+				]
+			);
 
 			// getParam() liefert null, wenn der Aufrufer 'token' weglaesst.
 			if (\strlen((string)$token) > 128) {
 				throw new BadRequestException('Token too long');
 			}
 
-			$ownerFederatedId = $this->request->getParam('ownerFederatedId', null);
 			$this->ocmMiddleware->assertNotNull(
 				[
 					'remote' => $remote,
@@ -139,6 +154,20 @@ class RequestHandlerController extends OCSController {
 					'The mountpoint name contains invalid characters.'
 				);
 			}
+			$ip = $this->request->getRemoteAddress();
+			$this->ocmMiddleware->assertNotThrottled($ip, $shareWith);
+			// Die Gegenstelle vor dem Empfänger prüfen: Eine abgewiesene Adresse
+			// darf nichts darüber verraten, ob es den Namen gibt.
+			$ownerAddress = $ownerFederatedId === null
+				? new Address("{$owner}@{$remote}")
+				: new Address($ownerFederatedId);
+			try {
+				$this->ocmMiddleware->assertRemoteAllowed($ownerAddress->getOrigin(), $ip);
+			} catch (BadRequestException $e) {
+				$this->ocmMiddleware->countRefusedShare($ip, $shareWith);
+				throw $e;
+			}
+			$requestedShareWith = $shareWith;
 			// FIXME this should be a method in the user management instead
 			\OCP\Util::writeLog('federatedfilesharing', 'shareWith before, ' . $shareWith, \OCP\Util::DEBUG);
 			$handled = false;
@@ -151,12 +180,10 @@ class RequestHandlerController extends OCSController {
 			);
 			\OCP\Util::writeLog('federatedfilesharing', 'shareWith after, ' . $shareWith, \OCP\Util::DEBUG);
 			if (!$this->userManager->userExists($shareWith)) {
+				$this->ocmMiddleware->countRefusedShare($ip, $requestedShareWith);
 				throw new BadRequestException('User does not exist');
 			}
 
-			$ownerAddress = $ownerFederatedId === null
-				? new Address("{$owner}@{$remote}")
-				: new Address($ownerFederatedId);
 			// if the owner of the share and the initiator are the same user
 			// we also complete the federated share ID for the initiator
 			if ($sharedByFederatedId === null && $owner === $sharedBy) {
@@ -174,11 +201,15 @@ class RequestHandlerController extends OCSController {
 				$token
 			);
 		} catch (OcmException $e) {
-			return new Result(
+			$result = new Result(
 				null,
 				$e->getHttpStatusCode(),
 				$e->getMessage()
 			);
+			if ($e instanceof TooManyRequestsException) {
+				$result->addHeader('Retry-After', (string)$e->getRetryAfter());
+			}
+			return $result;
 		} catch (\Exception $e) {
 			\OCP\Util::writeLog(
 				'federatedfilesharing',
