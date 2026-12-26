@@ -49,8 +49,10 @@ value is stored as a string and evaluated incorrectly.
 `trusted_proxies` is **security-relevant**: the server only evaluates
 `X-Forwarded-For` for these addresses. If the value is wrong, or if the PHP-FPM
 server can be reached directly from the network, an attacker can choose any
-client IP and bypass IP-based protections such as brute-force protection. See
-[Security and setup warnings](security-hardening.en.md).
+client IP and bypass IP-based protections such as brute-force protection. With
+several proxies in a row, all of them belong in the list. See
+[Security and setup warnings](security-hardening.en.md) and
+[Reverse proxy and TLS](reverse-proxy.en.md#mehrere-proxys).
 
 ## Logging {#protokollierung}
 

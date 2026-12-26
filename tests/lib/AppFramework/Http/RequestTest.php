@@ -9,8 +9,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - getRemoteAddress(): cases for one and several proxies, forged, IPv6 and invalid entries
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -599,7 +600,9 @@ class RequestTest extends TestCase {
 			$this->stream
 		);
 
-		$this->assertSame('10.4.0.5', $request->getRemoteAddress());
+		// der rechte Eintrag: Ihn hat der Proxy angehängt, den linken kann der
+		// Client mitgeschickt haben
+		$this->assertSame('10.4.0.4', $request->getRemoteAddress());
 	}
 
 	public function testGetRemoteAddressVerifyPriorityHeader() {
@@ -630,6 +633,273 @@ class RequestTest extends TestCase {
 		);
 
 		$this->assertSame('192.168.0.233', $request->getRemoteAddress());
+	}
+
+	/**
+	 * Legt `trusted_proxies` und `forwarded_for_headers` für einen Test fest.
+	 * Alle anderen Schlüssel liefern ihren Vorgabewert. Nur einmal je Test
+	 * aufrufen: Es gilt die zuerst hinterlegte Antwort.
+	 *
+	 * @param mixed $trustedProxies
+	 * @param array|null $forwardedForHeaders null: nicht gesetzt, es gilt die Vorgabe
+	 */
+	private function mockProxyConfig($trustedProxies, ?array $forwardedForHeaders = null): void {
+		$this->config
+			->method('getSystemValue')
+			->willReturnCallback(function ($key, $default = '') use ($trustedProxies, $forwardedForHeaders) {
+				if ($key === 'trusted_proxies') {
+					return $trustedProxies;
+				}
+				if ($key === 'forwarded_for_headers' && $forwardedForHeaders !== null) {
+					return $forwardedForHeaders;
+				}
+				return $default;
+			});
+	}
+
+	/**
+	 * @param array $server
+	 * @return Request
+	 */
+	private function requestWithServerVars(array $server): Request {
+		return new Request(
+			['server' => $server],
+			$this->secureRandom,
+			$this->config,
+			$this->csrfTokenManager,
+			$this->stream
+		);
+	}
+
+	/**
+	 * Adressen in den Fällen: 10.0.0.2 ist der Proxy, der den Server anspricht,
+	 * 10.0.0.3 ein Proxy davor, 203.0.113.7 der Client und 198.51.100.66 eine
+	 * Adresse, die der Client selbst in die Kopfzeile geschrieben hat.
+	 *
+	 * @return array
+	 */
+	public function remoteAddressBehindProxiesProvider(): array {
+		return [
+			// ein Proxy
+			'one proxy that sets the header' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7'],
+				'203.0.113.7',
+			],
+			'one proxy that appends to a forged entry' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 203.0.113.7'],
+				'203.0.113.7',
+			],
+			// damit bestand eine Anfrage von außen die Prüfung auf localhost
+			'forged localhost on the left' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '127.0.0.1, 203.0.113.7'],
+				'203.0.113.7',
+			],
+			'forged entry that names the proxy' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '10.0.0.2, 203.0.113.7'],
+				'203.0.113.7',
+			],
+			'several forged entries with uneven spacing' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => "198.51.100.66,::1 ,\t10.0.0.2,  203.0.113.7 "],
+				'203.0.113.7',
+			],
+
+			// zwei Proxys hintereinander
+			'two listed proxies' => [
+				['10.0.0.2', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 10.0.0.3'],
+				'203.0.113.7',
+			],
+			'two listed proxies and a forged entry' => [
+				['10.0.0.2', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 203.0.113.7, 10.0.0.3'],
+				'203.0.113.7',
+			],
+			// Verhaltensänderung: Fehlt der vordere Proxy in der Liste, gilt er
+			// als Client - was links von ihm steht, ist nicht belegt.
+			'only the last of two proxies is listed' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 10.0.0.3'],
+				'10.0.0.3',
+			],
+			'only listed proxies in the header' => [
+				['10.0.0.2', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '10.0.0.3'],
+				'10.0.0.3',
+			],
+			// Der innerste Proxy läuft oft auf demselben Rechner. Eine Anfrage,
+			// die nachweislich von weiter draußen kam, darf nie als eine von
+			// localhost gelten.
+			'proxy on this machine, client not readable' => [
+				['127.0.0.1', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => 'unknown, 10.0.0.3'],
+				'10.0.0.3',
+			],
+			'proxy on this machine behind a socket' => [
+				['unix:', '10.0.0.3'], null,
+				['REMOTE_ADDR' => 'unix:', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 203.0.113.7, 10.0.0.3, unix:'],
+				'203.0.113.7',
+			],
+			'only a socket in the header' => [
+				['127.0.0.1', 'unix:'], null,
+				['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => 'unix:'],
+				'127.0.0.1',
+			],
+
+			// IPv6: Es zählt die Adresse, nicht ihre Schreibweise
+			'IPv6 proxy listed in another spelling' => [
+				['2001:db8::2'], null,
+				['REMOTE_ADDR' => '2001:0DB8:0000:0000:0000:0000:0000:0002', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7'],
+				'203.0.113.7',
+			],
+			'two IPv6 proxies in other spellings and a forged entry' => [
+				['2001:db8::2', '2001:DB8:0:0:0:0:0:3'], null,
+				['REMOTE_ADDR' => '2001:db8:0::2', 'HTTP_X_FORWARDED_FOR' => '2001:db8::66, 2001:db8::7, 2001:0db8::0003'],
+				'2001:db8::7',
+			],
+			// ::ffff:10.0.0.2 ist eine andere Adresse als 10.0.0.2 und erhält
+			// kein Vertrauen, nur weil die IPv4-Adresse eingetragen ist.
+			'IPv4 address written as IPv6 is another address' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '::ffff:10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66'],
+				'::ffff:10.0.0.2',
+			],
+
+			// Ein ungültiger Eintrag beendet die Suche: Alles links davon kann
+			// vom Client stammen.
+			'invalid entry on the right' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, unknown'],
+				'10.0.0.2',
+			],
+			'invalid entry between a forged entry and a proxy' => [
+				['10.0.0.2', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, unknown, 10.0.0.3'],
+				'10.0.0.3',
+			],
+
+			// Manche Loadbalancer nennen den Port des Clients mit
+			'address with a port on the right' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 203.0.113.7:4711'],
+				'203.0.113.7',
+			],
+			'client and listed proxy with a port' => [
+				['127.0.0.1', '10.0.0.3'], null,
+				['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7:4711, 10.0.0.3:443'],
+				'203.0.113.7',
+			],
+			'IPv6 address with a port' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '[2001:db8::7]:4711'],
+				'2001:db8::7',
+			],
+			'IPv6 address in brackets' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '[2001:db8::7]'],
+				'2001:db8::7',
+			],
+			'something that only looks like an address with a port' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 999.0.113.7:4711'],
+				'10.0.0.2',
+			],
+			'empty entry on the right' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66,'],
+				'10.0.0.2',
+			],
+			'header without an address' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => 'unknown'],
+				'10.0.0.2',
+			],
+
+			// forwarded_for_headers: weiter in der eingetragenen Reihenfolge,
+			// jede Liste für sich von rechts gelesen
+			'next header when the first one has no usable address' => [
+				['10.0.0.2'], ['HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED'],
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => 'unknown', 'HTTP_X_FORWARDED' => '198.51.100.66, 203.0.113.7'],
+				'203.0.113.7',
+			],
+
+			'outermost proxy of the first header that names one' => [
+				['127.0.0.1', '10.0.0.3', '10.0.0.4'], ['HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED'],
+				['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '10.0.0.3', 'HTTP_X_FORWARDED' => '10.0.0.4'],
+				'10.0.0.3',
+			],
+
+			// Vergleich mit trusted_proxies
+			'entries in the list with spaces' => [
+				['10.0.0.2 ', ' 10.0.0.3'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 10.0.0.3'],
+				'203.0.113.7',
+			],
+			'socket that is listed by its name' => [
+				['unix:'], null,
+				['REMOTE_ADDR' => 'unix:', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66, 203.0.113.7'],
+				'203.0.113.7',
+			],
+			// "true" galt im losen Vergleich als jede Adresse
+			'boolean in the list trusts nobody' => [
+				[true], null,
+				['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66'],
+				'203.0.113.7',
+			],
+			'range in CIDR notation is not resolved' => [
+				['10.0.0.0/24'], null,
+				['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66'],
+				'10.0.0.2',
+			],
+			'request that does not come from a listed proxy' => [
+				['10.0.0.2'], null,
+				['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.66'],
+				'203.0.113.7',
+			],
+		];
+	}
+
+	/**
+	 * Die Kopfzeile wird von rechts gelesen: Jeder Proxy hängt die Adresse
+	 * seiner Gegenstelle hinten an, links steht, was der Client mitgeschickt hat.
+	 *
+	 * @dataProvider remoteAddressBehindProxiesProvider
+	 *
+	 * @param mixed $trustedProxies
+	 * @param array|null $forwardedForHeaders
+	 * @param array $server
+	 * @param string $expected
+	 */
+	public function testGetRemoteAddressBehindProxies($trustedProxies, ?array $forwardedForHeaders, array $server, string $expected): void {
+		$this->mockProxyConfig($trustedProxies, $forwardedForHeaders);
+
+		$request = $this->requestWithServerVars($server);
+
+		$this->assertSame($expected, $request->getRemoteAddress());
+	}
+
+	/**
+	 * Die Anmeldebremse zählt je Adresse. Wer vor jede Anfrage einen anderen
+	 * Eintrag setzt, darf damit keine neue Adresse und keinen neuen Zähler
+	 * bekommen.
+	 */
+	public function testGetRemoteAddressStaysTheSameWhileForgedEntriesChange(): void {
+		$this->mockProxyConfig(['10.0.0.2']);
+
+		$addresses = [];
+		for ($i = 1; $i <= 8; $i++) {
+			$request = $this->requestWithServerVars([
+				'REMOTE_ADDR' => '10.0.0.2',
+				'HTTP_X_FORWARDED_FOR' => "198.51.100.$i, 203.0.113.7",
+			]);
+			$addresses[] = $request->getRemoteAddress();
+		}
+
+		$this->assertSame(['203.0.113.7'], \array_values(\array_unique($addresses)));
 	}
 
 	/**

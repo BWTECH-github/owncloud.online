@@ -200,6 +200,38 @@ class CheckSetupControllerTest extends TestCase {
 		);
 	}
 
+	public function forwardedForHeaders(): array {
+		return [
+			// Ohne Auswertung teilen sich alle Nutzer die Adresse des Proxys
+			'kommt an, trusted_proxies leer' => [[], '8.8.8.8', '10.0.0.2', false],
+			'kommt an, anderer Proxy eingetragen' => [['10.0.0.9'], '8.8.8.8', '10.0.0.2', false],
+			'kommt an, Netzbereich eingetragen' => [['10.0.0.0/24'], '8.8.8.8', '10.0.0.2', false],
+			'ausgewertet' => [['10.0.0.2'], '8.8.8.8', '8.8.8.8', true],
+			'ausgewertet, mit Port' => [['10.0.0.2'], '8.8.8.8:4711', '8.8.8.8', true],
+			'ausgewertet, IPv6 mit Port' => [['10.0.0.2'], '[2001:4860:4860::8888]:4711', '2001:4860:4860::8888', true],
+			'Nutzer hinter dem Proxy einer Firma' => [['10.0.0.2'], '192.168.1.5, 8.8.8.8', '8.8.8.8', true],
+			'zwei Proxys, der vordere fehlt' => [['10.0.0.2'], '8.8.8.8, 10.0.0.3', '10.0.0.3', false],
+			'zwei Proxys, der vordere fehlt, mit Port' => [['10.0.0.2'], '8.8.8.8:4711, 10.0.0.3', '10.0.0.3', false],
+			'zwei Proxys, beide eingetragen' => [['10.0.0.2', '10.0.0.3'], '8.8.8.8, 10.0.0.3', '8.8.8.8', true],
+			'Nutzer im eigenen Netz' => [['10.0.0.2'], '10.1.2.3', '10.1.2.3', true],
+			'kein Proxy' => [[], null, '8.8.8.8', true],
+			'leere Kopfzeile' => [[], ' ', '8.8.8.8', true],
+		];
+	}
+
+	/**
+	 * @dataProvider forwardedForHeaders
+	 */
+	public function testForwardedForHeadersArriving(array $trustedProxies, ?string $header, string $remoteAddress, bool $expected): void {
+		$this->config->method('getSystemValue')
+			->with('trusted_proxies', [])
+			->willReturn($trustedProxies);
+		$this->request->method('getRemoteAddress')->willReturn($remoteAddress);
+		$this->request->method('getHeader')->with('X-Forwarded-For')->willReturn($header);
+
+		$this->assertSame($expected, self::invokePrivate($this->checkSetupController, 'forwardedForHeadersWorking'));
+	}
+
 	/**
 	 * @dataProvider providesCheckData
 	 */

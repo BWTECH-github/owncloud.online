@@ -263,14 +263,17 @@ link passwords, and the MCP endpoint. It counts failed attempts per
 | Setup | Result |
 | --- | --- |
 | `trusted_proxies` set correctly | The real client address is counted, protection works |
-| `trusted_proxies` **not** set | All requests count against the proxy address, legitimate users slow each other down |
-| The proxy appends to `X-Forwarded-For` instead of setting it | An attacker sends the header themselves and gets a new "address" with every request, and the throttle never applies |
+| `trusted_proxies` **not** set | All requests count against the proxy address, legitimate users slow each other down. The setup warnings point this out |
+| Several proxies in a row, but not all of them listed | All requests count against the address of the first proxy that is missing, with the same result |
+| The proxy passes `X-Forwarded-For` on unchanged instead of setting or appending the address of its peer | The header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies |
 | App server reachable **directly** from the network | Requests bypass the proxy. The server evaluates `X-Forwarded-Proto` and `X-Forwarded-Host` without checking `trusted_proxies`, so the protocol and host name of generated links can be influenced from outside |
 
 Two steps therefore belong in every setup:
 
 1. Set `trusted_proxies` to the **actual** proxy addresses (no network ranges
-   "just in case", no `0.0.0.0/0`).
+   "just in case", no `0.0.0.0/0`). With several proxies in a row, each of them
+   belongs in the list, see
+   [Several proxies in a row](reverse-proxy.en.md#mehrere-proxys).
 2. **Never** expose the PHP-FPM or app server directly. It must only be
    reachable through the reverse proxy (firewall or binding to `127.0.0.1`).
 

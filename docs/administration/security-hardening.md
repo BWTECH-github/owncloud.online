@@ -269,14 +269,17 @@ Fehlversuche pro (IP, Konto).
 | Konstellation | Folge |
 | --- | --- |
 | `trusted_proxies` korrekt gesetzt | Gezählt wird die echte Client-Adresse, der Schutz wirkt |
-| `trusted_proxies` **nicht** gesetzt | Alle Anfragen zählen auf die Proxy-Adresse, legitime Benutzer bremsen sich gegenseitig aus |
-| Der Proxy hängt `X-Forwarded-For` nur an, statt es zu setzen | Ein Angreifer schickt die Kopfzeile selbst mit und bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
+| `trusted_proxies` **nicht** gesetzt | Alle Anfragen zählen auf die Proxy-Adresse, legitime Benutzer bremsen sich gegenseitig aus. Die Setup-Warnungen weisen darauf hin |
+| Mehrere Proxys hintereinander, aber nicht alle eingetragen | Alle Anfragen zählen auf die Adresse des ersten Proxys, der fehlt, mit derselben Folge |
+| Der Proxy reicht `X-Forwarded-For` unverändert durch, statt die Adresse seiner Gegenstelle zu setzen oder anzuhängen | Die Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
 | App-Server **direkt** aus dem Netz erreichbar | Anfragen umgehen den Proxy. `X-Forwarded-Proto` und `X-Forwarded-Host` wertet der Server ohne Abgleich mit `trusted_proxies` aus, Protokoll und Hostname erzeugter Links lassen sich dann von außen beeinflussen |
 
 Deshalb gehören zwei Punkte in die Inbetriebnahme:
 
 1. `trusted_proxies` auf die **tatsächlichen** Proxy-Adressen setzen (keine
-   Netzbereiche „auf Verdacht“, kein `0.0.0.0/0`).
+   Netzbereiche „auf Verdacht“, kein `0.0.0.0/0`). Stehen mehrere Proxys
+   hintereinander, gehört jeder in die Liste, siehe
+   [Mehrere Proxys hintereinander](reverse-proxy.md#mehrere-proxys).
 2. Den PHP-FPM- oder App-Server **nie** direkt erreichbar machen. Er darf nur
    über den Reverse-Proxy erreichbar sein (Firewall oder Bindung an
    `127.0.0.1`).

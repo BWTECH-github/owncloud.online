@@ -17,8 +17,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - trusted_proxies: the header is read from the right, list every proxy of a chain
  *   - close the open items from the v11.0.0 security delta
  *   - harden public preview permission check and backend user homes
  *   - Pregenerate image previews in the background
@@ -1727,6 +1728,15 @@ $CONFIG = [
  *
  * If you configure these also consider setting `forwarded_for_headers` which
  * otherwise defaults to `HTTP_X_FORWARDED_FOR` (the `X-Forwarded-For` header).
+ *
+ * The header is read from the right: addresses listed here are skipped and the
+ * first other address is taken as the client. With several proxies in a row,
+ * list all of them. If one is missing, all users share the address of that
+ * proxy.
+ *
+ * Each entry is a single address. Ranges in CIDR notation are not supported.
+ * The setup checks on the admin page warn if the header arrives but is not
+ * evaluated.
  */
 'trusted_proxies' => [
 	'203.0.113.45',
@@ -1740,7 +1750,8 @@ $CONFIG = [
  * 'HTTP_X_FORWARDED_FOR' here.
  *
  * If set incorrectly, a client can spoof their IP address as visible to
- * ownCloud, bypassing access controls and making logs useless!
+ * ownCloud, bypassing access controls and making logs useless! Only list
+ * headers that your proxy sets, extends or removes itself on every request.
  *
  * If not set, defaults to 'HTTP_X_FORWARDED_FOR'.
  */

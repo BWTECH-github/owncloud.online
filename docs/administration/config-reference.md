@@ -51,8 +51,9 @@ ausgewertet.
 Server `X-Forwarded-For` aus. Ist der Wert falsch oder der PHP-FPM-Server direkt
 aus dem Netz erreichbar, kann ein Angreifer seine Client-IP frei wählen und
 damit IP-basierte Schutzmechanismen aushebeln, etwa die Bremse gegen
-Passwort-Raten. Siehe
-[Sicherheit und Setup-Warnungen](security-hardening.md).
+Passwort-Raten. Stehen mehrere Proxys hintereinander, gehören alle in die Liste.
+Siehe [Sicherheit und Setup-Warnungen](security-hardening.md) und
+[Reverse-Proxy und TLS](reverse-proxy.md#mehrere-proxys).
 
 ## Protokollierung
 

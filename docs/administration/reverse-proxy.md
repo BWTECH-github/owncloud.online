@@ -17,23 +17,33 @@ Maßgeblich ist `OC\AppFramework\Http\Request::getRemoteAddress()` in
    Hinter einem Proxy ist das die Adresse des Proxys.
 2. Steht diese Adresse in `trusted_proxies`, liest der Server die in
    `forwarded_for_headers` genannten Server-Variablen.
-3. Er geht diese Variablen der Reihe nach durch und übernimmt die erste
-   syntaktisch gültige IP-Adresse. Findet er keine, bleibt es bei
-   `REMOTE_ADDR`.
+3. Er geht diese Variablen der Reihe nach durch und liest jede Liste von
+   **rechts nach links**: Adressen aus `trusted_proxies` überspringt er, die
+   erste andere Adresse gilt als Client. Ein Port hinter der Adresse stört nicht.
+   Ein Eintrag, der keine IP-Adresse ist, beendet die Suche in dieser Variable.
+   Findet der Server in keiner einen Client, gilt der äußerste Proxy, der darin
+   steht. Steht auch keiner darin, bleibt es bei `REMOTE_ADDR`.
 
 Drei Eigenheiten dieser Auswertung entscheiden über Erfolg oder Misserfolg:
 
-- Der Abgleich mit `trusted_proxies` ist ein **exakter Vergleich** der
-  Zeichenkette (`in_array`). CIDR-Notation wie `10.0.0.0/24` wird nicht
-  aufgelöst und trifft nie zu. Tragen Sie jede Proxy-Adresse einzeln ein,
-  IPv6 genau in der Schreibweise, in der sie in `REMOTE_ADDR` ankommt.
+- Der Abgleich mit `trusted_proxies` vergleicht **einzelne Adressen**.
+  CIDR-Notation wie `10.0.0.0/24` wird nicht aufgelöst und trifft nie zu.
+  Tragen Sie jede Proxy-Adresse einzeln ein. Bei IPv6 zählt die Adresse, nicht
+  ihre Schreibweise: `2001:db8::5` trifft auch ausgeschrieben oder in
+  Großbuchstaben. Eine IPv4-Adresse in IPv6-Schreibweise (`::ffff:10.0.0.5`)
+  ist dagegen eine andere Adresse als `10.0.0.5`. Tragen Sie ein, was in
+  `REMOTE_ADDR` ankommt.
 - `forwarded_for_headers` enthält Namen von `$_SERVER`-Variablen, keine
   Kopfzeilennamen: Aus `X-Forwarded-For` wird `HTTP_X_FORWARDED_FOR`. Ist der
   Schlüssel nicht gesetzt, gilt nur `HTTP_X_FORWARDED_FOR`.
-- Innerhalb der Kopfzeile gewinnt der **linke** Eintrag. Hängt der Proxy die
-  Adresse seiner Gegenstelle nur an einen vom Client mitgeschickten Wert an,
-  bleibt der Client-Wert links stehen und wird übernommen. Der Proxy muss die
-  Kopfzeile deshalb **setzen**, nicht ergänzen (siehe Beispiele unten).
+- Innerhalb der Kopfzeile gewinnt der **rechte** Eintrag, der keinem
+  eingetragenen Proxy gehört. Jeder Proxy schreibt die Adresse seiner
+  Gegenstelle ans rechte Ende. Was links davon steht, kann der Client
+  mitgeschickt haben, deshalb bestimmt es die Adresse nicht. Der Proxy muss die
+  Kopfzeile **setzen oder ergänzen**. Reicht er sie unverändert durch, bestimmt
+  der Client seine Adresse selbst. Stehen mehrere Proxys hintereinander, gehören
+  alle in `trusted_proxies` (siehe
+  [Mehrere Proxys hintereinander](#mehrere-proxys)).
 
 ## Warum trusted_proxies sicherheitsrelevant ist
 
@@ -58,8 +68,11 @@ auf alle drei Dimensionen aus.
 | Konstellation | Folge |
 | --- | --- |
 | `trusted_proxies` korrekt gesetzt | Gezählt wird die echte Client-Adresse. Der Schutz wirkt, und im Protokoll steht eine verwertbare Adresse |
-| `trusted_proxies` nicht gesetzt | Alle Anfragen zählen auf die Proxy-Adresse. Benutzer bremsen sich gegenseitig aus, und jede Protokollzeile nennt dieselbe Adresse |
-| Der Proxy hängt `X-Forwarded-For` nur an, statt es zu setzen | Der vom Client mitgeschickte Wert steht links und wird übernommen. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
+| `trusted_proxies` nicht gesetzt | Alle Anfragen zählen auf die Proxy-Adresse. Benutzer bremsen sich gegenseitig aus, und jede Protokollzeile nennt dieselbe Adresse. Die Setup-Warnungen weisen darauf hin |
+| Der Proxy hängt an `X-Forwarded-For` an, statt es zu setzen | Unkritisch. Ausgewertet wird der rechte Eintrag, den der Proxy angehängt hat. Was der Client links davon mitschickt, bleibt unbeachtet |
+| Der Proxy reicht `X-Forwarded-For` unverändert durch | Die ganze Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
+| Mehrere Proxys hintereinander, aber nicht alle in `trusted_proxies` | Als Client gilt der erste Proxy, der nicht eingetragen ist, vom Server aus gesehen. Alle Benutzer teilen sich dessen Adresse und bremsen sich gegenseitig aus |
+| Benutzer hinter dem Proxy einer Firma, der `X-Forwarded-For` selbst mitschickt | Unkritisch. Es zählt die öffentliche Adresse der Firma, wie bei jedem Anschluss, den sich viele teilen |
 | In `trusted_proxies` steht eine Adresse, die nicht ausschließlich der Proxy belegt | Wer von dort aus Anfragen stellt, bestimmt seine Adresse über die Kopfzeile selbst, mit derselben Folge |
 | Anwendungsserver direkt aus dem Netz erreichbar | Anfragen umgehen den Proxy. Die Client-Adresse bleibt echt, weil `REMOTE_ADDR` dann nicht in `trusted_proxies` steht. `X-Forwarded-Proto` und `X-Forwarded-Host` wertet der Server aber ohne diesen Abgleich aus: Das Protokoll erzeugter Links ist von außen setzbar, der Hostname auf jeden Namen aus `trusted_domains` |
 
@@ -68,7 +81,8 @@ Daraus folgen zwei Pflichten für die Inbetriebnahme:
 1. `trusted_proxies` auf die **tatsächlichen** Adressen der Proxys setzen. Keine
    Bereiche „auf Verdacht“, kein `0.0.0.0/0` (das ohnehin nicht ausgewertet
    würde). Jede dort eingetragene Adresse darf die Client-Adresse frei
-   behaupten.
+   behaupten. Stehen mehrere Proxys hintereinander, gehört jeder von ihnen in
+   die Liste.
 2. Den Anwendungsserver (PHP-FPM oder den HTTP-Server hinter dem Proxy) nie direkt
    erreichbar machen: Bindung an `127.0.0.1` oder eine Firewallregel, die nur
    den Proxy durchlässt.
@@ -100,6 +114,70 @@ Gleichwertig direkt in `config/config.php`:
 'overwriteprotocol' => 'https',
 'overwrite.cli.url' => 'https://cloud.example.com',
 ```
+
+## Mehrere Proxys hintereinander {#mehrere-proxys}
+
+Steht vor dem Reverse-Proxy ein weiterer Proxy, zum Beispiel ein Loadbalancer,
+ein CDN oder ein zweiter Webserver, kommt beim Anwendungsserver eine Kette an.
+Jeder Proxy hängt die Adresse seiner Gegenstelle an `X-Forwarded-For` an:
+
+```text
+Client 203.0.113.7  →  Loadbalancer 198.51.100.10  →  Proxy 10.0.0.5  →  Anwendungsserver
+
+X-Forwarded-For: 203.0.113.7, 198.51.100.10
+REMOTE_ADDR:     10.0.0.5
+```
+
+Der Server liest die Liste von rechts und hört bei der ersten Adresse auf, die
+nicht in `trusted_proxies` steht. Deshalb gehören **alle** Proxys der Kette in
+die Liste, nicht nur der letzte:
+
+```php
+'trusted_proxies' => ['10.0.0.5', '198.51.100.10'],
+```
+
+| In `trusted_proxies` | Ermittelte Adresse |
+| --- | --- |
+| `10.0.0.5` und `198.51.100.10` | `203.0.113.7`, der Client |
+| nur `10.0.0.5` | `198.51.100.10`, der Loadbalancer. Alle Benutzer teilen sich diese Adresse: Die Bremse zählt sie gemeinsam, und jede Protokollzeile nennt dieselbe Adresse |
+
+**Bis 11.1.4 wertete der Server den linken Eintrag aus. Dort genügte es, den
+letzten Proxy einzutragen.** Ist Ihre Instanz so eingerichtet, tragen Sie die
+übrigen Proxys nach. Sonst gilt nach dem Update die zweite Zeile der Tabelle.
+
+Für die Kette gilt:
+
+- Der **äußerste** Proxy darf `X-Forwarded-For` setzen oder ergänzen. Setzen
+  verwirft, was der Client mitgeschickt hat. Nötig ist das nicht, weil nur
+  zählt, was ein eingetragener Proxy angehängt hat.
+- Jeder **weitere** Proxy muss ergänzen, also die Liste weiterreichen und die
+  Adresse seiner Gegenstelle anhängen. Setzt er die Kopfzeile neu, steht darin
+  nur noch der Proxy vor ihm, und die Adresse des Clients ist verloren.
+- Ein Eintrag, der keine IP-Adresse ist, etwa `unknown`, beendet die Suche in
+  dieser Kopfzeile. Was links davon steht, liest der Server nicht. Als Client gilt
+  dann der äußerste eingetragene Proxy rechts davon. Einen Port hinter der Adresse
+  (`203.0.113.7:4711`, `[2001:db8::7]:4711`) trennt der Server ab.
+
+Nennt der Betreiber eines vorgelagerten Dienstes, etwa eines CDN, nur
+Netzbereiche, lassen sich dessen Adressen nicht eintragen. Dann ermittelt Ihr
+letzter eigener Proxy die Client-Adresse und setzt `X-Forwarded-For` auf genau
+diesen einen Wert. In nginx übernimmt das das Modul `ngx_http_realip_module`:
+
+```nginx
+# Netzbereiche des vorgelagerten Dienstes (Beispielwert)
+set_real_ip_from  198.51.100.0/24;
+real_ip_header    X-Forwarded-For;
+real_ip_recursive on;
+
+location / {
+    proxy_pass http://127.0.0.1:8080;
+
+    # $remote_addr ist jetzt die Adresse des Clients
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
+
+In `trusted_proxies` steht in diesem Fall nur dieser nginx.
 
 ## Die overwrite-Schlüssel
 
@@ -139,9 +217,12 @@ Zu `overwritecondaddr` drei Punkte, die in der Praxis Zeit kosten:
 ## nginx als TLS-Terminator
 
 Die Kopfzeilen werden hier mit `proxy_set_header` gesetzt und überschreiben
-damit alles, was der Client mitgeschickt hat. `X-Forwarded-For` steht bewusst
-auf `$remote_addr` statt auf `$proxy_add_x_forwarded_for`: Letzteres hängt an
-einen vom Client gesetzten Wert an, und ausgewertet wird der linke Eintrag.
+damit alles, was der Client mitgeschickt hat. `X-Forwarded-For` steht auf
+`$remote_addr`: Die Kopfzeile enthält dann genau einen Eintrag, die Adresse der
+Gegenstelle. `$proxy_add_x_forwarded_for` hängt diese Adresse stattdessen an den
+mitgeschickten Wert an. Das ist ebenso sicher, weil der rechte Eintrag zählt, und
+nötig, sobald vor diesem nginx ein weiterer Proxy steht (siehe
+[Mehrere Proxys hintereinander](#mehrere-proxys)).
 
 ```nginx
 server {
@@ -205,7 +286,9 @@ location ~ \.php(?:$|/) {
 
 `RequestHeader unset X-Forwarded-For` entfernt zuerst einen vom Client
 mitgeschickten Wert. mod_proxy trägt danach die tatsächliche Adresse der
-Gegenstelle als einzigen Eintrag ein.
+Gegenstelle als einzigen Eintrag ein. Steht vor Apache ein weiterer Proxy,
+entfällt diese Zeile: mod_proxy hängt die Adresse dann an die vorhandene Liste
+an.
 
 ```apache
 <VirtualHost *:443>
@@ -335,14 +418,25 @@ Welche Adresse tatsächlich ankommt, verrät das Protokoll. Nach einer
 fehlgeschlagenen Anmeldung steht sie im Feld `remoteAddr` und in der Meldung
 selbst: `Login failed: '<konto>' (Remote IP: '<adresse>')`, siehe
 [Serverprotokoll und Fehlermeldungen](logging.md). Erscheint dort die
-Proxy-Adresse statt der Client-Adresse, stimmt `trusted_proxies` nicht.
+Proxy-Adresse statt der Client-Adresse, stimmt `trusted_proxies` nicht. Bei
+mehreren Proxys zeigt die Adresse, welcher fehlt: Steht dort ein vorgelagerter
+Proxy, gehört er in die Liste.
+
+Die Setup-Warnungen unter **Einstellungen → Administration → Allgemein** melden
+zwei dieser Fehler von selbst: `X-Forwarded-For` kommt an, wird aber nicht
+ausgewertet, oder zwischen einem Client mit öffentlicher Adresse und dem Server
+fehlt ein interner Proxy in der Liste. Öffnen Sie die Seite dafür über die
+Adresse, die auch die Benutzer verwenden. Fehlt ein vorgelagerter Proxy mit
+öffentlicher Adresse, etwa ein CDN, meldet die Seite das nicht; dann hilft nur der
+Blick ins Protokoll.
 
 ## Fehlersuche
 
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
 | Alle Protokollzeilen zeigen dieselbe Adresse in `remoteAddr` | `trusted_proxies` fehlt oder enthält nicht die Adresse, mit der der Proxy den Server anspricht | Adresse aus `REMOTE_ADDR` ermitteln und exakt eintragen |
-| `trusted_proxies` ist gesetzt, wirkt aber nicht | Eintrag in CIDR-Notation; der Vergleich ist ein exakter Zeichenkettenvergleich | Jede Proxy-Adresse einzeln eintragen |
+| Alle Protokollzeilen zeigen die Adresse eines vorgelagerten Proxys, etwa des Loadbalancers | Dieser Proxy fehlt in `trusted_proxies`; der Server liest die Liste von rechts und hört bei ihm auf | Alle Proxys der Kette eintragen, siehe [Mehrere Proxys hintereinander](#mehrere-proxys) |
+| `trusted_proxies` ist gesetzt, wirkt aber nicht | Eintrag in CIDR-Notation; Netzbereiche löst der Server nicht auf | Jede Proxy-Adresse einzeln eintragen |
 | Setup-Warnung „Die Einstellung der Reverse Proxy Kopfzeile …“ | Die ermittelte Client-Adresse steht selbst in `trusted_proxies`: Der Proxy setzt kein `X-Forwarded-For`, `forwarded_for_headers` nennt eine Variable, die nicht ankommt, oder Sie rufen die Seite vom Proxy aus auf | Kopfzeile im Proxy setzen, `forwarded_for_headers` prüfen |
 | Normale Benutzer bremsen sich gegenseitig aus | Die Bremse zählt auf die Proxy-Adresse statt auf den Client | `trusted_proxies` korrigieren |
 | Erzeugte Links und Weiterleitungen beginnen mit `http://`, der Browser blockiert Inhalte | `overwriteprotocol` fehlt, der Proxy setzt kein `X-Forwarded-Proto` | `overwriteprotocol` auf `https` setzen |

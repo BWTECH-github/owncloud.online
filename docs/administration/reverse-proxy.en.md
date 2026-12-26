@@ -16,22 +16,31 @@ The relevant code is `OC\AppFramework\Http\Request::getRemoteAddress()` in
    Behind a proxy, this is the address of the proxy.
 2. If this address is listed in `trusted_proxies`, the server reads the server
    variables named in `forwarded_for_headers`.
-3. It goes through these variables in order and takes the first syntactically
-   valid IP address. If it finds none, it keeps `REMOTE_ADDR`.
+3. It goes through these variables in order and reads each list from **right to
+   left**: it skips addresses listed in `trusted_proxies`, and the first other
+   address is the client. A port after the address does not matter. An entry that
+   is not an IP address ends the search in this variable. If the server finds no
+   client in any of them, the outermost proxy found there counts. If there is none
+   either, it keeps `REMOTE_ADDR`.
 
 Three details of this logic decide whether it works:
 
-- The match against `trusted_proxies` is an **exact string comparison**
-  (`in_array`). CIDR notation such as `10.0.0.0/24` is not expanded and never
-  matches. List every proxy address on its own, and write IPv6 addresses
-  exactly as they arrive in `REMOTE_ADDR`.
+- The match against `trusted_proxies` compares **single addresses**. CIDR
+  notation such as `10.0.0.0/24` is not expanded and never matches. List every
+  proxy address on its own. For IPv6, the address counts, not its spelling:
+  `2001:db8::5` also matches when written out in full or in capital letters. An
+  IPv4 address written as IPv6 (`::ffff:10.0.0.5`), however, is a different
+  address than `10.0.0.5`. Enter what arrives in `REMOTE_ADDR`.
 - `forwarded_for_headers` contains names of `$_SERVER` variables, not header
   names: `X-Forwarded-For` becomes `HTTP_X_FORWARDED_FOR`. If the key is not
   set, only `HTTP_X_FORWARDED_FOR` is used.
-- Within the header, the **leftmost** entry wins. If the proxy only appends its
-  peer address to a value sent by the client, the client's value stays on the
-  left and is used. The proxy must therefore **set** the header, not append to
-  it (see the examples below).
+- Within the header, the **rightmost** entry that does not belong to a listed
+  proxy wins. Every proxy writes the address of its peer at the right end.
+  Anything to the left of it may have been sent by the client, so it does not
+  decide the address. The proxy must **set the header or append to it**. If it
+  passes the header on unchanged, clients choose their own address. With several
+  proxies in a row, all of them belong in `trusted_proxies` (see
+  [Several proxies in a row](#mehrere-proxys)).
 
 ## Why trusted_proxies matters for security
 
@@ -56,8 +65,11 @@ dimensions.
 | Setup | Result |
 | --- | --- |
 | `trusted_proxies` set correctly | The real client address is counted. Protection works, and the log shows a useful address |
-| `trusted_proxies` not set | All requests count against the proxy address. Users slow each other down, and every log line shows the same address |
-| The proxy appends to `X-Forwarded-For` instead of setting it | The value sent by the client is on the left and is used. An attacker gets a new "address" with every request, and the throttle never applies |
+| `trusted_proxies` not set | All requests count against the proxy address. Users slow each other down, and every log line shows the same address. The setup warnings point this out |
+| The proxy appends to `X-Forwarded-For` instead of setting it | Not a problem. The rightmost entry, which the proxy appended, is the one evaluated. Whatever the client sends to the left of it is ignored |
+| The proxy passes `X-Forwarded-For` on unchanged | The whole header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies |
+| Several proxies in a row, but not all of them in `trusted_proxies` | The first proxy that is not listed, seen from the server, counts as the client. All users share its address and slow each other down |
+| Users behind a company proxy that sends `X-Forwarded-For` itself | Not a problem. The public address of the company counts, as with every connection that many people share |
 | `trusted_proxies` contains an address that is not used exclusively by the proxy | Anyone sending requests from there sets their own address through the header, with the same result |
 | Application server reachable directly from the network | Requests bypass the proxy. The client address stays real, because `REMOTE_ADDR` is then not in `trusted_proxies`. The server, however, evaluates `X-Forwarded-Proto` and `X-Forwarded-Host` without this check: the protocol of generated links can be set from outside, and the host name can be set to any name in `trusted_domains` |
 
@@ -65,7 +77,8 @@ This leads to two requirements when you set up the instance:
 
 1. Set `trusted_proxies` to the **actual** addresses of the proxies. No ranges
    "just in case", no `0.0.0.0/0` (which would not be evaluated anyway). Every
-   address listed there can claim any client address.
+   address listed there can claim any client address. With several proxies in a
+   row, each of them belongs in the list.
 2. Never expose the application server (PHP-FPM or the backend HTTP server)
    directly: bind it to `127.0.0.1` or use a firewall rule that only lets the
    proxy through.
@@ -96,6 +109,70 @@ The same settings directly in `config/config.php`:
 'overwriteprotocol' => 'https',
 'overwrite.cli.url' => 'https://cloud.example.com',
 ```
+
+## Several proxies in a row {#mehrere-proxys}
+
+If there is another proxy in front of the reverse proxy, such as a load
+balancer, a CDN, or a second web server, a chain arrives at the application
+server. Every proxy appends the address of its peer to `X-Forwarded-For`:
+
+```text
+Client 203.0.113.7  →  load balancer 198.51.100.10  →  proxy 10.0.0.5  →  application server
+
+X-Forwarded-For: 203.0.113.7, 198.51.100.10
+REMOTE_ADDR:     10.0.0.5
+```
+
+The server reads the list from the right and stops at the first address that is
+not in `trusted_proxies`. **All** proxies of the chain therefore belong in the
+list, not only the last one:
+
+```php
+'trusted_proxies' => ['10.0.0.5', '198.51.100.10'],
+```
+
+| In `trusted_proxies` | Resulting address |
+| --- | --- |
+| `10.0.0.5` and `198.51.100.10` | `203.0.113.7`, the client |
+| only `10.0.0.5` | `198.51.100.10`, the load balancer. All users share this address: the throttle counts them together, and every log line shows the same address |
+
+**Up to 11.1.4, the server evaluated the leftmost entry, and it was enough to
+list the last proxy.** If your instance is set up that way, add the other
+proxies. Otherwise the second row of the table applies after the update.
+
+Rules for the chain:
+
+- The **outermost** proxy may set `X-Forwarded-For` or append to it. Setting it
+  discards what the client sent. This is not required, because only what a
+  listed proxy appended counts.
+- Every **further** proxy must append, that is, pass the list on and add the
+  address of its peer. If it sets the header anew, only the proxy in front of it
+  remains, and the address of the client is lost.
+- An entry that is not an IP address, such as `unknown`, ends the search in this
+  header. The server does not read anything to the left of it, and the outermost
+  listed proxy to the right of it counts as the client. The server cuts off a port
+  after the address (`203.0.113.7:4711`, `[2001:db8::7]:4711`).
+
+If the operator of a service in front of you, such as a CDN, only publishes
+network ranges, you cannot list its addresses. In that case, let your last own
+proxy determine the client address and set `X-Forwarded-For` to exactly this one
+value. In nginx, the `ngx_http_realip_module` does this:
+
+```nginx
+# network ranges of the service in front (example value)
+set_real_ip_from  198.51.100.0/24;
+real_ip_header    X-Forwarded-For;
+real_ip_recursive on;
+
+location / {
+    proxy_pass http://127.0.0.1:8080;
+
+    # $remote_addr is now the address of the client
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
+
+In this case, `trusted_proxies` contains only this nginx.
 
 ## The overwrite keys
 
@@ -133,9 +210,12 @@ Three things about `overwritecondaddr` that often cost time:
 ## nginx as TLS terminator
 
 Here the headers are set with `proxy_set_header`, which overwrites whatever
-the client sent. `X-Forwarded-For` deliberately uses `$remote_addr` instead of
-`$proxy_add_x_forwarded_for`: the latter appends to a value set by the client,
-and the leftmost entry is the one evaluated.
+the client sent. `X-Forwarded-For` uses `$remote_addr`: the header then contains
+exactly one entry, the address of the peer. `$proxy_add_x_forwarded_for` appends
+this address to the value sent by the client instead. That is just as safe,
+because the rightmost entry counts, and it is required as soon as there is
+another proxy in front of this nginx (see
+[Several proxies in a row](#mehrere-proxys)).
 
 ```nginx
 server {
@@ -198,7 +278,9 @@ location ~ \.php(?:$|/) {
 ## Apache as TLS terminator
 
 `RequestHeader unset X-Forwarded-For` first removes any value sent by the
-client. mod_proxy then adds the actual peer address as the only entry.
+client. mod_proxy then adds the actual peer address as the only entry. If there
+is another proxy in front of Apache, leave this line out: mod_proxy then appends
+the address to the existing list.
 
 ```apache
 <VirtualHost *:443>
@@ -325,14 +407,24 @@ The log shows which address actually arrives. After a failed login, it is in
 the `remoteAddr` field and in the message itself:
 `Login failed: '<account>' (Remote IP: '<address>')`, see
 [Server log and error messages](logging.en.md). If the log shows the proxy
-address instead of the client address, `trusted_proxies` is wrong.
+address instead of the client address, `trusted_proxies` is wrong. With several
+proxies, the address tells you which one is missing: if it belongs to a proxy
+further out, add that proxy to the list.
+
+The setup warnings under **Settings → Admin → General** report two of these
+mistakes on their own: `X-Forwarded-For` arrives but is not evaluated, or an
+internal proxy between a client with a public address and the server is missing
+from the list. Open the page through the address your users use. If a proxy
+further out with a public address is missing, such as a CDN, the page does not
+report it; then only the log helps.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | All log lines show the same address in `remoteAddr` | `trusted_proxies` is missing or does not contain the address the proxy uses to reach the server | Find the address in `REMOTE_ADDR` and enter it exactly |
-| `trusted_proxies` is set but has no effect | Entry in CIDR notation; the match is an exact string comparison | List every proxy address on its own |
+| All log lines show the address of a proxy further out, such as the load balancer | This proxy is missing from `trusted_proxies`; the server reads the list from the right and stops there | List all proxies of the chain, see [Several proxies in a row](#mehrere-proxys) |
+| `trusted_proxies` is set but has no effect | Entry in CIDR notation; the server does not expand network ranges | List every proxy address on its own |
 | Setup warning "The reverse proxy headers configuration is incorrect, or you are accessing the server from a trusted proxy." | The detected client address is itself in `trusted_proxies`: the proxy does not set `X-Forwarded-For`, `forwarded_for_headers` names a variable that never arrives, or you are opening the page from the proxy itself | Set the header in the proxy, check `forwarded_for_headers` |
 | Regular users slow each other down | The throttle counts the proxy address instead of the client | Fix `trusted_proxies` |
 | Generated links and redirects start with `http://`, the browser blocks content | `overwriteprotocol` is missing, the proxy does not set `X-Forwarded-Proto` | Set `overwriteprotocol` to `https` |

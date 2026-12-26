@@ -24,14 +24,16 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-05-13.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - reverse proxy check: warn if X-Forwarded-For is not evaluated or a proxy is missing in the list
  *   - Apply selected ownCloud core PHP 8 fixes
  */
 
 namespace OC\Settings\Controller;
 
 use GuzzleHttp\Exception\ClientException;
+use OC\AppFramework\Http\Request;
 use OC\IntegrityCheck\Checker;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -217,6 +219,9 @@ class CheckSetupController extends Controller {
 	/**
 	 * Check if the reverse proxy configuration is working as expected
 	 *
+	 * Falsch eingerichtet teilen sich alle Nutzer die Adresse eines Proxys, und
+	 * wer sich oft vertippt, bremst die Anmeldung aller anderen.
+	 *
 	 * @return bool
 	 */
 	private function forwardedForHeadersWorking(): bool {
@@ -227,8 +232,37 @@ class CheckSetupController extends Controller {
 			return false;
 		}
 
-		// either not enabled or working correctly
+		$header = \trim((string)$this->request->getHeader('X-Forwarded-For'));
+		if ($header === '') {
+			// kein Proxy davor
+			return true;
+		}
+		$addresses = \array_map(static function (string $entry): string {
+			return Request::withoutPort(\trim($entry));
+		}, \explode(',', $header));
+		$position = \array_search($remoteAddress, $addresses, true);
+		if ($position === false) {
+			// Die Kopfzeile kommt an, wird aber nicht ausgewertet: Der Proxy
+			// davor steht nicht in trusted_proxies.
+			return false;
+		}
+		// Steht links von einer internen Adresse eine öffentliche, ist die
+		// interne ein weiterer Proxy, der in trusted_proxies fehlt. Öffentliche
+		// Adressen bleiben außen vor: Links von ihnen steht oft der Rechner
+		// hinter dem Proxy einer Firma.
+		if ($this->isPublicAddress($remoteAddress)) {
+			return true;
+		}
+		foreach (\array_slice($addresses, 0, $position) as $address) {
+			if ($this->isPublicAddress($address)) {
+				return false;
+			}
+		}
 		return true;
+	}
+
+	private function isPublicAddress(string $address): bool {
+		return \filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) !== false;
 	}
 
 	/**

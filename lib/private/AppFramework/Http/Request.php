@@ -31,8 +31,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - getRemoteAddress(): read the forwarded-for list from the right, compare trusted proxies as addresses,
+ *     accept entries with a port, return the outermost proxy if the list names no client
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -518,32 +520,108 @@ class Request implements ArrayAccess, Countable, IRequest {
 	 * Returns the remote address, if the connection came from a trusted proxy
 	 * and `forwarded_for_headers` has been configured then the IP address
 	 * specified in this header will be returned instead.
+	 * The header is read from the right: trusted proxies are skipped and the
+	 * first other address is returned. If there is none, the outermost trusted
+	 * proxy is returned.
 	 * Do always use this instead of $_SERVER['REMOTE_ADDR']
 	 * @return string IP address
 	 */
 	public function getRemoteAddress() {
 		$remoteAddress = $this->server['REMOTE_ADDR'] ?? '';
 		$trustedProxies = $this->config->getSystemValue('trusted_proxies', []);
-
-		if (\is_array($trustedProxies) && \in_array($remoteAddress, $trustedProxies)) {
-			$forwardedForHeaders = $this->config->getSystemValue('forwarded_for_headers', [
-				'HTTP_X_FORWARDED_FOR'
-				// only have one default, so we cannot ship an insecure product out of the box
-			]);
-
-			foreach ($forwardedForHeaders as $header) {
-				if (isset($this->server[$header])) {
-					foreach (\explode(',', $this->server[$header]) as $IP) {
-						$IP = \trim($IP);
-						if (\filter_var($IP, FILTER_VALIDATE_IP) !== false) {
-							return $IP;
-						}
-					}
-				}
-			}
+		if (!\is_array($trustedProxies) || !$this->isTrustedProxy($remoteAddress, $trustedProxies)) {
+			return $remoteAddress;
 		}
 
-		return $remoteAddress;
+		$forwardedForHeaders = $this->config->getSystemValue('forwarded_for_headers', [
+			'HTTP_X_FORWARDED_FOR'
+			// only have one default, so we cannot ship an insecure product out of the box
+		]);
+		$outermostProxy = null;
+		foreach ($forwardedForHeaders as $header) {
+			if (!isset($this->server[$header])) {
+				continue;
+			}
+			$lastProxy = null;
+			// Von rechts lesen: Jeder Proxy hängt die Adresse seiner Gegenstelle
+			// hinten an. Links steht, was der Client mitgeschickt hat - das darf
+			// nie die Adresse bestimmen.
+			foreach (\array_reverse(\explode(',', $this->server[$header])) as $entry) {
+				$address = self::withoutPort(\trim($entry));
+				$isAddress = $this->addressToBinary($address) !== null;
+				if ($this->isTrustedProxy($address, $trustedProxies)) {
+					// "unix:" ist auch ein Proxy, nennt aber keine Adresse
+					$lastProxy = $isAddress ? $address : $lastProxy;
+					continue;
+				}
+				if (!$isAddress) {
+					// Ab hier ist die Kette nicht mehr belegt: Alles weiter links
+					// kann vom Client stammen.
+					break;
+				}
+				return $address;
+			}
+			$outermostProxy = $outermostProxy ?? $lastProxy;
+		}
+
+		// Kein Client in der Liste: Die Anfrage kam vom äußersten Proxy, der
+		// darin belegt ist. REMOTE_ADDR wäre der innerste, und läuft der auf
+		// diesem Rechner, gälte eine Anfrage von außen als eine von localhost.
+		return $outermostProxy ?? $remoteAddress;
+	}
+
+	/**
+	 * Manche Loadbalancer hängen an die Adresse den Port des Clients an:
+	 * "203.0.113.7:4711", "[2001:db8::7]:4711".
+	 *
+	 * @param string $address
+	 * @return string die Adresse ohne Port und ohne eckige Klammern; alles
+	 *   andere bleibt, wie es ist
+	 */
+	public static function withoutPort(string $address): string {
+		$pattern = '/^(?|(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}|\[([0-9a-f:.]+)\](?::\d{1,5})?)$/iD';
+		return \preg_match($pattern, $address, $matches) === 1 ? $matches[1] : $address;
+	}
+
+	/**
+	 * Steht die Adresse in `trusted_proxies`? Verglichen wird die Adresse,
+	 * nicht ihre Schreibweise: Eine IPv6-Adresse trifft gekürzt, ausgeschrieben
+	 * und in Großbuchstaben. Was keine IP-Adresse ist, etwa `unix:`, trifft nur
+	 * im selben Wortlaut. Netzbereiche (CIDR) werden nicht aufgelöst.
+	 *
+	 * @param string $address
+	 * @param array $trustedProxies
+	 * @return bool
+	 */
+	private function isTrustedProxy(string $address, array $trustedProxies): bool {
+		$binary = $this->addressToBinary($address);
+		foreach ($trustedProxies as $trustedProxy) {
+			// typstreng: Im losen Vergleich galt ein Eintrag "true" als jede Adresse
+			if (!\is_string($trustedProxy)) {
+				continue;
+			}
+			// Leerzeichen bleiben leicht stehen, wenn die Liste aus einer
+			// Umgebungsvariablen kommt.
+			$trustedProxy = \trim($trustedProxy);
+			if ($trustedProxy === $address
+				|| ($binary !== null && $this->addressToBinary($trustedProxy) === $binary)
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param string $address
+	 * @return string|null 4 oder 16 Byte, null wenn es keine IP-Adresse ist
+	 */
+	private function addressToBinary(string $address): ?string {
+		if (\filter_var($address, FILTER_VALIDATE_IP) === false) {
+			return null;
+		}
+		$binary = @\inet_pton($address);
+		return $binary === false ? null : $binary;
 	}
 
 	/**
