@@ -59,33 +59,65 @@
 # Changelog for owncloud.online [11.1.5] (2026-12-23)
 
 The following sections list the changes in owncloud.online 11.1.5 relevant to
-admins and users. Seven security issues found in internal code reviews are
-fixed, libraries with published security advisories are updated, uploads to
-another server that never arrived are no longer reported as stored,
-the settings show what the server stored instead of what was clicked, the
-group search in the settings no longer hangs when typing quickly, and group
-administrators no longer get an error message in the user list options.
+admins and users. Security issues found in internal code reviews are fixed,
+libraries with published security advisories are updated, uploads to another
+server that never arrived are no longer reported as stored, the settings show
+what the server stored instead of what was clicked, the group search in the
+settings no longer hangs when typing quickly, and group administrators no
+longer get an error message in the user list options.
+
+Check these settings before the update:
+
+* trusted_proxies: with several proxies in a row, list all of them.
+* sharing.federation.allowLocalRemotes: needed for every federated share with a
+  server in the own network. Other servers need https if they use another port
+  than 80 or 443.
+* updater.server.url: without this entry the server no longer looks for updates.
+* marketplace.ca: takes only the path of a file or directory with CA
+  certificates, false no longer switches the check off.
 
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
 ## Summary
 
 * Security - Check the target of every request to a federated share: [#f73a67b](https://github.com/BWTECH-github/owncloud.online/commit/f73a67b)
+* Security - Check the remote of incoming federated shares and of messages to it: [#a28b245](https://github.com/BWTECH-github/owncloud.online/commit/a28b245)
+* Security - Limit redirects of federated shares to the web ports: [#faf7c3c](https://github.com/BWTECH-github/owncloud.online/commit/faf7c3c)
+* Security - Read X-Forwarded-For from the right: [#cfdd025](https://github.com/BWTECH-github/owncloud.online/commit/cfdd025)
+* Security - Count failed attempts with names the database cannot store: [#60065f2](https://github.com/BWTECH-github/owncloud.online/commit/60065f2)
+* Security - Count all pending chunks of uploads through public links: [#2102ebe](https://github.com/BWTECH-github/owncloud.online/commit/2102ebe)
+* Security - Generate the address in a public link mail on the server: [#80a0a79](https://github.com/BWTECH-github/owncloud.online/commit/80a0a79)
 * Security - Pin the ImageMagick coder for previews of very large images: [#bebfa10](https://github.com/BWTECH-github/owncloud.online/commit/bebfa10)
 * Security - Check the create permission in the MCP tools files_write and files_mkdir: [#3d3a8a3](https://github.com/BWTECH-github/owncloud.online/commit/3d3a8a3)
 * Security - Refuse reserved folder names in bulk uploads: [#9b0d3d4](https://github.com/BWTECH-github/owncloud.online/commit/9b0d3d4)
 * Security - Enforce the per-account call limits of the MCP connector: [#1ddf761](https://github.com/BWTECH-github/owncloud.online/commit/1ddf761)
 * Security - Refuse reserved names in uploads through public links: [#ec5c1ef](https://github.com/BWTECH-github/owncloud.online/commit/ec5c1ef)
 * Security - Create new files of the app registry only in the given folder: [#d6a2d76](https://github.com/BWTECH-github/owncloud.online/commit/d6a2d76)
+* Security - Respect WebDAV locks in bulk uploads and in the MCP write tools: [#9787ae7](https://github.com/BWTECH-github/owncloud.online/commit/9787ae7)
+* Security - Keep MCP sessions per account and limit their number and size: [#350f238](https://github.com/BWTECH-github/owncloud.online/commit/350f238)
+* Security - Check new file names in the MCP connector like WebDAV does: [#c10af25](https://github.com/BWTECH-github/owncloud.online/commit/c10af25)
+* Security - Keep raw requests of the MCP connector out of the log: [#28bd2b4](https://github.com/BWTECH-github/owncloud.online/commit/28bd2b4)
+* Security - Keep comment texts and AI questions of the MCP connector out of the log: [#66a64c4](https://github.com/BWTECH-github/owncloud.online/commit/66a64c4)
+* Security - Keep internal error details out of bulk upload results: [#4029ee8](https://github.com/BWTECH-github/owncloud.online/commit/4029ee8)
+* Security - Hide secrets of apps in the output of occ config:list: [#888b3b2](https://github.com/BWTECH-github/owncloud.online/commit/888b3b2)
+* Security - Hide the parameters of all methods that take passwords in the log: [#ab57d6a](https://github.com/BWTECH-github/owncloud.online/commit/ab57d6a)
+* Security - Do not ask a foreign server for updates by default: [#54dc406](https://github.com/BWTECH-github/owncloud.online/commit/54dc406)
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22: [#8809fce](https://github.com/BWTECH-github/owncloud.online/commit/8809fce)
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
+* Security - Update the Market app to 1.2.6: [#bee2327](https://github.com/BWTECH-github/owncloud.online/commit/bee2327)
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
+* Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
+* Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
+* Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
+* Bugfix - Store the real user id of a share recipient in the MCP connector: [#d5d3134](https://github.com/BWTECH-github/owncloud.online/commit/d5d3134)
+* Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
+* Change - Shorter wait for other accounts behind the same address: [#54c84b9](https://github.com/BWTECH-github/owncloud.online/commit/54c84b9)
 
 ## Details
 
@@ -111,6 +143,146 @@ administrators no longer get an error message in the user list options.
    shares from such remotes cannot be reached without it now.
 
    https://github.com/BWTECH-github/owncloud.online/commit/f73a67b
+
+* Security - Check the remote of incoming federated shares and of messages to it
+
+   The endpoints that receive federated shares need no sign-in and accepted any
+   address as remote. Access to the files of such a share is checked, but accepting
+   or declining it still sent requests to the given address, also inside the own
+   network, and the answer told whether a user name exists, without any limit.
+   Incoming shares are now refused unless this server may access their remote; the
+   address that would be stored is checked, before the recipient is looked up.
+   Messages to other servers and the lookup of their endpoints are checked in the
+   same way, and so are the requests to trusted servers if this server adds them
+   automatically.
+
+   Refused requests are counted per caller and name; after too many of them the
+   server answers with 429. The same name has to wait for up to two minutes, other
+   names from the same address for up to ten seconds. A check that is still running
+   counts as well, so that one address cannot occupy the server with many slow name
+   lookups. A server that sends shares no longer repeats a request the other side
+   has refused, and it shows the reason the other side gave.
+
+   Sending shares to servers in the own network now needs
+   'sharing.federation.allowLocalRemotes' => true as well. Receiving them already
+   did. A server that uses another port than 80 or 443 needs https.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/a28b245
+
+* Security - Limit redirects of federated shares to the web ports
+
+   The check of the targets of a federated share accepted any port of a public
+   address. A remote could redirect a download to another port of this server's own
+   public address: such requests travel over the loopback interface, past the
+   firewall, and reach services that listen on all interfaces and are only blocked
+   from outside. Their answer came back as file content. Requests and redirects are
+   now limited to the ports 80 and 443. If a share is registered under another
+   port, that port stays allowed for its own host and over https.
+
+   Services on the web ports of this machine are out of reach as well, because some
+   of them answer local requests without asking, such as the status page of Apache.
+   A second instance on the same machine stays reachable over https. A share with
+   an account of the same server also works if the name of the server leads to an
+   internal address.
+
+   International host names are now checked and requested in the same spelling; a
+   name with "ß" was looked up as one host and requested from another. A refused
+   target is logged as a warning that names the reason.
+
+   The list of refused networks covers more special IPv6 ranges (former site-local
+   addresses, NAT64 for local use, Teredo and the other IETF protocol assignments),
+   square brackets are only accepted around an IPv6 address, the probe of a new
+   remote connects to the address that was checked, and the storage of a share
+   never runs without the check.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/faf7c3c
+
+* Security - Read X-Forwarded-For from the right
+
+   Behind a trusted proxy, the client address was the leftmost entry of
+   X-Forwarded-For. A proxy that appends to the header leaves the value sent by
+   the client in that place, so a client could choose its own address. With a new
+   address for every attempt, the brake on failed logins, two-factor codes and
+   link passwords never slowed such a client down, the log showed the forged
+   address, and a forged 127.0.0.1 passed the localhost check of the web executor
+   for occ. Instances without trusted_proxies, or with a single proxy that
+   replaces the header, were not affected.
+
+   The list is now read from the right: addresses in trusted_proxies are skipped
+   and the first other address is the client. A port behind the address is ignored,
+   an entry that is not an IP address ends the search. If the list names no
+   client, the outermost listed proxy is used. IPv6 addresses in trusted_proxies
+   match in any spelling.
+
+   Behaviour change: with several proxies in a row, all of them have to be listed
+   in trusted_proxies. If only the last one is listed, all users share the address
+   of the proxy in front of it after the update. Users behind a company proxy that
+   sends the header itself now count with the public address of that proxy, as
+   behind any other shared address. Ranges in CIDR notation are still not
+   supported.
+
+   The setup checks on the admin page now also warn if X-Forwarded-For arrives but
+   is not evaluated because the proxy is missing in trusted_proxies, and if an
+   internal proxy between a public client and the server is not listed.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/cfdd025
+
+* Security - Count failed attempts with names the database cannot store
+
+   The brake on failed logins and other attempts stores the name an attempt was aimed
+   at. The caller chooses it, also without signing in. Names longer than 255
+   characters, with a null byte or with a character of four bytes were refused by the
+   database, depending on its type and character set. The attempt was then not
+   counted, and each one wrote an error with a stack trace to the log. Such names are
+   now counted by their checksum.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/60065f2
+
+* Security - Count all pending chunks of uploads through public links
+
+   A large file uploaded through a public link arrives in chunks, which wait in the
+   cache folder of the owner until the upload is complete. That folder does not
+   count towards the quota, and the quota check looked only at the chunks of the
+   same transfer. Anyone with an upload link could start transfers without
+   finishing them and fill the disk. A false OC-Total-Length or
+   X-Expected-Entity-Length, a missing Content-Length, leading zeros in the chunk
+   index and "OC-Chunked: 0" got around the check as well.
+
+   For public links, all waiting chunks together now have to fit into the free
+   space of the owner; otherwise the server answers with 507. The real
+   Content-Length counts, and a chunk without one is refused with 411; browsers
+   always send it. When the space runs out, expired chunks are removed first. The
+   check is repeated once a chunk is stored, so parallel requests cannot get past
+   it.
+
+   Links that only allow uploading also left the chunks of every finished upload
+   behind, because the permissions of the link kept the server from deleting them:
+   each file took up its size twice until the owner signed in again. The server now
+   removes them. The files of the owner stay protected as before.
+
+   Behaviour change: the chunks of an aborted upload count until they expire, about
+   25 hours after they were sent (cache_chunk_gc_ttl plus one hour). Storages that
+   do not report their free space have no such limit, as before.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/2102ebe
+
+* Security - Generate the address in a public link mail on the server
+
+   The mail for a public link carried the address that the client had sent. The
+   check looked only at the host as PHP reads it, so addresses that a browser opens
+   on a different host passed, as did other schemes. A signed-in user could send
+   mails with a link of their choice in the name of the instance. Sending mails for
+   links has to be switched on by the administrator, it is off by default.
+
+   Only the token is taken from the request now, and the server generates the
+   address itself, in the same way as the share API does. The check of the address
+   additionally refuses schemes other than http and https, user names, backslashes,
+   white space and control characters.
+
+   Behaviour change: with several trusted domains, the mail carries the address
+   that the server generates for the current request.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/80a0a79
 
 * Security - Pin the ImageMagick coder for previews of very large images
 
@@ -187,6 +359,194 @@ administrators no longer get an error message in the user list options.
 
    https://github.com/BWTECH-github/owncloud.online/commit/d6a2d76
 
+* Security - Respect WebDAV locks in bulk uploads and in the MCP write tools
+
+   A file locked over WebDAV (LOCK), for example by an office program that has it
+   open, could still be changed in two ways, because both write through the file
+   API and the locks are only checked by the WebDAV server for the address of a
+   request. The bulk upload of the desktop client (POST remote.php/dav/bulk)
+   overwrote such a file. The MCP connector (oco_mcp) overwrote, moved and deleted
+   it with files_write, files_move and files_delete; only accounts in a group
+   listed in write_groups, with enable_write switched on, could use these tools.
+   Below a folder locked with depth infinity, both ways created new files and
+   folders. No permission was bypassed: the account was allowed to change the
+   file, the lock of the other program was ignored and its changes could be lost.
+
+   Both now check the same locks as PUT, MKCOL, MOVE and DELETE over WebDAV, on
+   the file itself and on the folders above it. In a bulk upload the locked file is
+   reported as failed with "File is locked" and the other files of the request are
+   stored. The five MCP write tools refuse the call; for moving and deleting, a
+   lock on something inside a folder counts as well, and copying out of a locked
+   file still works. Locks held by the own account count too, because neither way
+   can send a lock token. A folder locked with depth 0 protects only the folder
+   itself, as over WebDAV.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9787ae7
+
+* Security - Keep MCP sessions per account and limit their number and size
+
+   The MCP connector (oco_mcp) kept the sessions of all accounts in one folder,
+   without a link to an account. An account that knew the session id of another
+   one could continue or end that session. The tools always ran as the account
+   that had signed in, but the answers passed through the session file: when both
+   accounts sent requests at the same moment, the second one could receive an
+   answer meant for the first, including file contents. Session ids are random
+   and cannot be guessed, and only the client that opened a session gets its id.
+   Nothing limited the number or the size of the session files in the data
+   directory either.
+
+   Every account now has its own folder. The session id of another account is
+   unknown and answered with 404. An account has at most 50 sessions; when it
+   opens another one, the session that has been idle the longest ends. A session
+   file holds at most 1 MiB. The cleanup removes expired sessions of all accounts
+   and those left in the old shared folder.
+
+   The answers of the tools are no longer written to the data directory on their
+   way to the client. Requests that a client sends at the same time in one session
+   no longer receive each other's answer. They also wrote through the same
+   temporary file and could leave the session empty; from then on every request of
+   that session failed with "Internal MCP error". Each request now uses a
+   temporary file of its own.
+
+   Behaviour change: clients that are connected during the update get a 404 once
+   and have to start a new session with "initialize", as after one hour without a
+   request.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/350f238
+
+* Security - Check new file names in the MCP connector like WebDAV does
+
+   The write tools of the MCP connector (oco_mcp) accepted names that WebDAV and
+   the web interface refuse. The core treats names ending in ".part" as unfinished
+   uploads: files_write stored such files, but they had no entry in the file
+   cache, showed up in no listing and did not count towards the quota. The core
+   also reports full permissions for these paths, so files_write could place such
+   a file in a folder that was shared read-only, in the storage of its owner. Only
+   accounts in a group listed in write_groups, with enable_write switched on,
+   could use this.
+
+   files_write, files_mkdir, files_move and files_copy now check every new name
+   with the rules of WebDAV before they create anything, missing parent folders
+   included. Names ending in ".part" or ".filepart" are refused anywhere in the
+   target path, even if a folder with that name exists. Control characters and the
+   name "*" are refused, too. Blocked names such as ".htaccess" and names over 255
+   bytes, which only caused a general error, now get a clear message, and
+   files_mkdir no longer leaves empty parent folders behind for them.
+
+   Files and folders that already end in ".part" or ".filepart" are not removed.
+   They can still be read, renamed with files_move and deleted with files_delete,
+   those ending in ".part" without the trash bin. The latter only show up in the
+   data directory: search it for this extension and leave out running uploads
+   (".ocTransferId" in the name).
+
+   https://github.com/BWTECH-github/owncloud.online/commit/c10af25
+
+* Security - Keep raw requests of the MCP connector out of the log
+
+   The library behind the MCP connector (oco_mcp) reports every incoming message
+   on info level, as one text that holds the whole request. The connector replaces
+   secrets by the name of their field before it writes to the log and found no
+   field in that text. With loglevel 0 or 1, or a matching entry in
+   log.conditions, owncloud.log therefore showed the passwords given to
+   users_create and shares_create_link and the contents given to files_write.
+   With the default loglevel 2 it did not.
+
+   Info messages of the library are no longer passed on. Notices, warnings and
+   errors still are, with passwords and contents replaced, and every call of a
+   write tool is still logged with the account and the target.
+
+   If an instance ran with such a log level while the connector was in use, search
+   its log files, including rotated and archived ones, for "Received message to
+   process", change the passwords found there and delete those lines.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/28bd2b4
+
+* Security - Keep comment texts and AI questions of the MCP connector out of the log
+
+   When a tool of the MCP connector (oco_mcp) refuses a call, the arguments are
+   written to owncloud.log to help with the search for the cause. Passwords and
+   file contents were replaced, the text given to comments_add and the question
+   given to ai_ask were not.
+
+   They are replaced now, too. The path, the name of the tool and the reason of
+   the error remain in the log.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/66a64c4
+
+* Security - Keep internal error details out of bulk upload results
+
+   When a file of a bulk upload (POST remote.php/dav/bulk) failed with an error of
+   the storage or the database, the answer for that file carried the text of the
+   error unchanged. Such texts can name paths on the server, storage backends or
+   details of the database. Only a signed-in account whose upload ran into such an
+   error saw them. The errors were also written to no log, so an administrator
+   could not see why a bulk upload had failed.
+
+   The client now gets a fixed text for the kind of error: "File is locked",
+   "Permission denied", "Storage is temporarily not available" or "Could not write
+   file". Texts written for the user are still passed on: a refused file name, a
+   virus found by the antivirus app, or a folder that only takes end-to-end
+   encrypted files. The full error is written to owncloud.log with the app
+   "dav_bulkupload", for the first ten failed files of a request; any further ones
+   are counted in one line. A file that is in use and a refused file are not
+   logged. The format of the answer is unchanged.
+
+   The local storage put the full path into its error about a symbolic link, also
+   for a single upload. The answer no longer contains the path.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/4029ee8
+
+* Security - Hide secrets of apps in the output of occ config:list
+
+   Without --private, `occ config:list` replaced secret values from config.php, but
+   printed all app values from the database unchanged, among them the marketplace
+   key and the license key. The output is often copied into support tickets. App
+   values are now replaced if their name indicates a secret, with the rule
+   `config:app:set` already uses for its own output. Switches such as "yes" or "0"
+   stay readable.
+
+   Behaviour change: a file for `occ config:import` has to be created with
+   `config:list --private`. The import refuses a file that still contains the
+   placeholder. Until now, it wrote the placeholder over the real passwords, keys
+   and the salt of the instance.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/888b3b2
+
+* Security - Hide the parameters of all methods that take passwords in the log
+
+   Before a stack trace is written to the log, the parameters of methods that
+   receive a password or a token are replaced. Several methods were missing from
+   the list, among them the check of the password kept in a session, creating
+   accounts, resetting passwords, signing in with a token or cookie, checking link
+   passwords, the hasher and the secret shared with trusted servers. If an error
+   occurred in one of them, the first 15 characters could end up in owncloud.log.
+   Systems with zend.exception_ignore_args switched on, as in the php.ini of Debian
+   and Ubuntu, were not affected.
+
+   All of these methods are on the list now. The documentation recommends
+   zend.exception_ignore_args, which also covers what a list of names cannot.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/ab57d6a
+
+* Security - Do not ask a foreign server for updates by default
+
+   Without `updater.server.url`, the update check asked updates.owncloud.com, which
+   does not belong to owncloud.online. That server received the version, the channel
+   and the exact installation time of the instance, and it decided which link
+   administrators saw for an update. It does not know the versions of
+   owncloud.online, so the check never found anything. There is no default server
+   any more: the check runs only if `updater.server.url` is set.
+
+   `'updatechecker' => false` only kept the notification in the web interface away.
+   The daily background job and the admin page still sent the request. The setting
+   now applies everywhere.
+
+   Behaviour change: without a configured server, the admin page says that the
+   update check is switched off, and no longer claims that the version is up to
+   date. Instances with a configured server are not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/54dc406
+
 * Security - Update phpseclib/phpseclib to 3.0.60 and rhukster/dom-sanitizer to 1.0.22
 
    phpseclib 3.0.60 fixes 13 advisories published on 21 December 2026: one
@@ -241,6 +601,24 @@ administrators no longer get an error message in the user list options.
 
    https://github.com/BWTECH-github/owncloud.online/commit/efda144
 
+* Security - Update the Market app to 1.2.6
+
+   If a request to the marketplace failed, PHP could write the key from the support
+   contract to the log, depending on its settings for the arguments of exceptions.
+   The key no longer appears in stack traces.
+
+   With marketplace.ca set to false, the Market checked no TLS certificate, not
+   even for the packages it installs. The setting now only takes the path of a
+   readable file or directory with CA certificates, any other value is ignored with
+   a warning. Behaviour change: setups that use false because of a self-signed
+   certificate have to store the CA certificate in a file and enter its path.
+
+   Packages from http:// addresses of a local catalog need a checksum, and redirects
+   from https:// to http:// are refused there. Nothing changes for the regular
+   marketplace, its packages always came with a checksum.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bee2327
+
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive
 
    An upload to a federated share or to an external WebDAV storage was reported as
@@ -262,6 +640,92 @@ administrators no longer get an error message in the user list options.
    together with the key.
 
    https://github.com/BWTECH-github/owncloud.online/commit/942e720
+
+* Bugfix - Finish the exchange with trusted servers
+
+   Two servers that trust each other exchange a shared secret through background
+   jobs. If the two administrators added each other's server one after the other,
+   the first server refused the request of the second one in most cases, and the
+   exchange never finished: the status stayed yellow and the system address book was
+   not synchronised. The cause was a comparison with the token of an exchange that
+   was no longer pending.
+
+   The endpoint for the exchange needs no sign-in, and a foreign call with the
+   address of a trusted server could also break off a running exchange. The own
+   exchange now stays open until the shared secret has arrived, whatever a foreign
+   call claims, and the endpoint answers too many calls from one address with 429.
+
+   Servers that are stuck since an earlier version stay stuck. Remove the server on
+   one side and add it again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9
+
+* Bugfix - Report a federated share that the other server refused
+
+   When the server of the recipient refused a federated share - because the user
+   does not exist there, for example - the sender was still told that the file was
+   shared. The share stayed in the list of the sender although it never arrived.
+   The answer of the other server is now read correctly: the share is removed
+   again and the sender sees the reason the other server gave.
+
+   The opposite happened when a received share was shared again and the server of
+   the owner failed: the share was then sent directly and arrived, but the sender
+   was told that the file is already shared.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/122d38d
+
+* Bugfix - Keep the file cache of personal external storages with shares
+
+   When an instance is updated from a version before 11.1.1, the external
+   storages that users have set up personally get a storage ID of their own and
+   take their file cache along, unless the storage is mounted somewhere else as
+   well. Recipients of a share out of such a storage were taken for another mount
+   of it. A user who had shared a file or folder from a personal external storage
+   therefore started with an empty file cache after the update: the files got new
+   IDs, and the shares and tags set there were lost. Recipients of shares no
+   longer count, nor do entries left over from expired shares and removed mounts.
+   If the storage really is mounted elsewhere, the file cache stays there as
+   before and the log says so. The log now also names personal external storages
+   that could not be set up during the update, for example because a PHP extension
+   is missing on the command line. Only instances that allow users to mount
+   external storage are concerned. Instances that are already updated are not
+   repaired by this: there, the warning "starting with an empty one" in
+   owncloud.log names the mounts and accounts that were affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/211146f
+
+* Bugfix - Store the real user id of a share recipient in the MCP connector
+
+   The tool shares_create_user of the MCP connector (oco_mcp) stored the recipient
+   the way the client wrote it. The core finds an account regardless of upper and
+   lower case, but compares share recipients exactly. A share with "BOB" was
+   created for the account "bob", who never saw it, and the same item could be
+   shared a second time. The setting of the recipient for accepting new shares
+   automatically was read with the wrong id, too.
+
+   The tool now looks the account up and stores its user id, like the web
+   interface does. An unknown recipient is refused with "User not found" instead
+   of a general error.
+
+   Shares that were stored with a different spelling are not changed. In the table
+   oc_share they have share_type 0 and a share_with that matches a user_id in
+   oc_accounts only when upper and lower case are ignored. Delete such a share and
+   share the item again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/d5d3134
+
+* Bugfix - Respect the accept setting of a recipient written in another case
+
+   The sharing API finds an account regardless of upper and lower case and stores
+   the share for its real user id. Whether the recipient accepts new shares
+   automatically was read before that lookup, with the spelling of the request.
+   For "BOB" instead of "bob" the default counted: The share was accepted, even if
+   bob had switched that off in the personal settings.
+
+   The setting is now read with the real user id. The web interface always sends
+   that id and was not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f
 
 * Bugfix - Group search in the settings no longer hangs when typing quickly
 
@@ -323,6 +787,18 @@ administrators no longer get an error message in the user list options.
    page.
 
    https://github.com/BWTECH-github/owncloud.online/commit/13f5b49
+
+* Change - Shorter wait for other accounts behind the same address
+
+   After 20 failed attempts from one address, everybody behind that address had to
+   wait up to two minutes between two attempts, also with the right password. A
+   single device with an old password was enough to lock out a whole office or
+   school, or all users if trusted_proxies was not set.
+
+   The wait for other accounts behind the same address is now ten seconds at most.
+   The account that keeps failing still waits up to two minutes.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/54c84b9
 
 # Changelog for owncloud.online [11.1.4] (2026-12-16)
 
