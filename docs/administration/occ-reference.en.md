@@ -272,11 +272,20 @@ sudo -u www-data php8.4 occ config:system:set loglevel --value 2 --type integer
 `***REMOVED SENSITIVE VALUE***`. Among them are `dbpassword`, `passwordsalt`,
 `secret`, `mail_smtppassword`, `ldap_agent_password`, `marketplace.key`,
 `license-key`, the client secret under `openid-connect`, and the credentials
-under `redis` and `objectstore`. Only `--private` prints them in plain text. **The command does
-not filter app values from the database.** They appear unchanged in the output
-of `config:list all` and `config:list <app>`, even without `--private`. Never
-paste the output into a ticket or a repository without checking it first. The
-individual keys are described in [Configuration (config.php)](config-reference.en.md).
+under `redis` and `objectstore`. Since 11.1.5, it also replaces **app values from
+the database** whose name suggests a secret, that is, contains `credential`,
+`key`, `passwd`, `password`, `pwd`, `salt`, `secret`, or `token`. Switches such as
+`yes`, `no`, `0`, and `1` stay readable. Only `--private` prints everything in
+plain text; `config:app:get` shows a single value.
+
+The name is only a hint: a secret with an inconspicuous name still appears in the
+output. Never paste it into a ticket or a repository without checking it first.
+The individual keys are described in
+[Configuration (config.php)](config-reference.en.md).
+
+For `config:import`, the file needs the real values, that is, the output of
+`config:list --private`. If it still contains a placeholder, the import stops
+before it changes anything.
 
 ## Background jobs {#hintergrundauftraege}
 

@@ -22,6 +22,7 @@
 namespace Tests\Core\Command\Config;
 
 use OC\Core\Command\Config\Import;
+use OCP\IConfig;
 use Test\TestCase;
 
 class ImportTest extends TestCase {
@@ -180,5 +181,25 @@ class ImportTest extends TestCase {
 		} catch (\UnexpectedValueException $e) {
 			$this->assertStringStartsWith($expectedException, $e->getMessage());
 		}
+	}
+
+	public function removedValues() {
+		return [
+			'system value' => [['system' => ['secret' => IConfig::SENSITIVE_VALUE]], 'secret'],
+			'nested system value' => [['system' => ['redis' => ['host' => 'localhost', 'password' => IConfig::SENSITIVE_VALUE]]], 'redis'],
+			'app value' => [['apps' => ['market' => ['key' => IConfig::SENSITIVE_VALUE]]], 'market":"key'],
+		];
+	}
+
+	/**
+	 * Die Ausgabe von config:list ohne --private enthaelt statt der Geheimnisse
+	 * einen Platzhalter. Eingelesen ueberschriebe er die echten Werte.
+	 *
+	 * @dataProvider removedValues
+	 */
+	public function testPlaceholderOfConfigListIsRefused($configArray, $name) {
+		$this->expectException(\UnexpectedValueException::class);
+		$this->expectExceptionMessage($name);
+		self::invokePrivate($this->command, 'validateArray', [$configArray]);
 	}
 }

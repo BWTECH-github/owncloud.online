@@ -275,12 +275,20 @@ sudo -u www-data php8.4 occ config:system:set loglevel --value 2 --type integer
 durch `***REMOVED SENSITIVE VALUE***`, darunter `dbpassword`, `passwordsalt`,
 `secret`, `mail_smtppassword`, `ldap_agent_password`, `marketplace.key`,
 `license-key`, das Client-Geheimnis unter `openid-connect` und die Zugangsdaten
-unter `redis` und `objectstore`. Erst `--private` gibt sie im Klartext aus. **Die App-Werte aus
-der Datenbank filtert der Befehl nicht.** Sie stehen bei `config:list all` und
-`config:list <app>` auch ohne `--private` unverändert in der Ausgabe. Die
-Ausgabe gehört deshalb in keinem Fall ungeprüft in ein Ticket oder ein
+unter `redis` und `objectstore`. **App-Werte aus der Datenbank** ersetzt er seit
+11.1.5, wenn ihr Name auf ein Geheimnis hinweist, also `credential`, `key`,
+`passwd`, `password`, `pwd`, `salt`, `secret` oder `token` enthält. Schalter wie
+`yes`, `no`, `0` und `1` bleiben lesbar. Erst `--private` gibt alles im Klartext
+aus; einen einzelnen Wert zeigt `config:app:get`.
+
+Der Name ist nur ein Anhaltspunkt: Ein Geheimnis mit unauffälligem Namen steht
+weiter in der Ausgabe. Sie gehört deshalb nie ungeprüft in ein Ticket oder ein
 Repository. Die einzelnen Schlüssel beschreibt
 [Konfiguration (config.php)](config-reference.md).
+
+Für `config:import` braucht die Datei die echten Werte, also `config:list
+--private`. Enthält sie noch einen Platzhalter, bricht der Import ab, bevor er
+etwas ändert.
 
 ## Hintergrund-Jobs
 

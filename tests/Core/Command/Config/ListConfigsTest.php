@@ -259,6 +259,61 @@ class ListConfigsTest extends TestCase {
 					],
 				]),
 			],
+			'one app, secrets hidden' => [
+				'files',
+				[],
+				[],
+				[
+					['files', false, [
+						'enabled' => 'yes',
+						'key' => 'abc-123',
+						'webdav_Password' => 'geheim',
+						'token' => '',
+						'enforce_password' => 'yes',
+						'show_key' => '0',
+					]],
+				],
+				false,
+				\json_encode([
+					'apps' => [
+						'files' => [
+							'enabled' => 'yes',
+							'key' => IConfig::SENSITIVE_VALUE,
+							'webdav_Password' => IConfig::SENSITIVE_VALUE,
+							'token' => '',
+							'enforce_password' => 'yes',
+							'show_key' => '0',
+						],
+					],
+				]),
+			],
+			'one app, --private' => [
+				'files',
+				[],
+				[],
+				[
+					['files', false, ['key' => 'abc-123']],
+				],
+				true,
+				\json_encode(['apps' => ['files' => ['key' => 'abc-123']]]),
+			],
+			'all apps, secrets hidden' => [
+				'all',
+				['secret'],
+				[['secret', 'N;', IConfig::SENSITIVE_VALUE]],
+				[
+					['files', false, ['license-key' => 'oc-1-2-3']],
+					['core', false, ['installedat' => '1430388388', 'mail_secret' => 'geheim']],
+				],
+				false,
+				\json_encode([
+					'system' => ['secret' => IConfig::SENSITIVE_VALUE],
+					'apps' => [
+						'core' => ['installedat' => '1430388388', 'mail_secret' => IConfig::SENSITIVE_VALUE],
+						'files' => ['license-key' => IConfig::SENSITIVE_VALUE],
+					],
+				]),
+			],
 		];
 	}
 

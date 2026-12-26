@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - hide secrets of apps unless --private is given
  */
 
 namespace OC\Core\Command\Config;
@@ -24,12 +29,15 @@ namespace OC\Core\Command\Config;
 use OC\Core\Command\Base;
 use OC\SystemConfig;
 use OCP\IAppConfig;
+use OCP\IConfig;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 class ListConfigs extends Base {
+	use SensitiveValueTrait;
+
 	protected $defaultOutputFormat = self::OUTPUT_FORMAT_JSON_PRETTY;
 
 	/** * @var SystemConfig */
@@ -87,20 +95,48 @@ class ListConfigs extends Base {
 					'apps' => [],
 				];
 				foreach ($apps as $appName) {
-					$configs['apps'][$appName] = $this->appConfig->getValues($appName, false);
+					$configs['apps'][$appName] = $this->getAppConfigs($appName, $noSensitiveValues);
 				}
 				break;
 
 			default:
 				$configs = [
 					'apps' => [
-						$app => $this->appConfig->getValues($app, false),
+						$app => $this->getAppConfigs($app, $noSensitiveValues),
 					],
 				];
 		}
 
 		$this->writeArrayInOutputFormat($input, $output, $configs);
 		return 0;
+	}
+
+	/**
+	 * Get the configs of an app
+	 *
+	 * Welche Werte einer App geheim sind, weiß der Kern nicht. Er erkennt sie wie
+	 * config:app:set am Namen. Schalter wie "yes" oder "0" bleiben lesbar, auch
+	 * wenn ihr Name dazu passt: Geheim ist daran nichts, und ohne sie wäre etwa
+	 * nicht zu sehen, ob für Links ein Passwort verlangt wird.
+	 *
+	 * @param string $app
+	 * @param bool $noSensitiveValues
+	 * @return array|false
+	 */
+	protected function getAppConfigs($app, $noSensitiveValues) {
+		$configs = $this->appConfig->getValues($app, false);
+		if (!$noSensitiveValues || !\is_array($configs)) {
+			return $configs;
+		}
+
+		$switches = ['', '0', '1', 'yes', 'no', 'true', 'false', 'on', 'off'];
+		foreach ($configs as $key => $value) {
+			if ($this->isSensitiveKeyName($key) && !\in_array(\strtolower((string)$value), $switches, true)) {
+				$configs[$key] = IConfig::SENSITIVE_VALUE;
+			}
+		}
+
+		return $configs;
 	}
 
 	/**

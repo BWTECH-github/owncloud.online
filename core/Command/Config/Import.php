@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - refuse the placeholder that config:list prints instead of secrets
  */
 
 namespace OC\Core\Command\Config;
@@ -172,6 +177,7 @@ class Import extends Command {
 		if (!\is_array($configValue) && !\is_bool($configValue) && !\is_int($configValue) && !\is_string($configValue) && $configValue !== null) {
 			throw new \UnexpectedValueException('Invalid system config value for "' . $configName . '". Only arrays, bools, integers, strings and null (delete) are allowed.');
 		}
+		$this->refusePlaceholder($configValue, $configName);
 		if (\is_array($configValue)) {
 			foreach ($configValue as $key => $value) {
 				$this->checkTypeRecursively($value, $configName);
@@ -190,7 +196,22 @@ class Import extends Command {
 				if (!\is_int($value) && !\is_string($value) && $value !== null) {
 					throw new \UnexpectedValueException('Invalid app config value for "' . $app . '":"' . $name . '". Only integers, strings and null (delete) are allowed.');
 				}
+				$this->refusePlaceholder($value, $app . '":"' . $name);
 			}
+		}
+	}
+
+	/**
+	 * config:list ersetzt Geheimnisse ohne --private durch einen Platzhalter.
+	 * Eingelesen überschriebe er die echten Werte - Passwörter, Schlüssel und das
+	 * Salz der Instanz wären verloren.
+	 *
+	 * @param mixed $value
+	 * @param string $name
+	 */
+	private function refusePlaceholder($value, $name) {
+		if ($value === IConfig::SENSITIVE_VALUE) {
+			throw new \UnexpectedValueException('The value of "' . $name . '" was removed when the file was created. Use "config:list --private" to create a file for the import.');
 		}
 	}
 }
