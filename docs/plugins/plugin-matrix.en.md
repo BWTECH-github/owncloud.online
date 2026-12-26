@@ -1,7 +1,7 @@
 # Plugin matrix
 
 Apps that ship as packages of their own for owncloud.online 11.1, with the
-current version in the Marketplace (as of December 23, 2026). `market` (1.2.5)
+current version in the Marketplace (as of December 26, 2026). `market` (1.2.6)
 and `oco_mcp` (1.1.3) come with the core. Which apps are enabled in an instance
 is decided by its operator. Apps with a support contract are marked in the
 "Availability" column, see [Market: support contract](apps/market.en.md#api-schluessel).
@@ -23,7 +23,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | Custom Groups | `customgroups` | 1.0.14 | collaboration | Marketplace |
 | Default encryption module | `encryption` | 3.0.4 | security | Marketplace |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marketplace |
-| External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marketplace |
+| External Storage: S3 | `files_external_s3` | 3.0.6 | storage | Marketplace |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marketplace |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marketplace |
 | Guests | `guests` | 1.0.11 | collaboration | Marketplace |
@@ -38,7 +38,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | owncloud.online Theme | `theme-owncloudonline` | 3.1.17 | – | Support contract |
 | Password Policy | `password_policy` | 3.0.4 | security | Marketplace |
 | PDF Viewer | `files_pdfviewer` | 2.0.13 | productivity | Marketplace |
-| S3 Primary Object Storage | `files_primary_s3` | 2.1.0 | storage | Marketplace |
+| S3 Primary Object Storage | `files_primary_s3` | 2.1.1 | storage | Marketplace |
 | SAML/SSO Integration | `user_shibboleth` | 5.0.4 | integration | Support contract |
 | Text Editor | `files_texteditor` | 3.0.4 | productivity | Marketplace |
 | Web tools | `oco_webtools` | 1.0.2 | integration | Support contract |

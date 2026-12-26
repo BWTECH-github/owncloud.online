@@ -2,7 +2,7 @@
 
 !!! note "Öffentlich im Marktplatz"
     Die App ist ohne API-Schlüssel im Marktplatz sichtbar und lässt sich direkt
-    über den Markt installieren. Diese Seite beschreibt Version 2.1.0.
+    über den Markt installieren. Diese Seite beschreibt Version 2.1.1.
 
 Mit dieser App legt owncloud.online die Inhalte aller Dateien in einem
 S3-Bucket ab statt im Datenverzeichnis. Dateinamen, Freigaben und Rechte

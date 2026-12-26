@@ -2,7 +2,7 @@
 
 !!! note "Available on the Marketplace"
     The app is listed on the Marketplace without an API key and installs
-    directly from the Market app. This page covers version 2.1.0.
+    directly from the Market app. This page covers version 2.1.1.
 
 With this app, owncloud.online stores the content of every file in an S3
 bucket instead of the data directory. File names, shares, and permissions stay

@@ -1,7 +1,7 @@
 # Plugin-Matrix
 
 Apps, die mit owncloud.online 11.1 als eigenes Paket ausgeliefert werden, mit der
-aktuellen Version im Marktplatz (Stand 23.12.2026). `market` (1.2.5) und
+aktuellen Version im Marktplatz (Stand 26.12.2026). `market` (1.2.6) und
 `oco_mcp` (1.1.3) kommen mit dem Kern. Welche Apps in einer Instanz eingeschaltet
 sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 „Verfügbarkeit“ gekennzeichnet, siehe [Markt: Support-Vertrag](apps/market.md#api-schluessel).
@@ -23,7 +23,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Custom Groups | `customgroups` | 1.0.14 | collaboration | Marktplatz |
 | Default encryption module | `encryption` | 3.0.4 | security | Marktplatz |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marktplatz |
-| External Storage: S3 | `files_external_s3` | 3.0.5 | storage | Marktplatz |
+| External Storage: S3 | `files_external_s3` | 3.0.6 | storage | Marktplatz |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marktplatz |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marktplatz |
 | Guests | `guests` | 1.0.11 | collaboration | Marktplatz |
@@ -38,7 +38,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | owncloud.online Theme | `theme-owncloudonline` | 3.1.17 | – | Support-Vertrag |
 | Password Policy | `password_policy` | 3.0.4 | security | Marktplatz |
 | PDF Viewer | `files_pdfviewer` | 2.0.13 | productivity | Marktplatz |
-| S3 Primary Object Storage | `files_primary_s3` | 2.1.0 | storage | Marktplatz |
+| S3 Primary Object Storage | `files_primary_s3` | 2.1.1 | storage | Marktplatz |
 | SAML/SSO Integration | `user_shibboleth` | 5.0.4 | integration | Support-Vertrag |
 | Text Editor | `files_texteditor` | 3.0.4 | productivity | Marktplatz |
 | Web tools | `oco_webtools` | 1.0.2 | integration | Support-Vertrag |

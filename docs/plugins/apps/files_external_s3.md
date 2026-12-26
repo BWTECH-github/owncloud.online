@@ -2,7 +2,7 @@
 
 !!! note "Öffentlich im Marktplatz"
     Die App ist ohne API-Schlüssel im Marktplatz sichtbar und lässt sich direkt
-    über den Markt installieren. Diese Seite beschreibt Version 3.0.5.
+    über den Markt installieren. Diese Seite beschreibt Version 3.0.6.
 
 Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen
 Objektspeicher als Ordner in die Dateiansicht ein. Die Dateien bleiben im
