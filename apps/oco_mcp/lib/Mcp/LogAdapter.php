@@ -4,6 +4,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - info messages of the SDK are dropped, they contain the whole request
  */
 namespace OCA\OcoMcp\Mcp;
 
@@ -17,8 +21,13 @@ use Psr\Log\LoggerInterface;
  * (Speicherausfall, fehlende Rechte, Ausnahmen aus Kern-Managern) sah der
  * Betrieb nie. Das SDK legt bei Fehlern die vollständigen Argumente eines
  * Aufrufs in den Kontext (CallToolHandler) - Kennwörter (users_create) und
- * Dateiinhalte (files_write) werden hier vorher ersetzt. Debug-Meldungen des
- * SDK (jeder Aufruf samt Argumenten) gehen nicht weiter.
+ * Dateiinhalte (files_write) werden hier vorher ersetzt.
+ *
+ * Info- und Debug-Meldungen des SDK gehen nicht weiter. Auf Info-Stufe meldet
+ * es jede eingehende Anfrage als einen Text (Protocol::processInput()), und
+ * darin findet die Schwärzung nach Schlüsselnamen nichts: Mit loglevel 1
+ * standen Kennwörter und Dateiinhalte im Protokoll. Schreibende Aufrufe hält
+ * McpController::logWriteCalls() mit Konto und Ziel fest, ohne Inhalte.
  *
  * Bewusst ohne AbstractLogger/LogLevel: psr/log stellt der Kern (Version 3),
  * das mitgelieferte SDK bringt es nicht mit.
@@ -26,7 +35,8 @@ use Psr\Log\LoggerInterface;
 final class LogAdapter implements LoggerInterface {
 	/** Schlüssel, deren Werte nie ins Protokoll gehören (Teilwort, ohne Groß-/Kleinschreibung) */
 	private const GEHEIM = ['password', 'secret', 'token', 'content', 'base64', 'data', 'authorization'];
-	private const STUFEN = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info'];
+	/** Stufen, die weitergehen; info und debug fehlen mit Absicht (siehe oben) */
+	private const STUFEN = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice'];
 
 	public function __construct(private readonly ILogger $logger) {
 	}
@@ -56,7 +66,6 @@ final class LogAdapter implements LoggerInterface {
 	}
 
 	public function info(string|\Stringable $message, array $context = []): void {
-		$this->log('info', $message, $context);
 	}
 
 	public function debug(string|\Stringable $message, array $context = []): void {

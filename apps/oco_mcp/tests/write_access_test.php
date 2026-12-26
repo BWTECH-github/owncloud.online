@@ -438,18 +438,17 @@ namespace {
 	}
 
 	/**
-	 * Baut einen echten MCP-Server über ServerFactory und meldet je Werkzeug,
-	 * ob es angemeldet wurde.
+	 * ServerFactory mit leeren Attrappen. Was ein Test braucht, ersetzt er.
 	 *
-	 * @return array<string,bool>|null null, wenn sich das Register nicht lesen lässt
+	 * @param array<class-string, object> $ersatz Schnittstelle → Objekt
 	 */
-	function werkzeuge(bool $writeEnabled, string $datenverzeichnis): ?array {
-		$factory = new \OCA\OcoMcp\Mcp\ServerFactory(
+	function baueFabrik(string $datenverzeichnis, array $ersatz = []): \OCA\OcoMcp\Mcp\ServerFactory {
+		return new \OCA\OcoMcp\Mcp\ServerFactory(
 			new class implements \OCP\Files\IRootFolder {
 			},
 			new class implements \OCP\Share\IManager {
 			},
-			new class implements \OCP\IUserManager {
+			$ersatz[\OCP\IUserManager::class] ?? new class implements \OCP\IUserManager {
 			},
 			new class implements \OCP\IGroupManager {
 			},
@@ -468,13 +467,38 @@ namespace {
 					return false;
 				}
 			},
-			new class implements \OCP\ILogger {
+			$ersatz[\OCP\ILogger::class] ?? new class implements \OCP\ILogger {
 			}
 		);
+	}
 
+	/**
+	 * Schickt Werkzeugaufrufe in einer eigenen Sitzung durch einen gebauten
+	 * Server: dieselbe Kette aus Protokoll, Werkzeug und Sitzungsspeicher wie bei
+	 * einer Anfrage, nur ohne HTTP.
+	 *
+	 * @param list<array{0: string, 1: array<string, mixed>}> $aufrufe Name und Argumente
+	 */
+	function rufeWerkzeuge(\Mcp\Server $server, array $aufrufe): void {
+		$nachrichten = [['jsonrpc' => '2.0', 'id' => 0, 'method' => 'initialize', 'params' => [
+			'protocolVersion' => '2025-03-26', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1'],
+		]]];
+		foreach ($aufrufe as $nr => [$name, $argumente]) {
+			$nachrichten[] = ['jsonrpc' => '2.0', 'id' => $nr + 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $argumente]];
+		}
+		$server->run(new \Mcp\Server\Transport\InMemoryTransport(\array_map('json_encode', $nachrichten)));
+	}
+
+	/**
+	 * Baut einen echten MCP-Server über ServerFactory und meldet je Werkzeug,
+	 * ob es angemeldet wurde.
+	 *
+	 * @return array<string,bool>|null null, wenn sich das Register nicht lesen lässt
+	 */
+	function werkzeuge(bool $writeEnabled, string $datenverzeichnis): ?array {
 		// isAdmin = true, damit die Benutzer- und Gruppenwerkzeuge überhaupt in
 		// Frage kämen — sonst wäre ihr Fehlen kein Beweis.
-		$register = werkzeugregister($factory->build(new TestUser(), true, $writeEnabled));
+		$register = werkzeugregister(baueFabrik($datenverzeichnis)->build(new TestUser(), true, $writeEnabled));
 		if ($register === null) {
 			return null;
 		}
@@ -539,6 +563,47 @@ namespace {
 	foreach (SCHREIBWERKZEUGE as $name) {
 		check("mit Schreibrechten: {$name} ist angemeldet", ($mitSchreibrechten[$name] ?? false) === true);
 	}
+
+	/* ---------- Verkabelung: was ein Aufruf durch das SDK ins Protokoll bringt ---------- */
+	// Die Schwärzung allein war getestet und grün, das Kennwort stand trotzdem im
+	// Protokoll: als Teil der ganzen Anfrage, die das SDK auf Info-Stufe meldet.
+	// Deshalb hier über den gebauten Server, mit der Stufe des SDK selbst.
+	$protokoll = new class implements \OCP\ILogger {
+		/** @var list<string> */
+		public array $zeilen = [];
+
+		public function __call($stufe, $args) {
+			$this->zeilen[] = $stufe . ': ' . $args[0];
+		}
+	};
+	$konten = new class implements \OCP\IUserManager {
+		/** @var array<string, string> angelegte Konten mit Kennwort */
+		public array $angelegt = [];
+
+		public function userExists($uid) {
+			return isset($this->angelegt[$uid]);
+		}
+
+		public function createUser($uid, $password) {
+			$this->angelegt[$uid] = $password;
+			return false;
+		}
+	};
+	$server = baueFabrik($datenverzeichnis, [\OCP\ILogger::class => $protokoll, \OCP\IUserManager::class => $konten])
+		->build(new TestUser(), true, true);
+	rufeWerkzeuge($server, [
+		['users_create', ['user_id' => 'neu', 'password' => 'Geheim1!']],
+		['users_create', ['user_id' => 'neu', 'password' => 'Geheim2!']],
+	]);
+	$geschrieben = \implode("\n", $protokoll->zeilen);
+	check('Protokoll: die Aufrufe sind beim Werkzeug angekommen', $konten->angelegt === ['neu' => 'Geheim1!']);
+	check('Protokoll: kein Kennwort aus einem Aufruf durch das SDK', !\str_contains($geschrieben, 'Geheim'));
+	check(
+		'Protokoll: beide fehlgeschlagenen Aufrufe stehen darin, mit geschwärztem Kennwort',
+		\count($protokoll->zeilen) === 2
+		&& \str_starts_with($protokoll->zeilen[1], 'error: MCP: Error while executing tool "users_create": "User already exists: neu".')
+		&& \substr_count($geschrieben, '"password":"***"') === 2
+	);
 
 	entferneVerzeichnis($datenverzeichnis);
 

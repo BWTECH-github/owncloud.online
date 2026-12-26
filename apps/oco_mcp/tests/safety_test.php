@@ -15,6 +15,9 @@
  * gesperrten Ordner und, beim Verschieben und Löschen, ein Ordner mit
  * gesperrtem Inhalt.
  *
+ * 26.12.2026: Info-Meldungen des SDK, die die ganze Anfrage als Text tragen,
+ * kommen nicht ins Protokoll; Fehler weiterhin, mit geschwärzten Argumenten.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -69,6 +72,7 @@ namespace {
 	require_once __DIR__ . '/../lib/Security/CallLimiter.php';
 	require_once __DIR__ . '/../lib/Mcp/LogAdapter.php';
 
+	use OCA\OcoMcp\Mcp\LogAdapter;
 	use OCA\OcoMcp\Security\CallLimiter;
 	use OCA\OcoMcp\Tools\DownloadGuard;
 	use OCA\OcoMcp\Tools\FilesTool;
@@ -486,9 +490,41 @@ namespace {
 
 	// 7. Keine Geheimnisse im Protokoll
 	$roh = ['tool' => 'users_create', 'arguments' => ['user_id' => 'neu', 'password' => 'Geheim1!', 'content' => 'Inhalt', 'nested' => ['client_secret' => 'x']]];
-	$sauber = \OCA\OcoMcp\Mcp\LogAdapter::redact($roh);
+	$sauber = LogAdapter::redact($roh);
 	check('Kennwort im Protokoll ersetzt', $sauber['arguments']['password'] === '***' && $sauber['arguments']['content'] === '***' && $sauber['arguments']['nested']['client_secret'] === '***');
 	check('übrige Werte bleiben lesbar', $sauber['arguments']['user_id'] === 'neu' && $sauber['tool'] === 'users_create');
+
+	// So meldet das SDK jede eingehende Anfrage (Protocol::processInput): ganzer
+	// Text unter "message", darin sieht die Schwärzung nach Schlüsselnamen nichts.
+	$protokoll = new class implements \OCP\ILogger {
+		/** @var list<string> Stufe und Text jeder geschriebenen Zeile */
+		public array $zeilen = [];
+
+		public function __call($stufe, $args) {
+			$this->zeilen[] = $stufe . ': ' . $args[0];
+		}
+	};
+	$adapter = new LogAdapter($protokoll);
+	$anfrage = '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"users_create","arguments":{"user_id":"neu","password":"Geheim1!"}},"id":1}';
+	$adapter->info('Received message to process.', ['message' => $anfrage]);
+	$adapter->log('info', 'Received message to process.', ['message' => $anfrage]);
+	$adapter->log('INFO', 'Received message to process.', ['message' => $anfrage]);
+	$adapter->debug('Executing tool', $roh);
+	$adapter->log('debug', 'Executing tool', $roh);
+	check('Info- und Debug-Meldungen des SDK erzeugen keine Zeile', $protokoll->zeilen === []);
+	foreach (['notice', 'warning', 'error', 'critical', 'alert', 'emergency'] as $stufe) {
+		$protokoll->zeilen = [];
+		$adapter->{$stufe}('Error while executing tool', $roh);
+		$adapter->log($stufe, 'Error while executing tool', $roh);
+		check(
+			"Meldungen der Stufe {$stufe} kommen ins Protokoll, mit geschwärzten Argumenten",
+			\count($protokoll->zeilen) === 2
+			&& $protokoll->zeilen[0] === $protokoll->zeilen[1]
+			&& \str_starts_with($protokoll->zeilen[0], $stufe . ': MCP: Error while executing tool ')
+			&& \str_contains($protokoll->zeilen[0], '"user_id":"neu","password":"***"')
+			&& !\str_contains($protokoll->zeilen[0], 'Geheim1!')
+		);
+	}
 
 	// 8. OP-366: Anlegen nur mit Erstellen-Recht am Zielordner
 	$geteilt = new Speicher(new Freigabe(8, true));
