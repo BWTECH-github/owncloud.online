@@ -2303,27 +2303,14 @@
 	/**
 	 * Liest den Kontonamen aus der Zeilenüberschrift.
 	 *
-	 * Das Bild steht seit userRowAvatar mit in der Zelle und trägt einen
-	 * Anfangsbuchstaben - der gehört nicht in den Namen.
+	 * Nur aus seinem eigenen Element (settings/js/users/users.js): In der Zelle
+	 * stehen auch das Bild mit dem Anfangsbuchstaben, der Gast-Chip und das
+	 * Menü „Mehr“. Aus der ganzen Zelle gelesen hieß eine Zeile „Löschen:
+	 * kollegeAls Benutzer anmelden“.
 	 */
 	function zeilenKonto(tr) {
-		var zelle = tr.querySelector('th.name, td.name');
-		if (!zelle) {
-			return '';
-		}
-		var text = '';
-		for (var i = 0; i < zelle.childNodes.length; i++) {
-			var knoten = zelle.childNodes[i];
-			// Weder das Bild noch der Gast-Chip (settings/js/users/users.js)
-			// gehören zum Namen - sonst hieße die Zeile "Mehr: gast@… Gast".
-			if (knoten.nodeType === 1 && knoten.classList
-				&& (knoten.classList.contains('avatardiv')
-					|| knoten.classList.contains('oco-chip'))) {
-				continue;
-			}
-			text += knoten.textContent;
-		}
-		return text.replace(/\s+/g, ' ').trim();
+		var name = tr.querySelector('.oco-kontoname');
+		return name ? name.textContent.replace(/\s+/g, ' ').trim() : '';
 	}
 
 	/**

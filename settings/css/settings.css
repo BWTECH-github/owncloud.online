@@ -2454,16 +2454,6 @@ div.app-settings .section {
 	left: 0;
 }
 
-/* Gastkonten: der Chip rückt vor den Knopf (owncloud-online-screens.css
-   setzt ihn an die rechte Kante). */
-#body-settings.oco-shell #userlist tbody th.name .oco-chip--gast {
-	right: 48px;
-}
-
-#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody tr.oco-gastzeile th.name {
-	padding-right: 112px;
-}
-
 /* Beim Tabben rollt der Browser das fokussierte Feld nur so weit, bis es im
    Rollbehälter steht – die klebende Namensspalte zählt er dabei nicht mit.
    Gemessen lag der Knopf „Vollständigen Namen ändern“ danach unter ihr. Die
@@ -2776,6 +2766,14 @@ div.app-settings .section {
 	min-width: clamp(120px, 40vw, 176px);
 }
 
+/* Der Kontoname endet vor dem Knopf „Mehr“, für den die Zelle rechts Platz
+   hält, und bricht darin um. 38 sind Bild und Abstand; das Polster hält
+   mehrzeilige Namen von den Trennlinien weg. */
+#body-settings.oco-shell #userlist tbody th.name > .oco-konto {
+	padding: 8px 0;
+	max-width: min(calc(100% - 38px), calc(clamp(140px, 35vw, 200px) - 62px));
+}
+
 @media (max-width: 480px) {
 	#body-settings.oco-shell #userlist tbody th.name .avatardiv {
 		display: none;
@@ -2784,6 +2782,10 @@ div.app-settings .section {
 	#body-settings.oco-shell #userlist tbody th.name > span,
 	#body-settings.oco-shell #userlist tbody th.name > .name {
 		max-width: calc(clamp(140px, 35vw, 200px) - 24px);
+	}
+
+	#body-settings.oco-shell #userlist tbody th.name > .oco-konto {
+		max-width: 100%;
 	}
 }
 

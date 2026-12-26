@@ -136,6 +136,7 @@ module.exports = function(config) {
 					'settings/tests/js/settingsSpec.js',
 					'settings/tests/js/users/groupsSpec.js',
 					'settings/tests/js/users/deleteHandlerSpec.js',
+					'settings/tests/js/users/userListSpec.js',
 					'settings/tests/js/apps/appSettingsSpec.js',
 					'settings/tests/js/apps/mdHelperSpec.js',
 					'settings/tests/js/setpasswordSpec.js',
@@ -266,6 +267,8 @@ module.exports = function(config) {
 	// Felder der Vorlage im Testbereich stehen (settings/tests/js/panels/storedStateSpec.js).
 	files.push({pattern: 'settings/js/panels/persistentlocking.js', watched: true, included: false, served: true});
 	files.push({pattern: 'settings/js/panels/enforce2fa.js', watched: true, included: false, served: true});
+	// lädt settings/tests/js/users/userListSpec.js selbst, ohne den Startteil der Seite
+	files.push({pattern: 'settings/js/users/users.js', watched: true, included: false, served: true});
 
 	// serve images to avoid warnings
 	files.push({pattern: 'core/img/**/*', watched: false, included: false, served: true});

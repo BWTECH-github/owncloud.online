@@ -145,23 +145,25 @@ var UserList = {
 		$tr.data('displayname', user.displayname);
 		$tr.data('mailAddress', user.email);
 		$tr.data('restoreDisabled', user.isRestoreDisabled);
-		$tr.find('.name').text(user.name);
-		// Gastkonten (guests-App) sichtbar kennzeichnen: der Chip steht am
-		// Anmeldenamen. Bisher war ein Gast nur an der Gruppe guest_app zu
+		// Der Name steht in einem eigenen Kasten neben Bild und „Mehr“. Die
+		// Zelle darf wegen des Menüs nicht abschneiden: Ohne Kasten lief ein
+		// langer Name unter Chip und Knopf hindurch in die Nachbarspalte - bei
+		// Gästen immer, ihr Name ist die Mailadresse. Umbrochen wird möglichst
+		// hinter dem @. Den Namen liest zeilenKonto
+		// (core/js/owncloud-online-screens.js) aus .oco-kontoname.
+		var $konto = $('<span class="oco-konto"><span class="oco-kontoname"></span></span>');
+		var $kontoname = $konto.children().text(user.name);
+		$kontoname.html($kontoname.html().replace(/@/g, '@<wbr>'));
+		// Gastkonten (guests-App) sichtbar kennzeichnen: der Chip steht unter
+		// dem Anmeldenamen. Bisher war ein Gast nur an der Gruppe guest_app zu
 		// erkennen - und die steht in einer Nebenspalte, die auch abgeschaltet
-		// sein kann. Das Kennzeichen liefert der Server je Zeile (isGuest);
-		// wer den Namen aus der Zelle liest (core/js/owncloud-online-screens.js,
-		// zeilenKonto), lässt den Chip aus.
+		// sein kann. Das Kennzeichen liefert der Server je Zeile (isGuest).
 		if (user.isGuest === true) {
-			// Die Zeile bekommt eine Kennung, damit die Namenszelle rechts Platz
-			// für den Chip lässt (owncloud-online-screens.css): die Zelle schneidet
-			// mit overflow/ellipsis ab, ein angehängter Chip fiel bei 1440 px
-			// Breite hinter die Kante und war unsichtbar.
-			$tr.addClass('oco-gastzeile');
 			$('<span class="oco-chip oco-chip--gast"></span>')
 				.text(t('core', 'Guest'))
-				.appendTo($tr.find('.name'));
+				.appendTo($konto);
 		}
+		$tr.find('.name').empty().append($konto);
 		$tr.find('td.displayName > span').text(user.displayname);
 		$tr.find('td.mailAddress > span').text(user.email);
 		// Der Hinweis gehoert an den Inhaltsbereich, nicht in die Zelle:

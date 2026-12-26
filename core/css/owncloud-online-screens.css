@@ -5994,30 +5994,18 @@ body.oco-shell .oco-linkcard-revoke {
 	white-space: nowrap;
 }
 
-/* Gastkonten: der Chip hinter dem Anmeldenamen (settings/js/users/users.js).
-   Teal-Fläche wie die Statuschips der Dateiliste, damit er als Zustand
-   gelesen wird und nicht als Teil des Namens. */
-#body-settings.oco-shell #userlist th.name .oco-chip--gast {
-	/* Fest an der rechten Kante der Zelle: die Zelle schneidet den Namen mit
-	   overflow/ellipsis ab, ein einfach angehängter Chip lag bei 1440 px
-	   Breite hinter der Kante (gemessen 725 px zu 715 px Zellenrand) und war
-	   unsichtbar. Der Name bekommt über die Zeilenkennung rechts Platz. */
-	position: absolute;
-	right: 12px;
-	top: 50%;
-	transform: translateY(-50%);
-	margin-left: 0;
-	background: var(--oco-teal-surface);
-	color: var(--oco-teal-ink);
+/* Gastkonten: der Chip unter dem Anmeldenamen (settings/js/users/users.js) -
+   daneben ist kein Platz, der Name ist eine Mailadresse. Teal-Fläche wie die
+   Statuschips der Dateiliste, damit er als Zustand gelesen wird und nicht als
+   Teil des Namens. */
+#body-settings.oco-shell #userlist th.name .oco-kontoname {
+	display: block;
 }
 
-/* Kein eigenes position: die Namenszelle klebt beim waagerechten Rollen
-   (settings/css/settings.css, position: sticky) - und eine klebende Zelle ist
-   bereits Bezugsrahmen für den absolut gesetzten Chip. Ein position: relative
-   an dieser Stelle schlug die Sticky-Regel (höhere Spezifität): die Zeile
-   eines Gastes lief beim Rollen aus dem Bild (Gegen-Review 23.09.2026). */
-#body-settings.oco-shell #app-content.oco-benutzerverwaltung #userlist tbody tr.oco-gastzeile th.name {
-	padding-right: 72px;
+#body-settings.oco-shell #userlist th.name .oco-chip--gast {
+	margin: 2px 0 0;
+	background: var(--oco-teal-surface);
+	color: var(--oco-teal-ink);
 }
 
 /* Aktionen im Ueberlaufmenue - sie behalten ihre eigenen Zuhoerer, sie
@@ -6025,6 +6013,7 @@ body.oco-shell .oco-linkcard-revoke {
 #body-settings.oco-shell .oco-row-menu-action {
 	display: flex;
 	align-items: center;
+	gap: 10px;
 	box-sizing: border-box;
 	width: 100%;
 	min-height: 36px;
@@ -6040,6 +6029,16 @@ body.oco-shell .oco-linkcard-revoke {
 
 #body-settings.oco-shell .oco-row-menu-action:hover {
 	background: var(--oco-surface-muted);
+}
+
+/* „Löschen“ trägt die gedämpfte Beschriftung der Angaben und das halb
+   durchsichtige Symbol der alten Spalte - es sah gesperrt aus. */
+#body-settings.oco-shell .oco-row-menu-action .oco-row-menu-label {
+	color: inherit;
+}
+
+#body-settings.oco-shell #userlist .oco-row-menu-action .oco-icon {
+	opacity: 1;
 }
 
 #body-settings.oco-shell .oco-row-more {
