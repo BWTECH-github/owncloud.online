@@ -114,6 +114,8 @@ OC.L10N.register(
     "Market app can not uninstall itself." : "Die Market-App kann sich nicht selbst deinstallieren.",
     "No newer version available for %s" : "Für %s gibt es keine neuere Version",
     "Downloaded package for %s failed the sha256 checksum verification." : "Das heruntergeladene Paket für %s hat die SHA-256-Prüfung nicht bestanden.",
+    "The local catalog names an http:// address without a sha256 checksum for %s. Add the checksum or use an https:// address." : "Der lokale Katalog nennt für %s eine http://-Adresse ohne SHA-256-Prüfsumme. Prüfsumme ergänzen oder eine https://-Adresse eintragen.",
+    "%s redirects to an address without https. The package is not installed." : "%s leitet auf eine Adresse ohne https um. Das Paket wird nicht installiert.",
     "Apps on this system." : "Apps auf diesem System.",
     "This system uses the local app catalog and needs no key." : "Dieses System nutzt den lokalen App-Katalog und braucht keinen Schlüssel.",
     "This key is not valid." : "Dieser Schlüssel ist ungültig.",

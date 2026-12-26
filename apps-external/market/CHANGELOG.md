@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [1.2.6] - 2026-12-26
+
+### Security
+
+- Scheitert eine Anfrage an den Marktplatz, steht der Schlüssel aus dem Support-Vertrag nicht mehr im Stapelabzug. Bisher konnte er damit ins Protokoll des Servers geraten: je nach `zend.exception_ignore_args` und `zend.exception_string_param_max_len` gar nicht, mit den ersten 15 Zeichen oder ganz. Antwortet der Marktplatz nicht, schreibt der Hintergrundauftrag, der nach App-Updates sieht, jetzt eine Warnzeile mit dem Grund statt eines Fehlers mit Stapelabzug.
+- Lokaler Katalog: Ein Paket von einer `http://`-Adresse braucht eine Prüfsumme (Feld `checksum` mit `sha256:`), sonst wird es gar nicht erst geladen. Leitet eine `https://`-Adresse auf `http://` weiter, wird das Paket abgelehnt. Ohne Prüfsumme ließ sich ein solches Paket bisher unterwegs austauschen, ohne dass es jemand merkt. Ein abgelehntes oder nur zum Teil geladenes Paket wird sofort gelöscht. Pakete von `https://`-Adressen und Dateien im Katalogverzeichnis gehen weiter auch ohne Prüfsumme; für den Marktplatz ändert sich nichts, dort war sie schon Pflicht.
+- `marketplace.ca` kann die Prüfung der TLS-Zertifikate nicht mehr abschalten. Mit `false` prüfte der Markt kein Zertifikat, auch nicht beim Laden von Paketen. Jetzt gilt nur noch der Pfad einer lesbaren Datei oder eines lesbaren Verzeichnisses; jeder andere Wert wird mit einer Warnung im Protokoll übergangen, und es gilt das CA-Bündel des Servers. **Wer den Wert wegen eines selbst signierten Zertifikats auf `false` gesetzt hat, bekommt nach dem Update einen Verbindungsfehler:** das CA-Zertifikat als Datei ablegen und deren Pfad eintragen.
+- Die Content-Security-Policy der Marktseite erlaubte noch Bilder von `http://minio:9000`, einem Rest aus der Entwicklung. Der Eintrag ist entfernt.
+
 ## [1.2.5] - 2026-12-23
 
 ### Security

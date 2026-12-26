@@ -53,8 +53,6 @@ class PageController extends Controller {
 		$policy->addAllowedImageDomain('https://*.bw.tech');
 		$policy->addAllowedImageDomain('https://raw.githubusercontent.com');
 		$policy->addAllowedImageDomain('https://github.com');
-		// local dev storage
-		$policy->addAllowedImageDomain('http://minio:9000');
 		$templateResponse->setContentSecurityPolicy($policy);
 
 		return $templateResponse;

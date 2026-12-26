@@ -145,7 +145,7 @@ until the app is disabled with `occ app:disable <app-id>`; the app's data stays.
 | `appstoreurl` | `https://marketplace.owncloud.online` | Address of the Marketplace. `file:///path` switches to your own catalog in the file system, `local` to the sample catalog inside the app. |
 | `marketplace.key` | not set | Support contract key (API key). Takes precedence over the key entered in the web interface. |
 | `marketplace.send_host` | `true` | `false` leaves the host name of the instance out of the requests to the Marketplace. |
-| `marketplace.ca` | not set | Path to a CA file the Market uses to verify the TLS certificate of the Marketplace, for example behind a proxy with its own CA |
+| `marketplace.ca` | not set | Path to a CA file or a directory with CA certificates the Market uses to verify the TLS certificate of the Marketplace, for example behind a proxy with its own CA. Since 1.2.6, the Market ignores any other value and logs a warning, so `false` no longer turns the verification off. |
 | `has_internet_connection` | `true` | `false` blocks the catalog and downloads from the Marketplace. A catalog in the file system keeps working. The Market only accepts the boolean `true`, so always add `--type boolean` when you use `occ config:system:set`. |
 
 If the server reaches the internet through a proxy, the Market uses the
@@ -217,6 +217,8 @@ An entry in `apps.json`:
 - With `checksum`, the Market verifies each package after the download. Get the
   value with `sha256sum <package>` and copy only the 64 characters before the
   file name.
+- Since 1.2.6, the Market only accepts an `http://` address together with a
+  `checksum`. If an HTTPS address redirects to `http://`, it refuses the package.
 - The directory and the packages must be readable by the web server user.
 - The Market reads the three files again on every request.
 
@@ -248,7 +250,7 @@ that directory. It contains a single sample entry and serves as a template.
 | "Unknown app (…)" | The app ID is not in the catalog: a typo, a wrong catalog in `appstoreurl`, or a catalog still in the cache | Check `occ market:list`, check `appstoreurl`, **Clear cache** |
 | The details page shows **Request a support contract** instead of **Install** | The app comes with a support contract, and no valid contract is entered for this system | Enter the [support contract](#api-schluessel); **Check status** names the reason |
 | "Invalid marketplace API key provided" | The Marketplace rejects the stored key | Check the key, run **Check status** in the **Support contract** dialog, or ask BW-Tech GmbH |
-| "No marketplace connection: …" | The server cannot reach the Marketplace: DNS, firewall, proxy, or TLS verification | Test the connection from the server, see below. With your own CA, set `marketplace.ca`. |
+| "No marketplace connection: …" | The server cannot reach the Marketplace: DNS, firewall, proxy, or TLS verification | Test the connection from the server, see below. With your own CA or a self-signed certificate, store the CA certificate as a file and enter its path in `marketplace.ca`; `false` no longer works. |
 | "The Internet connection is disabled." | `has_internet_connection` is set to `false` or was set without `--type boolean` | Run `occ config:system:set has_internet_connection --value true --type boolean` or use your own catalog |
 | "Downloaded package for … failed the sha256 checksum verification." | The downloaded package does not match the checksum in the catalog | Try again. If the error persists, report it to BW-Tech GmbH. |
 | "No compatible version for …" | No version of the app matches the running server version | Check the server version with `occ status` |

@@ -38,6 +38,8 @@ use OCP\Http\Client\IResponse;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IL10N;
+use OCP\ILogger;
+use Psr\Http\Message\UriInterface;
 
 /**
  * Talks to the marketplace backend or, when configured, to a fully local
@@ -92,6 +94,9 @@ class HttpService {
 	/** Wie Guzzles Vorgabe für allow_redirects. */
 	private const MAX_REDIRECTS = 5;
 
+	/** Je Prozess nur eine Warnung zu `marketplace.ca`, nicht eine je Anfrage. */
+	private static bool $caWarningLogged = false;
+
 	/** @var array<string, string> */
 	private array $urlConfig = [
 		self::APPS => '/api/v1/platform/%s/apps.json',
@@ -108,6 +113,7 @@ class HttpService {
 		private readonly ICacheFactory $cacheFactory,
 		private readonly IL10N $l10n,
 		private readonly IAppManager $appManager,
+		private readonly ILogger $logger,
 	) {
 	}
 
@@ -157,7 +163,7 @@ class HttpService {
 	 * @return array{status: int, body: ?array} HTTP-Status und JSON-Antwort
 	 * @throws AppManagerException ohne Verbindung zum Marktplatz
 	 */
-	public function fetchKeyStatus(string $apiKey): array {
+	public function fetchKeyStatus(#[\SensitiveParameter] string $apiKey): array {
 		$this->checkInternetConnection();
 		try {
 			$response = $this->httpGet($this->getAbsoluteUrl(self::KEY_STATUS_URL), [], $apiKey);
@@ -206,7 +212,21 @@ class HttpService {
 
 		$apiKey = $this->getApiKey();
 		// Größeres Timeout als für API-Abfragen: App-Pakete können mehrere MB groß sein.
-		$this->httpGet($url, ['sink' => $path, 'timeout' => 300], $apiKey);
+		$options = ['sink' => $path, 'timeout' => 300];
+		if ($this->isLocalCatalog() && \str_starts_with($url, 'https://')) {
+			// Im lokalen Katalog darf bei https die Prüfsumme fehlen. Dann schützt
+			// allein die Verschlüsselung das Paket, und Guzzle folgte von sich aus
+			// auch einer Weiterleitung von https auf http. Ein Abbruch hier kommt
+			// vor der Anfrage an das neue Ziel.
+			$options['allow_redirects'] = ['on_redirect' => function ($request, $response, UriInterface $target) use ($url): void {
+				if ($target->getScheme() !== 'https') {
+					throw new AppManagerException(
+						(string) $this->l10n->t('%s redirects to an address without https. The package is not installed.', [$url])
+					);
+				}
+			}];
+		}
+		$this->httpGet($url, $options, $apiKey);
 	}
 
 	private static function isHttpUrl(string $url): bool {
@@ -220,7 +240,7 @@ class HttpService {
 	 *
 	 * @throws AppManagerException
 	 */
-	public function validateKey(string $apiKey): ?IResponse {
+	public function validateKey(#[\SensitiveParameter] string $apiKey): ?IResponse {
 		if ($this->isLocalCatalog()) {
 			return null;
 		}
@@ -370,7 +390,7 @@ class HttpService {
 	/**
 	 * @throws AppManagerException
 	 */
-	private function httpGet(string $url, array $options, ?string $apiKey): IResponse {
+	private function httpGet(string $url, array $options, #[\SensitiveParameter] ?string $apiKey): IResponse {
 		// Guzzle-Default ist timeout=0 (unendlich): ohne Limit blockiert ein
 		// hängender Marketplace Seitenaufrufe und die serielle Cron-Queue.
 		// Aufrufer-Optionen (z.B. Download-Timeout) haben Vorrang.
@@ -378,7 +398,7 @@ class HttpService {
 			['connect_timeout' => 10, 'timeout' => 30],
 			$options
 		);
-		$ca = $this->config->getSystemValue('marketplace.ca', null);
+		$ca = $this->getCaPath();
 		if ($ca !== null) {
 			$options = \array_merge(['verify' => $ca], $options);
 		}
@@ -423,9 +443,34 @@ class HttpService {
 	}
 
 	/**
+	 * Datei oder Verzeichnis mit CA-Zertifikaten aus `marketplace.ca`; null
+	 * heißt: Bündel des Servers. Ungeprüft weitergereicht schaltete false die
+	 * Prüfung des Zertifikats ab, und an einem falschen Pfad bräche Guzzle mit
+	 * einer Ausnahme ab, die der Markt nicht als Verbindungsfehler behandelt.
+	 */
+	private function getCaPath(): ?string {
+		$ca = $this->config->getSystemValue('marketplace.ca', null);
+		if ($ca === null || (\is_string($ca) && \is_readable($ca))) {
+			return $ca;
+		}
+		if (!self::$caWarningLogged) {
+			self::$caWarningLogged = true;
+			$this->logger->warning(
+				'Ignoring marketplace.ca: it is not the path of a readable file or directory. '
+				. 'Certificates are still checked, against the CA bundle of the server.',
+				['app' => 'market']
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * Auch $options ist gekennzeichnet: Dort steht der Schlüssel in der
+	 * Kopfzeile Authorization.
+	 *
 	 * @throws AppManagerException
 	 */
-	private function send(IClient $client, string $url, array $options, ?string $apiKey): IResponse {
+	private function send(IClient $client, string $url, #[\SensitiveParameter] array $options, #[\SensitiveParameter] ?string $apiKey): IResponse {
 		try {
 			return $client->get($url, $options);
 		} catch (TransferException $e) {

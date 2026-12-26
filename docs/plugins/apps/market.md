@@ -151,7 +151,7 @@ erhalten.
 | `appstoreurl` | `https://marketplace.owncloud.online` | Adresse des Marktplatzes. `file:///pfad` schaltet auf einen eigenen Katalog im Dateisystem um, `local` auf den Beispielkatalog in der App. |
 | `marketplace.key` | nicht gesetzt | Schlüssel des Support-Vertrags (API-Schlüssel). Hat Vorrang vor dem Schlüssel aus der Oberfläche. |
 | `marketplace.send_host` | `true` | `false` lässt den Hostnamen der Instanz in den Anfragen an den Marktplatz weg. |
-| `marketplace.ca` | nicht gesetzt | Pfad zu einer CA-Datei, mit der der Markt das TLS-Zertifikat des Marktplatzes prüft, etwa hinter einem Proxy mit eigener CA |
+| `marketplace.ca` | nicht gesetzt | Pfad zu einer CA-Datei oder einem Verzeichnis mit CA-Zertifikaten, mit denen der Markt das TLS-Zertifikat des Marktplatzes prüft, etwa hinter einem Proxy mit eigener CA. Jeden anderen Wert übergeht der Markt seit 1.2.6 mit einer Warnung im Protokoll. Mit `false` schalten Sie die Prüfung also nicht mehr ab. |
 | `has_internet_connection` | `true` | `false` sperrt Katalog und Downloads vom Marktplatz. Ein Katalog im Dateisystem funktioniert weiter. Der Markt erkennt nur den Wahrheitswert `true`; mit `occ config:system:set` deshalb immer `--type boolean` angeben. |
 
 Geht der Server über einen Proxy ins Internet, nutzt der Markt die Einträge
@@ -223,6 +223,8 @@ Ein Eintrag in `apps.json`:
   („Local app archive … is not inside the catalog directory.“).
 - Mit `checksum` prüft der Markt jedes Paket nach dem Laden. Den Wert liefert
   `sha256sum <paket>`; übernehmen Sie nur die 64 Zeichen vor dem Dateinamen.
+- Eine `http://`-Adresse nimmt der Markt seit 1.2.6 nur mit `checksum` an. Leitet
+  eine HTTPS-Adresse auf `http://` weiter, lehnt er das Paket ab.
 - Verzeichnis und Pakete müssen für den Benutzer des Webservers lesbar sein.
 - Der Markt liest die drei Dateien bei jedem Aufruf neu.
 
@@ -256,7 +258,7 @@ als Vorlage.
 | „Unbekannte App (…)“ | Die App-ID steht nicht im Katalog: Tippfehler, falscher Katalog in `appstoreurl` oder der Katalog liegt noch im Zwischenspeicher | `occ market:list` prüfen, `appstoreurl` prüfen, **Cache leeren** |
 | Auf der Detailseite steht **Support-Vertrag anfragen** statt **Installieren** | Die App gibt es mit einem Support-Vertrag, und für dieses System ist kein gültiger Vertrag eingetragen | [Support-Vertrag](#api-schluessel) eintragen, **Status prüfen** nennt den Grund |
 | „Ungültigen API-Key für den Marktplatz eingegeben“ | Der Marktplatz lehnt den hinterlegten Schlüssel ab | Schlüssel prüfen, **Status prüfen** im Dialog **Support-Vertrag** aufrufen oder bei der BW-Tech GmbH nachfragen |
-| „No marketplace connection: …“ (nur englisch) | Der Server erreicht den Marktplatz nicht: DNS, Firewall, Proxy oder TLS-Prüfung | Verbindung vom Server aus testen, siehe unten. Bei eigener CA `marketplace.ca` setzen. |
+| „No marketplace connection: …“ (nur englisch) | Der Server erreicht den Marktplatz nicht: DNS, Firewall, Proxy oder TLS-Prüfung | Verbindung vom Server aus testen, siehe unten. Bei eigener CA oder selbst signiertem Zertifikat das CA-Zertifikat als Datei ablegen und deren Pfad in `marketplace.ca` eintragen; `false` wirkt nicht mehr. |
 | „Die Internetverbindung ist deaktiviert.“ | `has_internet_connection` steht auf `false` oder wurde ohne `--type boolean` gesetzt | `occ config:system:set has_internet_connection --value true --type boolean` oder einen eigenen Katalog nutzen |
 | „Downloaded package for … failed the sha256 checksum verification.“ (nur englisch) | Das geladene Paket passt nicht zur Prüfsumme im Katalog | Erneut versuchen. Bleibt der Fehler, der BW-Tech GmbH melden. |
 | „Keine kompatible Version für … gefunden“ | Keine Version der App passt zur laufenden Serverversion | Serverversion mit `occ status` prüfen |

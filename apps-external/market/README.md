@@ -86,7 +86,7 @@ $CONFIG = [
 | ------------------------- | --------- | ----------------------------------------------------------------- |
 | `appstoreurl`             | `https://marketplace.owncloud.online` | `local` for the bundled catalog, `file://` for a local directory, or an HTTPS URL of a remote owncloud.online marketplace. |
 | `marketplace.key`         | unset     | Key from the support contract, sent as `Authorization: apikey: …`. Set here, it cannot be changed in the Market; its status can still be checked there. |
-| `marketplace.ca`          | unset     | Path to a custom CA bundle for remote TLS validation.             |
+| `marketplace.ca`          | unset     | Path to a readable file with CA certificates (PEM), or to a directory of them prepared with `openssl rehash`. The Market then validates every TLS connection against these instead of the CA bundle of the server, downloads from other hosts included. Any other value, `false` included, is ignored with a warning in the log: the check cannot be switched off. |
 | `marketplace.send_host`   | `true`    | If `false`, the instance's host name is not sent to the marketplace (see below). |
 | `has_internet_connection` | `true`    | If `false`, remote calls are blocked. Local catalog mode ignores this. |
 
@@ -170,7 +170,8 @@ Edit `marketplace/apps.json` (see `marketplace/README.md` for the full schema):
         "platformMin": "10",
         "platformMax": "10.99",
         "license": "AGPL-3.0",
-        "download": "https://github.com/me/myapp/releases/download/v1.0.0/myapp-1.0.0.tar.gz"
+        "download": "https://github.com/me/myapp/releases/download/v1.0.0/myapp-1.0.0.tar.gz",
+        "checksum": "sha256:<output of sha256sum myapp-1.0.0.tar.gz>"
       }
     ]
   }
@@ -179,7 +180,9 @@ Edit `marketplace/apps.json` (see `marketplace/README.md` for the full schema):
 
 Then click **Clear cache** in the Market sidebar — the new app appears
 immediately. The download URL can be HTTPS, a `file:///` path, or a path
-relative to the catalog directory.
+relative to the catalog directory. An `http://` address only works together
+with `checksum`, and an HTTPS address must not redirect to `http://`: otherwise
+the package could be replaced on its way without anyone noticing.
 
 ## OCC commands
 
@@ -222,6 +225,7 @@ nothing to toggle for dark mode.
 | "Installing apps is not supported" notice                    | Apps directory is not writable by the web user                     | `chown -R www-data:www-data apps/` or fix the cluster's shared-storage mount.                  |
 | App appears in catalog but **Install** fails with 404        | `download` URL is wrong                                            | Open the URL in a browser; if it's a private GitHub release, attach the CDN-style download URL. |
 | Categories are empty                                         | `marketplace/categories.json` not loaded yet (cache)               | Click **Clear cache** in the sidebar.                                                          |
+| "cURL error 60: SSL certificate problem" with your own marketplace | Its certificate is self-signed or comes from a CA the server does not know | Store the CA certificate (or the self-signed one) as a file the web user can read, and set `marketplace.ca` to its path. If packages come from other hosts, add their CAs to the same file. |
 | App stays locked although a key is saved                     | Contract expired or this system not allowed yet                    | **Support contract → Check status** names the reason; send it to the support.                  |
 | `occ upgrade` stops with "Upgrade is not possible" and names an app with a support contract | The installed version is not released for the new release line, and the marketplace hands out the new one only with a running contract | Renew the contract and run the upgrade again, or disable the app with `occ app:disable <id>` (its data stays). |
 | Dark mode looks broken on light background                   | Browser does not honour `prefers-color-scheme`                     | Force it with `<html data-theme="dark">` via a userstyle / extension.                          |

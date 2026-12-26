@@ -415,7 +415,7 @@ class MarketService {
 		return $this->httpService->getApiKey();
 	}
 
-	public function setApiKey(string $apiKey): bool {
+	public function setApiKey(#[\SensitiveParameter] string $apiKey): bool {
 		if ($this->isApiKeyChangeableByUser()) {
 			$this->config->deleteAppValue('market', 'key');
 			$this->config->setAppValue('market', 'key', $apiKey);
@@ -425,7 +425,7 @@ class MarketService {
 		return false;
 	}
 
-	public function isApiKeyValid(string $apiKey): bool {
+	public function isApiKeyValid(#[\SensitiveParameter] string $apiKey): bool {
 		if ($apiKey === '') {
 			return true;
 		}
@@ -458,7 +458,7 @@ class MarketService {
 	 *
 	 * @return array{state: string, label: string, message: string, rows: array<int, array{label: string, value: string}>}
 	 */
-	public function getKeyStatus(?string $apiKey = null): array {
+	public function getKeyStatus(#[\SensitiveParameter] ?string $apiKey = null): array {
 		$apiKey ??= $this->getApiKey();
 		if ($apiKey === null || $apiKey === '') {
 			return $this->keyStatusResult('none', '');
@@ -681,7 +681,7 @@ class MarketService {
 	}
 
 	/** Einzeiliger Text ohne Steuerzeichen, gekürzt; null, wenn nichts bleibt. */
-	private static function plainText(mixed $value, int $maxLength): ?string {
+	public static function plainText(mixed $value, int $maxLength): ?string {
 		if (!\is_string($value)) {
 			return null;
 		}
@@ -874,13 +874,27 @@ class MarketService {
 					: (string) $this->l10n->t('No download available for %s.', [$appId])
 			);
 		}
+		if (\str_starts_with($downloadLink, 'http://') && !self::hasChecksum($release[0]) && $this->httpService->isLocalCatalog()) {
+			// Unverschlüsselt und ohne Prüfsumme fiele ein unterwegs
+			// ausgetauschtes Paket niemandem auf: gar nicht erst laden.
+			throw new AppManagerException(
+				$this->l10n->t('The local catalog names an http:// address without a sha256 checksum for %s. Add the checksum or use an https:// address.', [$appId])
+			);
+		}
 
 		$pathInfo = \pathinfo($downloadLink);
 		$extension = isset($pathInfo['extension']) ? '.' . $pathInfo['extension'] : '';
 		$path = \OC::$server->getTempManager()->getTemporaryFile($extension);
-		$this->httpService->downloadApp($downloadLink, $path);
-		$this->verifyDownloadChecksum($appId, $release[0], $path);
-		$this->verifyPackageIdentity($appId, (string) ($release[0]['version'] ?? ''), $path);
+		try {
+			$this->httpService->downloadApp($downloadLink, $path);
+			$this->verifyDownloadChecksum($appId, $release[0], $path);
+			$this->verifyPackageIdentity($appId, (string) ($release[0]['version'] ?? ''), $path);
+		} catch (\Throwable $e) {
+			// Ein abgelehntes oder halb geladenes Paket nicht bis zum Ende des
+			// Prozesses liegen lassen.
+			@\unlink($path);
+			throw $e;
+		}
 		return $path;
 	}
 
@@ -911,13 +925,13 @@ class MarketService {
 	 * Vergleicht die im Katalog deklarierte sha256-Checksumme ('checksum' =>
 	 * 'sha256:<hex>') mit dem heruntergeladenen Paket. Ein Marktplatz muss sie
 	 * liefern (das Backend setzt sie immer); ohne sie oder mit anderem
-	 * Algorithmus wird nicht installiert. Nur der lokale Katalog darf ohne.
+	 * Algorithmus wird nicht installiert. Nur der lokale Katalog darf ohne,
+	 * außer bei einer http-Adresse (siehe downloadPackage()).
 	 *
 	 * @throws AppManagerException
 	 */
 	private function verifyDownloadChecksum(string $appId, array $release, string $path): void {
-		$checksum = $release['checksum'] ?? null;
-		if (!\is_string($checksum) || !\str_starts_with($checksum, 'sha256:')) {
+		if (!self::hasChecksum($release)) {
 			if ($this->httpService->isLocalCatalog()) {
 				return;
 			}
@@ -925,13 +939,19 @@ class MarketService {
 				$this->l10n->t('The marketplace did not provide a checksum for %s.', [$appId])
 			);
 		}
-		$expected = \strtolower(\trim(\substr($checksum, \strlen('sha256:'))));
+		$expected = \strtolower(\trim(\substr($release['checksum'], \strlen('sha256:'))));
 		$actual = \hash_file('sha256', $path);
 		if ($actual === false || !\hash_equals($expected, $actual)) {
 			throw new AppManagerException(
 				$this->l10n->t('Downloaded package for %s failed the sha256 checksum verification.', [$appId])
 			);
 		}
+	}
+
+	/** Nennt der Katalog eine Prüfsumme, die sich vergleichen lässt? */
+	private static function hasChecksum(array $release): bool {
+		$checksum = $release['checksum'] ?? null;
+		return \is_string($checksum) && \str_starts_with($checksum, 'sha256:');
 	}
 
 	private function removeDownloadedApp(string $appId): bool {

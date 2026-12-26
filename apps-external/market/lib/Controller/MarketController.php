@@ -149,7 +149,7 @@ class MarketController extends Controller {
 		}
 	}
 
-	public function changeApiKey(string $apiKey): Response|DataResponse {
+	public function changeApiKey(#[\SensitiveParameter] string $apiKey): Response|DataResponse {
 		// 'valid' statt des übersetzten Meldungstexts: Die Oberfläche erkennt
 		// daran einen abgelehnten Schlüssel in jeder Sprache.
 		if (!$this->marketService->isApiKeyValid($apiKey)) {

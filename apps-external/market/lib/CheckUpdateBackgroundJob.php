@@ -26,10 +26,12 @@ namespace OCA\Market;
 
 use DateTime;
 use OC\BackgroundJob\TimedJob;
+use OCP\App\AppManagerException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
+use OCP\ILogger;
 use OCP\IURLGenerator;
 use OCP\Notification\IManager;
 
@@ -47,6 +49,7 @@ class CheckUpdateBackgroundJob extends TimedJob {
 		protected readonly IGroupManager $groupManager,
 		private readonly MarketService $marketService,
 		private readonly IURLGenerator $urlGenerator,
+		private readonly ILogger $logger,
 	) {
 		// Alle 15 Minuten nachsehen, ob sich der Katalog geändert hat. Die
 		// eigentliche Prüfung läuft nur dann - und sonst wie bisher einmal am Tag.
@@ -58,7 +61,16 @@ class CheckUpdateBackgroundJob extends TimedJob {
 		if (!$this->isCheckDue()) {
 			return;
 		}
-		$updates = $this->marketService->getUpdates();
+		try {
+			$updates = $this->marketService->getUpdates();
+		} catch (AppManagerException $e) {
+			// Ein Marktplatz, der nicht antwortet, ist kein Fehler dieses Servers:
+			// eine Zeile genügt. Sonst schriebe der Kern die Ausnahme als Fehler
+			// mit Stapelabzug ins Protokoll.
+			$reason = MarketService::plainText($e->getMessage(), 300) ?? $e::class;
+			$this->logger->warning('Could not check the marketplace for app updates: ' . $reason, ['app' => 'market']);
+			return;
+		}
 
 		foreach ($updates as $appId => $appInfo) {
 			$url = $this->urlGenerator->linkToRoute('market.page.index') . '#/app/' . $appId;
