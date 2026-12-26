@@ -108,16 +108,19 @@ class RouteCacheTest extends \Test\TestCase {
 
 	/**
 	 * The real route table must be representable, otherwise the cache would
-	 * never be written and every request would build all routes.
+	 * never be written and every request would build all routes. PHP includes a
+	 * route file only once per process, and another test may have been first.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
 	public function testRoutesOfTheServerCanBeStored(): void {
-		$router = new class(\OC::$server->getLogger()) extends \OC\Route\Router {
-			public function tables(): array {
-				$this->loadRoutes();
-				return [$this->root, $this->collections];
-			}
-		};
-		[$root, $collections] = $router->tables();
+		// The router of the server, because \OCP\API::register() adds its routes there.
+		$router = \OC::$server->getRouter();
+		$router->loadRoutes();
+		// Not invokePrivate(): PHP 8.5 reports a deprecation there, and any output fails a test in its own process.
+		$root = (new \ReflectionProperty($router, 'root'))->getValue($router);
+		$collections = (new \ReflectionProperty($router, 'collections'))->getValue($router);
 		$this->assertGreaterThan(100, $root->count());
 
 		$this->cache()->store(self::SIGNATURE, $root, $collections);
