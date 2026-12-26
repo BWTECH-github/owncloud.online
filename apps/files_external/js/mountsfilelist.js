@@ -47,6 +47,15 @@
 		},
 
 		/**
+		 * Die Reihenfolge gilt nur hier und wird nicht gespeichert: Der Server
+		 * merkt sich genau eine, die der Ansicht "Dateien". Speichertyp und
+		 * Bereich lehnte er ab, der Name hätte dort die Reihenfolge geändert.
+		 */
+		setSort: function(sort, direction, update) {
+			OCA.Files.FileList.prototype.setSort.call(this, sort, direction, update, false);
+		},
+
+		/**
 		 * @param {OCA.External.MountPointInfo} fileData
 		 */
 		_createRow: function(fileData) {
@@ -143,6 +152,14 @@
 
 			return files;
 		}
+	});
+
+	// Für eine Spalte ohne eigenen Vergleich sortiert die Basisklasse nach Namen.
+	_.each(['backend', 'scope'], function(column) {
+		OCA.Files.FileList.Comparators[column] = function(mount1, mount2) {
+			return OC.Util.naturalSortCompare(mount1[column], mount2[column]) ||
+				OCA.Files.FileList.Comparators.name(mount1, mount2);
+		};
 	});
 
 	/**

@@ -149,4 +149,53 @@ describe('OCA.External.FileList tests', function() {
 
 		});
 	});
+
+	describe('sorting', function() {
+		var currentUserStub;
+
+		function sortBy(column) {
+			fileList.$el.find('.' + column + '.sort').click();
+			return fileList.$el.find('tbody tr').map(function() {
+				return $(this).attr('data-file');
+			}).get();
+		}
+
+		beforeEach(function() {
+			var mounts = [
+				{name: 'accounting', backend: 'WebDAV', scope: 'personal'},
+				{name: 'backup', backend: 'Amazon S3', scope: 'system'},
+				{name: 'contracts', backend: 'SMB / CIFS', scope: 'personal'},
+				{name: 'drafts', backend: 'Amazon S3', scope: 'personal'}
+			];
+			currentUserStub = sinon.stub(OC, 'getCurrentUser').returns({uid: 'user1'});
+			fileList = new OCA.External.FileList($('#app-content-container'));
+			fileList.reload();
+			fakeServer.requests[0].respond(200, { 'Content-Type': 'application/json' }, JSON.stringify({
+				ocs: {data: _.map(mounts, function(mount) {
+					return _.extend({path: '/', type: 'dir', permissions: OC.PERMISSION_READ}, mount);
+				})}
+			}));
+		});
+
+		afterEach(function() {
+			currentUserStub.restore();
+		});
+
+		it('sorts by storage type and then by name', function() {
+			expect(sortBy('backend')).toEqual(['accounting', 'contracts', 'drafts', 'backup']);
+			expect(sortBy('backend')).toEqual(['backup', 'drafts', 'contracts', 'accounting']);
+		});
+
+		it('sorts by scope and then by name', function() {
+			expect(sortBy('scope')).toEqual(['backup', 'drafts', 'contracts', 'accounting']);
+			expect(sortBy('scope')).toEqual(['accounting', 'contracts', 'drafts', 'backup']);
+		});
+
+		it('does not store the order, because the server keeps it for the files view', function() {
+			sortBy('name');
+			sortBy('backend');
+			sortBy('scope');
+			expect(_.pluck(fakeServer.requests.slice(1), 'url')).toEqual([]);
+		});
+	});
 });
