@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - every account has its own MCP sessions (UserSessionStore)
  *   - route every MCP path through one strict gate and stop leaking backend errors
  *   - require app-token authentication
  *   - 1.0.1 — read-only tool gating + request/path hardening
@@ -118,7 +119,7 @@ class ServerFactory {
 			)
 			->setContainer($container)
 			->setLogger(new LogAdapter($this->logger))
-			->setSession(new \Mcp\Server\Session\FileSessionStore($this->sessionDir(), 3600));
+			->setSession(new UserSessionStore($this->sessionDir(), $uid));
 
 		// Files
 		$builder

@@ -18,6 +18,10 @@
  * 26.12.2026: Info-Meldungen des SDK, die die ganze Anfrage als Text tragen,
  * kommen nicht ins Protokoll; Fehler weiterhin, mit geschwärzten Argumenten.
  *
+ * 26.12.2026: Eine MCP-Sitzung gehört einem Konto. Je Konto gibt es höchstens
+ * 50 Sitzungen, keine Sitzungsdatei wird größer als 1 MiB, und das Aufräumen
+ * fasst nur Sitzungsdateien an.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -71,13 +75,16 @@ namespace {
 	require_once __DIR__ . '/../lib/Tools/GroupsTool.php';
 	require_once __DIR__ . '/../lib/Security/CallLimiter.php';
 	require_once __DIR__ . '/../lib/Mcp/LogAdapter.php';
+	require_once __DIR__ . '/../lib/Mcp/UserSessionStore.php';
 
 	use OCA\OcoMcp\Mcp\LogAdapter;
+	use OCA\OcoMcp\Mcp\UserSessionStore;
 	use OCA\OcoMcp\Security\CallLimiter;
 	use OCA\OcoMcp\Tools\DownloadGuard;
 	use OCA\OcoMcp\Tools\FilesTool;
 	use OCA\OcoMcp\Tools\GroupsTool;
 	use OCA\OcoMcp\Tools\UsersTool;
+	use Symfony\Component\Uid\Uuid;
 
 	$failures = [];
 
@@ -690,9 +697,201 @@ namespace {
 		'files_delete des Ordners geht wieder' => [static fn () => $files->delete('/Sperre'), ['delete /Sperre']],
 	]);
 
+	// 10. Sitzungen: jede gehört einem Konto, Zahl und Größe sind begrenzt
+	$ablage = \sys_get_temp_dir() . '/oco_mcp-sitzungen-' . \getmypid();
+	\mkdir($ablage, 0770);
+	$ordner = static fn (string $konto): string => $ablage . '/' . \hash('sha256', $konto);
+	$datei = static fn (string $konto, Uuid $id): string => $ordner($konto) . '/' . $id->toRfc4122();
+	/** Jede Anfrage baut sich ihren Speicher neu, deshalb hier immer ein neues Objekt. */
+	$anfrage = static fn (string $konto): UserSessionStore => new UserSessionStore($ablage, $konto);
+	/** Legt eine Datei an, deren letzte Änderung so viele Sekunden her ist. */
+	$lege = static function (string $pfad, int $her): string {
+		\file_put_contents($pfad, '{}');
+		\touch($pfad, \time() - $her);
+		return $pfad;
+	};
+	/** Eröffnet eine Sitzung, deren letzte Anfrage so viele Sekunden her ist. */
+	$sitzung = static function (string $konto, int $her, string $zustand = '{"client_info":"x"}') use ($anfrage, $datei): Uuid {
+		$id = Uuid::v4();
+		$anfrage($konto)->write($id, $zustand);
+		\touch($datei($konto, $id), \time() - $her);
+		return $id;
+	};
+	$zahl = static fn (string $konto): int => \count(\glob($ordner($konto) . '/*') ?: []);
+	// Verschwundene Dateien sind hier Alltag und dürfen keine Warnung auslösen.
+	$warnungen = [];
+	\set_error_handler(static function (int $nr, string $text) use (&$warnungen): bool {
+		if ((\error_reporting() & $nr) !== 0) {
+			$warnungen[] = $text;
+		}
+		return true;
+	});
+
+	// a) Eine fremde Kennung ist unbekannt
+	$id = $sitzung('alice', 0, '{"client_info":"alice"}');
+	check('Sitzung: das eigene Konto arbeitet mit ihr weiter', $anfrage('alice')->exists($id) && $anfrage('alice')->read($id) === '{"client_info":"alice"}');
+	check('Sitzung: ein anderes Konto kennt sie nicht', !$anfrage('bob')->exists($id) && $anfrage('bob')->read($id) === false);
+	$anfrage('bob')->destroy($id);
+	$anfrage('bob')->write($id, '{"client_info":"bob"}');
+	check('Sitzung: ein anderes Konto kann sie weder beenden noch überschreiben', $anfrage('alice')->read($id) === '{"client_info":"alice"}');
+	$anfrage('alice')->destroy($id);
+	check('Sitzung: beendet ist beendet', !$anfrage('alice')->exists($id) && $anfrage('alice')->read($id) === false);
+	check('Sitzung: Beenden einer verschwundenen Sitzung ist kein Fehler', $anfrage('alice')->destroy($id));
+
+	// b) Auch Kennungen mit Schrägstrich, Umlaut oder Großbuchstaben bleiben getrennt und in der Ablage
+	$konten = ['Jörg/Süd Büro', '../alice', '..', 'Alice', 'max.muster@firma', 'Max.Muster@Firma'];
+	$ids = [];
+	foreach ($konten as $konto) {
+		$ids[$konto] = $sitzung($konto, 0);
+	}
+	foreach ($konten as $konto) {
+		$kennen = \array_filter(['alice', ...$konten], static fn (string $wer): bool => $anfrage($wer)->exists($ids[$konto]));
+		check("Sitzung von \"{$konto}\" kennt nur dieses Konto", \array_values($kennen) === [$konto]);
+	}
+	$fremdes = \array_filter(\scandir($ablage), static fn (string $name): bool => \preg_match('/^(\.{1,2}|[0-9a-f]{64})$/D', $name) !== 1);
+	check('Sitzungen: in der Ablage liegen nur Ordner, die nach dem SHA-256-Wert der Kennung heißen', $fremdes === []);
+	try {
+		$anfrage('');
+		check('Sitzungen: ohne Kontokennung gibt es keinen Speicher', false);
+	} catch (\InvalidArgumentException $e) {
+		check('Sitzungen: ohne Kontokennung gibt es keinen Speicher', true);
+	}
+
+	// c) Höchstens 50 Sitzungen je Konto, die am längsten unbenutzte weicht
+	$carols = $sitzung('carol', 3500);
+	$alte = [];
+	for ($i = 0; $i < 50; $i++) {
+		$alte[] = $sitzung('dora', 3000 - $i * 10);
+	}
+	$anfrage('dora')->write($alte[0], '{"client_info":"x"}');
+	check('Obergrenze: Speichern einer vorhandenen Sitzung verdrängt keine', $zahl('dora') === 50);
+	$neue = $sitzung('dora', 5);
+	check('Obergrenze: nach der 51. Sitzung sind es 50, und die neue gilt', $zahl('dora') === 50 && $anfrage('dora')->exists($neue));
+	check(
+		'Obergrenze: gewichen ist die am längsten unbenutzte, nicht die zuerst angelegte',
+		!$anfrage('dora')->exists($alte[1]) && $anfrage('dora')->exists($alte[0]) && $anfrage('dora')->exists($alte[2])
+	);
+	$halbe = $lege($ordner('dora') . '/' . Uuid::v4()->toRfc4122() . '.0a1b2c3d.tmp', 3400);
+	$sitzung('dora', 4);
+	check('Obergrenze: eine unfertige Zwischendatei zählt nicht mit und bleibt', \file_exists($halbe) && $zahl('dora') === 51);
+	\unlink($halbe);
+	// Mehr als 50 bleiben kurz liegen, wenn sich viele Clients gleichzeitig anmelden.
+	// Zeiten in der Zukunft gibt es, wenn die Uhr zurückspringt.
+	for ($i = 0; $i < 30; $i++) {
+		$lege($ordner('dora') . '/' . Uuid::v4()->toRfc4122(), -600);
+	}
+	$anfrage('dora')->write($neue = Uuid::v4(), '{"client_info":"neu"}');
+	check('Obergrenze: ein Überhang verschwindet mit der nächsten neuen Sitzung', $zahl('dora') === 50);
+	check('Obergrenze: die neue Sitzung weicht auch dann nicht, wenn alle anderen jünger aussehen', $anfrage('dora')->read($neue) === '{"client_info":"neu"}');
+	check('Obergrenze: andere Konten verlieren dadurch nichts', $anfrage('carol')->exists($carols));
+
+	// d) Antworten bleiben in der Anfrage, zu der sie gehören
+	$zustand = static fn (array $antworten): string => (string)\json_encode(['client_info' => 'x', '_mcp' => ['outgoing_queue' => $antworten]]);
+	$id = Uuid::v4();
+	$erste = $anfrage('emil');
+	$zweite = $anfrage('emil');
+	$grosse = $zustand([['message' => \str_repeat('Inhalt einer Datei ', 100000), 'context' => []]]);
+	$andere = $zustand([['message' => 'zweite Antwort', 'context' => []]]);
+	$erste->write($id, $grosse);
+	$zweite->write($id, $andere);
+	check('Antworten: gleichzeitige Anfragen einer Sitzung holen jede die eigene ab', $erste->read($id) === $grosse && $zweite->read($id) === $andere);
+	check('Antworten: sie stehen nicht in der Sitzungsdatei', \file_get_contents($datei('emil', $id)) === $zustand([]));
+	$erste->write($id, $zustand([]));
+	check('Antworten: abgeholt ist abgeholt', $erste->read($id) === $zustand([]));
+
+	// e) Der bleibende Zustand hat eine Obergrenze; ein Client bestimmt seine Größe mit
+	$zuGross = (string)\json_encode(['client_info' => 'x', '_mcp' => ['responses' => [\str_repeat('y', 1048576)]]]);
+	check('Größe: mehr als 1 MiB wird nicht gespeichert', $anfrage('emil')->write($id, $zuGross) === false);
+	check('Größe: die Sitzung geht mit dem vorigen Zustand weiter', $anfrage('emil')->read($id) === $zustand([]));
+
+	// f) Eine Stunde ohne Anfrage beendet eine Sitzung
+	$verfallen = $sitzung('emil', 3700);
+	check('Verfall: nach mehr als einer Stunde ist die Sitzung unbekannt', !$anfrage('emil')->exists($verfallen) && $anfrage('emil')->read($verfallen) === false);
+	$id = $sitzung('emil', 3500);
+	check('Verfall: vorher gilt sie', $anfrage('emil')->exists($id) && $anfrage('emil')->read($id) === '{"client_info":"x"}');
+
+	// g) Aufräumen: alle Konten und die frühere gemeinsame Ablage, aber nur Sitzungsdateien
+	$kennung = static fn (): string => Uuid::v4()->toRfc4122();
+	$fort = $ordner('kommt nicht wieder');
+	$leer = $ordner('lange leer');
+	$frisch = $ordner('eben erst angelegt');
+	$belegt = $ordner('fremde Datei darin');
+	$ausserhalb = $ablage . '-ausserhalb';
+	foreach ([$fort, $leer, $frisch, $belegt, $ausserhalb, $ablage . '/files'] as $pfad) {
+		\mkdir($pfad, 0770);
+	}
+	$abgelaufen = [$kennung(), $kennung(), $kennung(), $kennung(), $verfallen->toRfc4122()];
+	$weg = [
+		'frühere Ablage, abgelaufen' => $lege($ablage . '/' . $abgelaufen[0], 3700),
+		'frühere Ablage, abgebrochenes Schreiben' => $lege($ablage . '/' . $abgelaufen[1] . '.tmp', 3700),
+		'Konto, das nicht wiederkommt' => $lege($fort . '/' . $abgelaufen[2], 3700),
+		'Konto, abgebrochenes Schreiben' => $lege($fort . '/' . $abgelaufen[3] . '.0a1b2c3d.tmp', 3700),
+	];
+	$bleibt = [
+		'frühere Ablage, noch gültig' => $lege($ablage . '/' . $kennung(), 3500),
+		'Konto, noch gültig' => $lege($fort . '/' . $kennung(), 3500),
+		'Schreiben im Gang' => $lege($fort . '/' . $kennung() . '.0a1b2c3d.tmp', 0),
+		'fremde Datei in der Ablage' => $lege($ablage . '/notizen.txt', 7200),
+		'fremde Datei im Kontoordner' => $lege($belegt . '/notizen.txt', 7200),
+		'Datei, deren Name nur so ähnlich aussieht' => $lege($fort . '/' . $kennung() . '.bak', 7200),
+		'Kennung in einem fremden Ordner' => $lege($ablage . '/files/' . $kennung(), 7200),
+		'Datei außerhalb der Ablage' => $lege($ausserhalb . '/' . $kennung(), 7200),
+		'eben angelegter leerer Kontoordner' => $frisch,
+	];
+	if (\PHP_OS_FAMILY !== 'Windows') {
+		\symlink($ausserhalb, $ablage . '/' . \hash('sha256', 'Verweis auf einen Ordner'));
+		$verweis = $ablage . '/' . $kennung();
+		\symlink($bleibt['Datei außerhalb der Ablage'], $verweis);
+		$bleibt['Verweis auf eine Datei außerhalb'] = $verweis;
+	}
+	\touch($leer, \time() - 3700);
+	\touch($belegt, \time() - 3700);
+	$geloescht = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $anfrage('alice')->gc());
+	foreach ($weg as $was => $pfad) {
+		check("Aufräumen: {$was} verschwindet", !\file_exists($pfad));
+	}
+	foreach ($bleibt as $was => $pfad) {
+		check("Aufräumen: {$was} bleibt", \file_exists($pfad));
+	}
+	check('Aufräumen: ein lange leerer Kontoordner verschwindet', !\is_dir($leer));
+	\sort($abgelaufen);
+	\sort($geloescht);
+	check('Aufräumen: gemeldet werden genau die entfernten Sitzungen', $geloescht === $abgelaufen);
+	check('Aufräumen: Sitzungen anderer Konten gehen weiter', $anfrage('dora')->exists($neue) && $anfrage('carol')->exists($carols));
+
+	// h) Ein anderer Prozess räumt den leeren Kontoordner weg, während diese Anfrage läuft
+	$laufend = $anfrage('frida');
+	\exec('rmdir ' . \escapeshellarg($ordner('frida')));
+	check('Aufräumen: eine laufende Anfrage legt ihren Ordner wieder an', $laufend->write($id = Uuid::v4(), '{}') && $anfrage('frida')->exists($id));
+
+	// i) Zwei Anfragen einer Sitzung speichern gleichzeitig. Im FileSessionStore
+	// teilten sie sich eine Zwischendatei, und die spätere konnte die eben
+	// gespeicherte Sitzung leeren. Blieb sie leer, scheiterte jede weitere Anfrage.
+	$id = $sitzung('gustav', 0, '{"client_info":"vorher"}');
+	$leser = \fopen($datei('gustav', $id), 'r');
+	$schreiber = \fopen($datei('gustav', $id) . '.tmp', 'c');
+	$anfrage('gustav')->write($id, '{"client_info":"nachher"}');
+	check('Gleichzeitig: wer die Sitzung eben liest, bekommt den ganzen vorigen Zustand', \stream_get_contents($leser) === '{"client_info":"vorher"}');
+	\ftruncate($schreiber, 0);
+	check('Gleichzeitig: eine zweite Anfrage, die noch schreibt, leert die Sitzung nicht', $anfrage('gustav')->read($id) === '{"client_info":"nachher"}');
+	\fclose($leser);
+	\fclose($schreiber);
+	\restore_error_handler();
+	check('Sitzungen: kein Schritt löst eine PHP-Warnung aus: ' . \implode(' | ', $warnungen), $warnungen === []);
+
+	$entferne = static function (string $pfad) use (&$entferne): void {
+		foreach (\array_diff(\scandir($pfad), ['.', '..']) as $name) {
+			$unter = $pfad . '/' . $name;
+			\is_dir($unter) && !\is_link($unter) ? $entferne($unter) : \unlink($unter);
+		}
+		\rmdir($pfad);
+	};
+	$entferne($ablage);
+	$entferne($ausserhalb);
+
 	if ($failures !== []) {
 		echo "FAIL:\n - " . \implode("\n - ", $failures) . "\n";
 		exit(1);
 	}
-	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht und Ändern gesperrter Dateien\n";
+	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht, Ändern gesperrter Dateien und fremden Sitzungen\n";
 }

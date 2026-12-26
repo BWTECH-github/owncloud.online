@@ -399,8 +399,47 @@ namespace {
 
 	/** Nutzer-Attrappe für ServerFactory::build(). */
 	final class TestUser implements \OCP\IUser {
+		public function __construct(private string $uid = 'alice', private string $name = '') {
+		}
+
 		public function getUID(): string {
-			return 'alice';
+			return $this->uid;
+		}
+
+		public function __call(string $name, array $args): mixed {
+			return $name === 'getDisplayName' ? $this->name : null;
+		}
+	}
+
+	/**
+	 * Eine Anfrage wie über HTTP: eine Nachricht, die Sitzungskennung aus dem
+	 * Kopf, danach Status und Antwort. Ohne Nachricht beendet sie die Sitzung.
+	 */
+	final class TestAnfrage extends \Mcp\Server\Transport\BaseTransport {
+		public int $status = 200;
+		public string $antwort = '';
+
+		public function __construct(private ?array $nachricht, public ?\Symfony\Component\Uid\Uuid $sitzung = null) {
+			parent::__construct();
+			$this->sessionId = $sitzung;
+		}
+
+		public function send(string $data, array $context): void {
+			$this->status = $context['status_code'] ?? 200;
+			$this->antwort = $data;
+		}
+
+		public function listen(): mixed {
+			if ($this->nachricht === null) {
+				$this->handleSessionEnd($this->sessionId);
+				return null;
+			}
+			$this->handleMessage((string)\json_encode(['jsonrpc' => '2.0', 'id' => 1] + $this->nachricht), $this->sessionId);
+			$this->sitzung = $this->sessionId;
+			if ($this->antwort === '') {
+				$this->antwort = \implode('', \array_column($this->getOutgoingMessages($this->sessionId), 'message'));
+			}
+			return null;
 		}
 	}
 
@@ -604,6 +643,47 @@ namespace {
 		&& \str_starts_with($protokoll->zeilen[1], 'error: MCP: Error while executing tool "users_create": "User already exists: neu".')
 		&& \substr_count($geschrieben, '"password":"***"') === 2
 	);
+
+	/* ---------- Verkabelung: der gebaute Server trennt die Sitzungen der Konten ---------- */
+	/** Jede Anfrage baut den Server neu, wie McpController::handle(). */
+	$anfrage = static function (string $konto, ?array $nachricht, ?\Symfony\Component\Uid\Uuid $sitzung = null, array $ersatz = []) use ($datenverzeichnis): TestAnfrage {
+		$anfrage = new TestAnfrage($nachricht, $sitzung);
+		baueFabrik($datenverzeichnis, $ersatz)->build(new TestUser($konto), true, false)->run($anfrage);
+		return $anfrage;
+	};
+	$anmelden = ['method' => 'initialize', 'params' => [
+		'protocolVersion' => '2025-03-26', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1'],
+	]];
+	$ping = ['method' => 'ping'];
+	$erste = $anfrage('alice', $anmelden);
+	check('Sitzung: initialize liefert eine Kennung und eine Antwort', $erste->sitzung !== null && \str_contains($erste->antwort, '"serverInfo"'));
+	check('Sitzung: das eigene Konto arbeitet damit weiter', $anfrage('alice', $ping, $erste->sitzung)->antwort === '{"jsonrpc":"2.0","id":1,"result":{}}');
+	$fremd = $anfrage('bob', $ping, $erste->sitzung);
+	check('Sitzung: ein anderes Konto bekommt mit derselben Kennung 404', $fremd->status === 404 && \str_contains($fremd->antwort, 'Session not found or has expired.'));
+	$anfrage('bob', null, $erste->sitzung);
+	check('Sitzung: ein anderes Konto kann sie nicht beenden', $anfrage('alice', $ping, $erste->sitzung)->status === 200);
+
+	$bobs = $anfrage('bob', $anmelden);
+	for ($i = 0; $i < 55; $i++) {
+		$letzte = $anfrage('alice', $anmelden);
+	}
+	$sitzungsdateien = static fn (): array => \glob($datenverzeichnis . '/oco_mcp-sessions/' . \hash('sha256', 'alice') . '/*') ?: [];
+	check('Sitzung: nach 56 initialize hat das Konto 50 Sitzungen', \count($sitzungsdateien()) === 50);
+	check('Sitzung: die neueste geht', $anfrage('alice', $ping, $letzte->sitzung)->status === 200);
+	check('Sitzung: die eines anderen Kontos geht weiter', $anfrage('bob', $ping, $bobs->sitzung)->status === 200);
+
+	// Eine Antwort darf größer sein als eine Sitzungsdatei: Sie steht nur in der
+	// laufenden Anfrage. Schlägt das hier fehl, legt das SDK sie woanders ab.
+	$viele = new class implements \OCP\IUserManager {
+		public function search($muster, $limit = null, $offset = null) {
+			return [new TestUser('gross', \str_repeat('n', 1500000))];
+		}
+	};
+	$gross = $anfrage('alice', ['method' => 'tools/call', 'params' => ['name' => 'users_list', 'arguments' => new \stdClass()]], $letzte->sitzung, [\OCP\IUserManager::class => $viele]);
+	check('Sitzung: eine Antwort über 1 MiB kommt vollständig an', $gross->status === 200 && \substr_count($gross->antwort, \str_repeat('n', 1500000)) >= 1);
+	check('Sitzung: danach geht sie weiter', $anfrage('alice', $ping, $letzte->sitzung)->status === 200);
+	$bytes = \array_map('filesize', $sitzungsdateien());
+	check('Sitzung: die Antwort hat die Sitzungsdatei nicht vergrößert', $bytes !== [] && \max($bytes) < 1024);
 
 	entferneVerzeichnis($datenverzeichnis);
 
