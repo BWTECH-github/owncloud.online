@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - test the accept setting of a recipient written in another case
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -932,6 +933,55 @@ class Share20OcsControllerTest extends TestCase {
 
 		$this->assertEquals($expected->getMeta(), $result->getMeta());
 		$this->assertEquals($expected->getData(), $result->getData());
+	}
+
+	/**
+	 * Die Benutzerverwaltung findet ein Konto auch in anderer Schreibweise. Ob
+	 * es Freigaben von selbst annimmt, steht nur unter seiner echten Kennung.
+	 *
+	 * @dataProvider acceptStateOfRealUserProvider
+	 * @param string $accept Einstellung des Empfängers
+	 * @param int $state
+	 */
+	public function testCreateShareUserReadsAcceptSettingOfRealUser($accept, $state) {
+		$this->request
+			->method('getParam')
+			->willReturnMap([
+				['path', null, 'valid-path'],
+				['permissions', null, \OCP\Constants::PERMISSION_READ],
+				['shareType', '-1', Share::SHARE_TYPE_USER],
+				['expireDate', '', ''],
+				['shareWith', null, 'VALIDUSER'],
+			]);
+		$this->config->method('getUserValue')
+			->willReturnCallback(static function ($userId, $app, $key, $default) use ($accept) {
+				return [$userId, $app, $key] === ['validUser', 'files_sharing', 'auto_accept_share'] ? $accept : $default;
+			});
+
+		$storage = $this->createMock('OCP\Files\Storage');
+		$storage->method('instanceOfStorage')->willReturn(false);
+		$path = $this->createMock('\OCP\Files\File');
+		$path->method('getStorage')->willReturn($storage);
+		$userFolder = $this->createMock('\OCP\Files\Folder');
+		$userFolder->method('get')->with('valid-path')->willReturn($path);
+		$this->rootFolder->method('getUserFolder')->with('currentUser')->willReturn($userFolder);
+		$this->userManager->method('get')->with('VALIDUSER')->willReturn($this->sharee);
+
+		$this->shareManager->expects($this->once())
+			->method('createShare')
+			->with($this->callback(function (\OCP\Share\IShare $share) use ($state) {
+				return $share->getSharedWith() === 'validUser' && $share->getState() === $state;
+			}))
+			->will($this->returnArgument(0));
+
+		$this->assertSame(100, $this->mockFormatShare()->createShare()->getStatusCode());
+	}
+
+	public function acceptStateOfRealUserProvider() {
+		return [
+			'nimmt nicht von selbst an' => ['no', Share::STATE_PENDING],
+			'nimmt von selbst an' => ['yes', Share::STATE_ACCEPTED],
+		];
 	}
 
 	/**

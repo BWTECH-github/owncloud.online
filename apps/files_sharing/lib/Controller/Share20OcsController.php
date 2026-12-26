@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-03.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - read the accept setting of the real user id of a share recipient
  *   - back out the getShares getAllSharesBy batching (broke 13 tests)
  *   - kill two N+1 query patterns on the file-list and share paths
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -450,11 +451,6 @@ class Share20OcsController extends OCSController {
 		$globalAutoAccept = $this->config->getAppValue('core', 'shareapi_auto_accept_share', 'yes') === 'yes';
 
 		if ($shareType === Share::SHARE_TYPE_USER) {
-			$userAutoAccept = false;
-			if ($globalAutoAccept) {
-				$userAutoAccept = $this->config->getUserValue($shareWith, 'files_sharing', 'auto_accept_share', 'yes') === 'yes';
-			}
-
 			// Valid user is required to share. Fetch the user to retrieve
 			// the username later for setSharedWith().
 			$user = $this->userManager->get($shareWith);
@@ -464,7 +460,11 @@ class Share20OcsController extends OCSController {
 			}
 
 			// Fetch the UID to match exactly with the user (case-sensitive).
-			$share->setSharedWith($user->getUID());
+			$uid = $user->getUID();
+			$userAutoAccept = $globalAutoAccept
+				&& $this->config->getUserValue($uid, 'files_sharing', 'auto_accept_share', 'yes') === 'yes';
+
+			$share->setSharedWith($uid);
 			$share->setPermissions($permissions);
 			if ($userAutoAccept) {
 				$share->setState(Share::STATE_ACCEPTED);
