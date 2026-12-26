@@ -167,13 +167,17 @@ class GetSharedSecretTest extends TestCase {
 		$this->response->expects($this->once())->method('getStatusCode')
 			->willReturn($statusCode);
 
-		if (
-			$statusCode !== Http::STATUS_OK
-			&& $statusCode !== Http::STATUS_FORBIDDEN
-		) {
-			$this->dbHandler->expects($this->never())->method('addToken');
-		} else {
+		$this->dbHandler->method('getToken')->with($target)->willReturn('own-token');
+		if ($statusCode === Http::STATUS_OK) {
+			// Das Geheimnis ist da: Der eigene Austausch wird nicht mehr gebraucht.
 			$this->dbHandler->expects($this->once())->method('addToken')->with($target, '');
+			$this->jobList->expects($this->once())->method('remove')
+				->with('OCA\Federation\BackgroundJob\RequestSharedSecret', ['url' => $target, 'token' => 'own-token']);
+		} else {
+			// Lehnt der andere Server das Token ab, kam die Anfrage nicht von ihm.
+			// Der eigene Austausch muss dann weiterlaufen.
+			$this->dbHandler->expects($this->never())->method('addToken');
+			$this->jobList->expects($this->never())->method('remove');
 		}
 
 		if ($statusCode === Http::STATUS_OK) {
@@ -194,6 +198,23 @@ class GetSharedSecretTest extends TestCase {
 		} else {
 			$this->assertFalse(self::invokePrivate($this->getSharedSecret, 'retainJob'));
 		}
+	}
+
+	/**
+	 * Eine Antwort ohne Geheimnis ist kein Erfolg.
+	 */
+	public function testAnswerWithoutSecretKeepsTheOwnExchange() {
+		$this->urlGenerator->method('getAbsoluteURL')->willReturn('sourceURL');
+		$this->httpClient->method('get')->willReturn($this->response);
+		$this->response->method('getStatusCode')->willReturn(Http::STATUS_OK);
+		$this->response->method('getBody')->willReturn('{"ocs":{"data":[]}}');
+		$this->trustedServers->expects($this->never())->method('addSharedSecret');
+		$this->trustedServers->expects($this->once())->method('setServerStatus')
+			->with('targetURL', \OCA\Federation\TrustedServers::STATUS_FAILURE);
+		$this->dbHandler->expects($this->never())->method('addToken');
+		$this->jobList->expects($this->never())->method('remove');
+
+		self::invokePrivate($this->getSharedSecret, 'run', [['url' => 'targetURL', 'token' => 'token']]);
 	}
 
 	public function dataTestRun() {

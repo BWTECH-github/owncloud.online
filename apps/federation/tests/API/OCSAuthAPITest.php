@@ -32,12 +32,16 @@ use OC\BackgroundJob\JobList;
 use OCA\Federation\Controller\OCSAuthAPIController;
 use OCA\Federation\DbHandler;
 use OCA\Federation\TrustedServers;
+use OCO\Security\Bruteforce\Throttler;
 use OCP\AppFramework\Http;
 use OCP\ILogger;
 use OCP\IRequest;
 use OCP\Security\ISecureRandom;
 use Test\TestCase;
 
+/**
+ * @group DB
+ */
 class OCSAuthAPITest extends TestCase {
 	/** @var \PHPUnit\Framework\MockObject\MockObject | IRequest */
 	private $request;
@@ -57,6 +61,9 @@ class OCSAuthAPITest extends TestCase {
 	/** @var \PHPUnit\Framework\MockObject\MockObject | ILogger */
 	private $logger;
 
+	/** @var \PHPUnit\Framework\MockObject\MockObject | Throttler */
+	private $throttler;
+
 	/** @var  OCSAuthAPIController */
 	private $ocsAuthApi;
 
@@ -73,6 +80,9 @@ class OCSAuthAPITest extends TestCase {
 			->disableOriginalConstructor()->getMock();
 		$this->logger = $this->getMockBuilder(ILogger::class)
 			->disableOriginalConstructor()->getMock();
+		$this->throttler = $this->getMockBuilder(Throttler::class)
+			->disableOriginalConstructor()->getMock();
+		$this->request->method('getRemoteAddress')->willReturn('203.0.113.7');
 
 		$this->ocsAuthApi = new OCSAuthAPIController(
 			'federation',
@@ -81,7 +91,8 @@ class OCSAuthAPITest extends TestCase {
 			$this->jobList,
 			$this->trustedServers,
 			$this->dbHandler,
-			$this->logger
+			$this->logger,
+			$this->throttler
 		);
 	}
 
@@ -105,12 +116,13 @@ class OCSAuthAPITest extends TestCase {
 		if ($expected === Http::STATUS_OK) {
 			$this->jobList->expects($this->once())->method('add')
 				->with('OCA\Federation\BackgroundJob\GetSharedSecret', ['url' => $url, 'token' => $token]);
-			$this->jobList->expects($this->once())->method('remove')
-				->with('OCA\Federation\BackgroundJob\RequestSharedSecret', ['url' => $url, 'token' => $localToken]);
 		} else {
 			$this->jobList->expects($this->never())->method('add');
-			$this->jobList->expects($this->never())->method('remove');
 		}
+		// Ob der Aufruf wirklich vom genannten Server kommt, weiß hier niemand:
+		// Der eigene Austausch läuft deshalb in jedem Fall weiter.
+		$this->jobList->expects($this->never())->method('remove');
+		$this->dbHandler->expects($this->never())->method('addToken');
 
 		$result = $this->ocsAuthApi->requestSharedSecret($url, $token);
 		$this->assertSame($expected, $result['statuscode']);
@@ -138,7 +150,53 @@ class OCSAuthAPITest extends TestCase {
 			['token1', 'token2', false, Http::STATUS_FORBIDDEN],
 			// lokaler Token gewinnt (sha256('token1') > sha256('token2')) -> 403
 			['token2', 'token1', true, Http::STATUS_FORBIDDEN],
+			// Kein eigener Austausch offen: Die leere Zeichenkette hat einen Hash
+			// (e3b0c442...), der groesser ist als die meisten anderen - sie darf am
+			// Vergleich nicht teilnehmen. sha256('token2') = d8cc7aed... ist kleiner.
+			'no own exchange pending' => ['token2', '', true, Http::STATUS_OK],
+			// ohne Token kann der Austausch nie gelingen
+			'request without a token' => ['', '', true, Http::STATUS_FORBIDDEN],
+			'request with null as token' => [null, '', true, Http::STATUS_FORBIDDEN],
 		];
+	}
+
+	/**
+	 * Jeder Aufruf mit einem neuen Token legt einen Hintergrundjob an, und der
+	 * Endpunkt verlangt keine Anmeldung. Gezaehlt wird deshalb jeder Aufruf.
+	 */
+	public function testRequestSharedSecretIsCountedPerCaller() {
+		$this->trustedServers->method('isTrustedServer')->willReturn(true);
+		$this->dbHandler->method('getToken')->willReturn('');
+		$this->throttler->expects($this->once())->method('getRetryAfter')
+			->with('trusted_server_request', '203.0.113.7', 'https://remote.example')->willReturn(0);
+		$this->throttler->expects($this->once())->method('registerAttempt')
+			->with('trusted_server_request', '203.0.113.7', 'https://remote.example');
+
+		$result = $this->ocsAuthApi->requestSharedSecret('https://remote.example', 'token');
+		$this->assertSame(Http::STATUS_OK, $result['statuscode']);
+	}
+
+	public function testThrottledCallerAddsNoJob() {
+		$this->throttler->method('getRetryAfter')->willReturn(40);
+		// wer wartet, wird nicht weiter gezaehlt - sonst waechst die Tabelle mit jedem Aufruf
+		$this->throttler->expects($this->never())->method('registerAttempt');
+		$this->trustedServers->expects($this->never())->method('isTrustedServer');
+		$this->logger->expects($this->never())->method('error');
+		$this->jobList->expects($this->never())->method('add');
+		$this->jobList->expects($this->never())->method('remove');
+
+		$result = $this->ocsAuthApi->requestSharedSecret('https://remote.example', 'token');
+		$this->assertSame(Http::STATUS_TOO_MANY_REQUESTS, $result['statuscode']);
+	}
+
+	/**
+	 * So setzt der Kern den Regler zusammen: ueber den Klassennamen, weil
+	 * Application keinen Dienst dafuer registriert. Die Bremse muss auch dort ankommen.
+	 */
+	public function testTheControllerTheCoreBuildsHasTheThrottler() {
+		$container = (new \OCA\Federation\AppInfo\Application())->getContainer();
+		$controller = $container->query(OCSAuthAPIController::class);
+		$this->assertInstanceOf(Throttler::class, self::invokePrivate($controller, 'throttler'));
 	}
 
 	/**
@@ -162,7 +220,8 @@ class OCSAuthAPITest extends TestCase {
 					$this->jobList,
 					$this->trustedServers,
 					$this->dbHandler,
-					$this->logger
+					$this->logger,
+					$this->throttler
 				]
 			)->setMethods(['isValidToken'])->getMock();
 
@@ -221,7 +280,8 @@ class OCSAuthAPITest extends TestCase {
 					$this->jobList,
 					$this->trustedServers,
 					$this->dbHandler,
-					$this->logger
+					$this->logger,
+					$this->throttler
 				]
 			)->getMock();
 

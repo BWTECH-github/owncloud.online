@@ -187,14 +187,16 @@ class GetSharedSecret extends Job {
 		}
 
 		// if we received a unexpected response we try again later
+		//
+		// Lehnt der andere Server das Token ab, kam die Aufforderung nicht von ihm.
+		// Am eigenen Austausch ändert das nichts: Früher löschte dieser Job dann
+		// auch das eigene Token, und der andere Server konnte es nicht mehr
+		// einlösen.
 		if (
 			$status !== Http::STATUS_OK
 			&& $status !== Http::STATUS_FORBIDDEN
 		) {
 			$this->retainJob = true;
-		} else {
-			// reset token if we received a valid response
-			$this->dbHandler->addToken($target, '');
 		}
 
 		if ($status === Http::STATUS_OK && $result instanceof IResponse) {
@@ -205,6 +207,7 @@ class GetSharedSecret extends Job {
 					$target,
 					$result['ocs']['data']['sharedSecret']
 				);
+				$this->closeOwnExchange($target);
 			} else {
 				$this->logger->error(
 					'remote server "' . $target . '"" does not return a valid shared secret',
@@ -213,5 +216,22 @@ class GetSharedSecret extends Job {
 				$this->trustedServers->setServerStatus($target, TrustedServers::STATUS_FAILURE);
 			}
 		}
+	}
+
+	/**
+	 * Das gemeinsame Geheimnis ist da: Der andere Server muss es nicht mehr
+	 * anfordern, und das eigene Token gilt nicht länger.
+	 *
+	 * @param string $target
+	 */
+	private function closeOwnExchange($target) {
+		$this->jobList->remove(
+			'OCA\Federation\BackgroundJob\RequestSharedSecret',
+			[
+				'url' => $target,
+				'token' => $this->dbHandler->getToken($target)
+			]
+		);
+		$this->dbHandler->addToken($target, '');
 	}
 }
