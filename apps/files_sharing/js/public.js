@@ -184,6 +184,13 @@ OCA.Sharing.PublicApp = {
 		} else if ((previewSupported === 'true' && mimetype.substr(0, mimetype.indexOf('/')) !== 'video') ||
 			mimetype.substr(0, mimetype.indexOf('/')) === 'image' &&
 			mimetype !== 'image/svg+xml') {
+			// Ohne Vorschau antwortet der Server mit 404 - etwa für ein HEIC-Foto,
+			// wenn ihm der Decoder fehlt, oder für ein beschädigtes Bild. Dann
+			// steht dort das Symbol der Dateiart wie bei jeder anderen Datei;
+			// sonst bliebe der Rahmen leer.
+			img.one('error', function () {
+				$(this).attr({src: OC.Util.replaceSVGIcon(mimetypeIcon), width: 128});
+			});
 			img.attr('src', OC.filePath('files_sharing', 'ajax', 'publicpreview.php') + '?' + OC.buildQueryString(params));
 			img.appendTo('#imgframe');
 		} else if (mimetype.substr(0, mimetype.indexOf('/')) !== 'video') {

@@ -30,6 +30,7 @@ use OC\PreviewManager;
 use OC\Server;
 use OCA\Files_Sharing\SharedMount;
 use OCP\Files\File;
+use OCP\Files\NotFoundException;
 use OCP\IUser;
 use Test\Traits\MountProviderTrait;
 use Test\Traits\UserTrait;
@@ -249,6 +250,35 @@ class PreviewTest extends TestCase {
 		$image = $preview->getPreview();
 
 		$this->assertFalse($image->valid());
+	}
+
+	/**
+	 * A file without a preview is a normal case. It is reported with an
+	 * exception and must not leave an error in the log: showPreview() tried to
+	 * load the icon of the media type, which is an SVG file GD cannot read.
+	 */
+	public function testShowPreviewOfUnsupportedFileCausesNoError() {
+		$imgData = \file_get_contents(\OC::$SERVERROOT . '/tests/data/testimage.odt');
+		$this->rootView->file_put_contents('/' . self::TEST_PREVIEW_USER1 . '/files/testimage.odt', $imgData);
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('testimage.odt');
+		$preview = new Preview(self::TEST_PREVIEW_USER1, '', $file, 400, 200);
+
+		$errors = [];
+		\set_error_handler(static function ($number, $message) use (&$errors) {
+			$errors[] = $message;
+			return true;
+		});
+		$exception = null;
+		try {
+			$preview->showPreview();
+		} catch (NotFoundException $e) {
+			$exception = $e;
+		} finally {
+			\restore_error_handler();
+		}
+
+		$this->assertInstanceOf(NotFoundException::class, $exception);
+		$this->assertSame([], $errors);
 	}
 
 	/**

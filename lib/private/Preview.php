@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-12.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - Report a missing preview without trying the icon of the file type
  *   - Use fully qualified class name for the pregeneration job
  *   - Pregenerate image previews in the background
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -789,21 +790,15 @@ class Preview {
 			$this->getPreview();
 		}
 		if ($this->preview instanceof IImage) {
-			if ($this->preview->valid()) {
-				Response::enableCaching(3600 * 24); // 24 hours
-			} else {
-				$this->getMimeIcon();
-			}
-			// Auch das Sinnbild des Medientyps kann fehlschlagen - es ist eine
-			// SVG-Datei, und GD kann SVG nicht lesen. Bisher wurde danach
-			// blind show() aufgerufen: das schickte einen leeren Content-Type
-			// und einen leeren Rumpf mit Status 200, also eine Antwort, die
-			// vorgibt, ein Bild zu sein. Wer keine Vorschau bauen kann, sagt
-			// das mit 404 - genau so, wie es der angemeldete Weg ueber
-			// remote.php/dav fuer dieselben Dateien tut.
+			// Wer keine Vorschau bauen kann, sagt das mit 404 - genau so, wie
+			// es der angemeldete Weg über remote.php/dav für dieselben Dateien
+			// tut. Das Symbol des Medientyps ist hier kein Ersatz: Alle Symbole
+			// sind SVG, GD liest kein SVG, und der Versuch schrieb bei jedem
+			// Aufruf einen Fehler ins Protokoll.
 			if (!$this->preview->valid()) {
 				throw new NotFoundException('No preview available.');
 			}
+			Response::enableCaching(3600 * 24); // 24 hours
 			$this->preview->show($mimeTypeForHeaders);
 		}
 	}
@@ -1196,22 +1191,6 @@ class Preview {
 		if ($preview) {
 			$this->resizeAndStore();
 		}
-	}
-
-	/**
-	 * Defines the media icon, for the media type of the original file, as the preview
-	 */
-	private function getMimeIcon() {
-		$image = new \OC_Image();
-		$mimeIconWebPath = \OC::$server->getMimeTypeDetector()->mimeTypeIcon($this->mimeType);
-		if (empty(\OC::$WEBROOT)) {
-			$mimeIconServerPath = \OC::$SERVERROOT . $mimeIconWebPath;
-		} else {
-			$mimeIconServerPath = \str_replace(\OC::$WEBROOT, \OC::$SERVERROOT, $mimeIconWebPath);
-		}
-		$image->loadFromFile($mimeIconServerPath);
-
-		$this->preview = $image;
 	}
 
 	/**

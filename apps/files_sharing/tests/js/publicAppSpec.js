@@ -46,6 +46,40 @@ describe('OCA.Sharing.PublicApp tests', function() {
 		webrootStub.restore();
 	});
 
+	describe('Single image', function() {
+		beforeEach(function() {
+			$('#mimetype').replaceWith('<input type="hidden" id="mimetype" value="image/heic">');
+			$('#mimetypeIcon').replaceWith('<input type="hidden" id="mimetypeIcon" value="/owncloud/core/img/filetypes/image.svg">');
+			$preview.append(
+				'<input type="hidden" id="previewSupported" value="true">' +
+				'<input type="hidden" id="filename" value="photo.heic">' +
+				'<div id="imgframe"></div>'
+			);
+			App._initialized = false;
+			App.initialize($('#preview'));
+		});
+		afterEach(function() {
+			App._initialized = false;
+		});
+
+		it('asks for the preview', function() {
+			var $img = $('#imgframe img');
+
+			expect($img.length).toEqual(1);
+			expect($img.attr('src')).toContain('publicpreview.php');
+			expect($img.attr('width')).toBeUndefined();
+		});
+
+		it('shows the icon of the file type if there is no preview', function() {
+			var $img = $('#imgframe img');
+
+			$img.triggerHandler('error');
+
+			expect($img.attr('src')).toEqual('/owncloud/core/img/filetypes/image.svg');
+			expect($img.attr('width')).toEqual('128');
+		});
+	});
+
 	describe('File list', function() {
 		// TODO: this should be moved to a separate file once the PublicFileList is extracted from public.js
 		beforeEach(function() {
