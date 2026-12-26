@@ -11,7 +11,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | 2-Factor Authentication | `twofactor_totp` | 1.0.8 | security | Marketplace |
 | Activity | `activity` | 3.0.10 | tools | Marketplace |
 | Admin Config Report | `configreport` | 1.0.2 | tools | Marketplace |
-| AI Documents | `ai_documents` | 2.3.18 | tools | Marketplace |
+| AI Documents | `ai_documents` | 2.3.19 | tools | Marketplace |
 | Announcement Center | `announcementcenter` | 2.0.8 | tools | Marketplace |
 | Anti-Virus | `files_antivirus` | 2.0.2 | security | Marketplace |
 | Audit Log | `audit_log` | 2.0.13 | security | Support contract |

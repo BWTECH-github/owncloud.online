@@ -8,7 +8,7 @@ accounts that can read the original file see a result.
 
 !!! note "Availability"
     Public in the Marketplace, no API key needed. App ID `ai_documents`,
-    version 2.3.18. Name in the Market: "AI Documents".
+    version 2.3.19. Name in the Market: "AI Documents".
 
 !!! warning "Data protection"
     The app sends document text to the services for text AI and embeddings, and

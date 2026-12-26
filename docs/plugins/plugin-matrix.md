@@ -11,7 +11,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | 2-Factor Authentication | `twofactor_totp` | 1.0.8 | security | Marktplatz |
 | Activity | `activity` | 3.0.10 | tools | Marktplatz |
 | Admin Config Report | `configreport` | 1.0.2 | tools | Marktplatz |
-| AI Documents | `ai_documents` | 2.3.18 | tools | Marktplatz |
+| AI Documents | `ai_documents` | 2.3.19 | tools | Marktplatz |
 | Announcement Center | `announcementcenter` | 2.0.8 | tools | Marktplatz |
 | Anti-Virus | `files_antivirus` | 2.0.2 | security | Marktplatz |
 | Audit Log | `audit_log` | 2.0.13 | security | Support-Vertrag |

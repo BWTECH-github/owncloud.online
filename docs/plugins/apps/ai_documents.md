@@ -9,7 +9,7 @@ lesen darf.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `ai_documents`,
-    Version 2.3.18. Name im Markt: „AI Documents“.
+    Version 2.3.19. Name im Markt: „AI Documents“.
 
 !!! warning "Datenschutz"
     Die App schickt Dokumenttexte an die Dienste für Text-KI und Embeddings und
