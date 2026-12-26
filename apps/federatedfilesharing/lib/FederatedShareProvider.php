@@ -22,8 +22,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - createFederatedShare: a share the remote refused is a failure, not a share
+ *   - create: return the share that was sent directly because the owner's server failed
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  *   - doctrine/dbal:3 (#41450)
@@ -198,7 +200,10 @@ class FederatedShareProvider implements IShareProvider {
 				// fall back to old re-share behavior if the remote server
 				// doesn't support flat re-shares (was introduced with ownCloud 9.1)
 				$this->removeShareFromTable($share);
-				$shareId = $this->createFederatedShare($share);
+				// Die Freigabe ging direkt an den Empfänger und ist damit fertig.
+				// Früher meldete die Prüfung unten trotzdem, die Datei sei schon
+				// geteilt, und die neue Freigabe blieb stehen.
+				return $this->createShareObject($this->getRawShare($this->createFederatedShare($share)));
 			}
 			if ($send) {
 				$this->updateSuccessfulReShare($shareId, $token);
@@ -214,6 +219,24 @@ class FederatedShareProvider implements IShareProvider {
 
 		$data = $this->getRawShare($shareId);
 		return $this->createShareObject($data);
+	}
+
+	/**
+	 * Der Grund, den die Gegenstelle für ihre Absage nennt. Der Text ist
+	 * fremd und landet in einer Meldung an den Absender: eine Zeile, feste
+	 * Länge, sonst nichts.
+	 *
+	 * @param mixed $result Antwort der Gegenstelle
+	 * @return string leer, wenn sie keinen brauchbaren Grund nennt
+	 */
+	private function getRemoteMessage($result): string {
+		$message = \is_array($result) ? ($result['ocs']['meta']['message'] ?? '') : '';
+		if (!\is_string($message)) {
+			return '';
+		}
+		// null bei ungültigem UTF-8
+		$message = \preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $message);
+		return \is_string($message) ? \mb_substr(\trim($message), 0, 200, 'UTF-8') : '';
 	}
 
 	/**
@@ -264,13 +287,18 @@ class FederatedShareProvider implements IShareProvider {
 			if (\is_bool($result)) {
 				$status = $result;
 			} elseif (isset($result['ocs']['meta']['status'])) {
-				$status = $result['ocs']['meta']['status'];
+				// Die Antwort der Gegenstelle. Alles außer 'ok' ist eine Absage
+				// (unbekannter Name, abgewiesene Adresse, zu viele Anfragen).
+				// Früher galt jede Zeichenkette als Erfolg, auch 'failure': Die
+				// Freigabe blieb beim Absender stehen, obwohl sie drüben nie
+				// angelegt wurde.
+				$status = $result['ocs']['meta']['status'] === 'ok';
 			} else {
 				$status = false;
 			}
 
 			if ($status === false) {
-				$msg = $result['ocs']['meta']['message'] ?? false;
+				$msg = $this->getRemoteMessage($result);
 				if (!$msg) {
 					$message_t = $this->l->t(
 						'Sharing %s failed, could not find %s, maybe the server is currently unreachable.',
@@ -303,7 +331,7 @@ class FederatedShareProvider implements IShareProvider {
 		$remoteId = $remoteShare['remote_id'];
 		$remote = $remoteShare['remote'];
 
-		list($token, $remoteId) = $this->notifications->requestReShare(
+		$answer = $this->notifications->requestReShare(
 			$token,
 			$remoteId,
 			$shareId,
@@ -312,7 +340,8 @@ class FederatedShareProvider implements IShareProvider {
 			$share->getPermissions()
 		);
 
-		return [$token, $remoteId];
+		// Token und ID gibt es nur bei einer Zusage, sonst ist die Antwort true oder false
+		return \is_array($answer) ? $answer : [null, null];
 	}
 
 	/**

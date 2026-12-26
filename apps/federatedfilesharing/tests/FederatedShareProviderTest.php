@@ -61,7 +61,7 @@ use Symfony\Component\EventDispatcher\GenericEvent;
  * @group DB
  */
 class FederatedShareProviderTest extends \Test\TestCase {
-	protected const OCS_GENERIC_SUCCESS = ['ocs' => ['meta' => [ 'status' => 'success']]];
+	protected const OCS_GENERIC_SUCCESS = ['ocs' => ['meta' => [ 'status' => 'ok']]];
 
 	/** @var IDBConnection */
 	protected $connection;
@@ -184,7 +184,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 				$this->equalTo('token'),
 				$this->equalTo('myFile'),
 				$this->anything()
-			)->willReturn(self::OCS_GENERIC_SUCCESS);
+			)->willReturn(true);
 
 		$this->rootFolder->expects($this->never())->method($this->anything());
 		$this->userManager->method('userExists')->willReturn(true);
@@ -226,6 +226,105 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->assertEquals(42, $share->getNodeId());
 		$this->assertEquals(19, $share->getPermissions());
 		$this->assertEquals('token', $share->getToken());
+	}
+
+	/**
+	 * Teilt eine empfangene föderierte Freigabe weiter.
+	 *
+	 * @param callable $answerOfTheOwner Antwort auf die Bitte, für uns zu teilen
+	 * @return array [die Freigabe oder die Ausnahme, die Zeilen in der Tabelle]
+	 */
+	private function reShareAReceivedShare(callable $answerOfTheOwner): array {
+		$share = $this->shareManager->newShare();
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner('shareOwner')
+			->setPermissions(19)
+			->setTarget('/received')
+			->setNode($this->defaultNode);
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('getLocalUserFederatedAddress')
+			->willReturn(new Address('sharedBy@http://localhost/'));
+		$this->rootFolder->method('getById')->willReturn([$this->defaultNode]);
+		$this->userManager->method('userExists')->willReturn(true);
+		$this->notifications->method('requestReShare')->willReturnCallback($answerOfTheOwner);
+
+		$row = [
+			'remote' => 'owner.example',
+			'remote_id' => '7',
+			'share_token' => 'received',
+			'password' => '',
+			'name' => '/received',
+			'owner' => 'owner',
+			'user' => 'shareOwner',
+			'mountpoint' => '/received',
+			'mountpoint_hash' => \md5('/received'),
+			'accepted' => 1,
+		];
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert('share_external')
+			->values(\array_map([$qb, 'createNamedParameter'], $row))
+			->execute();
+		try {
+			$result = $this->provider->create($share);
+		} catch (\PHPUnit\Framework\Exception $e) {
+			throw $e;
+		} catch (\Exception $e) {
+			$result = $e;
+		} finally {
+			$qb = $this->connection->getQueryBuilder();
+			$qb->delete('share_external')
+				->where($qb->expr()->eq('user', $qb->createNamedParameter('shareOwner')))
+				->execute();
+		}
+
+		$qb = $this->connection->getQueryBuilder();
+		$stmt = $qb->select('id', 'token', 'uid_owner')->from('share')->execute();
+		$rows = $stmt->fetchAllAssociative();
+		$stmt->free();
+		return [$result, $rows];
+	}
+
+	public function testReShareThroughTheOwner() {
+		$this->notifications->expects($this->never())->method('sendRemoteShare');
+		[$share, $rows] = $this->reShareAReceivedShare(static function () {
+			return ['ownersToken', '8'];
+		});
+
+		$this->assertInstanceOf(\OCP\Share\IShare::class, $share, $share instanceof \Exception ? $share->getMessage() : '');
+		$this->assertCount(1, $rows);
+		$this->assertSame('ownersToken', $rows[0]['token']);
+		$this->assertSame('owner@owner.example', $rows[0]['uid_owner']);
+		$this->assertEquals($rows[0]['id'], $share->getId());
+	}
+
+	/**
+	 * Kann der Server des Besitzers nicht für uns teilen, geht die Freigabe
+	 * direkt an den Empfänger. Dann steht sie, und das muss auch die Antwort
+	 * sagen - statt "schon geteilt" zu melden.
+	 */
+	public function testReShareSentDirectlyIfTheOwnersServerFails() {
+		$this->notifications->expects($this->once())->method('sendRemoteShare')->willReturn(true);
+		[$share, $rows] = $this->reShareAReceivedShare(static function () {
+			throw new \Exception('Internal Server Error', 500);
+		});
+
+		$this->assertInstanceOf(\OCP\Share\IShare::class, $share, $share instanceof \Exception ? $share->getMessage() : '');
+		$this->assertCount(1, $rows);
+		$this->assertSame('token', $rows[0]['token']);
+		$this->assertSame('shareOwner', $rows[0]['uid_owner']);
+		$this->assertEquals($rows[0]['id'], $share->getId());
+	}
+
+	public function testReShareRefusedByTheOwner() {
+		$this->notifications->expects($this->never())->method('sendRemoteShare');
+		[$result, $rows] = $this->reShareAReceivedShare(static function () {
+			return false;
+		});
+
+		$this->assertInstanceOf(\Exception::class, $result);
+		$this->assertSame('File is already shared with user@server.com', $result->getMessage());
+		$this->assertSame([], $rows);
 	}
 
 	public function testCreateWithExpiration() {
@@ -422,6 +521,85 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$stmt->free();
 
 		$this->assertFalse($data);
+	}
+
+	public function dataCreateRefusedByTheRemote() {
+		return [
+			'unknown user' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => 'User does not exist']]],
+				'Federated Sharing failed: User does not exist',
+			],
+			'too many requests' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 429, 'message' => 'Too many requests, try again in 5 seconds']]],
+				'Federated Sharing failed: Too many requests, try again in 5 seconds',
+			],
+			'no reason given' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => '']]],
+				'Sharing myFile failed, could not find user@server.com, maybe the server is currently unreachable.',
+			],
+			'reason is not a text' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => ['x']]]],
+				'Sharing myFile failed, could not find user@server.com, maybe the server is currently unreachable.',
+			],
+			'reason over several lines' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => "User\r\ndoes\tnot exist\x00"]]],
+				'Federated Sharing failed: User does not exist',
+			],
+			'very long reason' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => \str_repeat('ä', 5000)]]],
+				'Federated Sharing failed: ' . \str_repeat('ä', 200),
+			],
+			'answer without a status' => [
+				['message' => 'no'],
+				'Sharing myFile failed, could not find user@server.com, maybe the server is currently unreachable.',
+			],
+		];
+	}
+
+	/**
+	 * Sagt die Gegenstelle ab, darf die Freigabe hier nicht stehen bleiben:
+	 * Sonst sieht der Absender eine Freigabe, die nie angekommen ist.
+	 *
+	 * @dataProvider dataCreateRefusedByTheRemote
+	 *
+	 * @param mixed $answer Antwort der Gegenstelle, wie sendRemoteShare() sie durchreicht
+	 * @param string $expectedMessage
+	 */
+	public function testCreateRefusedByTheRemote($answer, $expectedMessage) {
+		$share = $this->shareManager->newShare();
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner('shareOwner')
+			->setPermissions(19)
+			->setNode($this->defaultNode);
+
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server.com']);
+		$ownerAddress = new Address('shareOwner@http://localhost/');
+		$sharedByAddress = new Address('sharedBy@http://localhost/');
+		$this->addressHandler->method('getLocalUserFederatedAddress')
+			->will($this->onConsecutiveCalls($ownerAddress, $sharedByAddress, $ownerAddress));
+		$this->notifications->expects($this->once())->method('sendRemoteShare')->willReturn($answer);
+		$this->rootFolder->method('getById')->with('42')->willReturn([$this->defaultNode]);
+		$this->userManager->method('userExists')->willReturn(true);
+
+		try {
+			$this->provider->create($share);
+			$this->fail('the share stays although the remote refused it');
+		} catch (\PHPUnit\Framework\AssertionFailedError $e) {
+			throw $e;
+		} catch (\Exception $e) {
+			$this->assertSame($expectedMessage, $e->getMessage());
+		}
+
+		$qb = $this->connection->getQueryBuilder();
+		$stmt = $qb->select($qb->createFunction('COUNT(*)'))
+			->from('share')
+			->where($qb->expr()->eq('share_with', $qb->createNamedParameter('user@server.com')))
+			->execute();
+		$count = (int)$stmt->fetchOne();
+		$stmt->free();
+		$this->assertSame(0, $count);
 	}
 
 	public function testCreateException() {
