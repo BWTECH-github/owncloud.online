@@ -17,17 +17,22 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
  */
 
 namespace OCA\DAV\TrashBin;
 
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
+use OCA\DAV\Connector\Sabre\StorageUnavailable;
 use OCP\Files\FileInfo;
 use OCP\Files\ForbiddenException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\LockedException;
 use Sabre\DAV\Exception\Forbidden;
-use Sabre\DAV\Exception\ServiceUnavailable as SabreServiceUnavailable;
 
 abstract class AbstractTrashBinNode implements ITrashBinNode {
 	/**
@@ -132,7 +137,7 @@ abstract class AbstractTrashBinNode implements ITrashBinNode {
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 	}
 
@@ -144,7 +149,7 @@ abstract class AbstractTrashBinNode implements ITrashBinNode {
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 	}
 

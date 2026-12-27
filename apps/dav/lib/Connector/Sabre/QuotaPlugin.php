@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
  *   - chunks sent through a public link: all pending chunks have to fit into
  *     the free space, the real Content-Length counts, second check after the
  *     chunk is stored
@@ -399,7 +400,7 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 			$freeSpace = $this->view->free_space(\ltrim($uri, '/'));
 			return $freeSpace;
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 	}
 

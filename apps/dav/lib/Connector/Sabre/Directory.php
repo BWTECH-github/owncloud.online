@@ -29,8 +29,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
  *   - hand the original refusal on to the log
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
@@ -185,7 +186,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 			}
 			return $result;
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (InvalidPathException $ex) {
 			throw new InvalidPath($ex->getMessage());
 		} catch (ForbiddenException $ex) {
@@ -241,7 +242,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 				throw new SabreForbidden('Could not create directory ' . $newPath);
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (InvalidPathException $ex) {
 			throw new InvalidPath($ex->getMessage());
 		} catch (ForbiddenException $ex) {
@@ -274,7 +275,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 				$this->fileView->verifyPath($this->path, $name);
 				$info = $this->fileView->getFileInfo($path);
 			} catch (StorageNotAvailableException $e) {
-				throw new SabreServiceUnavailable($e->getMessage());
+				throw StorageUnavailable::convert($e);
 			} catch (InvalidPathException $ex) {
 				throw new InvalidPath($ex->getMessage());
 			} catch (ForbiddenException $e) {
@@ -347,7 +348,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 		try {
 			return $this->fileView->file_exists($path);
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 	}
 
@@ -373,7 +374,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 	}
 
@@ -517,7 +518,7 @@ class Directory extends Node implements ICollection, IQuota, IMoveTarget {
 				throw new SabreForbidden('There was an error while renaming the file or directory');
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new SabreServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {

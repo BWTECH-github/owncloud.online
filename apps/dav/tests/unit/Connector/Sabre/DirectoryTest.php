@@ -117,6 +117,7 @@ class DirectoryTest extends \Test\TestCase {
 	 */
 	public function testChildExistsStorageNotAvailable() {
 		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		$this->view->method('file_exists')
 			->will($this->throwException(new StorageNotAvailableException()));
@@ -214,6 +215,7 @@ class DirectoryTest extends \Test\TestCase {
 	 */
 	public function testDeleteFolderThrowsWhenStorageNotAvailable() {
 		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		// deletion allowed
 		$this->info->expects($this->once())
@@ -305,6 +307,7 @@ class DirectoryTest extends \Test\TestCase {
 	 */
 	public function testGetChildThrowStorageNotAvailableException() {
 		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')

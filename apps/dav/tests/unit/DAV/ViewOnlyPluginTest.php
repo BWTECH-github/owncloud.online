@@ -103,6 +103,7 @@ class ViewOnlyPluginTest extends TestCase {
 		$davNode->method('getNode')->willThrowException(new StorageNotAvailableException());
 
 		$this->expectException(ServiceUnavailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 		$this->plugin->checkViewOnly($this->request);
 	}
 

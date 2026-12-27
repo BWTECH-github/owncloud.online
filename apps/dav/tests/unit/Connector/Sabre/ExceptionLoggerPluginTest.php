@@ -30,8 +30,10 @@ namespace OCA\DAV\Tests\unit\Connector\Sabre;
 use OC\Log;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Connector\Sabre\ExceptionLoggerPlugin as PluginToTest;
+use OCA\DAV\Connector\Sabre\StorageUnavailable;
 use OCP\Files\ExcludeForbiddenException;
 use OCP\Files\FileContentNotAllowedException;
+use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Conflict;
 use Sabre\DAV\Exception\InsufficientStorage;
@@ -56,8 +58,9 @@ class TestLogger extends Log {
 	}
 
 	public function log($level, $message, array $context = []): void {
-		$this->level = $level;
-		$this->message = $message;
+		// die Ursache folgt als eigener Eintrag
+		$this->level = $this->level ?? $level;
+		$this->message = $this->message ?? $message;
 	}
 }
 
@@ -111,6 +114,9 @@ class ExceptionLoggerPluginTest extends TestCase {
 			[4, 'HTTP/1.1 400 Expected filesize of 10 bytes but read 5', new BadRequest('Expected filesize of 10 bytes but read 5')],
 			[4, 'HTTP/1.1 415 Content not allowed', new UnsupportedMediaType('Content not allowed')],
 			[4, 'HTTP/1.1 503 Service Unavailable', new ServiceUnavailable()],
+			// Ein Speicher antwortet nicht: einmal mit Grund, danach ist er gesperrt und die Ausnahme ohne Text
+			[2, 'HTTP/1.1 503 Storage is temporarily not available', StorageUnavailable::convert(new StorageNotAvailableException('10.0.0.1: connection refused'))],
+			[0, 'HTTP/1.1 503 Storage is temporarily not available', StorageUnavailable::convert(new StorageNotAvailableException())],
 		];
 	}
 }

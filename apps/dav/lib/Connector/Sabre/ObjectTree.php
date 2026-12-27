@@ -25,8 +25,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
+ *   - report a failed copy instead of answering "created"
  *   - hand the original refusal on to the log
  *   - adapt Tree copy() signatures to sabre/dav 4.7.1, PRODID fixtures to vobje...
  */
@@ -184,7 +186,7 @@ class ObjectTree extends \Sabre\DAV\Tree {
 			try {
 				$info = $this->fileView->getFileInfo($path);
 			} catch (StorageNotAvailableException $e) {
-				throw new \Sabre\DAV\Exception\ServiceUnavailable('Storage is temporarily not available', 0, $e);
+				throw StorageUnavailable::convert($e);
 			} catch (StorageInvalidException $e) {
 				throw new \Sabre\DAV\Exception\NotFound('Storage ' . $path . ' is invalid');
 			} catch (LockedException $e) {
@@ -254,7 +256,7 @@ class ObjectTree extends \Sabre\DAV\Tree {
 		try {
 			$this->fileView->copy($source, $destination);
 		} catch (StorageNotAvailableException $e) {
-			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {

@@ -19,14 +19,16 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
  *   - hand the original refusal on to the log
  */
 
 namespace OCA\DAV\Files;
 
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
+use OCA\DAV\Connector\Sabre\StorageUnavailable;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Files\ForbiddenException;
@@ -152,7 +154,7 @@ class PreviewPlugin extends ServerPlugin {
 			// returning 403 because some apps stops syncing if 503 is returned.
 			throw new Forbidden('Encryption not ready: ' . $ex->getMessage());
 		} catch (StorageNotAvailableException $ex) {
-			throw new ServiceUnavailable('Failed to open file: ' . $ex->getMessage());
+			throw StorageUnavailable::convert($ex);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $ex) {

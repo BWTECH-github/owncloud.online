@@ -92,6 +92,9 @@ class TrashBinFileTest extends TestCase {
 	 */
 	public function testDelete($expectedDavException, $coreException) {
 		$this->expectException($expectedDavException);
+		if ($coreException instanceof StorageNotAvailableException) {
+			$this->expectExceptionMessage('Storage is temporarily not available');
+		}
 		$this->trashBinManager->method('delete')->willThrowException($coreException);
 		$this->trashBinFile->delete();
 	}
@@ -102,6 +105,9 @@ class TrashBinFileTest extends TestCase {
 	 */
 	public function testRestore($expectedDavException, $coreException) {
 		$this->expectException($expectedDavException);
+		if ($coreException instanceof StorageNotAvailableException) {
+			$this->expectExceptionMessage('Storage is temporarily not available');
+		}
 		$this->trashBinManager->method('restore')->willThrowException($coreException);
 		$this->trashBinFile->restore('');
 	}

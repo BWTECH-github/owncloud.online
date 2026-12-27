@@ -31,7 +31,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
  *   - hand the original refusal on to the log
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
@@ -157,7 +157,7 @@ class File extends Node implements IFile, IFileNode {
 				throw new Forbidden();
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable("File is not updatable: " . $e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 
 		// verify path of the target
@@ -323,7 +323,7 @@ class File extends Node implements IFile, IFileNode {
 
 			$this->refreshInfo();
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable("Failed to check file size: " . $e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 
 		$afterEvent = new GenericEvent(null, ['path' => $path]);
@@ -454,7 +454,7 @@ class File extends Node implements IFile, IFileNode {
 			// returning 403 because some apps stops syncing if 503 is returned.
 			throw new Forbidden("Encryption not ready: " . $e->getMessage());
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable("Failed to open file: " . $e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (ForbiddenException $ex) {
 			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
@@ -479,7 +479,7 @@ class File extends Node implements IFile, IFileNode {
 				throw new Forbidden();
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable("Failed to unlink: " . $e->getMessage());
+			throw StorageUnavailable::convert($e);
 		} catch (ForbiddenException $ex) {
 			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
@@ -788,7 +788,7 @@ class File extends Node implements IFile, IFileNode {
 			throw new ServiceUnavailable('Encryption not ready: ' . $e->getMessage(), 0, $e);
 		}
 		if ($e instanceof StorageNotAvailableException) {
-			throw new ServiceUnavailable('Failed to write file contents: ' . $e->getMessage(), 0, $e);
+			throw StorageUnavailable::convert($e);
 		}
 
 		throw new \Sabre\DAV\Exception($e->getMessage(), 0, $e);

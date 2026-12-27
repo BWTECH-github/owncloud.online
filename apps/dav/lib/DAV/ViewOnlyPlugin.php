@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
  */
 
 namespace OCA\DAV\DAV;
@@ -24,6 +29,7 @@ namespace OCA\DAV\DAV;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\File as DavFile;
 use OCA\DAV\Connector\Sabre\Node as DavNode;
+use OCA\DAV\Connector\Sabre\StorageUnavailable;
 use OCA\DAV\Meta\MetaFile;
 use OCP\Files\FileInfo;
 use OCP\Files\Mount\IMountManager;
@@ -125,7 +131,7 @@ class ViewOnlyPlugin extends ServerPlugin {
 			$this->logger->warning($e->getMessage());
 		} catch (StorageNotAvailableException $e) {
 			// Externer Speicher nicht erreichbar: 503 wie beim Abruf selbst, nicht 500
-			throw new ServiceUnavailable($e->getMessage());
+			throw StorageUnavailable::convert($e);
 		}
 
 		return true;

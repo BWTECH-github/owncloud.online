@@ -22,11 +22,17 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - log the reason of an outage of a storage once, not every request
  */
 
 namespace OCA\DAV\Connector\Sabre;
 
 use OCP\Files\FileContentNotAllowedException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\ILogger;
 use Sabre\DAV\Exception;
 use Sabre\HTTP\Response;
@@ -130,6 +136,11 @@ class ExceptionLoggerPlugin extends \Sabre\DAV\ServerPlugin {
 			if (isset($this->nonFatalExceptions[$previousExceptionClass])) {
 				$level = \OCP\Util::DEBUG;
 			}
+		}
+		if ($previous instanceof StorageNotAvailableException) {
+			// Ein Speicher antwortet nicht. Die erste Ausnahme nennt den Grund, danach ist der Speicher
+			// für einige Minuten gesperrt, und die Ausnahmen haben keinen Text mehr (Availability)
+			$level = $previous->getMessage() === '' ? \OCP\Util::DEBUG : \OCP\Util::WARN;
 		}
 		$message = $ex->getMessage();
 		if ($ex instanceof Exception) {

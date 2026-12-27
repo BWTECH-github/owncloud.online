@@ -118,6 +118,9 @@ class PreviewPluginTest extends TestCase {
 		]);
 
 		$this->expectException($expectedExceptionClass);
+		if ($exception instanceof StorageNotAvailableException) {
+			$this->expectExceptionMessage('Storage is temporarily not available');
+		}
 		$this->plugin->httpGet($this->request, $this->response);
 	}
 

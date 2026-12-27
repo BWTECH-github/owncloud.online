@@ -42,6 +42,7 @@ use Sabre\HTTP\RequestInterface;
 use Test\TestCase;
 use OC\Files\View;
 use OCP\Files\FileInfo;
+use OCP\Files\StorageNotAvailableException;
 
 /**
  * Copyright (c) 2013 Thomas Müller <thomas.mueller@tmit.eu>
@@ -76,6 +77,14 @@ class QuotaPluginTest extends TestCase {
 		$this->server->httpRequest = new \Sabre\HTTP\Request('', '', $headers);
 		$length = $this->plugin->getLength();
 		$this->assertEquals($expected, $length);
+	}
+
+	public function testUnavailableStorageIsNoMaintenance() {
+		$view = $this->createMock(View::class);
+		$view->method('free_space')->willThrowException(new StorageNotAvailableException('10.0.0.1: connection refused'));
+		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available$/');
+		(new QuotaPlugin($view))->getFreeSpace('files/test.txt');
 	}
 
 	/**
