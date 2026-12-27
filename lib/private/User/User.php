@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - delete the stored credentials for external storages with the account
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -324,6 +325,9 @@ class User implements IUser {
 		\OC::$server->getUserStoragesService()->deleteAllMountsForUser($this);
 		//Delete external storage or remove user from applicableUsers list
 		\OC::$server->getGlobalStoragesService()->deleteAllForUser($this);
+		// Hinterlegte Zugangsdaten für externe Speicher: Ein späteres Konto mit
+		// derselben Kennung käme sonst mit ihnen an die Dateien des alten
+		\OC::$server->getCredentialsManager()->erase($this->getUID());
 
 		$view = new View();
 		$fileInfo = $view->getFileInfo("/");

@@ -252,6 +252,25 @@ class UserTest extends TestCase {
 		$this->assertTrue($this->user->delete());
 	}
 
+	/**
+	 * Ein neues Konto mit derselben Kennung darf nichts davon erben.
+	 */
+	public function testDeleteRemovesStoredCredentials() {
+		$credentials = \OC::$server->getCredentialsManager();
+		$credentials->store('foo', 'password::userprovided/1', ['user' => 'foo', 'password' => 'secret']);
+		$credentials->store('foobar', 'password::userprovided/1', ['user' => 'foobar', 'password' => 'secret']);
+		$credentials->store('', 'password::global', ['user' => 'admin', 'password' => 'secret']);
+		try {
+			$this->assertTrue($this->user->delete());
+			$this->assertNull($credentials->retrieve('foo', 'password::userprovided/1'));
+			$this->assertNotNull($credentials->retrieve('foobar', 'password::userprovided/1'));
+			$this->assertNotNull($credentials->retrieve('', 'password::global'));
+		} finally {
+			$credentials->erase('foobar');
+			$credentials->delete('', 'password::global');
+		}
+	}
+
 	public function testGetHome() {
 		$this->account->setHome('/home/foo');
 		$this->assertEquals('/home/foo', $this->user->getHome());
