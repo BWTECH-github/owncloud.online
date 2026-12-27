@@ -32,6 +32,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - restore a version completely or not at all
+ *   - do not take the folder with the versions of its files for a version
  */
 
 /**
@@ -44,6 +50,7 @@ namespace OCA\Files_Versions;
 
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
+use OC\Files\Storage\FileTransfer;
 use OC\Files\View;
 use OCA\Files_Versions\AppInfo\Application;
 use OCA\Files_Versions\Command\Expire;
@@ -542,13 +549,13 @@ class Storage {
 			return false;
 		}
 
-		$versionCreated = false;
-
 		// first create a new version
 		$version = 'files_versions'.$filename.'.v'.$users_view->filemtime('files'.$filename);
 		if (!$users_view->file_exists($version)) {
-			$users_view->copy('files'.$filename, $version);
-			$versionCreated = true;
+			if ($users_view->copy('files'.$filename, $version) === false) {
+				// no space left, for example: the current content would be lost
+				return false;
+			}
 
 			// create metadata for version if enabled
 			if (self::metaEnabled()) {
@@ -557,23 +564,24 @@ class Storage {
 			}
 		}
 
-		// Restore encrypted version of the old file for the newly restored file
-		// This has to happen manually here since the file is manually copied below
-		$oldVersion = $users_view->getFileInfo($fileToRestore)->getEncryptedVersion();
 		$oldFileInfo = $users_view->getFileInfo($fileToRestore);
 		$newFileInfo = $users_view->getFileInfo("/files$filename");
-		$cache = $newFileInfo->getStorage()->getCache();
-		$cache->update(
-			$newFileInfo->getId(),
-			[
-				'encrypted' => $oldVersion,
-				'encryptedVersion' => $oldVersion,
-				'size' => $oldFileInfo->getSize()
-			]
-		);
 
 		// rollback
 		if (self::copyFileContents($users_view, $fileToRestore, 'files' . $filename)) {
+			// Restore encrypted version of the old file for the newly restored file
+			// This has to happen manually here since the file is manually copied. Not before the
+			// content is there: if copying fails, size and version have to fit the current content
+			$oldVersion = $oldFileInfo->getEncryptedVersion();
+			$newFileInfo->getStorage()->getCache()->update(
+				$newFileInfo->getId(),
+				[
+					'encrypted' => $oldVersion,
+					'encryptedVersion' => $oldVersion,
+					'size' => $oldFileInfo->getSize()
+				]
+			);
+
 			// restore/revert of versions is technically creating new file, thus increment mtime
 			$users_view->touch("/files$filename");
 
@@ -591,10 +599,10 @@ class Storage {
 			]);
 
 			return true;
-		} elseif ($versionCreated) {
-			self::deleteVersion($users_view, $version);
 		}
-		return true;
+		// The version of the current content stays: it is the only complete copy if the
+		// storage gave up in the middle of the file
+		return false;
 	}
 
 	/**
@@ -613,20 +621,20 @@ class Storage {
 		list($storage2, $internalPath2) = $view->resolvePath($path2);
 
 		$view->lockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
-		$view->lockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
-
-		if ($storage1->instanceOfStorage('\OC\Files\ObjectStore\ObjectStoreStorage') || $storage2->instanceOfStorage('\OC\Files\ObjectStore\ObjectStoreStorage')) {
-			$source = $storage1->fopen($internalPath1, 'r');
-			$target = $storage2->fopen($internalPath2, 'w');
-			list(, $result) = \OC_Helper::streamCopy($source, $target);
-			\fclose($source);
-			\fclose($target);
-		} else {
-			$result = $storage2->copyFromStorage($storage1, $internalPath1, $internalPath2);
+		try {
+			$view->lockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
+			try {
+				if ($storage1->instanceOfStorage('\OC\Files\ObjectStore\ObjectStoreStorage') || $storage2->instanceOfStorage('\OC\Files\ObjectStore\ObjectStoreStorage')) {
+					$result = FileTransfer::copy($storage1, $internalPath1, $storage2, $internalPath2);
+				} else {
+					$result = $storage2->copyFromStorage($storage1, $internalPath1, $internalPath2);
+				}
+			} finally {
+				$view->unlockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
+			}
+		} finally {
+			$view->unlockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
 		}
-
-		$view->unlockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
-		$view->unlockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
 
 		return ($result !== false);
 	}
@@ -707,10 +715,10 @@ class Storage {
 				if (!Filesystem::isIgnoredDir($entryName)) {
 					$pathparts = \pathinfo($entryName);
 					$filename = $pathparts['filename'];
-					if ($filename === $versionedFile) {
-						$pathparts = \pathinfo($entryName);
+					// ohne „.v<Zeit>“ am Ende ist es keine Fassung, sondern der Ordner mit den Fassungen
+					// der Dateien darin
+					if ($filename === $versionedFile && \preg_match('/^v\d+$/', $pathparts['extension'] ?? '') === 1) {
 						$timestamp = \substr($pathparts['extension'], 1);
-						$filename = $pathparts['filename'];
 
 						// ordering key
 						$key = $timestamp . '#' . $filename;

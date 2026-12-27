@@ -45,6 +45,7 @@ use OC;
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\PublicLinkPermissionsMask;
 use OC\Files\View;
 use OC\User\NoUserException;
 use OC_Hook;
@@ -62,6 +63,7 @@ use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
 use ReflectionClass;
 use ReflectionProperty;
+use Test\Files\Storage\RemoteStorage;
 use Test\TestCase;
 use function basename;
 use function file_exists;
@@ -1136,6 +1138,109 @@ class VersioningTest extends TestCase {
 	 * @param string $hookName name of hook called
 	 * @param array $params variable to receive parameters provided by hook
 	 */
+	/**
+	 * Neben „report.txt.v1700000000“ liegt für den Ordner „report.txt“ der Ordner mit den Fassungen
+	 * der Dateien darin. Er heißt genau so wie der gesuchte Name, ist aber keine Fassung.
+	 */
+	public function testFolderWithVersionsIsNoVersion(): void {
+		foreach (['plain', 'report.txt', 'archive.v2'] as $name) {
+			$this->rootView->mkdir("$this->versionsRootOfUser1/$name");
+			$this->rootView->file_put_contents("$this->versionsRootOfUser1/$name/inside.txt.v1700000000", 'old');
+			$this->assertSame([], \OCA\Files_Versions\Storage::getVersions($this->user1, "/$name"));
+			$this->assertCount(1, \OCA\Files_Versions\Storage::getVersions($this->user1, "/$name/inside.txt"));
+		}
+		// ein Ordner „archive.v2“ gehört auch nicht zur Datei „archive“
+		$this->rootView->file_put_contents("$this->versionsRootOfUser1/report.txt.v1700000000", 'old');
+		$this->assertCount(1, \OCA\Files_Versions\Storage::getVersions($this->user1, '/report.txt'));
+	}
+
+	public function dataFailingRestores() {
+		return [
+			'storage refuses to write' => [static function (RemoteStorage $storage) {
+				$storage->unwritable = ['plan.txt'];
+			}, false, 2],
+			'storage fails while writing' => [static function (RemoteStorage $storage) {
+				$storage->partFiles = false;
+				$storage->commitError = new \RuntimeException('no connection');
+			}, true, 2],
+			'current content cannot be kept' => [static function (RemoteStorage $storage) {
+				$storage->unreadable = ['plan.txt'];
+			}, false, 1],
+		];
+	}
+
+	/**
+	 * Lässt sich eine Fassung nicht wiederherstellen, bleibt die Datei, wie sie ist, samt ihrer Größe
+	 *
+	 * @dataProvider dataFailingRestores
+	 */
+	public function testFailingRestoreKeepsTheFile(callable $break, bool $throws, int $versions): void {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('plan.txt', 'current content');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], "/$this->user1/files/Remote");
+		$this->rootView->mkdir("$this->versionsRootOfUser1/Remote");
+		$old = "$this->versionsRootOfUser1/Remote/plan.txt.v1700000000";
+		$this->rootView->file_put_contents($old, 'old');
+
+		$break($storage);
+		try {
+			$restored = \OCA\Files_Versions\Storage::restoreVersion($this->user1, '/Remote/plan.txt', \substr($old, \strlen("/$this->user1/")), '1700000000');
+			$this->assertFalse($throws);
+			$this->assertFalse($restored);
+		} catch (\RuntimeException $e) {
+			$this->assertTrue($throws, $e->getMessage());
+		}
+		$storage->unwritable = $storage->unreadable = [];
+		$storage->partFiles = true;
+
+		$this->assertSame('current content', $this->rootView->file_get_contents("/$this->user1/files/Remote/plan.txt"));
+		$this->assertSame(\strlen('current content'), $this->rootView->getFileInfo("/$this->user1/files/Remote/plan.txt")->getSize());
+		$this->assertCount($versions, \OCA\Files_Versions\Storage::getVersions($this->user1, '/Remote/plan.txt'));
+		// keine Sperre bleibt zurück
+		$this->assertNotFalse($this->rootView->file_put_contents("/$this->user1/files/Remote/plan.txt", 'next content'));
+	}
+
+	/**
+	 * Eingerichtet wie in apps/dav/appinfo/v1/publicwebdav.php: Der Link darf die eine Datei
+	 * ändern, aber nichts anlegen. Den Ordner für die frühere Fassung gibt es noch nicht.
+	 */
+	public function testVersionIsKeptWhenWritingThroughALinkToASingleFile(): void {
+		if ($this->objectStoreEnabled) {
+			$this->markTestSkipped('An object store has no folders of its own');
+		}
+		$this->overwriteConfig(); // verbindet die Versions-Hooks
+		Filesystem::mkdir('Reports');
+		Filesystem::file_put_contents('Reports/plan.txt', 'first');
+		$this->assertFalse($this->rootView->file_exists("$this->versionsRootOfUser1/Reports"));
+
+		$cacheDir = "/$this->user1/cache/";
+		Filesystem::addStorageWrapper('sharePermissions', static function ($mountPoint, $storage) use ($cacheDir) {
+			return new PublicLinkPermissionsMask([
+				'storage' => $storage,
+				'mask' => Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE | Constants::PERMISSION_SHARE,
+				'mountPoint' => $mountPoint,
+				'cacheDir' => $cacheDir,
+			]);
+		});
+		try {
+			$this->assertFalse(Filesystem::mkdir('Reports/new'));
+			$this->assertNotFalse(Filesystem::file_put_contents('Reports/plan.txt', 'second'));
+		} finally {
+			Filesystem::getLoader()->removeStorageWrapper('sharePermissions');
+			self::loginHelper($this->user1);
+		}
+
+		$this->assertSame('second', Filesystem::file_get_contents('Reports/plan.txt'));
+		$versions = \OCA\Files_Versions\Storage::getVersions($this->user1, '/Reports/plan.txt');
+		$this->assertCount(1, $versions);
+		$version = \reset($versions);
+		$this->assertSame(
+			'first',
+			$this->rootView->file_get_contents("$this->versionsRootOfUser1/Reports/plan.txt.v{$version['version']}")
+		);
+	}
+
 	private function connectMockHooks($hookName, &$params): void {
 		if ($hookName === null) {
 			return;

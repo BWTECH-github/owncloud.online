@@ -120,6 +120,30 @@ class CopyPluginTest extends TestCase {
 	}
 
 	/**
+	 * Zum Beispiel, weil der Speicherplatz voll ist
+	 */
+	public function testCopyPluginReportsThatNothingWasRestored() {
+		$fileInfo = $this->createMock(FileInfo::class);
+		$fileInfo->method('getPath')->willReturn('path/to/destination.txt');
+		$destinationNode = $this->createMock(File::class);
+		$destinationNode->method('getFileInfo')->willReturn($fileInfo);
+		$sourceNode = $this->createMock(MetaFile::class);
+		$sourceNode->expects($this->once())->method('copy')->willReturn(false);
+		$this->tree->method('getNodeForPath')->willReturn($sourceNode);
+		$this->server->method('getCopyAndMoveInfo')->willReturn([
+			'destinationExists' => true,
+			'destinationNode' => $destinationNode,
+			'destination' => 'destination.txt'
+		]);
+		$this->server->expects($this->once())->method('emit')->with('beforeBind', ['destination.txt'])->willReturn(true);
+		$this->response->expects($this->never())->method('setStatus');
+
+		$this->expectException(\OCA\DAV\Connector\Sabre\Exception\Forbidden::class);
+		$this->expectExceptionMessage('The version could not be restored');
+		$this->plugin->httpCopy($this->request, $this->response);
+	}
+
+	/**
 	 */
 	public function testCopyPluginRethrowForbidden() {
 		$this->expectException(\OCA\DAV\Connector\Sabre\Exception\Forbidden::class);

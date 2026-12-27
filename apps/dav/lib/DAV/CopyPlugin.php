@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - report an error if a version could not be restored
  *   - hand the original refusal on to the log
  */
 
@@ -88,7 +89,9 @@ class CopyPlugin extends ServerPlugin {
 			}
 
 			'@phan-var ICopySource $sourceNode';
-			$sourceNode->copy($destinationNode->getFileInfo()->getPath());
+			if ($sourceNode->copy($destinationNode->getFileInfo()->getPath()) === false) {
+				throw new Forbidden('The version could not be restored', false);
+			}
 
 			$this->server->emit('afterBind', [$copyInfo['destination']]);
 
