@@ -504,9 +504,13 @@ class FilesystemTest extends TestCase {
 		$previous = Filesystem::logWarningWhenAddingStorageWrapper(false);
 		\OC::$server->getEncryptionManager()->setupStorage();
 		Filesystem::logWarningWhenAddingStorageWrapper($previous);
-		Filesystem::initMountPoints($userId);
-
-		$storage = Filesystem::getStorage('/' . $userId . '/');
+		try {
+			Filesystem::initMountPoints($userId);
+			$storage = Filesystem::getStorage('/' . $userId . '/');
+		} finally {
+			// sonst liefen alle Tests danach mit Verschlüsselung
+			Filesystem::getLoader()->removeStorageWrapper('oc_encryption');
+		}
 		$this->assertTrue($storage->instanceOfStorage(Encryption::class));
 		$order = [];
 		for (; $storage instanceof Wrapper; $storage = $storage->getWrapperStorage()) {

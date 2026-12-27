@@ -1023,7 +1023,16 @@ class StorageTest extends TestCase {
 		$trash = new Quota(['storage' => new Temporary([]), 'quota' => $quota]);
 		$trash->getScanner()->scan('');
 		Filesystem::mount($trash, [], $this->user . '/files_trashbin');
-		$this->userView->unlink("substorage/$path");
+		// Zum zu langen Namen meldet PHP eine Warnung. Der Dateiscan (occ) macht daraus eine Ausnahme, und
+		// seine Tests lassen diese Einstellung stehen
+		\set_error_handler(static function () {
+			return true;
+		});
+		try {
+			$this->userView->unlink("substorage/$path");
+		} finally {
+			\restore_error_handler();
+		}
 		$this->assertFalse($storage->file_exists($path));
 		$this->assertSame([], $this->getTrashedFiles());
 	}
