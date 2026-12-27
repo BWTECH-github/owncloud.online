@@ -36,8 +36,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tell why a download is refused, and answer with an error status if it fails
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -207,7 +208,7 @@ class OC_Files {
 				$l = \OC::$server->getL10N('lib');
 				/* @phan-suppress-next-line PhanUndeclaredMethod */
 				$hint = \method_exists($ex, 'getHint') ? $ex->getHint() : '';
-				\OC_Template::printErrorPage($l->t('File cannot be downloaded'), $hint);
+				\OC_Template::printErrorPage($l->t('File cannot be downloaded'), $hint, 500);
 			}
 		}
 	}
@@ -300,7 +301,7 @@ class OC_Files {
 			exit();
 		} else {
 			$view->unlockFile($filename, ILockingProvider::LOCK_SHARED);
-			if (!$event->hasArgument('errorMessage')) {
+			if ($event->hasArgument('errorMessage')) {
 				$msg = $event->getArgument('errorMessage');
 			} else {
 				$msg = 'Access denied';

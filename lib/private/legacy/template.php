@@ -36,8 +36,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-10-08.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - no error page in the content or under the name of a file that cannot be read
  *   - load translated select2 defaults (select2-l10n)
  *   - load translated jQuery UI autocomplete announcements (jquery-ui-l10n)
  *   - load only the active moment locale instead of all ~160
@@ -466,6 +467,9 @@ class OC_Template extends \OC\Template\Base {
 			// If the hint is the same as the message there is no need to display it twice.
 			$hint = '';
 		}
+		if (!self::discardFileHeaders()) {
+			die();
+		}
 
 		try {
 			$content = new \OC_Template('', 'error', 'error', false);
@@ -494,6 +498,9 @@ class OC_Template extends \OC\Template\Base {
 	 * @return bool|string
 	 */
 	public static function printExceptionErrorPage($exception, $fetchPage = false) {
+		if (!$fetchPage && !self::discardFileHeaders()) {
+			die();
+		}
 		try {
 			$trace = Log::replaceSensitiveData($exception->getTraceAsString());
 
@@ -525,6 +532,22 @@ class OC_Template extends \OC\Template\Base {
 			print("More details can be found in the server log.\n");
 		}
 		die();
+	}
+
+	/**
+	 * Eine Datei kann sich noch als unlesbar erweisen, wenn ihr Name und ihre Länge schon angekündigt sind. Mit diesen
+	 * Angaben speicherte der Browser die Fehlerseite unter dem Namen der Datei oder wartete auf den Rest.
+	 *
+	 * @return bool false, wenn schon ein Teil der Datei verschickt ist: Die Seite stünde mittendrin
+	 */
+	private static function discardFileHeaders() {
+		if (\headers_sent()) {
+			return \preg_grep('/^Content-(Disposition|Length):/i', \headers_list()) === [];
+		}
+		foreach (['Accept-Ranges', 'Content-Disposition', 'Content-Length', 'Content-Range', 'Content-Transfer-Encoding', 'Content-Type'] as $header) {
+			\header_remove($header);
+		}
+		return true;
 	}
 
 	/**

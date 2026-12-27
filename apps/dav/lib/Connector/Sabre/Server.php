@@ -20,11 +20,18 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - answer with a complete error message if a file cannot be read to its end
  */
 
 namespace OCA\DAV\Connector\Sabre;
 
 use OCA\DAV\DAV\CopyPlugin;
+use Sabre\HTTP\ResponseInterface;
+use Sabre\HTTP\Sapi;
 
 /**
  * Class \OCA\DAV\Connector\Sabre\Server
@@ -44,5 +51,33 @@ class Server extends \Sabre\DAV\Server {
 		self::$exposeVersion = false;
 		$this->enablePropfindDepthInfinity = true;
 		$this->addPlugin(new CopyPlugin());
+		$this->on('exception', [$this, 'discardStartedAnswer']);
+	}
+
+	/**
+	 * Eine Datei kann sich noch als unlesbar erweisen, während sie schon verschickt wird. Die Fehlermeldung darf dann
+	 * nicht mit der Länge der Datei hinausgehen: Der Client wartete auf den Rest, oder er bekäme nur den Anfang der
+	 * Meldung.
+	 *
+	 * @return void
+	 */
+	public function discardStartedAnswer() {
+		$this->httpResponse->removeHeader('Content-Length');
+		if (!$this->isAnswerStarted()) {
+			\header_remove('Content-Length');
+		} elseif ($this->httpResponse->getBody() !== null) {
+			// Der Client hat schon einen Teil der Datei, die Meldung stünde mittendrin
+			$this->sapi = new class() extends Sapi {
+				public static function sendResponse(ResponseInterface $response) {
+				}
+			};
+		}
+	}
+
+	/**
+	 * @return bool
+	 */
+	protected function isAnswerStarted() {
+		return \headers_sent();
 	}
 }
