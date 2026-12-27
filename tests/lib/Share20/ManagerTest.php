@@ -1823,6 +1823,33 @@ class ManagerTest extends \Test\TestCase {
 		self::invokePrivate($this->manager, 'pathCreateChecks', [$path]);
 	}
 
+	public function dataLinkParent() {
+		return [
+			'shared by a user of this server' => [\OCA\Files_Sharing\SharedStorage::class, 42],
+			// ist auch eine ISharedStorage, hat auf diesem Server aber keine Freigabe
+			'shared by another server' => [\OCA\Files_Sharing\External\Storage::class, null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataLinkParent
+	 */
+	public function testLinkParent(string $storageClass, ?int $expected) {
+		$storage = $this->createMock($storageClass);
+		$storage->method('instanceOfStorage')->willReturnCallback(static function ($class) use ($storage) {
+			return \is_a($storage, $class);
+		});
+		if ($expected !== null) {
+			$storage->method('getShareId')->willReturn($expected);
+		}
+		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($storage);
+		$share = new \OC\Share20\Share($this->rootFolder, $this->userManager);
+		$share->setNode($node);
+		self::invokePrivate($this->manager, 'setLinkParent', [$share]);
+		$this->assertSame($expected, $share->getParent());
+	}
+
 	public function testPathCreateChecksContainsNoSharedMount() {
 		$path = $this->createMock('\OCP\Files\Folder');
 		$path->method('getPath')->willReturn('path');

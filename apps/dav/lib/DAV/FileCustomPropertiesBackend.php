@@ -21,8 +21,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - no error 500 after removing a share of a server that does not answer
  *   - doctrine/dbal:3 (#41450)
  */
 
@@ -32,6 +33,7 @@ use Doctrine\DBAL\Connection;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Node;
 use OC\Cache\CappedMemoryCache;
+use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\INode;
 
 /**
@@ -110,7 +112,13 @@ class FileCustomPropertiesBackend extends AbstractCustomPropertiesBackend {
 
 		$fileId = $this->deletedItemsCache->get($path);
 		if ($fileId !== null) {
-			$items = $this->rootFolder->getById($fileId);
+			try {
+				$items = $this->rootFolder->getById($fileId);
+			} catch (StorageNotAvailableException $e) {
+				// Die Freigabe eines Servers, der nicht antwortet, ist hier schon ausgehängt. Ob es die
+				// Datei dort noch gibt, weiß niemand: Eigenschaften stehen lassen, kein Fehler 500
+				return;
+			}
 			/** @var \OCP\Files\Node $item */
 			foreach ($items as $item) {
 				if ($item->getStorage()->instanceOfStorage(\OCA\Files_Trashbin\Storage::class)) {

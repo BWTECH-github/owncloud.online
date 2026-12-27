@@ -24,8 +24,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-29.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - allow links to files received from another server again
  *   - throttle password spraying per-IP, reset delay on successful auth
  *   - Bruteforce- und Rate-Limiting-Schutz hinzufügen
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -679,10 +680,9 @@ class Manager implements IManager {
 		// No sense in checking if the method is not there.
 		if (\method_exists($share, 'setParent')) {
 			$storage = $share->getNode()->getStorage();
-			if ($storage->instanceOfStorage('\OCA\Files_Sharing\ISharedStorage')) {
-				// ISharedStorage does not mention getShareId
-				// getShareId is in SharedStorage
-				// FixMe: need to be sure that we always have a SharedStorage
+			// ISharedStorage gilt auch für Freigaben von einem anderen Server. Die haben hier keine
+			// Freigabe, die Elternteil sein könnte, und getShareId() gibt es dort nicht
+			if ($storage->instanceOfStorage('\OCA\Files_Sharing\SharedStorage')) {
 				'@phan-var \OCA\Files_Sharing\SharedStorage $storage';
 				$shareId = $storage->getShareId();
 				// We know that setParent exists because we checked method_exists

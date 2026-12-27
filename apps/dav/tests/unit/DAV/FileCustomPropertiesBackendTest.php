@@ -37,6 +37,7 @@ use OCA\Files_Trashbin\Storage as TrashbinStorage;
 use OC\Files\Storage\Storage as FileStorage;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\PropFind;
 use Sabre\DAV\SimpleCollection;
 use Sabre\DAV\Xml\Property\Complex;
@@ -411,6 +412,27 @@ class FileCustomPropertiesBackendTest extends \Test\TestCase {
 		);
 		$this->backend->propFind($path, $propFindAfter);
 		$this->assertNull($propFindAfter->get('customprop'));
+	}
+
+	/**
+	 * Die Freigabe eines Servers, der nicht antwortet, ist an dieser Stelle schon ausgehängt.
+	 */
+	public function testDeleteOnAStorageThatDoesNotAnswer() {
+		$path = '/dummypath';
+		$node = $this->createTestNode(File::class);
+		$this->tree->method('getNodeForPath')->with($path)->willReturn($node);
+		$this->rootFolder->expects($this->once())->method('getById')
+			->willThrowException(new StorageNotAvailableException());
+		$propPatch = new \Sabre\DAV\PropPatch(['customprop' => 'propvalue']);
+		$this->backend->propPatch($path, $propPatch);
+		$propPatch->commit();
+
+		$this->plugin->beforeUnbind($path);
+		$this->backend->delete($path);
+
+		$propFind = new PropFind($path, ['customprop'], 0);
+		$this->backend->propFind($path, $propFind);
+		$this->assertEquals('propvalue', $propFind->get('customprop'));
 	}
 
 	/**
