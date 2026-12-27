@@ -623,14 +623,11 @@ class Connection extends \Doctrine\DBAL\Connection implements IDBConnection {
 		if (!$nativeConn instanceof \PDO || $nativeConn->inTransaction()) {
 			return false;
 		}
-		\Closure::bind(function () {
-			if ($this->transactionNestingLevel > 0) {
-				$this->transactionNestingLevel--;
-			}
-			if ($this->transactionNestingLevel === 0) {
-				$this->isRollbackOnly = false;
-			}
-		}, $this, \Doctrine\DBAL\Connection::class)();
+		$level = new \ReflectionProperty(\Doctrine\DBAL\Connection::class, 'transactionNestingLevel');
+		$level->setValue($this, \max(0, $level->getValue($this) - 1));
+		if ($level->getValue($this) === 0) {
+			(new \ReflectionProperty(\Doctrine\DBAL\Connection::class, 'isRollbackOnly'))->setValue($this, false);
+		}
 		return true;
 	}
 
