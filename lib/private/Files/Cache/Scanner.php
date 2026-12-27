@@ -32,8 +32,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tell the updater the previous etag of a file
  *   - keep the known contents of folders and storages that cannot be read
  *   - end the background scan when a folder stays incomplete
  *   - close the transaction when a storage fails in the middle of a scan
@@ -239,6 +240,7 @@ class Scanner extends BasicEmitter implements IScanner {
 					} else {
 						$data['oldSize'] = 0;
 					}
+					$data['oldEtag'] = $cacheData['etag'] ?? null;
 
 					if (isset($cacheData['encrypted'])) {
 						$data['encrypted'] = $cacheData['encrypted'];

@@ -23,10 +23,16 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - new content always gets a new etag, even if the modification time stays the same
  */
 
 namespace OC\Files\Cache;
 
+use OC\Files\Storage\DAV;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IUpdater;
 use OCP\Files\Storage\IStorage;
@@ -122,6 +128,9 @@ class Updater implements IUpdater {
 		}
 
 		$data = $this->scanner->scan($path, Scanner::SCAN_SHALLOW, -1, false);
+		if (isset($data['fileid'], $data['etag'], $data['oldEtag']) && $data['etag'] === $data['oldEtag']) {
+			$this->renewETag($path, $data);
+		}
 		if (
 			isset($data['oldSize'], $data['size'])   &&
 			!$data['encrypted'] // encryption is a pita and touches the cache itself
@@ -136,6 +145,24 @@ class Updater implements IUpdater {
 		}
 		$this->correctParentStorageMtime($path);
 		$this->propagator->propagateChange($path, $time, $sizeDifference);
+	}
+
+	/**
+	 * Eine gerade geschriebene Datei mit unveränderter Änderungszeit hält der Scanner für unverändert und lässt ihr das alte
+	 * ETag. Andere Rechner holten den neuen Inhalt dann nie und überschrieben ihn später mit ihrem alten Stand.
+	 *
+	 * @param string $path
+	 * @param array $data
+	 */
+	private function renewETag($path, $data) {
+		if ($data['mimetype'] === 'httpd/unix-directory') {
+			return;
+		}
+		// Bei WebDAV bestimmt der entfernte Server das ETag, ein eigenes gälte dort sofort als fremde Änderung
+		$etag = $this->storage->instanceOfStorage(DAV::class) ? $this->storage->getETag($path) : \uniqid();
+		if (!empty($etag) && $etag !== $data['oldEtag']) {
+			$this->cache->update($data['fileid'], ['etag' => $etag]);
+		}
 	}
 
 	/**

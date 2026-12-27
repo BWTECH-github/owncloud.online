@@ -9,6 +9,7 @@
 namespace Test\Files\Cache;
 
 use OC\Files\Filesystem;
+use OC\Files\Storage\DAV;
 use OC\Files\Storage\Temporary;
 
 /**
@@ -85,6 +86,89 @@ class UpdaterTest extends \Test\TestCase {
 
 		$cached = $this->cache->get('foo.txt');
 		$this->assertEquals(6, $cached['size']);
+	}
+
+	public function dataNewContent() {
+		return [
+			'other size' => ['qwerty'],
+			'same size' => ['qux'],
+			'empty' => [''],
+		];
+	}
+
+	/**
+	 * Mit dem alten ETag hielt jeder andere Rechner seine Fassung für aktuell und überschrieb die neue später.
+	 *
+	 * @dataProvider dataNewContent
+	 */
+	public function testNewContentWithTheSameMTimeGetsANewETag(string $content) {
+		$this->storage->mkdir('folder');
+		$this->updater->update('folder');
+		$this->storage->file_put_contents('folder/foo.txt', 'bar');
+		$this->storage->touch('folder/foo.txt', 1700000000);
+		$this->updater->update('folder/foo.txt');
+		$before = $this->cache->get('folder/foo.txt');
+		$folderBefore = $this->cache->get('folder');
+
+		$this->storage->file_put_contents('folder/foo.txt', $content);
+		$this->storage->touch('folder/foo.txt', 1700000000);
+		$this->updater->update('folder/foo.txt');
+
+		$after = $this->cache->get('folder/foo.txt');
+		$this->assertSame($before['fileid'], $after['fileid']);
+		$this->assertEquals(1700000000, $after['mtime']);
+		$this->assertEquals(\strlen($content), $after['size']);
+		$this->assertNotEmpty($after['etag']);
+		$this->assertNotSame($before['etag'], $after['etag']);
+		$this->assertNotSame($folderBefore['etag'], $this->cache->get('folder')['etag']);
+	}
+
+	public function testUpdatingAFolderKeepsTheETagsOfItsFiles() {
+		$this->storage->mkdir('folder');
+		$this->storage->file_put_contents('folder/foo.txt', 'bar');
+		$this->updater->update('folder');
+		$file = $this->cache->get('folder/foo.txt')['etag'];
+		$folder = $this->cache->get('folder')['etag'];
+
+		$this->updater->update('folder');
+
+		$this->assertSame($file, $this->cache->get('folder/foo.txt')['etag']);
+		$this->assertSame($folder, $this->cache->get('folder')['etag']);
+	}
+
+	public function dataRemoteETags() {
+		return [
+			'new one' => ['second', 'second'],
+			'unchanged' => ['first', 'first'],
+			'none' => ['', 'first'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataRemoteETags
+	 */
+	public function testRemoteServerDecidesAboutTheETag(string $remote, string $expected) {
+		$storage = new class([]) extends Temporary {
+			public $remoteETag = 'first';
+			public function instanceOfStorage($class) {
+				return $class === DAV::class || parent::instanceOfStorage($class);
+			}
+			public function getETag($path) {
+				return $this->remoteETag;
+			}
+		};
+		$updater = $storage->getUpdater();
+		$storage->file_put_contents('foo.txt', 'bar');
+		$storage->touch('foo.txt', 1700000000);
+		$updater->update('foo.txt');
+		$this->assertSame('first', $storage->getCache()->get('foo.txt')['etag']);
+
+		$storage->remoteETag = $remote;
+		$storage->file_put_contents('foo.txt', 'qwerty');
+		$storage->touch('foo.txt', 1700000000);
+		$updater->update('foo.txt');
+
+		$this->assertSame($expected, $storage->getCache()->get('foo.txt')['etag']);
 	}
 
 	public function testParentSize() {
