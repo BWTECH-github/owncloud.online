@@ -254,7 +254,9 @@ class ObjectTree extends \Sabre\DAV\Tree {
 		}
 
 		try {
-			$this->fileView->copy($source, $destination);
+			if ($this->fileView->copy($source, $destination) === false) {
+				throw new \Sabre\DAV\Exception\Forbidden('Copy operation failed');
+			}
 		} catch (StorageNotAvailableException $e) {
 			throw StorageUnavailable::convert($e);
 		} catch (ForbiddenException $ex) {

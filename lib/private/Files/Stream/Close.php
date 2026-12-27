@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - discard(): close a stream without handing its content over to the storage
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -47,6 +48,9 @@ class Close {
 	private $source;
 	private static $open = [];
 	private $meta;
+
+	/** @var int Tiefe der laufenden Aufrufe von discard() */
+	private static $discarding = 0;
 
 	public function stream_open($path, $mode, $options, &$opened_path) {
 		$path = \substr($path, \strlen('close://'));
@@ -115,7 +119,7 @@ class Close {
 
 	public function stream_close() {
 		\fclose($this->source);
-		if (isset(self::$callBacks[$this->path])) {
+		if (self::$discarding === 0 && isset(self::$callBacks[$this->path])) {
 			\call_user_func(self::$callBacks[$this->path], $this->path);
 		}
 	}
@@ -130,5 +134,40 @@ class Close {
 	 */
 	public static function registerCallback($path, $callback) {
 		self::$callBacks[$path] = $callback;
+	}
+
+	/**
+	 * Schließt einen Strom, ohne dass der Speicher den Inhalt übernimmt.
+	 *
+	 * Speicher ohne Zwischendatei (S3, Google Drive, Freigaben anderer Server) sammeln das
+	 * Geschriebene in einer lokalen Datei und laden sie erst beim Schließen hoch. Nach einem
+	 * Fehler würde ein einfaches fclose() die vorhandene Datei also durch einen halben Inhalt
+	 * ersetzen – ebenso, wenn PHP einen noch offenen Strom am Ende der Funktion selbst schließt.
+	 *
+	 * Nur für solche Speicher und für Zwischendateien, die danach gelöscht werden: Ein Strom,
+	 * der direkt in die Datei schreibt, hat sie zu diesem Zeitpunkt bereits verändert.
+	 *
+	 * @param resource $stream
+	 */
+	public static function discard($stream): void {
+		self::$discarding++;
+		try {
+			\fclose($stream);
+		} catch (\Throwable $e) {
+			// Der Inhalt wird ohnehin verworfen. Der Fehler, der dazu geführt hat, ist der
+			// wichtige und soll nicht durch einen Folgefehler beim Schließen verdeckt werden.
+			\OC::$server->getLogger()->debug('Closing a discarded stream failed: ' . $e->getMessage(), ['app' => 'core']);
+		} finally {
+			self::$discarding--;
+		}
+	}
+
+	/**
+	 * Für Hüllen, die beim Schließen selbst noch etwas festhalten (Verschlüsselung, Virenprüfung)
+	 *
+	 * @return bool true, solange der gerade geschlossene Strom verworfen wird
+	 */
+	public static function isDiscarding(): bool {
+		return self::$discarding > 0;
 	}
 }

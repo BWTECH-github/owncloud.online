@@ -27,8 +27,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - storages without part files: only hand over completely assembled files
  *   - chunk index and chunk count as integers, size of all pending chunks
  *   - make the chunked-upload transfer lock actually engage
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
@@ -445,9 +446,13 @@ class OC_FileChunking {
 			if ($target) {
 				try {
 					$this->assemble($target);
-				} finally {
-					\fclose($target);
+				} catch (\Throwable $e) {
+					// Speicher ohne Zwischendatei übernehmen den Inhalt beim Schließen, ein halber
+					// ersetzte dort die vorhandene Datei
+					\OC\Files\Stream\Close::discard($target);
+					throw $e;
 				}
+				\fclose($target);
 				// assemble() wirft bei jedem Fehler (fehlender Chunk, Short-Write) —
 				// hier angekommen ist die Datei vollständig geschrieben
 				return true;

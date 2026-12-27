@@ -69,6 +69,34 @@ class LocalTest extends Storage {
 	}
 
 	/**
+	 * Auf eine andere Platte wird ein Ordner kopiert. Bricht das ab, bleibt dort nichts Halbes liegen.
+	 */
+	public function testFailedMoveToAnotherDisk() {
+		if (!\is_writable('/dev/shm') || \stat('/dev/shm')['dev'] === \stat($this->tmpDir)['dev']) {
+			$this->markTestSkipped('No second disk available');
+		}
+		$otherDisk = '/dev/shm/' . self::getUniqueID('oc_');
+		\mkdir($otherDisk);
+		$source = \rtrim($this->tmpDir, '/') . '/folder';
+		\mkdir($source);
+		\file_put_contents("$source/file.txt", 'content');
+		$storage = $this->getMockBuilder(Local::class)
+			->setMethods(['copy'])->setConstructorArgs([['datadir' => '/']])->getMock();
+		$storage->expects($this->once())->method('copy')->willReturnCallback(function ($from, $to) {
+			\mkdir($to);
+			\file_put_contents("$to/half.txt", 'con');
+			return false;
+		});
+		try {
+			$this->assertFalse((bool)$storage->rename($source, "$otherDisk/folder"));
+			$this->assertStringEqualsFile("$source/file.txt", 'content');
+			$this->assertFileDoesNotExist("$otherDisk/folder");
+		} finally {
+			\OC_Helper::rmdirr($otherDisk);
+		}
+	}
+
+	/**
 	 */
 	public function testInvalidArgumentsEmptyArray() {
 		$this->expectException(\InvalidArgumentException::class);

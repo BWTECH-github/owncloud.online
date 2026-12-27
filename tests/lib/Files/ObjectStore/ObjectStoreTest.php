@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - tests for an object store that does not accept the content
  */
 
 namespace Test\Files\ObjectStore;
@@ -90,6 +95,94 @@ class ObjectStoreTest extends TestCase {
 
 		$this->impl->expects($this->once())->method('readObject')->willReturn($stream);
 		$this->assertEquals('123456', $this->objectStore->file_get_contents('test.txt'));
+	}
+
+	/**
+	 * Eine vorhandene Datei muss einen gescheiterten Upload unverändert überstehen.
+	 */
+	public function testFailedOverwriteKeepsTheFile() {
+		$this->objectStore->file_put_contents('test.txt', 'lorem');
+		$before = $this->objectStore->getCache()->get('test.txt');
+		$this->impl->method('writeObject')->willThrowException(new \Exception('no answer'));
+
+		$caught = null;
+		try {
+			$this->objectStore->file_put_contents('test.txt', 'a longer text');
+		} catch (\Exception $e) {
+			$caught = $e;
+		}
+		$this->assertSame('no answer', $caught->getMessage());
+		$this->assertTrue($this->objectStore->file_exists('test.txt'));
+		$this->assertEquals($before, $this->objectStore->getCache()->get('test.txt'));
+	}
+
+	public function testFailedUploadOfANewFile() {
+		$this->impl->method('writeObject')->willThrowException(new \Exception('no answer'));
+		try {
+			$this->objectStore->file_put_contents('new.txt', 'lorem');
+			$this->fail('The error must be reported');
+		} catch (\Exception $e) {
+			$this->assertSame('no answer', $e->getMessage());
+		}
+		$this->assertFalse($this->objectStore->file_exists('new.txt'));
+	}
+
+	public function testOverwriteChangesTheEntry() {
+		$this->objectStore->file_put_contents('test.txt', 'lorem');
+		$before = $this->objectStore->getCache()->get('test.txt');
+		// der bisherige Inhalt wird zum Überschreiben nicht gebraucht
+		$this->impl->expects($this->never())->method('readObject');
+		$this->objectStore->file_put_contents('test.txt', 'a longer text');
+		$after = $this->objectStore->getCache()->get('test.txt');
+		$this->assertSame($before->getId(), $after->getId());
+		$this->assertSame(13, $after->getSize());
+		$this->assertNotSame($before->getEtag(), $after->getEtag());
+	}
+
+	/**
+	 * Ohne den bisherigen Inhalt ersetzte das Angehängte die ganze Datei.
+	 */
+	public function testAppendToAnUnreadableFile() {
+		$this->objectStore->file_put_contents('test.txt', 'lorem');
+		$this->impl->method('readObject')->willThrowException(new \Exception('no answer'));
+		$this->impl->expects($this->never())->method('writeObject');
+		$this->assertFalse($this->objectStore->fopen('test.txt', 'a'));
+	}
+
+	public function testAppend() {
+		$this->objectStore->file_put_contents('test.txt', 'lorem');
+		$this->impl->method('readObject')->willReturn($this->createStreamFor('lorem'));
+		$written = null;
+		$this->impl->method('writeObject')->willReturnCallback(function ($urn, $stream) use (&$written) {
+			$written = \stream_get_contents($stream);
+		});
+		$stream = $this->objectStore->fopen('test.txt', 'a');
+		\fwrite($stream, ' ipsum');
+		\fclose($stream);
+		$this->assertSame('lorem ipsum', $written);
+	}
+
+	/**
+	 * Reißt das Lesen ab, müssen die Einträge weiter auf den alten Bucket zeigen.
+	 */
+	public function testFailedMoveToAnotherBucket() {
+		$sourceImpl = $this->createMock(IObjectStoreTest::class);
+		$sourceImpl->method('getStorageId')->willReturn('object-store-test-source');
+		$sourceImpl->method('readObject')->willReturn($this->createStreamFor('lor'));
+		$source = $this->getMockBuilder(ObjectStoreStorage::class)
+			->setMethods(['getBucket'])->setConstructorArgs([['objectstore' => $sourceImpl]])->getMock();
+		$source->method('getBucket')->willReturn('bucket1');
+		$target = $this->getMockBuilder(ObjectStoreStorage::class)
+			->setMethods(['getBucket'])->setConstructorArgs([['objectstore' => $this->impl]])->getMock();
+		$target->method('getBucket')->willReturn('bucket2');
+		$source->file_put_contents('moved.txt', 'lorem');
+		$id = $source->getCache()->getId('moved.txt');
+
+		$sourceImpl->expects($this->never())->method('deleteObject');
+		$this->impl->expects($this->never())->method('writeObject');
+		$this->assertFalse((bool)$target->moveFromStorage($source, 'moved.txt', 'moved.txt'));
+		$this->assertSame($id, $source->getCache()->getId('moved.txt'));
+		$this->assertFalse($target->file_exists('moved.txt'));
 	}
 
 	public function testGetScanner() {

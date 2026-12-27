@@ -556,6 +556,20 @@ abstract class Storage extends \Test\TestCase {
 		$this->assertEquals('bar', $this->instance->file_get_contents('target/subfolder/test.txt'));
 	}
 
+	/**
+	 * Der Name „0“ ist gültig, für PHP aber zugleich „falsch“.
+	 */
+	public function testCopyDirectoryWithAFileNamedZero() {
+		$this->instance->mkdir('source');
+		$this->instance->file_put_contents('source/0', 'zero');
+		$this->instance->file_put_contents('source/1.txt', 'one');
+		$this->instance->file_put_contents('source/2.txt', 'two');
+		$this->assertTrue((bool)$this->instance->copy('source', 'target'));
+		$this->assertSame('zero', $this->instance->file_get_contents('target/0'));
+		$this->assertSame('one', $this->instance->file_get_contents('target/1.txt'));
+		$this->assertSame('two', $this->instance->file_get_contents('target/2.txt'));
+	}
+
 	public function testCopyOverWriteDirectory() {
 		$this->instance->mkdir('source');
 		$this->instance->file_put_contents('source/test1.txt', 'foo');

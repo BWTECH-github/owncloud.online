@@ -90,6 +90,23 @@ class ObjectTreeTest extends TestCase {
 	}
 
 	/**
+	 * Ohne Ausnahme antwortete der Server „erstellt“, obwohl es keine Kopie gibt.
+	 */
+	public function testCopyFails() {
+		$view = $this->createMock(View::class);
+		$view->method('isCreatable')->willReturn(true);
+		$view->method('copy')->willReturn(false);
+		$rootDir = new Directory($view, new FileInfo('', null, null, [], null));
+		$objectTree = $this->getMockBuilder(ObjectTree::class)
+			->setMethods(['nodeExists', 'getNodeForPath'])
+			->setConstructorArgs([$rootDir, $view])
+			->getMock();
+		$objectTree->init($rootDir, $view, Filesystem::getMountManager());
+		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
+		$objectTree->copy('a', 'b');
+	}
+
+	/**
 	 * @dataProvider copyDataProvider
 	 */
 	public function testCopyFailNotCreatable($sourcePath, $targetPath, $targetParent) {

@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-06.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tests for storages without part files and for a link to a single file
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
@@ -34,6 +35,7 @@ namespace OCA\DAV\Tests\unit\Connector\Sabre;
 use OC\Files\FileInfo;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Local;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\FileNameTooLong;
@@ -55,7 +57,9 @@ use OCP\Lock\LockedException;
 use OCP\Util;
 use Sabre\DAV\Exception;
 use Sabre\DAV\Exception\BadRequest;
+use Icewind\Streams\CallbackWrapper;
 use Symfony\Component\EventDispatcher\GenericEvent;
+use Test\Files\Storage\RemoteStorage;
 use Test\HookHelper;
 use Test\TestCase;
 
@@ -1481,6 +1485,7 @@ class FileTest extends TestCase {
 	 */
 	public function testGetFopenFails() {
 		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		$view = $this->getMockBuilder(View::class)
 			->setMethods(['fopen', 'file_exists'])
@@ -1614,6 +1619,268 @@ class FileTest extends TestCase {
 		$file = new File($view, $info);
 
 		$file->get();
+	}
+
+	/**
+	 * @return RemoteStorage wie S3 oder die Freigabe eines anderen Servers, eingehängt unter „remote“
+	 */
+	private function mountRemoteStorage(bool $withFile) {
+		$storage = new RemoteStorage();
+		if ($withFile) {
+			$storage->file_put_contents('file.txt', 'existing');
+		}
+		$storage->partFiles = false;
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], '/' . $this->user . '/files/remote');
+		return $storage;
+	}
+
+	/**
+	 * @param array $server Kopfzeilen des Uploads
+	 * @return \Exception|null der Fehler, den der Client zu sehen bekommt
+	 */
+	private function putAndCatch(string $viewRoot, string $path, $data, array $server = []) {
+		$view = new View($viewRoot);
+		$request = new \OC\AppFramework\Http\Request(['server' => $server], null, $this->config, null);
+		$info = new FileInfo(\rtrim("$viewRoot/$path", '/'), $this->getMockStorage(), null, ['permissions' => Constants::PERMISSION_ALL], null);
+		$file = new File($view, $info, null, $request);
+		$view->lockFile($path, ILockingProvider::LOCK_SHARED);
+		$caught = null;
+		try {
+			$file->put($data);
+		} catch (\Exception $e) {
+			$caught = $e;
+		}
+		return $caught;
+	}
+
+	/**
+	 * Was bei einem Upload alles schiefgehen kann: Vorbereitung, Kopfzeilen, erwarteter Fehler
+	 */
+	public function dataFailingUploads() {
+		$faults = [
+			'connection breaks' => [
+				function () {
+					$_SERVER['REQUEST_METHOD'] = 'PUT';
+					$_SERVER['CONTENT_LENGTH'] = 4711;
+				}, [], BadRequest::class
+			],
+			'wrong checksum' => [
+				function () {
+				}, ['HTTP_OC_CHECKSUM' => 'SHA1:0000000000000000000000000000000000000000'], BadRequest::class
+			],
+			'unknown checksum' => [
+				function () {
+				}, ['HTTP_OC_CHECKSUM' => 'CRC99:00000000'], BadRequest::class
+			],
+			'storage refuses' => [
+				function (RemoteStorage $storage) {
+					$storage->commitError = new \Exception('no space left');
+				}, [], Exception::class
+			],
+			'storage does not answer' => [
+				function (RemoteStorage $storage) {
+					$storage->commitError = new StorageNotAvailableException('10.0.0.1: connection refused');
+				}, [], Exception\ServiceUnavailable::class
+			],
+			'hook refuses' => [
+				function () {
+					Util::connectHook(Filesystem::CLASSNAME, Filesystem::signal_write, HookHelper::class, 'cancellingCallback');
+				}, [], null
+			],
+		];
+		$data = [];
+		foreach ($faults as $name => $fault) {
+			$data["$name, existing file"] = \array_merge([true], $fault);
+			$data["$name, new file"] = \array_merge([false], $fault);
+		}
+		return $data;
+	}
+
+	/**
+	 * Speicher ohne Zwischendatei bekommen den Inhalt erst beim Schließen. Ein Upload, der bis dahin
+	 * scheitert, darf eine vorhandene Datei nicht anrühren und keine halbe neue anlegen.
+	 *
+	 * @dataProvider dataFailingUploads
+	 */
+	public function testFailedUploadWithoutPartFile(bool $exists, callable $prepare, array $server, ?string $expected) {
+		$storage = $this->mountRemoteStorage($exists);
+		$prepare($storage);
+		$caught = $this->putAndCatch('/' . $this->user . '/files', 'remote/file.txt', $this->getStream('half'), $server);
+		if ($expected === null) {
+			$this->assertNull($caught);
+		} else {
+			$this->assertInstanceOf($expected, $caught);
+		}
+		$this->assertSame($exists ? 'existing' : false, $storage->file_exists('file.txt') ? $storage->file_get_contents('file.txt') : false);
+	}
+
+	/**
+	 * Ein anderer lädt die Datei gerade herunter.
+	 */
+	public function testLockedFileWithoutPartFile() {
+		$storage = $this->mountRemoteStorage(true);
+		$viewRoot = '/' . $this->user . '/files';
+		(new View($viewRoot))->lockFile('remote/file.txt', ILockingProvider::LOCK_SHARED);
+		$this->assertInstanceOf(FileLocked::class, $this->putAndCatch($viewRoot, 'remote/file.txt', $this->getStream('new content')));
+		$this->assertSame('existing', $storage->file_get_contents('file.txt'));
+	}
+
+	/**
+	 * Der Client bricht ab, während PHP noch liest.
+	 */
+	public function testReadingTheUploadFailsWithoutPartFile() {
+		$storage = $this->mountRemoteStorage(true);
+		$data = CallbackWrapper::wrap($this->getStream('half'), function () {
+			throw new \Exception('client is gone');
+		});
+		$this->assertInstanceOf(Exception::class, $this->putAndCatch('/' . $this->user . '/files', 'remote/file.txt', $data));
+		$this->assertSame('existing', $storage->file_get_contents('file.txt'));
+	}
+
+	public function dataSuccessfulUploads() {
+		return [
+			'new file' => [false, []],
+			'existing file' => [true, []],
+			'with checksum' => [true, ['HTTP_OC_CHECKSUM' => 'SHA1:' . \sha1('new content')]],
+			'with another checksum' => [true, ['HTTP_OC_CHECKSUM' => 'ADLER32:' . \hash('adler32', 'new content')]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataSuccessfulUploads
+	 */
+	public function testUploadWithoutPartFile(bool $exists, array $server) {
+		$storage = $this->mountRemoteStorage($exists);
+		// Wer vor dem Schreiben gefragt wird, etwa die Dateiversionen, muss den bisherigen Inhalt sehen
+		$before = null;
+		$listener = function () use ($storage, &$before) {
+			$before = $storage->file_exists('file.txt') ? $storage->file_get_contents('file.txt') : false;
+		};
+		\OC::$server->getEventDispatcher()->addListener('file.beforeWrite', $listener);
+		try {
+			$this->assertNull($this->putAndCatch('/' . $this->user . '/files', 'remote/file.txt', $this->getStream('new content'), $server));
+		} finally {
+			\OC::$server->getEventDispatcher()->removeListener('file.beforeWrite', $listener);
+		}
+		$this->assertSame($exists ? 'existing' : false, $before);
+		$this->assertSame('new content', $storage->file_get_contents('file.txt'));
+		$this->assertSame(11, $storage->getCache()->get('file.txt')->getSize());
+	}
+
+	public function dataSingleFileUploads() {
+		return [
+			'complete' => [11, 'SHA1:' . \sha1('new content'), 'new content'],
+			'connection breaks' => [4711, '', 'existing'],
+			'wrong checksum' => [11, 'SHA1:0000000000000000000000000000000000000000', 'existing'],
+		];
+	}
+
+	/**
+	 * Bei einem Link auf eine einzelne Datei ist sie selbst die Wurzel der Ansicht. Die Zwischendatei
+	 * liegt dann daneben im Speicher.
+	 *
+	 * @dataProvider dataSingleFileUploads
+	 */
+	public function testUploadToASingleFile(int $length, string $checksum, string $expected) {
+		$view = new View('/' . $this->user . '/files');
+		$view->file_put_contents('single.txt', 'existing');
+		$id = $view->getFileInfo('single.txt')->getId();
+		$_SERVER['REQUEST_METHOD'] = 'PUT';
+		$_SERVER['CONTENT_LENGTH'] = $length;
+		$caught = $this->putAndCatch('/' . $this->user . '/files/single.txt', '', $this->getStream('new content'), ['HTTP_OC_CHECKSUM' => $checksum]);
+		$this->assertSame($expected === 'existing', $caught instanceof BadRequest);
+		$this->assertSame($expected, $view->file_get_contents('single.txt'));
+		$this->assertSame($id, $view->getFileInfo('single.txt')->getId());
+		$this->assertSame(\strlen($expected), $view->getFileInfo('single.txt')->getSize());
+		$localFile = $view->getLocalFile('single.txt');
+		$this->assertSame([$localFile], \glob($localFile . '*'));
+	}
+
+	public function dataRefusedContent() {
+		return [
+			'file in a folder' => ['', 'single.txt'],
+			'link to a single file' => ['/single.txt', ''],
+		];
+	}
+
+	/**
+	 * Eine Virenprüfung löscht, was sie beanstandet, sobald es geschrieben ist. Treffen darf das nur
+	 * die Zwischendatei, nicht die vorhandene Datei.
+	 *
+	 * @dataProvider dataRefusedContent
+	 */
+	public function testRefusedContentKeepsTheExistingFile(string $root, string $path) {
+		$view = new View('/' . $this->user . '/files');
+		$view->file_put_contents('single.txt', 'existing');
+		$_SERVER['REQUEST_METHOD'] = 'PUT';
+		$_SERVER['CONTENT_LENGTH'] = 11;
+		Filesystem::addStorageWrapper('refusing', static function ($mountPoint, $storage) {
+			return new class(['storage' => $storage]) extends Wrapper {
+				public function fopen($path, $mode) {
+					$stream = parent::fopen($path, $mode);
+					return $mode[0] !== 'w' ? $stream : CallbackWrapper::wrap($stream, null, null, function () use ($path) {
+						$this->unlink($path);
+						throw new FileContentNotAllowedException('infected', false);
+					});
+				}
+			};
+		}, 1);
+		try {
+			$caught = $this->putAndCatch('/' . $this->user . "/files$root", $path, $this->getStream('new content'));
+		} finally {
+			Filesystem::getLoader()->removeStorageWrapper('refusing');
+		}
+		$this->assertInstanceOf(\OCA\DAV\Connector\Sabre\Exception\Forbidden::class, $caught);
+		$this->assertSame('infected', $caught->getMessage());
+		$localFile = $view->getLocalFile('single.txt');
+		$this->assertSame([$localFile], \glob($localFile . '*'));
+		$this->assertSame('existing', \file_get_contents($localFile));
+	}
+
+	/**
+	 * Eine Zwischendatei, die niemand mehr löscht, belegt für immer unsichtbar Platz.
+	 */
+	public function testRefusedUploadLeavesNoPartFile() {
+		Util::connectHook(Filesystem::CLASSNAME, Filesystem::signal_write, HookHelper::class, 'cancellingCallback');
+		$this->assertNull($this->doPut('/foo.txt'));
+		list($storage) = Filesystem::getView()->resolvePath('/');
+		$this->assertSame([], \glob($storage->getLocalFile('files') . '/foo.txt*'));
+	}
+
+	public function dataCopy() {
+		return ['whole file' => [false], 'reading ends early' => [true]];
+	}
+
+	/**
+	 * COPY reicht den Inhalt selbst weiter. Reißt die Quelle ab, muss es scheitern statt eine halbe
+	 * Datei als Kopie auszugeben.
+	 *
+	 * @dataProvider dataCopy
+	 */
+	public function testReadingForACopy(bool $torn) {
+		$storage = $this->mountRemoteStorage(true);
+		if ($torn) {
+			$storage->tornReads['file.txt'] = 3;
+			$this->expectException(StorageNotAvailableException::class);
+		}
+		$_SERVER['REQUEST_METHOD'] = 'COPY';
+		$view = new View('/' . $this->user . '/files');
+		$stream = (new File($view, $view->getFileInfo('remote/file.txt')))->get();
+		$this->assertSame('existing', \stream_get_contents($stream));
+	}
+
+	/**
+	 * Nur an diesem Wortlaut erkennen die Clients, dass nicht der ganze Server in Wartung ist.
+	 */
+	public function testUnavailableStorageIsNoMaintenance() {
+		$view = $this->createMock(View::class);
+		$view->method('file_exists')->willReturn(true);
+		$view->method('fopen')->willThrowException(new StorageNotAvailableException('10.0.0.1: connection refused'));
+		$info = new FileInfo('/test.txt', $this->getMockStorage(), null, ['permissions' => Constants::PERMISSION_ALL], null);
+		$this->expectException(Exception\ServiceUnavailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available$/');
+		(new File($view, $info))->get();
 	}
 
 	/**

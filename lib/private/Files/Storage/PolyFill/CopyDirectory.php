@@ -19,6 +19,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - copy folders that contain a file named "0" completely
  */
 
 namespace OC\Files\Storage\PolyFill;
@@ -85,8 +90,11 @@ trait CopyDirectory {
 	 */
 	protected function copyRecursive($source, $target) {
 		$dh = $this->opendir($source);
+		if (!\is_resource($dh)) {
+			return false;
+		}
 		$result = true;
-		while ($file = \readdir($dh)) {
+		while (($file = \readdir($dh)) !== false) {
 			if (!\OC\Files\Filesystem::isIgnoredDir($file)) {
 				if ($this->is_dir($source . '/' . $file)) {
 					$this->mkdir($target . '/' . $file);

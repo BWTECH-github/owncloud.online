@@ -34,6 +34,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - moving to another storage: only delete the original after a complete copy
  */
 
 namespace OC\Files\Storage;
@@ -229,6 +234,9 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 
 	public function file_put_contents($path, $data) {
 		$handle = $this->fopen($path, "w");
+		if (!\is_resource($handle)) {
+			return false;
+		}
 		$this->removeCachedFile($path);
 		$count = \fwrite($handle, $data);
 		\fclose($handle);
@@ -244,10 +252,13 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 
 	public function copy($path1, $path2) {
 		if ($this->is_dir($path1)) {
-			$this->remove($path2);
 			$dir = $this->opendir($path1);
+			if (!\is_resource($dir)) {
+				return false;
+			}
+			$this->remove($path2);
 			$this->mkdir($path2);
-			while ($file = \readdir($dir)) {
+			while (($file = \readdir($dir)) !== false) {
 				if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
 					if (!$this->copy($path1 . '/' . $file, $path2 . '/' . $file)) {
 						return false;
@@ -257,9 +268,7 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			\closedir($dir);
 			return true;
 		} else {
-			$source = $this->fopen($path1, 'r');
-			$target = $this->fopen($path2, 'w');
-			list(, $result) = \OC_Helper::streamCopy($source, $target);
+			$result = FileTransfer::copy($this, $path1, $this, $path2);
 			$this->removeCachedFile($path2);
 			return $result;
 		}
@@ -598,34 +607,26 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 
 		if ($sourceStorage->is_dir($sourceInternalPath)) {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
+			if (!\is_resource($dh)) {
+				// Kein Zugriff auf den Inhalt ist kein leerer Ordner: moveFromStorage() löschte sonst
+				// den Ordner in der Quelle, obwohl nichts kopiert wurde
+				return false;
+			}
 			$result = $this->mkdir($targetInternalPath);
-			if (\is_resource($dh)) {
-				while ($result and ($file = \readdir($dh)) !== false) {
-					if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
-						$result &= $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file);
-					}
+			while ($result and ($file = \readdir($dh)) !== false) {
+				if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
+					$result &= $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file);
 				}
 			}
 		} else {
-			$source = $sourceStorage->fopen($sourceInternalPath, 'r');
 			// TODO: call fopen in a way that we execute again all storage wrappers
 			// to avoid that we bypass storage wrappers which perform important actions
 			// for this operation. Same is true for all other operations which
 			// are not the same as the original one.Once this is fixed we also
 			// need to adjust the encryption wrapper.
-			$target = $this->fopen($targetInternalPath, 'w');
-			list(, $result) = \OC_Helper::streamCopy($source, $target);
+			$result = FileTransfer::copy($sourceStorage, $sourceInternalPath, $this, $targetInternalPath);
 			if ($result and $preserveMtime) {
 				$this->touch($targetInternalPath, $sourceStorage->filemtime($sourceInternalPath));
-			}
-			\fclose($source);
-			\fclose($target);
-
-			if (!$result) {
-				// delete partially written target file
-				$this->unlink($targetInternalPath);
-				// delete cache entry that was created by fopen
-				$this->getCache()->remove($targetInternalPath);
 			}
 		}
 		return (bool)$result;
@@ -646,7 +647,18 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			return false;
 		}
 
-		$result = $this->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, true);
+		$isNew = !$this->file_exists($targetInternalPath);
+		$result = false;
+		try {
+			$result = $this->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, true);
+		} finally {
+			if (!$result && $isNew && $this->is_dir($targetInternalPath)) {
+				// Das Original ist noch vollständig da: den Ordner, der nur zum Teil angekommen ist,
+				// wieder entfernen. Was nach einem Fehlschlag am Ziel steht, ist damit immer vollständig
+				$this->rmdir($targetInternalPath);
+				$this->getCache()->remove($targetInternalPath);
+			}
+		}
 		if ($result) {
 			if ($sourceStorage->is_dir($sourceInternalPath)) {
 				$result &= $sourceStorage->rmdir($sourceInternalPath);

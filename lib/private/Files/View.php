@@ -43,8 +43,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-03.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - show the moved files if the source storage cannot delete the original
+ *   - keep the existing file if there is no space left for the new content
+ *   - file_put_contents(): emptying a file updates its size and etag
  *   - kill two N+1 query patterns on the file-list and share paths
  *   - Skip share folder lookups when share_folder is unset
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -57,6 +60,7 @@ use Icewind\Streams\CallbackWrapper;
 use OC\Files\Mount\MoveableMount;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Local;
+use OC\Files\Stream\Close;
 use OC\User\RemoteUser;
 use OCP\Constants;
 use OCP\Events\EventEmitterTrait;
@@ -743,7 +747,13 @@ class View {
 					$target = $storage->fopen($internalPath, 'w');
 					if ($target) {
 						list(, $result) = \OC_Helper::streamCopy($data, $target);
-						\fclose($target);
+						if ($result === false && !$storage->usePartFile()) {
+							// Speicherplatz voll: Diese Speicher ersetzen die Datei erst beim Schließen,
+							// die vorhandene bleibt dann besser, wie sie ist
+							Close::discard($target);
+						} else {
+							\fclose($target);
+						}
 						\fclose($data);
 
 						if ($result) {
@@ -895,7 +905,17 @@ class View {
 						}
 						// moving a file/folder between storages (from $storage1 to $storage2)
 					} else {
-						$result = $storage2->moveFromStorage($storage1, $internalPath1, $internalPath2);
+						try {
+							$result = $storage2->moveFromStorage($storage1, $internalPath1, $internalPath2);
+						} finally {
+							if (!$result && !$exists && $storage2->file_exists($internalPath2)) {
+								// Alles ist angekommen, aber die Quelle hat das Original nicht oder nur zum Teil
+								// gelöscht, etwa weil jemand eine Datei daraus geöffnet hat. Was dort schon weg
+								// ist, gibt es nur noch am Ziel: in die Dateiliste aufnehmen, sonst sähe es
+								// verloren aus
+								$this->writeUpdate($storage2, $internalPath2);
+							}
+						}
 					}
 
 					if ((Cache\Scanner::isPartialFile($path1) && !Cache\Scanner::isPartialFile($path2)) && $result !== false && (self::$ignorePartFile === false)) {

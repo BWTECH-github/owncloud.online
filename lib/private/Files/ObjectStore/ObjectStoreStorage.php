@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - keep the existing file if the object store does not accept the new content
  *   - doctrine/dbal:3 (#41450)
  */
 
@@ -369,11 +370,17 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common {
 					$ext = '';
 				}
 				$tmpFile = \OC::$server->getTempManager()->getTemporaryFile($ext);
-				\OC\Files\Stream\Close::registerCallback($tmpFile, [$this, 'writeBack']);
-				if ($this->file_exists($path)) {
+				// "w" beginnt mit einer leeren Datei, der bisherige Inhalt wird dort nicht gebraucht
+				if ($mode[0] !== 'w' && $this->file_exists($path)) {
 					$source = $this->fopen($path, 'r');
+					if (!\is_resource($source)) {
+						// ohne den bisherigen Inhalt ersetzte das Angehängte die ganze Datei
+						return false;
+					}
 					\file_put_contents($tmpFile, $source);
+					\fclose($source);
 				}
+				\OC\Files\Stream\Close::registerCallback($tmpFile, [$this, 'writeBack']);
 				self::$tmpFiles[$tmpFile] = $path;
 				if (isset($this->movingBetweenBuckets[$this->getBucket()])) {
 					// if we're moving files, mark the path we're moving. This is needed because
@@ -427,7 +434,10 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common {
 			$sourceStorage->setMovingBetweenBucketsInfo($this->movingBetweenBuckets);
 			try {
 				$result = parent::moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
-				$this->getCache()->moveFromCache($sourceStorage->getCache(), $sourceInternalPath, $targetInternalPath);
+				if ($result) {
+					// Sonst zeigten die Einträge auf Objekte, die es im neuen Bucket nicht gibt
+					$this->getCache()->moveFromCache($sourceStorage->getCache(), $sourceInternalPath, $targetInternalPath);
+				}
 			} finally {
 				// ensure we restore the normal behaviour in both storages
 				$sourceStorage->clearMovingBetweenBucketsInfo();
@@ -518,7 +528,8 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common {
 
 		$path = self::$tmpFiles[$tmpFile];
 		$stat = $this->stat($path);
-		if (empty($stat)) {
+		$isNew = empty($stat);
+		if ($isNew) {
 			// create new file
 			$stat = [
 				'permissions' => \OCP\Constants::PERMISSION_ALL - \OCP\Constants::PERMISSION_CREATE,
@@ -531,6 +542,7 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common {
 		$stat['storage_mtime'] = $mTime;
 		$stat['mimetype'] = \OC::$server->getMimeTypeDetector()->detect($tmpFile);
 		$stat['etag'] = $this->getETag($path);
+		$updateAfterUpload = false;
 
 		if (isset($this->movingBetweenBuckets[$this->getBucket()]['paths'][$path])) {
 			// if we're moving, we need the fileid of the old entry in order to create the new
@@ -548,16 +560,27 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common {
 				$fileId = $this->getCache()->put($path, $stat);
 			}
 			unset($this->movingBetweenBuckets[$this->getBucket()]['paths'][$path]);
-		} else {
+		} elseif ($isNew) {
+			// the name of the object is derived from the number of the cache entry
 			$fileId = $this->getCache()->put($path, $stat);
+		} else {
+			$fileId = $stat['fileid'];
+			$updateAfterUpload = true;
 		}
 		try {
 			//upload to object storage
 			$this->objectStore->writeObject($this->getURN($fileId), \fopen($tmpFile, 'r'));
 		} catch (\Exception $ex) {
-			$this->getCache()->remove($path);
+			if ($isNew) {
+				$this->getCache()->remove($path);
+			}
 			\OCP\Util::writeLog('objectstore', 'Could not create object: ' . $ex->getMessage(), \OCP\Util::ERROR);
 			throw $ex; // make this bubble up
+		}
+		if ($updateAfterUpload) {
+			// Eine vorhandene Datei erst umstellen, wenn der neue Inhalt angekommen ist: Sonst zeigt
+			// der Eintrag nach einem Fehler Größe und ETag eines Inhalts, den es nicht gibt
+			$this->getCache()->update($fileId, $stat);
 		}
 	}
 

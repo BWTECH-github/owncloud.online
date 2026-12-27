@@ -33,6 +33,9 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - a storage that does not answer must not stop the whole sync of the clients
+ *   - storages without part files: replace the existing file only after all checks have passed
+ *   - remove the part file of an upload that has been refused
  *   - hand the original refusal on to the log
  *   - enforce write hooks and serialise chunk accounting on chunked uploads
  *   - perf+fix(upload/ui): stabilise uploads, harden chunk assembly, UI + brand...
@@ -44,7 +47,9 @@ namespace OCA\DAV\Connector\Sabre;
 
 use OC\AppFramework\Http\Request;
 use OC\Files\Filesystem;
+use OC\Files\Storage\FileTransfer;
 use OC\Files\Storage\Storage;
+use OC\Files\Stream\Close;
 use OCA\DAV\Connector\Sabre\Exception\EntityTooLarge;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\FileNameTooLong;
@@ -80,6 +85,9 @@ class File extends Node implements IFile, IFileNode {
 	// Shared-Locks (paralleles GET/Stat) leben typischerweise nur Millisekunden
 	private const LOCK_UPGRADE_RETRY_ATTEMPTS = 4;
 	private const LOCK_UPGRADE_RETRY_DELAY_USEC = 150000;
+
+	/** Verfahren, mit denen auch der Speicher rechnet, siehe OC\Files\Storage\Wrapper\Checksum */
+	private const CHECKSUM_ALGORITHMS = ['SHA1' => 'sha1', 'MD5' => 'md5', 'ADLER32' => 'adler32'];
 
 	protected $request;
 
@@ -151,6 +159,25 @@ class File extends Node implements IFile, IFileNode {
 	 * @return string|null
 	 */
 	public function put($data) {
+		$target = null;
+		try {
+			return $this->putContent($data, $target);
+		} finally {
+			// Was hier noch offen ist, gehört zu einem gescheiterten oder abgelehnten Upload.
+			// Ohne discard() schlösse PHP den Strom gleich selbst, und Speicher ohne
+			// Zwischendatei ersetzten die vorhandene Datei doch noch durch den halben Inhalt.
+			if (\is_resource($target)) {
+				Close::discard($target);
+			}
+		}
+	}
+
+	/**
+	 * @param resource|string $data
+	 * @param resource|null $target Strom, in den der Upload geschrieben wird
+	 * @return string|null
+	 */
+	private function putContent($data, &$target) {
 		try {
 			$exists = $this->fileView->file_exists($this->path);
 			if ($this->info && $exists && !$this->info->isUpdateable()) {
@@ -182,27 +209,33 @@ class File extends Node implements IFile, IFileNode {
 			\OC::$server->getEventDispatcher()->dispatch($beforeEvent, 'file.beforeupdate');
 		}
 
-		list($partStorage) = $this->fileView->resolvePath($this->path);
-		$usePartFile = $this->usePartFile($partStorage) && (\strlen($this->path) > 1);
-
-		if ($usePartFile) {
-			// mark file as partial while uploading (ignored by the scanner)
-			$partFilePath = $this->getPartFileBasePath($this->path) . '.ocTransferId' . \rand() . '.part';
-		} else {
-			// upload file directly as the final path
-			$partFilePath = $this->path;
-		}
-
-		// the part file and target file might be on a different storage in case of a single file storage (e.g. single file share)
-		/** @var \OC\Files\Storage\Storage $partStorage */
-		list($partStorage, $internalPartPath) = $this->fileView->resolvePath($partFilePath);
 		/** @var \OC\Files\Storage\Storage $storage */
 		list($storage, $internalPath) = $this->fileView->resolvePath($this->path);
+		$usePartFile = $this->usePartFile($storage);
+		// mark file as partial while uploading (ignored by the scanner)
+		$partSuffix = '.ocTransferId' . \rand() . '.part';
+
+		if (!$usePartFile) {
+			// upload file directly as the final path
+			$partStorage = $storage;
+			$internalPartPath = $internalPath;
+		} elseif (\strlen($this->path) > 1) {
+			// the part file and target file might be on a different storage in case of a single file storage (e.g. single file share)
+			/** @var \OC\Files\Storage\Storage $partStorage */
+			list($partStorage, $internalPartPath) = $this->fileView->resolvePath($this->getPartFileBasePath($this->path) . $partSuffix);
+		} else {
+			// Link auf eine einzelne Datei: Sie ist selbst die Wurzel der Ansicht, einen Pfad daneben
+			// gibt es nur im Speicher. Direkt in sie zu schreiben, zerstörte sie bei jedem Fehler.
+			$partStorage = $storage;
+			$internalPartPath = $internalPath . $partSuffix;
+		}
+		// Ohne Zwischendatei steht am Ziel bis zuletzt die vorhandene Datei: nach einem Fehler nicht löschen
+		$removeOnFailure = $usePartFile || !$exists;
 		try {
 			try {
 				$this->changeLockExclusiveWithRetry();
 			} catch (LockedException $e) {
-				$this->cleanFailedUpload($partStorage, $internalPartPath);
+				// geschrieben ist noch nichts, also gibt es auch nichts aufzuräumen
 				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 			}
 
@@ -223,8 +256,11 @@ class File extends Node implements IFile, IFileNode {
 			// MiB-sized buffer collapses that and shortens the window in which a
 			// proxy/fpm wall-clock timeout can fire. Tunable via dav.upload_copy_buffer_size.
 			$copyBufferSize = (int)\OC::$server->getConfig()->getSystemValue('dav.upload_copy_buffer_size', 1024 * 1024);
-			list($count, $result) = \OC_Helper::streamCopy($data, $target, $copyBufferSize);
-			\fclose($target);
+			$hash = $usePartFile ? null : $this->startChecksum();
+			list($count, $result) = \OC_Helper::streamCopy($data, $target, $copyBufferSize, $hash);
+			if ($usePartFile) {
+				\fclose($target);
+			}
 
 			try {
 				$this->changeLock(ILockingProvider::LOCK_SHARED);
@@ -232,8 +268,12 @@ class File extends Node implements IFile, IFileNode {
 				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 			}
 
-			if (!self::isChecksumValid($this->request, $partStorage, $internalPartPath)) {
-				$partStorage->unlink($internalPartPath);  // remove the uploaded file on checksum error
+			// Die Prüfsummen des Speichers gibt es erst nach dem Schließen – ohne Zwischendatei
+			// wäre die vorhandene Datei dann schon ersetzt
+			$checksumValid = $usePartFile
+				? self::isChecksumValid($this->request, $partStorage, $internalPartPath)
+				: $this->isExpectedChecksum($hash);
+			if (!$checksumValid) {
 				throw new BadRequest('The computed checksum does not match the one received from the client.');
 			}
 
@@ -252,7 +292,9 @@ class File extends Node implements IFile, IFileNode {
 				}
 			}
 		} catch (\Exception $e) {
-			$this->cleanFailedUpload($partStorage, $internalPartPath);
+			if ($removeOnFailure) {
+				$this->cleanFailedUpload($partStorage, $internalPartPath);
+			}
 			$this->convertToSabreException($e);
 		}
 
@@ -261,6 +303,10 @@ class File extends Node implements IFile, IFileNode {
 			if ($view) {
 				$run = $this->emitPreHooks($exists);
 				if ($run === false) {
+					if ($removeOnFailure) {
+						// der Scanner übergeht Zwischendateien, sie bliebe für immer unsichtbar liegen
+						$this->cleanFailedUpload($partStorage, $internalPartPath);
+					}
 					$view->unlockFile($this->path, ILockingProvider::LOCK_SHARED);
 					return null;
 				}
@@ -274,7 +320,9 @@ class File extends Node implements IFile, IFileNode {
 				// würde die komplette Datei verwerfen, daher kurze Retries
 				$this->changeLockExclusiveWithRetry();
 			} catch (LockedException $e) {
-				$this->cleanFailedUpload($partStorage, $internalPartPath);
+				if ($removeOnFailure) {
+					$this->cleanFailedUpload($partStorage, $internalPartPath);
+				}
 				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 			}
 
@@ -304,6 +352,23 @@ class File extends Node implements IFile, IFileNode {
 						$this->changeLock(ILockingProvider::LOCK_SHARED);
 					} catch (LockedException $e) {
 						$this->convertToSabreException($e);
+					}
+					$this->convertToSabreException($e);
+				}
+			} else {
+				// Speicher ohne Zwischendatei (S3, Google Drive, Freigaben anderer Server) übernehmen
+				// den Inhalt beim Schließen. Das ist hier der Schritt, der oben das Umbenennen ist.
+				try {
+					\fclose($target);
+				} catch (\Exception $e) {
+					if ($removeOnFailure) {
+						$this->cleanFailedUpload($partStorage, $internalPartPath);
+					}
+					// try to revert the lock state so it can be cleanup properly
+					try {
+						$this->changeLock(ILockingProvider::LOCK_SHARED);
+					} catch (LockedException $lockedException) {
+						$this->convertToSabreException($lockedException);
 					}
 					$this->convertToSabreException($e);
 				}
@@ -447,7 +512,12 @@ class File extends Node implements IFile, IFileNode {
 			}
 			$res = $this->fileView->fopen($viewPath, 'rb');
 			if ($res === false) {
-				throw new ServiceUnavailable("Could not open file");
+				throw new ServiceUnavailable('Could not open file: ' . StorageUnavailable::MESSAGE);
+			}
+			if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'COPY') {
+				// Beim Herunterladen bemerkt der Client eine zu kurze Antwort selbst, beim Kopieren
+				// ginge der Rest der Datei unbemerkt verloren
+				return FileTransfer::failOnEarlyEnd($res, $this->info->getStorage(), $this->info->getInternalPath());
 			}
 			return $res;
 		} catch (GenericEncryptionException $e) {
@@ -695,8 +765,9 @@ class File extends Node implements IFile, IFileNode {
 						// Ziel existierte vorher nicht — ggf. halb angelegte Datei entfernen
 						$this->cleanFailedUpload($targetStorage, $targetInternalPath);
 					}
-				} else {
-					// Ohne Part-Datei wurde direkt ins Ziel assembliert — Partial-Daten entfernen
+				} elseif (!$exists) {
+					// Ohne Part-Datei wurde direkt ins Ziel assembliert — Partial-Daten entfernen.
+					// Eine vorhandene Datei ist unverändert, file_assemble() übernimmt nur Vollständiges.
 					$this->cleanFailedUpload($targetStorage, $targetInternalPath);
 				}
 				$this->convertToSabreException($e);
@@ -704,6 +775,37 @@ class File extends Node implements IFile, IFileNode {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Die Prüfsumme, die der Client mitgeschickt hat, etwa "SHA1:da39a3…"
+	 */
+	private function getExpectedChecksum(): string {
+		return \trim($this->request->server['HTTP_OC_CHECKSUM'] ?? '');
+	}
+
+	/**
+	 * Beginnt die Berechnung der Prüfsumme, mit der der Client seinen Upload angekündigt hat
+	 *
+	 * @return \HashContext|null null ohne Prüfsumme oder bei unbekanntem Verfahren
+	 */
+	private function startChecksum(): ?\HashContext {
+		$name = (string)\strstr($this->getExpectedChecksum(), ':', true);
+		return isset(self::CHECKSUM_ALGORITHMS[$name]) ? \hash_init(self::CHECKSUM_ALGORITHMS[$name]) : null;
+	}
+
+	/**
+	 * Vergleicht wie isChecksumValid(), aber mit der beim Empfangen mitgerechneten Prüfsumme
+	 *
+	 * @return bool auch true, wenn der Client keine Prüfsumme geschickt hat
+	 */
+	private function isExpectedChecksum(?\HashContext $hash): bool {
+		$expected = $this->getExpectedChecksum();
+		if ($expected === '') {
+			return true;
+		}
+		return $hash !== null
+			&& \strpos(\strstr($expected, ':', true) . ':' . \hash_final($hash), $expected) !== false;
 	}
 
 	/**

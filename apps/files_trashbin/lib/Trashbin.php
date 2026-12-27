@@ -35,8 +35,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - keep the original if it cannot be copied to the trash bin completely
+ *   - deleting through a public link: move the versions into the owner's trash bin only
  *   - doctrine/dbal:3 (#41450)
  *   - drop legacy OC_DB class and replace its usages (#41455)
  */
@@ -338,15 +340,35 @@ class Trashbin {
 				$trashStorage->unlink($trashInternalPath);
 			}
 			\OCP\Util::writeLog('files_trashbin', 'Couldn\'t move ' . $file_path . ' to the trash bin', \OCP\Util::ERROR);
+		} catch (StorageNotAvailableException $e) {
+			// die Verbindung kann auch erst beim Löschen des Originals abgerissen sein
+			if ($trashStorage->file_exists($trashInternalPath)) {
+				self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
+			}
+			throw $e;
 		}
 
-		if ($sourceStorage->file_exists($sourceInternalPath)) { // failed to delete the original file, abort
+		if ($sourceStorage->file_exists($sourceInternalPath)) {
+			// Halbe Kopien bleiben nicht liegen: Was im Papierkorb ankommt, ist vollständig
+			$inTrash = $trashStorage->file_exists($trashInternalPath);
+			if (!$inTrash && self::shouldKeepOriginal($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath)) {
+				\OCP\Util::writeLog('files_trashbin', 'Couldn\'t copy ' . $file_path . ' to the trash bin completely, it is not deleted', \OCP\Util::ERROR);
+				return false;
+			}
+
+			// failed to delete the original file, try again
 			if ($sourceStorage->is_dir($sourceInternalPath)) {
 				$sourceStorage->rmdir($sourceInternalPath);
 			} else {
 				$sourceStorage->unlink($sourceInternalPath);
 			}
-			return false;
+			if (!$inTrash) {
+				return false;
+			}
+			if ($sourceStorage->file_exists($sourceInternalPath)) {
+				self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
+				return false;
+			}
 		}
 
 		$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
@@ -360,7 +382,7 @@ class Trashbin {
 			\OCP\Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
 				'trashPath' => Filesystem::normalizePath($filename . '.d' . $timestamp)]);
 
-			self::retainVersions($filename, $owner, $ownerPath, $timestamp, $sourceStorage);
+			self::retainVersions($filename, $owner, $ownerPath, $timestamp, $sourceStorage, false, $user);
 
 			// if owner !== user we need to also add a copy to the owners trash
 			if ($user !== $owner) {
@@ -379,6 +401,58 @@ class Trashbin {
 	}
 
 	/**
+	 * Nach einer gescheiterten Kopie in den Papierkorb: Lag es am Lesen - die Verbindung ist abgerissen,
+	 * eine Datei im Ordner ist gesperrt -, bleibt das Original stehen, und der Fehler wird gemeldet. Passt
+	 * es dagegen nicht in den Papierkorb oder lässt sich die Datei gar nicht öffnen, wird ohne Kopie
+	 * gelöscht, sonst ließe sie sich nie mehr löschen.
+	 *
+	 * @param \OC\Files\Storage\Storage $sourceStorage
+	 * @param string $sourceInternalPath
+	 * @param \OC\Files\Storage\Storage $trashStorage
+	 * @param string $trashInternalPath
+	 * @return bool
+	 */
+	private static function shouldKeepOriginal($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath) {
+		// mit dem Zeitpunkt der Löschung wird der Name zu lang für das Dateisystem
+		if (\strlen(\basename($trashInternalPath)) > 255) {
+			return false;
+		}
+		$free = $trashStorage->free_space(\dirname($trashInternalPath));
+		$entry = $sourceStorage->getCache()->get($sourceInternalPath);
+		if ($free >= 0 && $entry !== false && $entry['size'] >= $free) {
+			return false;
+		}
+		if ($sourceStorage->is_dir($sourceInternalPath)) {
+			return true;
+		}
+		$handle = $sourceStorage->fopen($sourceInternalPath, 'r');
+		if (!\is_resource($handle)) {
+			return false;
+		}
+		\fclose($handle);
+		return true;
+	}
+
+	/**
+	 * Die Kopie im Papierkorb ist vollständig, aber der Speicher hat das Original nicht oder nur zum Teil
+	 * gelöscht, etwa weil jemand eine Datei daraus geöffnet hat. Was dort schon weg ist, gibt es nur noch
+	 * im Papierkorb: eintragen, sonst wäre es nirgends mehr zu sehen.
+	 *
+	 * @param \OC\Files\Storage\Storage $trashStorage
+	 * @param string $trashInternalPath
+	 * @param string $owner
+	 * @param string $filename
+	 * @param string $location
+	 * @param int $timestamp
+	 */
+	private static function keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp) {
+		$trashStorage->getScanner()->scan($trashInternalPath);
+		$trashStorage->getUpdater()->update($trashInternalPath);
+		self::insertTrashEntry($owner, $filename, $location, $timestamp);
+		self::scheduleExpire($owner);
+	}
+
+	/**
 	 * Move file versions to trash so that they can be restored later
 	 *
 	 * @param string $filename of deleted file
@@ -387,9 +461,11 @@ class Trashbin {
 	 * @param integer $timestamp when the file was deleted
 	 * @param IStorage|null $sourceStorage
 	 * @param bool $forceCopy true to only make a copy of the versions into the trashbin
+	 * @param string|null $user user whose trash bin takes the versions, null for the logged in user. With a
+	 *        link nobody is logged in, and without a name the target would be outside of all user folders
 	 * @throws Exceptions\CopyRecursiveException
 	 */
-	private static function retainVersions($filename, $owner, $ownerPath, $timestamp, $sourceStorage = null, $forceCopy = false) {
+	private static function retainVersions($filename, $owner, $ownerPath, $timestamp, $sourceStorage = null, $forceCopy = false, $user = null) {
 		if (\OCP\App::isEnabled('files_versions') && !empty($ownerPath)) {
 			$copyKeysResult = false;
 
@@ -411,7 +487,7 @@ class Trashbin {
 				$copyKeysResult = $sourceStorage->retainKeys($filename, $owner, $ownerPath, $timestamp, $sourceStorage);
 			}
 
-			$user = User::getUser();
+			$user = $user ?? User::getUser();
 			$rootView = new View('/');
 
 			if ($rootView->is_dir($owner . '/files_versions/' . $ownerPath)) {

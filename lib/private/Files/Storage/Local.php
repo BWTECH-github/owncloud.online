@@ -34,8 +34,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - moving a folder to another disk: leave nothing behind if it cannot be copied completely
  *   - keep paths on the server out of the error about a symbolic link
  */
 
@@ -283,6 +284,9 @@ class Local extends Common {
 				$result = $this->copy($path1, $path2);
 				if ($result) {
 					$result &= $this->rmdir($path1);
+				} else {
+					// nur zum Teil angekommen, siehe Common::moveFromStorage()
+					$this->rmdir($path2);
 				}
 				return $result;
 			}

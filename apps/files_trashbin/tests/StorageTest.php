@@ -31,8 +31,11 @@ namespace OCA\Files_Trashbin\Tests;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\Quota;
 use OC\Files\View;
 use OCP\Files\Storage;
+use OCP\Files\StorageNotAvailableException;
+use Test\Files\Storage\RemoteStorage;
 use Test\TestCase;
 use Test\Traits\UserTrait;
 
@@ -908,6 +911,148 @@ class StorageTest extends TestCase {
 				$this->userView->unlink('test.txt')
 			);
 		}
+	}
+
+	/**
+	 * @return RemoteStorage ein Speicher am anderen Ende einer Leitung, eingehängt unter „substorage“
+	 */
+	private function mountRemoteStorage() {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->mkdir('subfolder');
+		$storage->file_put_contents('subfolder/first.txt', 'first');
+		$storage->file_put_contents('subfolder/second.txt', 'second');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		return $storage;
+	}
+
+	/**
+	 * @return string[] was der Papierkorb anzeigt, der Name im Papierkorb => der ursprüngliche
+	 */
+	private function getTrashedFiles($folder = '') {
+		$names = [];
+		foreach ($this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/' . $folder) as $info) {
+			$names[$info->getName()] = \preg_replace('/\.d\d+$/', '', $info->getName());
+		}
+		return $names;
+	}
+
+	public function dataTornReads() {
+		return [
+			'file' => ['subfile.txt', 'tornReads', ['subfile.txt' => 4]],
+			'file in a folder' => ['subfolder', 'tornReads', ['subfolder/second.txt' => 2]],
+			'file in a folder cannot be opened' => ['subfolder', 'unreadable', ['subfolder/second.txt']],
+			'folder cannot be opened' => ['subfolder', 'unreadable', ['subfolder']],
+		];
+	}
+
+	/**
+	 * Reißt die Verbindung beim Kopieren in den Papierkorb ab, bleibt das Original stehen.
+	 *
+	 * @dataProvider dataTornReads
+	 */
+	public function testIncompleteCopyKeepsTheOriginal($path, $fault, array $value) {
+		$storage = $this->mountRemoteStorage();
+		$storage->$fault = $value;
+		$this->assertFalse($this->userView->unlink("substorage/$path"));
+		$storage->$fault = [];
+		$this->assertSame('0123456789', $storage->file_get_contents('subfile.txt'));
+		$this->assertSame('first', $storage->file_get_contents('subfolder/first.txt'));
+		$this->assertSame('second', $storage->file_get_contents('subfolder/second.txt'));
+		$this->assertNotFalse($this->userView->getFileInfo("substorage/$path"));
+		$this->assertSame([], $this->getTrashedFiles());
+		list($trash, $internalPath) = $this->rootView->resolvePath($this->user . '/files_trashbin/files');
+		$trash->getScanner()->scan($internalPath);
+		$this->assertSame([], $this->getTrashedFiles());
+	}
+
+	/**
+	 * Eine Datei darin ist noch geöffnet. Was schon gelöscht ist, muss im Papierkorb zu finden sein.
+	 */
+	public function testPartlyDeletedFolderIsListedInTheTrashBin() {
+		$storage = $this->mountRemoteStorage();
+		$storage->undeletable[] = 'subfolder/second.txt';
+		$this->assertFalse($this->userView->rmdir('substorage/subfolder'));
+		$this->assertFalse($storage->file_exists('subfolder/first.txt'));
+		$trashed = $this->getTrashedFiles();
+		$this->assertSame(['subfolder'], \array_values($trashed));
+		$this->assertSame(['first.txt', 'second.txt'], \array_values($this->getTrashedFiles(\key($trashed))));
+		// ohne Eintrag in der Datenbank ließe er sich nicht wiederherstellen
+		$this->assertArrayHasKey('subfolder', \OCA\Files_Trashbin\Trashbin::getLocations($this->user));
+	}
+
+	/**
+	 * Die Verbindung reißt erst ab, wenn das Original gelöscht werden soll.
+	 */
+	public function testConnectionLostWhileDeleting() {
+		$storage = $this->getMockBuilder(RemoteStorage::class)->setMethods(['unlink'])->getMock();
+		$storage->method('unlink')->willThrowException(new StorageNotAvailableException('connection lost'));
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		try {
+			$this->userView->unlink('substorage/subfile.txt');
+			$this->fail('The error must be reported');
+		} catch (StorageNotAvailableException $e) {
+			$this->assertSame('connection lost', $e->getMessage());
+		}
+		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
+	}
+
+	public function dataNoRoomInTheTrashBin() {
+		return [
+			'file is larger than the free space' => ['subfile.txt', 5],
+			'folder is larger than the free space' => ['subfolder', 5],
+			// mit dem Zeitpunkt der Löschung wären es mehr als 255 Zeichen
+			'name is too long' => [\str_repeat('n', 250), 1000],
+		];
+	}
+
+	/**
+	 * Hier hilft auch kein zweiter Versuch: Bliebe das Original stehen, ließe es sich nie mehr löschen.
+	 *
+	 * @dataProvider dataNoRoomInTheTrashBin
+	 */
+	public function testDeleteWithoutACopy($path, $quota) {
+		$storage = $this->mountRemoteStorage();
+		if (!$storage->file_exists($path)) {
+			$storage->file_put_contents($path, '0123456789');
+			$storage->getScanner()->scan('');
+		}
+		$trash = new Quota(['storage' => new Temporary([]), 'quota' => $quota]);
+		$trash->getScanner()->scan('');
+		Filesystem::mount($trash, [], $this->user . '/files_trashbin');
+		$this->userView->unlink("substorage/$path");
+		$this->assertFalse($storage->file_exists($path));
+		$this->assertSame([], $this->getTrashedFiles());
+	}
+
+	/**
+	 * Über einen Link löscht jemand, der nicht angemeldet ist. Die Fassungen gehören in den Papierkorb
+	 * des Besitzers und nirgendwohin sonst.
+	 */
+	public function testVersionsWhenNobodyIsLoggedIn() {
+		$this->markTestSkippedIfStorageHasOwnVersioning();
+		\OCA\Files_Versions\Hooks::connectHooks();
+		$this->userView->file_put_contents('test.txt', 'v1');
+		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_versions/'));
+
+		// ohne Benutzernamen landeten sie in diesem Ordner, wo sie niemand findet und niemand löscht
+		$this->rootView->mkdir('/files_trashbin');
+		$this->rootView->mkdir('/files_trashbin/versions');
+		\OC_User::setUserId(null);
+		try {
+			$this->assertTrue($this->userView->unlink('test.txt'));
+			$this->assertSame([], $this->rootView->getDirectoryContent('/files_trashbin/versions'));
+		} finally {
+			$this->rootView->deleteAll('/files_trashbin');
+		}
+		$this->assertSame(['test.txt'], \array_values($this->getTrashedFiles()));
+		$versions = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions');
+		$this->assertCount(1, $versions);
+		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
+		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_versions/'));
 	}
 
 	private function markTestSkippedIfStorageHasOwnVersioning() {

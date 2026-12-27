@@ -27,6 +27,8 @@
  */
 namespace Test;
 
+use Test\Files\Storage\RemoteStorage;
+
 class FileChunkingTest extends \Test\TestCase {
 	public function dataIsComplete() {
 		return [
@@ -335,6 +337,30 @@ class FileChunkingTest extends \Test\TestCase {
 
 		$fileChunking = $this->getChunkingWithCount(3, $cache);
 		$this->assertEquals(20, $fileChunking->getCurrentSize());
+	}
+
+	/**
+	 * Fehlt ein Teil, darf ein Speicher ohne Zwischendatei die vorhandene Datei nicht ersetzen.
+	 */
+	public function testIncompleteAssemblyKeepsTheExistingFile() {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('file.txt', 'existing');
+		$storage->partFiles = false;
+		$chunking = $this->getMockBuilder(\OC_FileChunking::class)
+			->setMethods(['assemble'])
+			->setConstructorArgs([['name' => 'file.txt', 'transferid' => '42', 'chunkcount' => 2]])
+			->getMock();
+		$chunking->method('assemble')->willReturnCallback(function ($target) {
+			\fwrite($target, 'half');
+			throw new \Exception('chunk 1 is missing');
+		});
+		try {
+			$chunking->file_assemble($storage, 'file.txt');
+			$this->fail('The error must be reported');
+		} catch (\Exception $e) {
+			$this->assertSame('chunk 1 is missing', $e->getMessage());
+		}
+		$this->assertSame('existing', $storage->file_get_contents('file.txt'));
 	}
 
 	public function testCleanupRemovesTheStoredChunksAndTheSubtotal() {

@@ -44,8 +44,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-10-07.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - streamCopy(): calculate a checksum while copying
  *   - humanFileSizeForDisplay(): decimal separator of the user's language
  *   - do not trust cached binary paths from the distributed cache (#41732)
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
@@ -329,9 +330,10 @@ class OC_Helper {
 	 *        writers (e.g. the DAV upload/assembly path) should pass a much larger
 	 *        value: an 11 GB assembly at 8 KiB is ~1.44M userland fread/fwrite
 	 *        iterations, which a MiB-sized buffer cuts by ~2-3 orders of magnitude.
+	 * @param \HashContext|null $hash updated with everything that has been read from the source
 	 * @return array the number of bytes copied and result
 	 */
-	public static function streamCopy($source, $target, $bufSize = 8192) {
+	public static function streamCopy($source, $target, $bufSize = 8192, ?\HashContext $hash = null) {
 		if (!$source or !$target) {
 			return [0, false];
 		}
@@ -343,6 +345,9 @@ class OC_Helper {
 		$count = 0;
 		while (!\feof($source)) {
 			$buf = \fread($source, $bufSize);
+			if ($hash !== null) {
+				\hash_update($hash, (string)$buf);
+			}
 			$bytesWritten = \fwrite($target, $buf);
 			if ($bytesWritten !== false) {
 				$count += $bytesWritten;
