@@ -33,8 +33,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - report an error if a file could not be stored in Google Drive
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -418,6 +419,8 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 				$stat['size'] = 0;
 			} else {
 				$stat['size'] = $file->getSize();
+				// Google-Dokumente gibt es nur als Export. Die Größe zählt, was sie bei Google belegen
+				$stat['exported'] = $this->isGoogleDocFile($file);
 			}
 			$stat['atime'] = \strtotime($file->getViewedByMeTime() ?? 'now');
 			$stat['mtime'] = \strtotime($file->getModifiedTime() ?? 'now');
@@ -591,6 +594,7 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 		if (isset(self::$tempFiles[$tmpFile])) {
 			$path = self::$tempFiles[$tmpFile];
 			$parentFolder = $this->getDriveFile(\dirname($path));
+			$result = false;
 			if ($parentFolder) {
 				$mimetype = \OC::$server->getMimeTypeDetector()->detect($tmpFile);
 				$params = [
@@ -598,7 +602,6 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 					'uploadType' => 'media',
 					'fields' => $this->getDefaultFieldsForFile(),
 				];
-				$result = false;
 
 				$chunkSizeBytes = 10 * 1024 * 1024;
 
@@ -650,10 +653,7 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 
 					// The final value of $status will be the data from the API for the object
 					// that has been uploaded.
-					$result = false;
-					if ($status !== false) {
-						$result = $status;
-					}
+					$result = $status;
 
 					\fclose($handle);
 				} else {
@@ -668,6 +668,10 @@ class Google extends \OCP\Files\Storage\StorageAdapter {
 				}
 			}
 			\unlink($tmpFile);
+			if (!$result) {
+				// Ohne Fehler gälte die Datei als gespeichert, und beim Verschieben würde das Original gelöscht
+				throw new \RuntimeException("\"$path\" could not be stored in Google Drive");
+			}
 		}
 	}
 
