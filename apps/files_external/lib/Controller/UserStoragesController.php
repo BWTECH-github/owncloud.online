@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-05-21.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - confirm a changed SSH host key by entering the host again
  *   - check for the identifier alias for the storage backend (#41538)
  */
 
@@ -170,6 +171,7 @@ class UserStoragesController extends StoragesController {
 	 * @param array $backendOptions backend-specific options
 	 * @param array $mountOptions backend-specific mount options
 	 * @param bool $testOnly whether to storage should only test the connection or do more things
+	 * @param bool $confirmHostKey der Host wurde neu eingegeben, siehe confirmHostKey()
 	 *
 	 * @return DataResponse
 	 *
@@ -182,7 +184,8 @@ class UserStoragesController extends StoragesController {
 		$authMechanism,
 		$backendOptions,
 		$mountOptions,
-		$testOnly = true
+		$testOnly = true,
+		$confirmHostKey = false
 	) {
 		$storage = $this->createStorage(
 			$mountPoint,
@@ -212,6 +215,9 @@ class UserStoragesController extends StoragesController {
 			);
 		}
 
+		if ($confirmHostKey) {
+			$this->confirmHostKey($storage);
+		}
 		$this->updateStorageStatus($storage, $testOnly);
 
 		// replace the password to prevent leaking it

@@ -30,12 +30,15 @@
  *   - close the open items from the v11.0.0 security delta
  *   - check for the identifier alias for the storage backend (#41538)
  *   - refuse hosts in the own network with 'files_external_allow_local_hosts' => false
+ *   - confirm a changed SSH host key by entering the host again
  */
 
 namespace OCA\Files_External\Controller;
 
 use OC\Files\Storage\DAV;
 use OC\Http\Client\PublicAddressCheck;
+use OCA\Files_External\Lib\SftpHostKeyChangedException;
+use OCA\Files_External\Lib\SftpHostKeys;
 use OCA\Files_External\Lib\Storage\SFTP;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -286,6 +289,33 @@ abstract class StoragesController extends Controller {
 	}
 
 	/**
+	 * Darf, wer hier speichert, einen geänderten SSH-Schlüssel bestätigen? Für
+	 * eigene Einhängungen ihr Besitzer. Die Schlüssel, die für alle gelten,
+	 * bestätigt nur die Verwaltung.
+	 *
+	 * @param string $owner siehe SftpHostKeys
+	 */
+	protected function mayConfirmHostKey(string $owner): bool {
+		return $owner !== '';
+	}
+
+	/**
+	 * Meldet sich ein SFTP-Server mit einem anderen Schlüssel als bisher,
+	 * bleibt der Speicher zu, bis jemand den Host neu eingibt. Dann gilt der
+	 * Schlüssel, der zuletzt abgewiesen wurde.
+	 */
+	protected function confirmHostKey(IStorageConfig $storage): void {
+		$owner = $this->personalOwner($storage);
+		$host = $storage->getBackendOption('host');
+		if (\is_string($host)
+			&& $this->mayConfirmHostKey($owner)
+			&& \is_a($storage->getBackend()->getStorageClass(), SFTP::class, true)
+		) {
+			(new SftpHostKeys(\OC::$server->getCredentialsManager()))->trustRejected($owner, ...SFTP::splitHost($host));
+		}
+	}
+
+	/**
 	 * Check whether the given storage is available / valid.
 	 *
 	 * Note that this operation can be time consuming depending
@@ -363,6 +393,11 @@ abstract class StoragesController extends Controller {
 			if (\is_a($ursache, 'OCA\WND_Custom\Exception\PasswordLockoutException')) {
 				return (string)$this->l10n->t('This account is locked after too many failed sign-ins. Try again later or contact your administrator.');
 			}
+		}
+		if ($e instanceof SftpHostKeyChangedException) {
+			return $this->mayConfirmHostKey($e->getOwner())
+				? (string)$this->l10n->t('The server identifies itself with a different SSH key than before. If this is expected, enter the host again to trust the new key.')
+				: (string)$this->l10n->t('The server identifies itself with a different SSH key than before. Contact your administrator.');
 		}
 		switch ($e->getCode()) {
 			case StorageNotAvailableException::STATUS_INCOMPLETE_CONF:

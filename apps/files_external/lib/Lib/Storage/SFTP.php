@@ -30,18 +30,39 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - report an unreachable server as unavailable instead of as deleted files
+ *   - check the SSH host key of the server before signing in
  */
 namespace OCA\Files_External\Lib\Storage;
 use Icewind\Streams\IteratorDirectory;
 use Icewind\Streams\RetryWrapper;
-use phpseclib3\Net\SFTP\Stream;
 use OCA\Files_External\Lib\RSAStore;
+use OCA\Files_External\Lib\SftpHostKeyChangedException;
+use OCA\Files_External\Lib\SftpHostKeys;
+use OCP\Files\StorageNotAvailableException;
+use phpseclib3\Common\Functions\Strings;
+use phpseclib3\Exception\NoSupportedAlgorithmsException;
+use phpseclib3\Exception\UnableToConnectException;
+use phpseclib3\Net\SFTP\Stream;
+use phpseclib3\Net\SSH2;
 
 /**
 * Uses phpseclib's Net\SFTP class and the Net\SFTP\Stream stream wrapper to
 * provide access to SFTP servers.
 */
 class SFTP extends \OCP\Files\Storage\StorageAdapter {
+	/**
+	 * Ein ausgelasteter SSH-Server schließt neue Verbindungen gleich wieder,
+	 * bevor er sich meldet (MaxStartups bei OpenSSH). So oft und so viele
+	 * Sekunden lang wird es versucht, ehe der Speicher als ausgefallen gilt.
+	 */
+	private const CONNECT_ATTEMPTS = 12;
+	private const CONNECT_PATIENCE = 5;
+
 	private $host;
 	private $user;
 	private $root;
@@ -49,8 +70,11 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 
 	private $auth;
 
+	/** @var string wessen bekannte Schlüssel gelten, siehe SftpHostKeys */
+	private $hostKeyOwner = '';
+
 	/**
-	* @var \phpseclib3\Net\SFTP
+	* @var \phpseclib3\Net\SFTP|null
 	*/
 	protected $client;
 
@@ -58,7 +82,7 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	 * @param string $host protocol://server:port
 	 * @return array [$server, $port]
 	 */
-	private function splitHost($host) {
+	public static function splitHost($host) {
 		$input = $host;
 		if (\strpos($host, '://') === false) {
 			// add a protocol to fix parse_url behavior with ipv6
@@ -82,7 +106,7 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 		// Register sftp://
 		Stream::register();
 
-		$parsedHost =  $this->splitHost($params['host']);
+		$parsedHost = self::splitHost($params['host']);
 
 		$this->host = $parsedHost[0];
 		$this->port = $parsedHost[1];
@@ -116,34 +140,188 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	}
 
 	/**
+	 * {@inheritdoc}
+	 */
+	public function setPersonalOwner($owner) {
+		parent::setPersonalOwner($owner);
+		$this->hostKeyOwner = (string)$owner;
+	}
+
+	/**
 	 * Returns the connection.
 	 *
 	 * @return \phpseclib3\Net\SFTP connected client instance
-	 * @throws \Exception when the connection failed
+	 * @throws StorageNotAvailableException when the connection failed
 	 */
 	public function getConnection() {
-		if ($this->client !== null) {
-			return $this->client;
-		}
-
-		$hostKeys = $this->readHostKeys();
-		$this->client = new \phpseclib3\Net\SFTP($this->host, $this->port);
-
-		// The SSH Host Key MUST be verified before login().
-		$currentHostKey = $this->client->getServerPublicHostKey();
-		if (\array_key_exists($this->host, $hostKeys)) {
-			if ($hostKeys[$this->host] != $currentHostKey) {
-				throw new \Exception('Host public key does not match known key');
-			}
-		} else {
-			$hostKeys[$this->host] = $currentHostKey;
-			$this->writeHostKeys($hostKeys);
-		}
-
-		if (!$this->client->login($this->user, $this->auth)) {
-			throw new \Exception('Login failed');
+		// Im Leerlauf kann der Server die Verbindung geschlossen haben
+		if ($this->client === null || !$this->client->isConnected()) {
+			$this->client = null;
+			$this->client = $this->connect();
 		}
 		return $this->client;
+	}
+
+	/**
+	 * @throws StorageNotAvailableException
+	 */
+	private function connect(): \phpseclib3\Net\SFTP {
+		try {
+			$client = $this->openSession();
+			// Erst jetzt ist sicher, mit wem gesprochen wird
+			$loggedIn = $client->login($this->user, $this->auth);
+		} catch (StorageNotAvailableException $e) {
+			throw $e;
+		} catch (\Exception $e) {
+			throw $this->unavailable('cannot be reached', $e);
+		}
+		if ($loggedIn) {
+			return $client;
+		}
+		if ($client->isAuthenticated()) {
+			throw new StorageNotAvailableException("{$this->serverName()} does not offer SFTP");
+		}
+		throw new StorageNotAvailableException(
+			"{$this->serverName()} rejected the sign-in",
+			StorageNotAvailableException::STATUS_UNAUTHORIZED
+		);
+	}
+
+	/**
+	 * Verbindet und prüft den Schlüssel des Servers, ohne sich anzumelden.
+	 */
+	private function openSession(): \phpseclib3\Net\SFTP {
+		$hostKeys = null;
+		$knownKey = null;
+		if (\OC::$server->getConfig()->getSystemValue('files_external_sftp_check_host_key', true)) {
+			$hostKeys = new SftpHostKeys(\OC::$server->getCredentialsManager());
+			$knownKey = $hostKeys->getKnown($this->hostKeyOwner, $this->host, $this->port);
+		}
+
+		$started = \microtime(true);
+		for ($attempt = 1; ; $attempt++) {
+			$client = $this->createClient();
+			if ($knownKey !== null) {
+				$client->setPreferredAlgorithms(['hostkey' => $this->hostKeyAlgorithms($knownKey)]);
+			}
+			try {
+				$hostKey = $this->readHostKey($client);
+				break;
+			} catch (UnableToConnectException | NoSupportedAlgorithmsException $e) {
+				throw $e;
+			} catch (\RuntimeException $e) {
+				if ($attempt === self::CONNECT_ATTEMPTS || \microtime(true) - $started > self::CONNECT_PATIENCE) {
+					throw $e;
+				}
+				$this->pause(\random_int(200, 600));
+			}
+		}
+
+		if ($hostKeys === null || $hostKey === $knownKey) {
+			return $client;
+		}
+		if ($knownKey === null) {
+			$hostKeys->trust($this->hostKeyOwner, $this->host, $this->port, $hostKey);
+			return $client;
+		}
+
+		$hostKeys->reject($this->hostKeyOwner, $this->host, $this->port, $hostKey);
+		$message = "{$this->serverName()} identifies itself with another SSH host key than before. "
+			. "Known key: {$this->describeHostKey($knownKey)}, key now: {$this->describeHostKey($hostKey)}. "
+			. 'No sign-in was attempted.';
+		if ($this->hostKeyOwner === '') {
+			$message .= ' If this is expected, trust the new key: occ files_external:verify --trust-host-key <mount id>';
+		}
+		\OC::$server->getLogger()->error($message, ['app' => 'files_external']);
+		throw new SftpHostKeyChangedException($message, $this->hostKeyOwner);
+	}
+
+	/**
+	 * Fragt zuerst nach der Art des bekannten Schlüssels, wie ssh auch: Bekommt
+	 * der Server einen weiterer Art dazu, zeigt er trotzdem den bekannten. Die
+	 * übrigen Verfahren müssen in der Liste bleiben, phpseclib nimmt daraus
+	 * auch das für die eigene Anmeldung mit einem RSA-Schlüssel.
+	 *
+	 * @return string[]
+	 */
+	private function hostKeyAlgorithms(string $knownKey): array {
+		$type = $this->hostKeyType($knownKey);
+		$known = $type === 'ssh-rsa' ? ['rsa-sha2-512', 'rsa-sha2-256', 'ssh-rsa'] : [$type];
+		return \array_values(\array_unique(\array_merge($known, SSH2::getSupportedHostKeyAlgorithms())));
+	}
+
+	protected function createClient(): \phpseclib3\Net\SFTP {
+		return new \phpseclib3\Net\SFTP($this->host, $this->port);
+	}
+
+	protected function pause(int $milliseconds): void {
+		\usleep($milliseconds * 1000);
+	}
+
+	/**
+	 * phpseclib prüft dabei, ob der Server den Schlüssel wirklich besitzt.
+	 *
+	 * @return string Schlüssel in Base64, ohne das Signaturverfahren davor
+	 */
+	private function readHostKey(\phpseclib3\Net\SFTP $client): string {
+		$hostKey = $client->getServerPublicHostKey();
+		if (!\is_string($hostKey)) {
+			throw new StorageNotAvailableException("{$this->serverName()} failed to prove its SSH host key");
+		}
+		return \substr($hostKey, \strpos($hostKey, ' ') + 1);
+	}
+
+	private function hostKeyType(string $hostKey): string {
+		$blob = (string)\base64_decode($hostKey);
+		return Strings::unpackSSH2('s', $blob)[0];
+	}
+
+	/**
+	 * Art und Fingerabdruck, wie ssh-keygen -l sie ausgibt.
+	 */
+	private function describeHostKey(string $hostKey): string {
+		$hash = \hash('sha256', (string)\base64_decode($hostKey), true);
+		return $this->hostKeyType($hostKey) . ' SHA256:' . \rtrim(\base64_encode($hash), '=');
+	}
+
+	private function serverName(): string {
+		return "SFTP server {$this->host}:{$this->port}";
+	}
+
+	private function unavailable(string $problem, ?\Exception $cause = null): StorageNotAvailableException {
+		return new StorageNotAvailableException(
+			"{$this->serverName()} $problem" . ($cause === null ? '' : ': ' . $cause->getMessage()),
+			StorageNotAvailableException::STATUS_NETWORK_ERROR,
+			$cause
+		);
+	}
+
+	/**
+	 * Stellt dem Server eine Anfrage.
+	 *
+	 * phpseclib antwortet mit false, wenn es etwas nicht gibt oder es nicht
+	 * erlaubt ist. Bricht die Verbindung ab, wirft es eine Ausnahme und
+	 * beantwortet danach alles mit false. Beides darf nie als „gibt es nicht“
+	 * weitergehen: Der Kern hielte die Dateien für gelöscht und räumte ihre
+	 * Einträge samt Freigaben, Links und Favoriten ab.
+	 *
+	 * @param callable $request bekommt die Verbindung
+	 * @return mixed
+	 * @throws StorageNotAvailableException
+	 */
+	private function request(callable $request) {
+		$client = $this->getConnection();
+		try {
+			$result = $request($client);
+		} catch (\Exception $e) {
+			$this->client = null;
+			throw $this->unavailable('stopped responding', $e);
+		}
+		if ($result === false && !$client->isConnected()) {
+			$this->client = null;
+			throw $this->unavailable('closed the connection');
+		}
+		return $result;
 	}
 
 	/**
@@ -156,7 +334,7 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 		) {
 			return false;
 		}
-		return $this->getConnection()->nlist() !== false;
+		return $this->request(static fn ($client) => $client->nlist()) !== false;
 	}
 
 	/**
@@ -204,143 +382,62 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	}
 
 	/**
-	 * @return string|false
-	 */
-	private function hostKeysPath() {
-		try {
-			// Ohne angemeldeten Benutzer (occ, Cron) gibt es keinen App-Speicher; die Abfrage
-			// schrieb dann bei jeder Verbindung „Can't get app storage“ als Fehler ins Protokoll
-			if (!\OC::$server->getUserSession()->isLoggedIn()) {
-				return false;
-			}
-			$storage_view = \OCP\Files::getStorage('files_external');
-			if ($storage_view) {
-				return \OC::$server->getConfig()->getSystemValue('datadirectory') .
-					$storage_view->getAbsolutePath('') .
-					'ssh_hostKeys';
-			}
-		} catch (\Exception $e) {
-		}
-		return false;
-	}
-
-	/**
-	 * @param $keys
-	 * @return bool
-	 */
-	protected function writeHostKeys($keys) {
-		try {
-			$keyPath = $this->hostKeysPath();
-			if ($keyPath && \file_exists($keyPath)) {
-				$fp = \fopen($keyPath, 'w');
-				foreach ($keys as $host => $key) {
-					\fwrite($fp, $host . '::' . $key . "\n");
-				}
-				\fclose($fp);
-				return true;
-			}
-		} catch (\Exception $e) {
-		}
-		return false;
-	}
-
-	/**
-	 * @return array
-	 */
-	protected function readHostKeys() {
-		try {
-			$keyPath = $this->hostKeysPath();
-			if (\file_exists($keyPath)) {
-				$hosts = [];
-				$keys = [];
-				$lines = \file($keyPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-				if ($lines) {
-					foreach ($lines as $line) {
-						$hostKeyArray = \explode("::", $line, 2);
-						if (\count($hostKeyArray) == 2) {
-							$hosts[] = $hostKeyArray[0];
-							$keys[] = $hostKeyArray[1];
-						}
-					}
-					return \array_combine($hosts, $keys);
-				}
-			}
-		} catch (\Exception $e) {
-		}
-		return [];
-	}
-
-	/**
 	 * {@inheritdoc}
 	 */
 	public function mkdir($path) {
-		try {
-			return $this->getConnection()->mkdir($this->absPath($path));
-		} catch (\Exception $e) {
-			return false;
-		}
+		return $this->request(fn ($client) => $client->mkdir($this->absPath($path)));
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function rmdir($path) {
-		try {
-			$result = $this->getConnection()->delete($this->absPath($path), true);
+		return $this->request(function ($client) use ($path) {
+			$result = $client->delete($this->absPath($path), true);
 			// workaround: stray stat cache entry when deleting empty folders
 			// see https://github.com/phpseclib/phpseclib/issues/706
-			$this->getConnection()->clearStatCache();
+			$client->clearStatCache();
 			return $result;
-		} catch (\Exception $e) {
-			return false;
-		}
+		});
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function opendir($path) {
-		try {
-			$list = $this->getConnection()->nlist($this->absPath($path));
-			if ($list === false) {
-				return false;
-			}
-
-			$id = \md5('sftp:' . $path);
-			$dirStream = [];
-			foreach ($list as $file) {
-				if ($file != '.' && $file != '..') {
-					$dirStream[] = $file;
-				}
-			}
-			return IteratorDirectory::wrap($dirStream);
-		} catch (\Exception $e) {
+		$list = $this->request(fn ($client) => $client->nlist($this->absPath($path)));
+		if ($list === false) {
 			return false;
 		}
+
+		$dirStream = [];
+		foreach ($list as $file) {
+			if ($file != '.' && $file != '..') {
+				$dirStream[] = $file;
+			}
+		}
+		return IteratorDirectory::wrap($dirStream);
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function filetype($path) {
-		try {
-			$stat = $this->getConnection()->stat($this->absPath($path));
-			// Fehlender Pfad: stat() liefert false
-			if (!\is_array($stat)) {
-				return false;
-			}
-			/* ToDo: Investigate if NET_SFTP_TYPE_REGULAR is an available constant */
-			/* @phan-suppress-next-line PhanUndeclaredConstant */
-			if ($stat['type'] == NET_SFTP_TYPE_REGULAR) {
-				return 'file';
-			}
+		$stat = $this->requestStat($path);
+		// Fehlender Pfad: stat() liefert false
+		if (!\is_array($stat)) {
+			return false;
+		}
+		/* ToDo: Investigate if NET_SFTP_TYPE_REGULAR is an available constant */
+		/* @phan-suppress-next-line PhanUndeclaredConstant */
+		if ($stat['type'] == NET_SFTP_TYPE_REGULAR) {
+			return 'file';
+		}
 
-			/* ToDo: Investigate if NET_SFTP_TYPE_DIRECTORY is an available constant */
-			/* @phan-suppress-next-line PhanUndeclaredConstant */
-			if ($stat['type'] == NET_SFTP_TYPE_DIRECTORY) {
-				return 'dir';
-			}
-		} catch (\Exception $e) {
+		/* ToDo: Investigate if NET_SFTP_TYPE_DIRECTORY is an available constant */
+		/* @phan-suppress-next-line PhanUndeclaredConstant */
+		if ($stat['type'] == NET_SFTP_TYPE_DIRECTORY) {
+			return 'dir';
 		}
 		return false;
 	}
@@ -349,54 +446,44 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	 * {@inheritdoc}
 	 */
 	public function file_exists($path) {
-		try {
-			return $this->getConnection()->stat($this->absPath($path)) !== false;
-		} catch (\Exception $e) {
-			return false;
-		}
+		return $this->requestStat($path) !== false;
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function unlink($path) {
-		try {
-			return $this->getConnection()->delete($this->absPath($path), true);
-		} catch (\Exception $e) {
-			return false;
-		}
+		return $this->request(fn ($client) => $client->delete($this->absPath($path), true));
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function fopen($path, $mode) {
-		try {
-			$absPath = $this->absPath($path);
-			switch ($mode) {
-				case 'r':
-				case 'rb':
-					if (!$this->file_exists($path)) {
-						return false;
-					}
-					// no break
-				case 'w':
-				case 'wb':
-				case 'a':
-				case 'ab':
-				case 'r+':
-				case 'w+':
-				case 'wb+':
-				case 'a+':
-				case 'x':
-				case 'x+':
-				case 'c':
-				case 'c+':
-					$context = \stream_context_create(['sftp' => ['session' => $this->getConnection()]]);
-					$handle = \fopen($this->constructUrl($path), $mode, false, $context);
-					return RetryWrapper::wrap($handle);
-			}
-		} catch (\Exception $e) {
+		switch ($mode) {
+			case 'r':
+			case 'rb':
+				if (!$this->file_exists($path)) {
+					return false;
+				}
+				// no break
+			case 'w':
+			case 'wb':
+			case 'a':
+			case 'ab':
+			case 'r+':
+			case 'w+':
+			case 'wb+':
+			case 'a+':
+			case 'x':
+			case 'x+':
+			case 'c':
+			case 'c+':
+				$handle = $this->request(function ($client) use ($path, $mode) {
+					$context = \stream_context_create(['sftp' => ['session' => $client]]);
+					return \fopen($this->constructUrl($path), $mode, false, $context);
+				});
+				return $handle === false ? false : RetryWrapper::wrap($handle);
 		}
 		return false;
 	}
@@ -405,19 +492,10 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	 * {@inheritdoc}
 	 */
 	public function touch($path, $mtime=null) {
-		try {
-			if ($mtime !== null) {
-				return false;
-			}
-			if (!$this->file_exists($path)) {
-				$this->getConnection()->put($this->absPath($path), '');
-			} else {
-				return false;
-			}
-		} catch (\Exception $e) {
+		if ($mtime !== null || $this->file_exists($path)) {
 			return false;
 		}
-		return true;
+		return $this->request(fn ($client) => $client->put($this->absPath($path), ''));
 	}
 
 	/**
@@ -444,33 +522,32 @@ class SFTP extends \OCP\Files\Storage\StorageAdapter {
 	 * {@inheritdoc}
 	 */
 	public function rename($source, $target) {
-		try {
-			if ($this->file_exists($target)) {
-				$this->unlink($target);
-			}
-			return $this->getConnection()->rename(
-				$this->absPath($source),
-				$this->absPath($target)
-			);
-		} catch (\Exception $e) {
-			return false;
+		if ($this->file_exists($target)) {
+			$this->unlink($target);
 		}
+		return $this->request(fn ($client) => $client->rename(
+			$this->absPath($source),
+			$this->absPath($target)
+		));
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function stat($path) {
-		try {
-			$stat = $this->getConnection()->stat($this->absPath($path));
+		$stat = $this->requestStat($path);
 
-			$mtime = $stat ? $stat['mtime'] : -1;
-			$size = $stat ? $stat['size'] : 0;
+		$mtime = $stat ? $stat['mtime'] : -1;
+		$size = $stat ? $stat['size'] : 0;
 
-			return ['mtime' => $mtime, 'size' => $size, 'ctime' => -1];
-		} catch (\Exception $e) {
-			return false;
-		}
+		return ['mtime' => $mtime, 'size' => $size, 'ctime' => -1];
+	}
+
+	/**
+	 * @return array|false false, wenn es den Pfad nicht gibt
+	 */
+	private function requestStat($path) {
+		return $this->request(fn ($client) => $client->stat($this->absPath($path)));
 	}
 
 	/**

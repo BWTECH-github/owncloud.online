@@ -18,11 +18,19 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - option to trust the SSH host key an SFTP server presents now
  */
 
 namespace OCA\Files_External\Command;
 
 use OC\Core\Command\Base;
+use OC\Files\External\PersonalStorageId;
+use OCA\Files_External\Lib\SftpHostKeys;
+use OCA\Files_External\Lib\Storage\SFTP;
 use OCP\Files\External\Auth\AuthMechanism;
 use OCP\Files\External\Backend\Backend;
 use OCP\Files\External\InsufficientDataForMeaningfulAnswerException;
@@ -59,6 +67,11 @@ class Verify extends Base {
 				'c',
 				InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
 				'Additional config option to set before checking in key=value pairs, required for certain auth backends such as login credentials'
+			)->addOption(
+				'trust-host-key',
+				null,
+				InputOption::VALUE_NONE,
+				'SFTP only: trust the SSH host key the server presents now, for example after it was reinstalled'
 			);
 		parent::configure();
 	}
@@ -72,6 +85,15 @@ class Verify extends Base {
 		} catch (NotFoundException $e) {
 			$output->writeln('<error>Mount with id "' . $mountId . ' not found, check "occ files_external:list" to get available mounts"</error>');
 			return 1;
+		}
+
+		$host = $mount->getBackendOption('host');
+		if ($input->getOption('trust-host-key')
+			&& \is_string($host)
+			&& \is_a($mount->getBackend()->getStorageClass(), SFTP::class, true)
+		) {
+			(new SftpHostKeys(\OC::$server->getCredentialsManager()))
+				->forget(PersonalStorageId::ownerOf($mount), ...SFTP::splitHost($host));
 		}
 
 		$this->updateStorageStatus($mount, $configInput, $output);
@@ -121,7 +143,7 @@ class Verify extends Base {
 					$storage->getBackendOptions(),
 					false,
 					true,
-					\OC\Files\External\PersonalStorageId::ownerOf($storage)
+					PersonalStorageId::ownerOf($storage)
 				)
 			);
 		} catch (InsufficientDataForMeaningfulAnswerException $e) {

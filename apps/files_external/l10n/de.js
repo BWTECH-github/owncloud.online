@@ -141,6 +141,8 @@ OC.L10N.register(
     "Sign-in rejected. Check user name and password." : "Anmeldung abgelehnt. Prüfe Benutzername und Passwort.",
     "The server does not respond." : "Der Server antwortet nicht.",
     "The server cannot be reached." : "Der Server ist nicht erreichbar.",
-    "This host is not allowed: it is this server itself, belongs to an internal network or its name cannot be resolved." : "Dieser Rechner ist nicht erlaubt: Er ist dieser Server selbst, gehört zu einem internen Netz oder sein Name lässt sich nicht auflösen."
+    "This host is not allowed: it is this server itself, belongs to an internal network or its name cannot be resolved." : "Dieser Rechner ist nicht erlaubt: Er ist dieser Server selbst, gehört zu einem internen Netz oder sein Name lässt sich nicht auflösen.",
+    "The server identifies itself with a different SSH key than before. If this is expected, enter the host again to trust the new key." : "Der Server weist sich mit einem anderen SSH-Schlüssel aus als bisher. Ist das beabsichtigt, gib den Host erneut ein, um dem neuen Schlüssel zu vertrauen.",
+    "The server identifies itself with a different SSH key than before. Contact your administrator." : "Der Server weist sich mit einem anderen SSH-Schlüssel aus als bisher. Wende dich an deinen Administrator."
 },
 "nplurals=2; plural=(n != 1);");

@@ -47,6 +47,7 @@ describe('OCA.External.Settings tests', function() {
 			'<option value="\\OC\\TestBackend">Test Backend</option>' +
 			'<option value="\\OC\\AnotherTestBackend">Another Test Backend</option>' +
 			'<option value="\\OC\\InputsTestBackend">Inputs test backend</option>' +
+			'<option value="sftp">SFTP</option>' +
 			'</select>' +
 			'</td>' +
 			'<td class="authentication"></td>' +
@@ -131,6 +132,23 @@ describe('OCA.External.Settings tests', function() {
 						'builtin': true,
 					},
 					'priority': 13
+				},
+				'sftp': {
+					'identifier': 'sftp',
+					'name': 'SFTP',
+					'configuration': {
+						'host': {
+							'value': 'Host'
+						},
+						'root': {
+							'value': 'Root',
+							'flags': 1
+						}
+					},
+					'authSchemes': {
+						'builtin': true,
+					},
+					'priority': 14
 				}
 			}
 		);
@@ -321,12 +339,60 @@ describe('OCA.External.Settings tests', function() {
 						.toEqual('An error occurred while adding the external storage please check the logs');
 				});
 			});
+			it('shows the reason when the saved storage does not work', function() {
+				$tr.find('input[data-parameter=field1]').val('test');
+				view.saveStorageConfig($tr);
+				fakeServer.requests[0].respond(201, {'Content-Type': 'application/json'},
+					JSON.stringify({id: 5, status: 1, statusMessage: 'Storage is not reachable.'}));
+
+				expect($tr.data('id')).toEqual(5);
+				expect($tr.find('td.status > button').attr('title')).toEqual('Error: Storage is not reachable.');
+			});
 			// TODO: tests with "applicableUsers" and "applicableGroups"
 			// TODO: test with missing mount point value
 			// TODO: test with personal mounts (no applicable fields)
 			// TODO: test save trigger: checkbox
 			// TODO: test "custom" field with addScript
 			// TODO: status indicator
+		});
+		describe('changed SSH key of the server', function() {
+			var $tr, $host;
+
+			// Speichert nach der Wartezeit und liefert, was der Server bekommt
+			function savedAfter(action) {
+				var before = fakeServer.requests.length;
+				action();
+				clock.tick(4000);
+				expect(fakeServer.requests.length).toEqual(before + 1);
+				return JSON.parse(fakeServer.requests[before].requestBody);
+			}
+
+			beforeEach(function() {
+				$tr = view.$el.find('tr:first');
+				selectBackend('sftp');
+				$host = $tr.find('input[data-parameter=host]');
+			});
+			it('is confirmed by entering the host, once', function() {
+				expect(savedAfter(function() {
+					$host.val('sftp.example.org').trigger('input');
+				}).confirmHostKey).toEqual(true);
+
+				expect(savedAfter(function() {
+					$tr.find('input[data-parameter=root]').val('data').trigger('input');
+				}).confirmHostKey).toEqual(undefined);
+			});
+			it('is still confirmed when another field changes before saving', function() {
+				expect(savedAfter(function() {
+					$host.val('sftp.example.org').trigger('input');
+					clock.tick(500);
+					$tr.find('input[data-parameter=root]').val('data').trigger('input');
+				}).confirmHostKey).toEqual(true);
+			});
+			it('is not confirmed by passing through the field', function() {
+				expect(savedAfter(function() {
+					$host.val('sftp.example.org').trigger(new $.Event('keyup', {keyCode: 9}));
+				}).confirmHostKey).toEqual(undefined);
+			});
 		});
 		describe('validate storage configuration', function() {
 			var $tr;
@@ -393,7 +459,29 @@ describe('OCA.External.Settings tests', function() {
 			// TODO
 		});
 		describe('recheck storages', function() {
-			// TODO
+			var notification, $tr;
+
+			beforeEach(function() {
+				notification = sinon.stub(OC.Notification, 'show');
+				$tr = $('<tr><td><input name="mountPoint" value="Files"/></td></tr>');
+			});
+			afterEach(function() {
+				notification.restore();
+			});
+			it('names the reason the server gives', function() {
+				view.onRecheckStorageConfig($tr, 1, 'Contact your administrator.');
+				expect(notification.firstCall.args[0]).toEqual(
+					'An error occurred while loading external mount point: Files. Contact your administrator.');
+			});
+			it('names the storage only without a reason', function() {
+				view.onRecheckStorageConfig($tr, 1);
+				expect(notification.firstCall.args[0]).toEqual(
+					'An error occurred while loading external mount point: Files');
+			});
+			it('is silent when the storage works', function() {
+				view.onRecheckStorageConfig($tr, 0);
+				expect(notification.called).toEqual(false);
+			});
 		});
 		describe('mount options dropdown', function() {
 			var $tr;

@@ -1885,6 +1885,20 @@ $CONFIG = [
 'files_external_allow_local_hosts' => true,
 
 /**
+ * Check the SSH host key of SFTP servers
+ * An SFTP storage remembers the host key of the first connection. If the server
+ * identifies itself with another key later, no sign-in is attempted and the
+ * storage is unavailable until the new key is confirmed: by entering the host
+ * again in the settings of the storage or with
+ * `occ files_external:verify --trust-host-key <mount id>`.
+ *
+ * Set this property to `false` if several servers with different host keys
+ * answer at the same address, for example behind a load balancer.
+ * Default: `true`
+ */
+'files_external_sftp_check_host_key' => true,
+
+/**
  * Enable or disable debug logging for SMB access
  * Set this property to true if you want to enable debug logging for SMB access.
  */

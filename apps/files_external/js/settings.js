@@ -340,6 +340,14 @@ StorageConfig.prototype = {
 	mountOptions: null,
 
 	/**
+	 * Der Host wurde gerade neu eingegeben. Damit gilt ein geänderter
+	 * SSH-Schlüssel des Servers (StoragesController::confirmHostKey).
+	 *
+	 * @type boolean
+	 */
+	confirmHostKey: false,
+
+	/**
 	 * Creates or saves the storage.
 	 *
 	 * @param {Function} [options.success] success callback, receives result as argument
@@ -387,6 +395,9 @@ StorageConfig.prototype = {
 		}
 		if (this.mountOptions) {
 			data.mountOptions = this.mountOptions;
+		}
+		if (this.confirmHostKey) {
+			data.confirmHostKey = true;
 		}
 		return data;
 	},
@@ -835,6 +846,10 @@ MountConfigListView.prototype = _.extend({
 		}
 		highlightInput($target);
 		var $tr = $target.closest('tr');
+		// Nicht „keyup“: Das kommt auch, wenn jemand nur durch das Feld tabbt
+		if (event.type === 'input' && $target.data('parameter') === 'host') {
+			$tr.data('host-entered', true);
+		}
 		this.updateStatus($tr, null);
 
 		var timer = $tr.data('save-timer');
@@ -1413,6 +1428,8 @@ MountConfigListView.prototype = _.extend({
 		if (!storage || !storage.validate()) {
 			return false;
 		}
+		storage.confirmHostKey = $tr.data('host-entered') === true;
+		$tr.removeData('host-entered');
 
 		this.updateStatus($tr, StorageConfig.Status.IN_PROGRESS);
 		storage.save({
@@ -1420,7 +1437,7 @@ MountConfigListView.prototype = _.extend({
 				if (concurrentTimer === undefined
 					|| $tr.data('save-timer') === concurrentTimer
 				) {
-					self.updateStatus($tr, result.status);
+					self.updateStatus($tr, result.status, result.statusMessage);
 					$tr.data('id', result.id);
 
 					if (_.isFunction(callback)) {
@@ -1476,7 +1493,7 @@ MountConfigListView.prototype = _.extend({
 		storage.recheck({
 			success: function(result) {
 				self.updateStatus($tr, result.status, result.statusMessage);
-				self.onRecheckStorageConfig($tr, result.status);
+				self.onRecheckStorageConfig($tr, result.status, result.statusMessage);
 			},
 			error: function() {
 				self.updateStatus($tr, StorageConfig.Status.ERROR);
@@ -1490,17 +1507,20 @@ MountConfigListView.prototype = _.extend({
 	 *
 	 * @param {jQuery} $tr storage row
 	 * @param {number} status storage status
+	 * @param {string} [message] fester Text des Servers zum Grund
 	 */
-	onRecheckStorageConfig: function($tr, status){
+	onRecheckStorageConfig: function($tr, status, message){
 		if(status !== StorageConfig.Status.ERROR){
 			return;
 		}
 
 		var $mountPointName = $tr.find('input[name="mountPoint"]').val();
+		var text = t('files_external', 'An error occurred while loading external mount point: {name}',
+			{name: $mountPointName});
 
 		OC.Notification.show(
-			t('files_external', 'An error occurred while loading external mount point: {name}',
-				{name: $mountPointName}),
+			// Was zu tun ist, stand sonst nur in der Kurzinfo am Statuspunkt
+			message ? text + '. ' + message : text,
 			{
 				type: 'error',
 				timeout: 10,

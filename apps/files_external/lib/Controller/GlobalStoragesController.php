@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-05-21.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - confirm a changed SSH host key by entering the host again
  *   - check for the identifier alias for the storage backend (#41538)
  */
 
@@ -65,6 +66,10 @@ class GlobalStoragesController extends StoragesController {
 			$globalStoragesService,
 			$logger
 		);
+	}
+
+	protected function mayConfirmHostKey(string $owner): bool {
+		return true;
 	}
 
 	/**
@@ -140,6 +145,7 @@ class GlobalStoragesController extends StoragesController {
 	 * @param array $applicableGroups groups for which to mount the storage
 	 * @param int $priority priority
 	 * @param bool $testOnly whether to storage should only test the connection or do more things
+	 * @param bool $confirmHostKey der Host wurde neu eingegeben, siehe confirmHostKey()
 	 *
 	 * @return DataResponse
 	 */
@@ -153,7 +159,8 @@ class GlobalStoragesController extends StoragesController {
 		$applicableUsers,
 		$applicableGroups,
 		$priority,
-		$testOnly = true
+		$testOnly = true,
+		$confirmHostKey = false
 	) {
 		$storage = $this->createStorage(
 			$mountPoint,
@@ -186,6 +193,9 @@ class GlobalStoragesController extends StoragesController {
 			);
 		}
 
+		if ($confirmHostKey) {
+			$this->confirmHostKey($storage);
+		}
 		$this->updateStorageStatus($storage, $testOnly);
 
 		// replace the password to prevent leaking it

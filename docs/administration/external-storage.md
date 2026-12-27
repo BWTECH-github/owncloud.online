@@ -397,6 +397,56 @@ sudo -u www-data php8.4 occ wnd:test fileserver.example.com projekte svc_cloud -
 
 Wird das Passwort weggelassen, fragt der Befehl es verdeckt ab.
 
+## SFTP im Besonderen
+
+### Schlüssel des Servers
+
+Ein SSH-Server weist sich mit einem Schlüssel aus. owncloud.online merkt sich den
+Schlüssel der ersten Verbindung und vergleicht ihn danach vor jeder Anmeldung.
+Zeigt der Server einen anderen, gehen weder Benutzername noch Passwort hinaus und
+der Speicher ist nicht verfügbar. Unter der Adresse könnte ein fremder Rechner
+antworten. Meist ist der Grund harmlos, etwa ein neu aufgesetzter Server.
+
+War der Wechsel beabsichtigt:
+
+1. Fingerabdrücke vergleichen. Den bekannten und den neuen nennen das Protokoll
+   und `occ files_external:verify`. Auf dem SFTP-Server zeigt ihn zum Beispiel
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+2. Den neuen Schlüssel annehmen: in den Speichereinstellungen das Feld *Host*
+   neu eingeben, auch wenn sich der Name nicht ändert, oder mit `occ`:
+
+```bash
+sudo -u www-data php8.4 occ files_external:verify --trust-host-key 3
+```
+
+Der bekannte Schlüssel gehört zu Adresse und Port. Er gilt gemeinsam für alle
+Speicher, die die Administration eingebunden hat, und getrennt davon für jedes
+Konto mit eigenen Speichern. Ein Konto bestätigt nur für sich. Bekommt der Server
+einen Schlüssel weiterer Art dazu und behält den alten, ist nichts zu tun.
+
+Antworten unter einer Adresse abwechselnd mehrere Server, etwa hinter einem
+Lastverteiler, brauchen sie denselben Schlüssel. Geht das nicht, schaltet dieser
+Eintrag in der `config.php` den Vergleich ab:
+
+```php
+'files_external_sftp_check_host_key' => false,
+```
+
+### Anmeldung mit Schlüssel
+
+*Schlüssel erzeugen* legt ein RSA-Paar mit 3072 Bit an. Bis 11.1.4 waren es
+1024 Bit. Vorhandene Paare gelten weiter, solange der SFTP-Server sie annimmt.
+Wer sie ersetzen will, erzeugt ein neues Paar und trägt den öffentlichen
+Schlüssel auf dem Server ein.
+
+### Ausfall des Servers
+
+Antwortet der Server nicht, gilt der Speicher als nicht verfügbar. Nach zehn
+Minuten versucht es owncloud.online wieder, sofort mit einem Klick auf den Status
+in den Speichereinstellungen oder mit `occ files_external:verify`. Dateinummern,
+Freigaben, Links und Favoriten bleiben dabei erhalten, auch wenn währenddessen
+`occ files:scan` oder der Hintergrundabgleich läuft.
+
 ## Fehlersuche
 
 | Symptom | Ursache | Abhilfe |
@@ -407,6 +457,7 @@ Wird das Passwort weggelassen, fragt der Befehl es verdeckt ab.
 | Backend fehlt in der Auswahl, obwohl die App aktiv ist | fehlende Abhängigkeit; die Speicherseite blendet Backends mit unerfüllten Abhängigkeiten aus | Abhängigkeit nachinstallieren; Meldung oberhalb der Tabelle beachten |
 | *Lokal* wird nicht angeboten | `files_external_allow_create_new_local` ist nicht gesetzt | Schlüssel in `config/config.php` auf `true` setzen, oder ein anderes Backend wählen |
 | „Dieser Rechner ist nicht erlaubt: Er ist dieser Server selbst, gehört zu einem internen Netz oder …" | `files_external_allow_local_hosts` steht auf `false` | öffentlich erreichbaren Rechner mit vollständigem Namen angeben; siehe [Speicher im eigenen Netz sperren](#speicher-im-eigenen-netz) |
+| „Der Server weist sich mit einem anderen SSH-Schlüssel aus als bisher …" | der SFTP-Server hat neue Schlüssel oder unter der Adresse antwortet ein anderer Rechner | Fingerabdrücke vergleichen, dann bestätigen; siehe [Schlüssel des Servers](#schlussel-des-servers) |
 | Rote Zeile, Dialog *Anmeldeinformationen benötigt* | Der Mechanismus erwartet Zugangsdaten je Konto und hat für dieses Konto noch keine | Zugangsdaten im Dialog eintragen. Er erscheint nur bei Mechanismen, die Eingaben je Konto entgegennehmen, etwa *Vom Benutzer eingegeben, in der Datenbank gespeichert*. Bei anderen Mechanismen lehnt der Server das Speichern mit „Speicher mit der ID "…" kann nicht vom Benutzer bearbeitet werden“ ab. |
 | Rote Zeile in der Dateiliste, ein Klick darauf meldet „Unzureichende Daten“ | Mechanismus *Anmeldedaten in Sitzung speichern*, in der Sitzung liegen keine Anmeldedaten | ab- und wieder mit Passwort anmelden; für Zugriffe ohne Passwort-Anmeldung einen Mechanismus mit gespeicherten Zugangsdaten wählen |
 | `files_external:verify` meldet fehlende Daten, die Oberfläche zeigt den Speicher grün | `occ` hat keine Sitzung, aus der ein sitzungsgebundener Mechanismus lesen könnte | Werte mit `-c user=… -c password=…` nachreichen |

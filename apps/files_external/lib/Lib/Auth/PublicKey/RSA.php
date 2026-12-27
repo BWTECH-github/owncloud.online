@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-26.
+ * Changes:
+ *   - generate keys with 3072 instead of 1024 bits
  */
 
 namespace OCA\Files_External\Lib\Auth\PublicKey;
@@ -32,7 +37,8 @@ use phpseclib3\Crypt\RSA as RSACrypt;
  * RSA public key authentication
  */
 class RSA extends AuthMechanism {
-	public const CREATE_KEY_BITS = 1024;
+	/** Wie bei ssh-keygen; Schlüssel unter 2048 Bit weisen manche SSH-Server ab */
+	public const CREATE_KEY_BITS = 3072;
 
 	public function __construct(IL10N $l) {
 		$this
