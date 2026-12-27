@@ -25,8 +25,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - do not leave a transaction open if writing fails
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - doctrine/dbal:3 (#41450)
  */
@@ -207,8 +208,12 @@ class Adapter {
 				} catch (UniqueConstraintViolationException $e) {
 					// Catch the unique violation and try the loop again
 					$count++;
+				} catch (DriverException $e) {
+					// We should catch other exceptions up the stack, but close both transactions first
+					$this->conn->rollBack();
+					$this->conn->rollBack();
+					throw $e;
 				}
-				// Other exceptions are not caught, they should be caught up the stack
 				$this->conn->commit();
 			}
 		}
@@ -218,6 +223,8 @@ class Adapter {
 			$params = \implode(',', $input);
 			$updateQuery = $qbu->getSQL();
 			$insertQuery = $qbi->getSQL();
+			// sonst bliebe die Transaktion offen, und alles danach ginge am Ende des Prozesses verloren
+			$this->conn->rollBack();
 			throw new \RuntimeException("DB upsert failed after $count attempts. UpdateQuery: $updateQuery InsertQuery: $insertQuery");
 		}
 

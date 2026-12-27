@@ -8,8 +8,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tests for transactions with a change of the schema
  *   - doctrine/dbal:3 (#41450)
  */
 
@@ -206,5 +207,46 @@ class ConnectionTest extends \Test\TestCase {
 		]);
 
 		$this->assertIsInt($numNewRows);
+	}
+
+	public function dataEndOfTransaction() {
+		return [['commit', 1], ['rollBack', 1], ['commit', 2], ['rollBack', 2]];
+	}
+
+	/**
+	 * MySQL und MariaDB beenden die Transaktion mit der neuen Tabelle von selbst.
+	 *
+	 * @dataProvider dataEndOfTransaction
+	 */
+	public function testSchemaChangeInsideOfATransaction(string $end, int $nesting) {
+		$before = $this->connection->getTransactionNestingLevel();
+		for ($i = 0; $i < $nesting; $i++) {
+			$this->connection->beginTransaction();
+		}
+		$this->makeTestTable();
+		for ($i = 0; $i < $nesting; $i++) {
+			$this->connection->$end();
+		}
+		$this->assertSame($before, $this->connection->getTransactionNestingLevel());
+	}
+
+	/**
+	 * Danach muss eine Transaktion wieder eine sein: Zurückgerolltes darf nicht stehen bleiben.
+	 */
+	public function testTransactionAfterASchemaChange() {
+		$this->makeTestTable();
+		$this->assertFalse($this->connection->inTransaction());
+
+		$this->connection->beginTransaction();
+		$this->connection->setValues('table', ['integerfield' => 7], ['textfield' => 'foo', 'clobfield' => 'not_null']);
+		$this->assertEquals('foo', $this->getTextValueByIntegerField(7));
+		$this->connection->rollBack();
+		$this->assertFalse($this->getTextValueByIntegerField(7));
+
+		$this->connection->beginTransaction();
+		$this->connection->setValues('table', ['integerfield' => 7], ['textfield' => 'bar', 'clobfield' => 'not_null']);
+		$this->connection->commit();
+		$this->assertEquals('bar', $this->getTextValueByIntegerField(7));
+		$this->assertFalse($this->connection->inTransaction());
 	}
 }

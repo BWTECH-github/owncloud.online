@@ -20,8 +20,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tests for transactions that are closed after an error
  *   - doctrine/dbal:3 (#41450)
  */
 
@@ -145,6 +146,9 @@ class AdapterTest extends \Test\TestCase {
 		// Should be called 5 times for maxTry then kick out the exception
 		$qb->expects($this->exactly(5))->method('execute')->willThrowException($e);
 		$mockConn->expects($this->exactly(2))->method('getQueryBuilder')->willReturn($qb);
+		// aufgeben heißt auch: keine offene Transaktion hinterlassen
+		$mockConn->expects($this->once())->method('beginTransaction');
+		$mockConn->expects($this->once())->method('rollBack');
 		// expect a runtime exception because of a deadlock
 		$this->expectException(\RuntimeException::class);
 		// Run
@@ -168,6 +172,30 @@ class AdapterTest extends \Test\TestCase {
 		// Run
 		$adapter = new Adapter($mockConn);
 		$rows = $adapter->upsert('*PREFIX*appconfig', ['appid' => 'testadapter', 'configvalue' => 'test4-updated', 'configkey' => 'test4-updated'], ['appid', 'configkey']);
+	}
+
+	/**
+	 * Scheitert das Einfügen, müssen beide Transaktionen geschlossen sein.
+	 */
+	public function testUpsertInsertFails() {
+		$update = $this->createMock(IQueryBuilder::class);
+		$insert = $this->createMock(IQueryBuilder::class);
+		foreach ([$update, $insert] as $qb) {
+			$qb->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+			$qb->method('set')->willReturn($qb);
+			$qb->method('setValue')->willReturn($qb);
+		}
+		$update->expects($this->once())->method('execute')->willReturn(0);
+		$insert->expects($this->once())->method('execute')
+			->willThrowException(new DBALException\DriverException($this->createMock(AbstractException::class), null));
+		$mockConn = $this->createMock(IDBConnection::class);
+		$mockConn->method('getQueryBuilder')->willReturnOnConsecutiveCalls($update, $insert);
+		$mockConn->expects($this->exactly(2))->method('beginTransaction');
+		$mockConn->expects($this->exactly(2))->method('rollBack');
+		$mockConn->expects($this->never())->method('commit');
+
+		$this->expectException(DBALException\DriverException::class);
+		(new Adapter($mockConn))->upsert('*PREFIX*appconfig', ['appid' => 'testadapter', 'configkey' => 'test6'], ['appid', 'configkey']);
 	}
 
 	public function testUpsertAndThrowOtherDriverExceptions() {

@@ -26,8 +26,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - real transactions again after a change of the schema on MySQL and MariaDB
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  *   - doctrine/dbal:3 (#41450)
@@ -594,16 +595,7 @@ class Connection extends \Doctrine\DBAL\Connection implements IDBConnection {
 	 *
 	 */
 	public function commit() {
-		try {
-			$nativeConn = $this->getNativeConnection();
-			if ($nativeConn instanceof \PDO && !$nativeConn->inTransaction()) {
-				return true;
-			}
-		} catch (\Exception $e) {
-			// ignore
-		}
-
-		return parent::commit();
+		return $this->closeEndedTransaction() || parent::commit();
 	}
 
 	/**
@@ -611,16 +603,35 @@ class Connection extends \Doctrine\DBAL\Connection implements IDBConnection {
 	 *
 	 */
 	public function rollBack() {
+		return $this->closeEndedTransaction() || parent::rollBack();
+	}
+
+	/**
+	 * MySQL und MariaDB beenden eine Transaktion von selbst, sobald sich am Schema etwas ändert, ebenso
+	 * nach einem Deadlock. Abzuschließen gibt es dann nichts mehr, aber DBAL zählt mit, wie tief die
+	 * Aufrufe geschachtelt sind. Bliebe dieser Zähler stehen, begänne in demselben Prozess nie wieder eine
+	 * echte Transaktion: Eine Aktualisierung schriebe ab der ersten neuen Tabelle ohne Absicherung.
+	 *
+	 * @return bool true, wenn die Datenbank die Transaktion schon beendet hat
+	 */
+	private function closeEndedTransaction(): bool {
 		try {
 			$nativeConn = $this->getNativeConnection();
-			if ($nativeConn instanceof \PDO && !$nativeConn->inTransaction()) {
-				return true;
-			}
 		} catch (\Exception $e) {
-			// ignore
+			return false;
 		}
-
-		return parent::rollBack();
+		if (!$nativeConn instanceof \PDO || $nativeConn->inTransaction()) {
+			return false;
+		}
+		\Closure::bind(function () {
+			if ($this->transactionNestingLevel > 0) {
+				$this->transactionNestingLevel--;
+			}
+			if ($this->transactionNestingLevel === 0) {
+				$this->isRollbackOnly = false;
+			}
+		}, $this, \Doctrine\DBAL\Connection::class)();
+		return true;
 	}
 
 	public function errorCode() {
