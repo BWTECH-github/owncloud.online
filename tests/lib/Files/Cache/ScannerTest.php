@@ -7,8 +7,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-20.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - storages that fail while they are scanned
  *   - drop legacy OC_DB class and replace its usages (#41455)
  */
 
@@ -264,6 +265,171 @@ class ScannerTest extends \Test\TestCase {
 		$this->storage->unlink('folder/bar.txt');
 		$this->scanner->scanFile('folder/bar.txt');
 		$this->assertFalse($this->cache->inCache('folder/bar.txt'));
+	}
+
+	/**
+	 * Speicher, der sich wie Temporary verhält und auf Wunsch versagt.
+	 *
+	 * @return \OC\Files\Storage\Temporary
+	 */
+	private function getFailingStorage() {
+		return new class([]) extends \OC\Files\Storage\Temporary {
+			/** @var string[] Ordner, die sich nicht auflisten lassen */
+			public $unlistable = [];
+			/** @var \Closure|null bekommt den Pfad und darf werfen */
+			public $beforeMetaData;
+
+			public function opendir($path) {
+				return \in_array($path, $this->unlistable, true) ? false : parent::opendir($path);
+			}
+
+			public function getMetaData($path) {
+				if ($this->beforeMetaData !== null) {
+					($this->beforeMetaData)($path);
+				}
+				return parent::getMetaData($path);
+			}
+		};
+	}
+
+	/**
+	 * Ein Lesefehler oder fehlende Rechte machen einen Ordner nicht leer.
+	 */
+	public function testUnlistableFolderKeepsItsKnownContents() {
+		$this->storage = $this->getFailingStorage();
+		$this->scanner = $this->storage->getScanner();
+		$this->cache = $this->storage->getCache();
+		$this->fillTestFolders();
+		$this->storage->mkdir('folder/sub');
+		$this->storage->file_put_contents('folder/sub/deep.txt', 'deep');
+		$this->scanner->scan('');
+		$fileId = $this->cache->getId('folder/bar.txt');
+		$folderSize = $this->cache->get('folder')['size'];
+		$rootSize = $this->cache->get('')['size'];
+		$this->assertGreaterThan(0, $folderSize);
+
+		$this->storage->unlistable = ['folder'];
+		$this->scanner->scan('');
+		$this->assertSame($fileId, $this->cache->getId('folder/bar.txt'));
+		$this->assertTrue($this->cache->inCache('folder/sub/deep.txt'));
+		$this->assertSame($folderSize, $this->cache->get('folder')['size']);
+		$this->assertSame($rootSize, $this->cache->get('')['size']);
+
+		// Ist er wieder lesbar, zählt, was da ist
+		$this->storage->unlistable = [];
+		$this->storage->unlink('folder/bar.txt');
+		$this->scanner->scan('');
+		$this->assertFalse($this->cache->inCache('folder/bar.txt'));
+		$this->assertTrue($this->cache->inCache('folder/sub/deep.txt'));
+	}
+
+	/**
+	 * Von einem nie gelesenen Ordner ist nichts zu verlieren. Er darf den
+	 * Hintergrundlauf nicht aufhalten.
+	 */
+	public function testUnlistableFolderDoesNotStopTheBackgroundScan() {
+		$this->storage = $this->getFailingStorage();
+		$this->scanner = $this->storage->getScanner();
+		$this->cache = $this->storage->getCache();
+		$this->fillTestFolders();
+		$this->storage->mkdir('locked');
+		$this->scanner->scan('', \OC\Files\Cache\Scanner::SCAN_SHALLOW);
+
+		$this->storage->unlistable = ['locked'];
+		$this->scanner->backgroundScan();
+		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
+		$this->assertFalse($this->cache->getIncomplete());
+	}
+
+	/**
+	 * Die Wurzel eines Speichers löscht niemand über den Kern: Fehlt sie, ist
+	 * der Speicher weg und nicht sein Inhalt.
+	 */
+	public function testMissingRootKeepsTheKnownContents() {
+		$this->fillTestFolders();
+		$this->scanner->scan('');
+		$fileId = $this->cache->getId('folder/bar.txt');
+
+		\OC_Helper::rmdirr($this->storage->getLocalFile(''));
+		try {
+			$this->scanner->scan('');
+			$this->fail('The missing root folder went unnoticed');
+		} catch (\OCP\Files\StorageNotAvailableException $e) {
+			$this->assertStringContainsString($this->storage->getId(), $e->getMessage());
+		}
+		$this->assertSame($fileId, $this->cache->getId('folder/bar.txt'));
+	}
+
+	/**
+	 * Bleibt ein Ordner offen, nennt getIncomplete() ihn sofort wieder.
+	 */
+	public function testBackgroundScanEndsWithoutTheStorage() {
+		$this->storage = $this->getFailingStorage();
+		$this->scanner = $this->storage->getScanner();
+		$this->cache = $this->storage->getCache();
+		$this->fillTestFolders();
+		$this->scanner->scan('', \OC\Files\Cache\Scanner::SCAN_SHALLOW);
+
+		$attempts = 0;
+		$this->storage->beforeMetaData = static function () use (&$attempts) {
+			if (++$attempts > 20) {
+				throw new \RuntimeException('The background scan does not end');
+			}
+			throw new \OCP\Files\StorageNotAvailableException('gone');
+		};
+		$this->scanner->backgroundScan();
+		$this->assertSame(1, $attempts);
+
+		// Der nächste Lauf holt es nach
+		$this->storage->beforeMetaData = null;
+		$this->scanner->backgroundScan();
+		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
+	}
+
+	public function failuresInTheMiddleOfAScan() {
+		return [
+			// Ausnahme, bleibt das bis dahin Gelesene?
+			'storage gone' => [new \OCP\Files\StorageNotAvailableException('gone'), true],
+			'any other error' => [new \RuntimeException('broken'), false],
+		];
+	}
+
+	/**
+	 * Bliebe die Transaktion offen, ginge mit ihr alles verloren, was derselbe
+	 * Vorgang danach noch speichert - im Cron die Arbeit der folgenden Aufgaben.
+	 *
+	 * @dataProvider failuresInTheMiddleOfAScan
+	 */
+	public function testFailureInTheMiddleOfAScanClosesTheTransaction(\Exception $failure, $keepsTheFirstFile) {
+		$this->storage = $this->getFailingStorage();
+		$this->scanner = $this->storage->getScanner();
+		$this->cache = $this->storage->getCache();
+		$this->storage->file_put_contents('a.txt', 'a');
+		$this->storage->file_put_contents('b.txt', 'b');
+		$this->scanner->scanFile('');
+
+		$scanned = [];
+		$this->storage->beforeMetaData = static function ($path) use (&$scanned, $failure) {
+			if ($path !== '' && $scanned !== []) {
+				throw $failure;
+			}
+			if ($path !== '') {
+				$scanned[] = $path;
+			}
+		};
+		try {
+			$this->scanner->scan('', \OC\Files\Cache\Scanner::SCAN_SHALLOW);
+			$this->fail('The failure was swallowed');
+		} catch (\OCP\Files\StorageNotAvailableException | \RuntimeException $e) {
+			$this->assertSame($failure, $e);
+		}
+		$stillOpen = \OC::$server->getDatabaseConnection()->inTransaction();
+		if ($stillOpen) {
+			\OC::$server->getDatabaseConnection()->rollBack();
+		}
+		$this->assertFalse($stillOpen);
+		$this->assertCount(1, $scanned);
+		$this->assertSame($keepsTheFirstFile, $this->cache->inCache($scanned[0]));
 	}
 
 	public function testETagRecreation() {

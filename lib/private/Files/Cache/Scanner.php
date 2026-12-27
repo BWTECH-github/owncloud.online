@@ -32,8 +32,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-02.
+ * Modified by BW-Tech GmbH on 2026-12-26.
  * Changes:
+ *   - keep the known contents of folders and storages that cannot be read
+ *   - end the background scan when a folder stays incomplete
+ *   - close the transaction when a storage fails in the middle of a scan
  *   - cut per-request hot-path costs across session, cache, storage and status
  *   - Re-resolve folder id when scanning with readonly filecache
  *   - Avoid redundant folder id lookup while scanning
@@ -127,6 +130,12 @@ class Scanner extends BasicEmitter implements IScanner {
 			if ($this->storage->instanceOfStorage(IHomeStorage::class) && !$this->storage->instanceOfStorage(ISharedStorage::class) && ($path === '' || $path === 'files')) {
 				\OCP\Util::writeLog(Scanner::class, 'Missing important folder "' . $path . '" in home storage!!! - ' . $this->storageId, \OCP\Util::ERROR);
 				throw new \OCP\Files\StorageNotAvailableException('Missing important folder "' . $path . '" in home storage - ' . $this->storageId);
+			}
+			// Die Wurzel eines Speichers löscht hier niemand. Fehlt sie, ist der
+			// Speicher nicht erreichbar oder falsch eingestellt - der Scanner nähme
+			// sonst mit ihr alle Einträge heraus, samt Freigaben, Links und Favoriten.
+			if ($path === '' && !$this->storage->instanceOfStorage(ISharedStorage::class) && $this->cache->inCache('')) {
+				throw new \OCP\Files\StorageNotAvailableException('The root folder is missing in the storage ' . $this->storageId);
 			}
 		}
 		return $data;
@@ -368,20 +377,20 @@ class Scanner extends BasicEmitter implements IScanner {
 	 * Get the children from the storage
 	 *
 	 * @param string $folder
-	 * @return string[]
+	 * @return string[]|null null, wenn sich der Ordner nicht auflisten lässt
 	 */
 	protected function getNewChildren($folder) {
+		$dh = $this->storage->opendir($folder);
+		if (!\is_resource($dh)) {
+			return null;
+		}
 		$children = [];
-		if ($dh = $this->storage->opendir($folder)) {
-			if (\is_resource($dh)) {
-				while (($file = \readdir($dh)) !== false) {
-					if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
-						$children[] = \trim(\OC\Files\Filesystem::normalizePath($file), '/');
-					}
-				}
-				\closedir($dh);
+		while (($file = \readdir($dh)) !== false) {
+			if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
+				$children[] = \trim(\OC\Files\Filesystem::normalizePath($file), '/');
 			}
 		}
+		\closedir($dh);
 		return $children;
 	}
 
@@ -436,6 +445,10 @@ class Scanner extends BasicEmitter implements IScanner {
 		// we put this in it's own function so it cleans up the memory before we start recursing
 		$existingChildren = $this->getExistingChildren($folderId);
 		$newChildren = $this->getNewChildren($path);
+		if ($newChildren === null) {
+			$this->keepChildren($path, $existingChildren, $size);
+			return [];
+		}
 
 		if ($this->useTransactions) {
 			\OC::$server->getDatabaseConnection()->beginTransaction();
@@ -466,7 +479,14 @@ class Scanner extends BasicEmitter implements IScanner {
 				// log and ignore
 				\OCP\Util::writeLog('core', 'Exception while scanning file "' . $child . '": ' . $ex->getMessage(), \OCP\Util::DEBUG);
 				$exceptionOccurred = true;
-			} catch (\OCP\Lock\LockedException $e) {
+			} catch (\OCP\Files\StorageNotAvailableException $e) {
+				// Was bis hierher gelesen wurde, stimmt. Verworfen würde auch, dass
+				// der Speicher gerade als nicht erreichbar vermerkt wurde.
+				if ($this->useTransactions) {
+					\OC::$server->getDatabaseConnection()->commit();
+				}
+				throw $e;
+			} catch (\Throwable $e) {
 				if ($this->useTransactions) {
 					\OC::$server->getDatabaseConnection()->rollBack();
 				}
@@ -489,6 +509,35 @@ class Scanner extends BasicEmitter implements IScanner {
 			\OC::$server->getMimeTypeLoader()->reset();
 		}
 		return $childQueue;
+	}
+
+	/**
+	 * Ein Ordner, der sich nicht auflisten lässt, ist nicht leer: keine
+	 * Berechtigung, Lesefehler, Netzlaufwerk weg. Seine bekannten Einträge
+	 * bleiben, sonst wären mit ihnen Freigaben, Links und Favoriten weg. Gibt
+	 * es den Ordner wirklich nicht mehr, nimmt ihn die Prüfung seines
+	 * übergeordneten Ordners heraus.
+	 *
+	 * @param string $path
+	 * @param array[] $existingChildren
+	 * @param int $size
+	 */
+	private function keepChildren($path, $existingChildren, &$size) {
+		if ($existingChildren === []) {
+			return;
+		}
+		\OCP\Util::writeLog(
+			'core',
+			"Folder \"$path\" in the storage {$this->storageId} cannot be listed, its known contents are kept",
+			\OCP\Util::WARN
+		);
+		foreach ($existingChildren as $child) {
+			if ($child['size'] < 0) {
+				$size = IScanner::SIZE_NEEDS_SCAN;
+				return;
+			}
+			$size += $child['size'];
+		}
 	}
 
 	/**
@@ -519,10 +568,15 @@ class Scanner extends BasicEmitter implements IScanner {
 				$this->scan('', self::SCAN_RECURSIVE, self::REUSE_ETAG);
 			}, '');
 		} else {
-			while (($path = $this->cache->getIncomplete()) !== false) {
+			// Ein Ordner bleibt offen, wenn der Speicher nicht erreichbar oder
+			// der Ordner gesperrt ist. getIncomplete() nennt ihn dann sofort
+			// wieder, ohne Abbruch liefe die Schleife endlos.
+			$lastPath = null;
+			while (($path = $this->cache->getIncomplete()) !== false && $path !== $lastPath) {
 				$this->runBackgroundScanJob(function () use ($path) {
 					$this->scan($path, self::SCAN_RECURSIVE_INCOMPLETE, self::REUSE_ETAG | self::REUSE_SIZE);
 				}, $path);
+				$lastPath = $path;
 			}
 		}
 	}
