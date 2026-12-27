@@ -31,6 +31,9 @@ namespace Test\Files;
 use OC\Files\Filesystem;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\Quota;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OC\User\NoUserException;
 use OCP\Files\Config\IMountProvider;
@@ -489,6 +492,29 @@ class FilesystemTest extends TestCase {
 		if ($user !== null) {
 			$user->delete();
 		}
+	}
+
+	/**
+	 * Das Kontingent zählt, was die Dateien selbst groß sind. Innerhalb der Verschlüsselung zählte es
+	 * auch Kopf und verschlüsselte Blöcke und schnitte einen Inhalt ab, für den noch Platz ist.
+	 */
+	public function testQuotaIsAppliedOutsideOfEncryption() {
+		$userId = self::getUniqueID('user_');
+		$this->createUser($userId)->setQuota('1 MB');
+		$previous = Filesystem::logWarningWhenAddingStorageWrapper(false);
+		\OC::$server->getEncryptionManager()->setupStorage();
+		Filesystem::logWarningWhenAddingStorageWrapper($previous);
+		Filesystem::initMountPoints($userId);
+
+		$storage = Filesystem::getStorage('/' . $userId . '/');
+		$this->assertTrue($storage->instanceOfStorage(Encryption::class));
+		$order = [];
+		for (; $storage instanceof Wrapper; $storage = $storage->getWrapperStorage()) {
+			if ($storage instanceof Quota || $storage instanceof Encryption) {
+				$order[] = \get_class($storage);
+			}
+		}
+		$this->assertSame([Quota::class, Encryption::class], $order);
 	}
 
 	public function dummyHook($arguments) {

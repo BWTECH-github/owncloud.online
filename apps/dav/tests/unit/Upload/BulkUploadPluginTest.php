@@ -111,4 +111,34 @@ class BulkUploadPluginTest extends TestCase {
 		$this->assertSame('content', $this->view->file_get_contents('a.partial/b part/c.txt'));
 		$this->assertEquals($before + 14, $this->view->getFileInfo('')->getSize());
 	}
+
+	public function testEmptyFileReplacesContent(): void {
+		$this->upload(['a.txt' => 'content']);
+		$etag = $this->view->getFileInfo('a.txt')->getEtag();
+
+		$result = $this->upload(['a.txt' => '', 'new.txt' => '']);
+
+		$this->assertFalse($result['a.txt']['error']);
+		$this->assertFalse($result['new.txt']['error']);
+		$this->assertEquals(0, $this->view->getFileInfo('a.txt')->getSize());
+		$this->assertNotSame($etag, $this->view->getFileInfo('a.txt')->getEtag());
+		$this->assertEquals(0, $this->view->getFileInfo('new.txt')->getSize());
+	}
+
+	public function testRemainingQuotaCanBeUsedUp(): void {
+		$this->upload(['a.txt' => 'content']);
+		$used = $this->view->getFileInfo('')->getSize();
+		self::logout();
+		\OC::$server->getUserManager()->get(self::USER)->setQuota(($used + 3) . ' B');
+		$this->loginAsUser(self::USER);
+
+		$result = $this->upload(['a.txt' => 'replace', 'b.txt' => '1234', 'c.txt' => '123', 'd.txt' => '1']);
+
+		$this->assertFalse($result['a.txt']['error'], 'the file it replaces makes room');
+		$this->assertTrue($result['b.txt']['error']);
+		$this->assertFalse($result['c.txt']['error'], 'fits exactly');
+		$this->assertTrue($result['d.txt']['error']);
+		$this->assertSame('replace', $this->view->file_get_contents('a.txt'));
+		$this->assertEquals($used + 3, $this->view->getFileInfo('')->getSize());
+	}
 }

@@ -744,7 +744,9 @@ class View {
 
 					/** @var \OC\Files\Storage\Storage $storage */
 					list($storage, $internalPath) = $this->resolvePath($path);
-					$target = $storage->fopen($internalPath, 'w');
+					$target = $this->hasSpaceFor($data, $storage, $internalPath, $absolutePath)
+						? $storage->fopen($internalPath, 'w')
+						: false;
 					if ($target) {
 						list(, $result) = \OC_Helper::streamCopy($data, $target);
 						if ($result === false && !$storage->usePartFile()) {
@@ -779,6 +781,57 @@ class View {
 				return $this->basicOperation('file_put_contents', $path, $hooks, $data);
 			}
 		}, ['before' => ['path' => $this->getAbsolutePath($path)], 'after' => ['path' => $this->getAbsolutePath($path)]], 'file', 'update');
+	}
+
+	/**
+	 * Zum Überschreiben wird eine Datei zuerst geleert. Reicht der Platz dann nicht, wäre mit dem neuen
+	 * auch der bisherige Inhalt verloren. Deshalb vorher nachsehen, soweit sich das sagen lässt.
+	 *
+	 * @param resource|string $data
+	 * @param Storage $storage
+	 * @param string $internalPath
+	 * @param string $absolutePath
+	 * @return bool
+	 */
+	private function hasSpaceFor($data, $storage, $internalPath, $absolutePath) {
+		if (\preg_match('#^/[^/]+/files/#', $absolutePath) !== 1) {
+			// Was der Server selbst neben den Dateien ablegt, begrenzt das Kontingent nicht
+			return true;
+		}
+		$size = $this->getContentSize($data);
+		$free = $size > 0 ? $storage->free_space($internalPath) : -1;
+		if ($free < 0 || $size <= $free) {
+			return true;
+		}
+		$released = $storage->file_exists($internalPath) ? (int)$storage->filesize($internalPath) : 0;
+		if ($size <= $free + $released) {
+			return true;
+		}
+		\OCP\Util::writeLog(
+			'files',
+			"Not enough space to write $size bytes to $absolutePath, the file stays as it is",
+			\OCP\Util::WARN
+		);
+		return false;
+	}
+
+	/**
+	 * @param resource|string $data
+	 * @return int|null null if the size is only known after reading
+	 */
+	private function getContentSize($data) {
+		if (!\is_resource($data)) {
+			return \strlen($data);
+		}
+		$type = \stream_get_meta_data($data)['stream_type'];
+		if ($type === 'Input') {
+			return isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : null;
+		}
+		// Eigene Hüllen (Verschlüsselung, Kontingent) melden nur, was der Strom darunter groß ist
+		if (\in_array($type, ['STDIO', 'TEMP', 'MEMORY'], true)) {
+			return \fstat($data)['size'] - (int)\ftell($data);
+		}
+		return null;
 	}
 
 	/**
@@ -1267,7 +1320,9 @@ class View {
 					}
 				}
 				try {
-					if ($extraParam !== null) {
+					if ($operation === 'file_put_contents' && !$this->hasSpaceFor($extraParam, $storage, $internalPath, $absolutePath)) {
+						$result = false;
+					} elseif ($extraParam !== null) {
 						$result = $storage->$operation($internalPath, $extraParam);
 					} else {
 						$result = $storage->$operation($internalPath);
@@ -1281,7 +1336,9 @@ class View {
 					throw $e;
 				}
 
-				if ($result) {
+				// 0 geschriebene Bytes heißt hier: Die Datei ist jetzt leer. Bliebe das unbemerkt, stünde
+				// in der Dateiliste die alte Größe, und die Clients erführen nichts von der Änderung.
+				if ($result || ($operation === 'file_put_contents' && $result === 0)) {
 					if (\in_array('delete', $hooks)) {
 						$this->removeUpdate($storage, $internalPath);
 					}

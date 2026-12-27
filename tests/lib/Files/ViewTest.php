@@ -15,11 +15,13 @@ use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Common;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\Quota;
 use OC\Files\View;
 use OCP\Files\FileInfo;
 use OCP\Lock\ILockingProvider;
 use OCP\Util;
 use Symfony\Component\EventDispatcher\GenericEvent;
+use Test\Files\Storage\RemoteStorage;
 use Test\TestCase;
 use Test\TestMoveableMountPoint;
 use Test\HookHelper;
@@ -1256,6 +1258,127 @@ class ViewTest extends TestCase {
 		// second file not moved/copied
 		$this->assertFalse($storage2->file_exists('dirtomove/indir2.txt'));
 		$this->assertFalse($storage2->getCache()->get('dirtomove/indir2.txt'));
+	}
+
+	/**
+	 * Die Quelle kann eine Datei nicht löschen, etwa weil sie jemand geöffnet hat. Die anderen sind dort
+	 * schon weg, also muss das Ziel sie zeigen.
+	 */
+	public function testMoveFromAStorageThatCannotDelete() {
+		$source = new RemoteStorage();
+		$source->mkdir('folder');
+		$source->file_put_contents('folder/first.txt', 'first');
+		$source->file_put_contents('folder/second.txt', 'second');
+		$source->undeletable[] = 'folder/second.txt';
+		$source->getScanner()->scan('');
+		$target = new Temporary([]);
+		$target->getScanner()->scan('');
+		Filesystem::mount($target, [], '/test/');
+		Filesystem::mount($source, [], '/test/remote');
+
+		$view = new View('/test');
+		$this->assertFalse((bool)$view->rename('remote/folder', 'moved'));
+		$getNames = static function ($path) use ($view) {
+			return \array_map(static function ($info) {
+				return $info->getName();
+			}, $view->getDirectoryContent($path));
+		};
+		// zuerst der Ordner darüber: Wer den neuen Ordner direkt öffnet, stößt eine Suche darin an
+		$this->assertSame(['moved', 'remote'], $getNames(''));
+		$this->assertSame(['first.txt', 'second.txt'], $getNames('moved'));
+	}
+
+	/**
+	 * Ein Speicher ohne Zwischendatei ersetzt die Datei erst beim Schließen. Passt der neue Inhalt nicht,
+	 * bleibt die vorhandene.
+	 */
+	public function testPutContentsWithoutSpaceKeepsTheFile() {
+		$storage = new RemoteStorage();
+		// das Kontingent gilt nur für „files“
+		$storage->mkdir('files');
+		$storage->file_put_contents('files/file.txt', 'existing');
+		$storage->partFiles = false;
+		$storage->getScanner()->scan('');
+		Filesystem::mount(new Quota(['storage' => $storage, 'quota' => 20]), [], '/test/');
+		$data = \fopen('php://temp', 'r+');
+		\fwrite($data, \str_repeat('x', 100));
+		\rewind($data);
+		$this->assertFalse((new View('/test/files'))->file_put_contents('file.txt', $data));
+		$this->assertSame('existing', $storage->file_get_contents('files/file.txt'));
+	}
+
+	/**
+	 * @return View auf ein Verzeichnis mit einer Datei von 8 Byte, das Kontingent ist damit voll
+	 */
+	private function getViewWithFullQuota() {
+		$storage = new Temporary([]);
+		$storage->mkdir('files');
+		$storage->file_put_contents('files/file.txt', 'existing');
+		$storage->getScanner()->scan('');
+		Filesystem::mount(new Quota(['storage' => $storage, 'quota' => 8, 'root' => 'files']), [], '/test/');
+		return new View('/test/files');
+	}
+
+	private function getTempStream(string $content) {
+		$stream = \fopen('php://temp', 'r+');
+		\fwrite($stream, 'read before' . $content);
+		\fseek($stream, \strlen('read before'));
+		return $stream;
+	}
+
+	/**
+	 * So speichern Texteditor, ONLYOFFICE und Collabora. Früher war die Datei danach abgeschnitten, und
+	 * bei einem Text als Inhalt galt sie trotzdem als gespeichert.
+	 */
+	public function testOverwritingWithoutSpaceKeepsTheFile() {
+		$view = $this->getViewWithFullQuota();
+		$this->assertFalse($view->file_put_contents('file.txt', 'too long!'));
+		$this->assertSame('existing', $view->file_get_contents('file.txt'));
+
+		$this->assertFalse($view->file_put_contents('file.txt', $this->getTempStream('too long!')));
+		$this->assertSame('existing', $view->file_get_contents('file.txt'));
+
+		$_SERVER['CONTENT_LENGTH'] = '9';
+		try {
+			$this->assertFalse($view->file_put_contents('file.txt', \fopen('php://input', 'r')));
+		} finally {
+			unset($_SERVER['CONTENT_LENGTH']);
+		}
+		$this->assertSame('existing', $view->file_get_contents('file.txt'));
+		$this->assertEquals(8, $view->filesize('file.txt'));
+		$this->assertFalse($view->file_put_contents('new.txt', 'x'));
+		$this->assertFalse($view->file_exists('new.txt'));
+	}
+
+	public function testOverwritingWithinTheSameSpace() {
+		$view = $this->getViewWithFullQuota();
+		$this->assertEquals(8, $view->file_put_contents('file.txt', 'replaced'));
+		$this->assertSame('replaced', $view->file_get_contents('file.txt'));
+		$this->assertTrue($view->file_put_contents('file.txt', $this->getTempStream('streamed')));
+		$this->assertSame('streamed', $view->file_get_contents('file.txt'));
+	}
+
+	/**
+	 * Vorschaubilder, Schlüssel und Ähnliches zählen nicht zum Kontingent.
+	 */
+	public function testWritingNextToTheFilesIsNotLimited() {
+		$this->getViewWithFullQuota();
+		$view = new View('/test');
+		$view->mkdir('thumbnails');
+		$this->assertEquals(9, $view->file_put_contents('thumbnails/1.png', 'too long!'));
+	}
+
+	/**
+	 * 0 geschriebene Bytes galten als Fehlschlag: Die Datei war leer, Größe und ETag blieben aber, und
+	 * Clients erfuhren nichts davon.
+	 */
+	public function testEmptyingAFileUpdatesTheCache() {
+		$view = $this->getViewWithFullQuota();
+		$etag = $view->getFileInfo('file.txt')->getEtag();
+		$this->assertSame(0, $view->file_put_contents('file.txt', ''));
+		$info = $view->getFileInfo('file.txt');
+		$this->assertEquals(0, $info->getSize());
+		$this->assertNotSame($etag, $info->getEtag());
 	}
 
 	public function testDeleteFailKeepCache() {

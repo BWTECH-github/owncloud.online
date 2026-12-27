@@ -21,11 +21,19 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - refuse content that does not fit before the existing file is emptied
+ *   - overwriting a file gives its own space back
+ *   - what the server stores next to the files, such as encryption keys, is not limited
  */
 
 namespace OC\Files\Storage\Wrapper;
 
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\FileInfo;
 use OC\Files\Filesystem;
 use OC_Util;
 
@@ -74,7 +82,7 @@ class Quota extends Wrapper {
 		if ($data instanceof ICacheEntry and isset($data['size'])) {
 			return $data['size'];
 		} else {
-			return \OCP\Files\FileInfo::SPACE_NOT_COMPUTED;
+			return FileInfo::SPACE_NOT_COMPUTED;
 		}
 	}
 
@@ -90,7 +98,7 @@ class Quota extends Wrapper {
 		} else {
 			$used = $this->getSize($this->sizeRoot);
 			if ($used < 0) {
-				return \OCP\Files\FileInfo::SPACE_NOT_COMPUTED;
+				return FileInfo::SPACE_NOT_COMPUTED;
 			} else {
 				$free = $this->storage->free_space($path);
 				$quotaFree = \max($this->quota - $used, 0);
@@ -106,6 +114,29 @@ class Quota extends Wrapper {
 	}
 
 	/**
+	 * Zum Kontingent zählen die Dateien und ihre Fassungen. Was der Server sonst im Home ablegt,
+	 * begrenzt es nicht: Vorschaubilder, Teile von Uploads und vor allem Schlüssel, denn ohne sie
+	 * ließen sich auch die vorhandenen Dateien nicht mehr öffnen.
+	 *
+	 * @param string $path
+	 * @return bool
+	 */
+	private function isLimited($path) {
+		$path = \ltrim($path, '/');
+		return \strpos($path, 'files/') === 0 || \strpos($path, 'files_versions/') === 0;
+	}
+
+	/**
+	 * @param int|float $size negative if it is not known
+	 * @param int|float $released size of the file that is replaced, negative if there is none
+	 * @return bool
+	 */
+	private function fits($size, $released = 0) {
+		$free = $this->free_space('');
+		return $free < 0 || $size <= $free + \max(0, $released);
+	}
+
+	/**
 	 * see http://php.net/manual/en/function.file_put_contents.php
 	 *
 	 * @param string $path
@@ -113,12 +144,10 @@ class Quota extends Wrapper {
 	 * @return bool
 	 */
 	public function file_put_contents($path, $data) {
-		$free = $this->free_space('');
-		if ($free < 0 or \strlen($data) < $free) {
-			return $this->storage->file_put_contents($path, $data);
-		} else {
+		if ($this->isLimited($path) && !$this->fits(\strlen($data), $this->getSize($path))) {
 			return false;
 		}
+		return $this->storage->file_put_contents($path, $data);
 	}
 
 	/**
@@ -129,12 +158,10 @@ class Quota extends Wrapper {
 	 * @return bool
 	 */
 	public function copy($source, $target) {
-		$free = $this->free_space('');
-		if ($free < 0 or $this->getSize($source) < $free) {
-			return $this->storage->copy($source, $target);
-		} else {
+		if ($this->isLimited($target) && !$this->fits($this->getSize($source))) {
 			return false;
 		}
+		return $this->storage->copy($source, $target);
 	}
 
 	/**
@@ -146,8 +173,12 @@ class Quota extends Wrapper {
 	 */
 	public function fopen($path, $mode) {
 		$source = $this->storage->fopen($path, $mode);
+		// only apply quota for files, not metadata, trash or others
+		if (!$source || $mode === 'r' || $mode === 'rb' || \strpos(\ltrim($path, '/'), 'files/') !== 0) {
+			return $source;
+		}
 
-		$used = \OCP\Files\FileInfo::SPACE_NOT_COMPUTED;
+		$used = FileInfo::SPACE_NOT_COMPUTED;
 		$free = $this->free_space('');
 		// if it's a .part file, check if we're trying to overwrite a file
 		if ($this->isPartFile($path)) {
@@ -162,20 +193,20 @@ class Quota extends Wrapper {
 				$free = $view->free_space($fullPath);
 				$used = $fInfo->getSize();
 			}
+		} elseif ($mode[0] === 'w') {
+			// Speicher ohne Zwischendatei: Mit dem neuen Inhalt entfällt der bisherige
+			$used = $this->getSize($path);
 		}
 
+		if ($free < 0) {
+			return $source;
+		}
 		if ($used >= 0) {
 			// if we're overwriting a file, add the size of that file to the available space
 			// so it's possible to overwrite in case the quota is limited
 			$free += $used;
 		}
-		if ($source && $free >= 0 && $mode !== 'r' && $mode !== 'rb') {
-			// only apply quota for files, not metadata, trash or others
-			if (\strpos(\ltrim($path, '/'), 'files/') === 0) {
-				return \OC\Files\Stream\Quota::wrap($source, $free);
-			}
-		}
-		return $source;
+		return \OC\Files\Stream\Quota::wrap($source, $free);
 	}
 
 	/**
@@ -198,12 +229,10 @@ class Quota extends Wrapper {
 	 * @return bool
 	 */
 	public function copyFromStorage(\OCP\Files\Storage $sourceStorage, $sourceInternalPath, $targetInternalPath) {
-		$free = $this->free_space('');
-		if ($free < 0 or $this->getSize($sourceInternalPath, $sourceStorage) < $free) {
-			return $this->storage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
-		} else {
+		if ($this->isLimited($targetInternalPath) && !$this->fits($this->getSize($sourceInternalPath, $sourceStorage))) {
 			return false;
 		}
+		return $this->storage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 	}
 
 	/**
@@ -213,11 +242,11 @@ class Quota extends Wrapper {
 	 * @return bool
 	 */
 	public function moveFromStorage(\OCP\Files\Storage $sourceStorage, $sourceInternalPath, $targetInternalPath) {
-		$free = $this->free_space('');
-		if ($free < 0 or $this->getSize($sourceInternalPath, $sourceStorage) < $free) {
-			return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
-		} else {
+		// Hier zählt auch der Papierkorb: Was von einem anderen Speicher kommt, belegt neuen Platz
+		$isKey = \strpos(\ltrim($targetInternalPath, '/'), 'files_encryption/') === 0;
+		if (!$isKey && !$this->fits($this->getSize($sourceInternalPath, $sourceStorage))) {
 			return false;
 		}
+		return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 	}
 }

@@ -56,8 +56,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-10-07.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - the quota counts the size of a file, not that of its encrypted content
  *   - Reuse memoized upgrade check in checkServer
  *   - PHP 8.4 strict types - fix getUserValue() boolean default for isGuest checks
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -220,6 +221,9 @@ class OC_Util {
 			return $storage;
 		});
 
+		// Außen um die Verschlüsselung (Stufe 2) herum: Belegt ist, was die Dateien selbst groß sind.
+		// Innen zählten auch Kopf und verschlüsselte Blöcke, und bei fast vollem Kontingent passte
+		// eine Datei nicht mehr hinein, für die nach der Anzeige noch Platz war.
 		\OC\Files\Filesystem::addStorageWrapper('oc_quota', function ($mountPoint, $storage) {
 			// set up quota for home storages, even for other users
 			// which can happen when using sharing
@@ -246,7 +250,7 @@ class OC_Util {
 			}
 
 			return $storage;
-		});
+		}, 1);
 
 		OC_Hook::emit('OC_Filesystem', 'preSetup', ['user' => $user]);
 		\OC\Files\Filesystem::logWarningWhenAddingStorageWrapper(true);

@@ -11,6 +11,7 @@ namespace Test\Files\Storage\Wrapper;
 //ensure the constants are loaded
 use OC\Files\Cache\CacheEntry;
 use OC\Files\Storage\Local;
+use OC\Files\Storage\Temporary;
 
 \OC::$loader->load('\OC\Files\Filesystem');
 
@@ -206,6 +207,117 @@ class QuotaTest extends \Test\Files\Storage\Storage {
 		$instance = new \OC\Files\Storage\Wrapper\Quota(['storage' => $storage, 'quota' => 1024, 'root' => 'files']);
 
 		$this->assertEquals(1024 - 50, $instance->free_space(''));
+	}
+
+	private function getOtherStorage() {
+		$other = new Temporary([]);
+		$other->file_put_contents('key', 'key');
+		$other->getScanner()->scan('');
+		return $other;
+	}
+
+	public function dataUnlimitedPaths() {
+		return [
+			['files_encryption'],
+			['files_encryption_of_someone'],
+			['thumbnails'],
+			['uploads'],
+		];
+	}
+
+	/**
+	 * Zum Kontingent zählen die Dateien. Was der Server daneben ablegt, muss immer gehen: Ohne ihren
+	 * Schlüssel ließe sich eine Datei nicht mehr öffnen.
+	 *
+	 * @dataProvider dataUnlimitedPaths
+	 */
+	public function testOtherFoldersAreNotLimited($folder) {
+		$instance = $this->getLimitedStorage(0);
+		$instance->mkdir($folder);
+		$this->assertEquals(3, $instance->file_put_contents($folder . '/a', 'key'));
+		$instance->getScanner()->scan('');
+		$this->assertTrue($instance->copy($folder . '/a', $folder . '/b'));
+		$this->assertTrue($instance->copyFromStorage($this->getOtherStorage(), 'key', $folder . '/c'));
+
+		foreach (['a', 'b', 'c'] as $name) {
+			$this->assertSame('key', $instance->file_get_contents($folder . '/' . $name));
+		}
+	}
+
+	public function testMovingFromAnotherStorage() {
+		$instance = $this->getLimitedStorage(2);
+		$instance->mkdir('files_encryption');
+		$instance->mkdir('files_trashbin');
+		$this->assertFalse($instance->moveFromStorage($this->getOtherStorage(), 'key', 'files/a'));
+		$this->assertFalse($instance->moveFromStorage($this->getOtherStorage(), 'key', 'files_trashbin/a'));
+		$this->assertTrue($instance->moveFromStorage($this->getOtherStorage(), 'key', '/files_encryption/a'));
+		$this->assertSame('key', $instance->file_get_contents('files_encryption/a'));
+	}
+
+	public function dataLimitedPaths() {
+		return [
+			['files/a'],
+			['files/files_encryption/a'],
+			['files_versions/a'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataLimitedPaths
+	 */
+	public function testFilesAndTheirVersionsAreLimited($path) {
+		$instance = $this->getLimitedStorage(2);
+		$instance->mkdir('files_encryption');
+		$instance->file_put_contents('files_encryption/key', 'key');
+		$instance->mkdir(\dirname($path));
+		$instance->getScanner()->scan('');
+		$instance->getCache()->put('', ['size' => 0]);
+
+		$this->assertFalse($instance->file_put_contents($path, 'key'));
+		$this->assertFalse($instance->copy('files_encryption/key', $path));
+		$this->assertFalse($instance->copyFromStorage($this->getOtherStorage(), 'key', $path));
+		$this->assertFalse($instance->moveFromStorage($this->getOtherStorage(), 'key', $path));
+		$this->assertFalse($instance->file_exists($path));
+	}
+
+	/**
+	 * Mit dem neuen Inhalt entfällt der bisherige, sein Platz steht also zur Verfügung. Was nicht
+	 * passt, wird abgelehnt, bevor die vorhandene Datei geleert ist.
+	 */
+	public function testOverwritingWithFullQuota() {
+		$instance = $this->getLimitedStorage(6);
+		$this->assertEquals(6, $instance->file_put_contents('files/foo', 'foobar'));
+		$instance->getScanner()->scan('');
+		$this->assertEquals(0, $instance->free_space(''));
+
+		$this->assertEquals(6, $instance->file_put_contents('files/foo', 'barfoo'));
+		$this->assertFalse($instance->file_put_contents('files/foo', 'barfoo+'));
+		$this->assertSame('barfoo', $instance->file_get_contents('files/foo'));
+		$this->assertFalse($instance->file_put_contents('files/new', '+'));
+		$this->assertEquals(0, $instance->file_put_contents('files/new', ''));
+
+		$stream = $instance->fopen('files/foo', 'w');
+		$this->assertEquals(6, \fwrite($stream, 'foobar+'));
+		\fclose($stream);
+		$this->assertSame('foobar', $instance->file_get_contents('files/foo'));
+	}
+
+	/**
+	 * Solange die Größe des Homes nicht bekannt ist, gibt es keine Grenze. Die Größe der vorhandenen
+	 * Datei wurde trotzdem als eine genommen.
+	 */
+	public function testOverwritingWithUnknownFreeSpace() {
+		$instance = $this->getLimitedStorage(1000);
+		$instance->file_put_contents('files/foo', 'foobar');
+		$instance->getScanner()->scan('');
+		$instance->getCache()->put('', ['size' => -1]);
+		$this->assertLessThan(0, $instance->free_space(''));
+
+		foreach (['files/foo', 'files/foo.ocTransferId1.part'] as $path) {
+			$stream = $instance->fopen($path, 'w');
+			$this->assertEquals(12, \fwrite($stream, 'foobarfoobar'));
+			\fclose($stream);
+		}
 	}
 
 	public function testInstanceOfStorageWrapper() {

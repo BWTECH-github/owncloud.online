@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - files that fit exactly into the remaining quota are no longer refused
  *   - answer a failed file with a fixed text per kind of error and log the error
  *   - leave alone what is locked over WebDAV: check the locks for every file
  *   - check every folder name of a bulk upload path, not only the file name
@@ -411,9 +412,9 @@ class BulkUploadPlugin extends ServerPlugin {
 					$state['quotaUsed'][$quotaKey] = 0;
 				}
 				if ($state['quotaFree'][$quotaKey] !== null
-					&& $state['quotaUsed'][$quotaKey] + $quotaCharge >= $state['quotaFree'][$quotaKey]
+					&& $state['quotaUsed'][$quotaKey] + $quotaCharge > $state['quotaFree'][$quotaKey]
 				) {
-					// gleiche Semantik wie Quota::file_put_contents (strlen < free)
+					// gleiche Semantik wie Quota::file_put_contents (genau passend ist erlaubt)
 					return ['error' => true, 'message' => 'Insufficient storage'];
 				}
 			}
@@ -429,22 +430,9 @@ class BulkUploadPlugin extends ServerPlugin {
 			// an outer exclusive lock self-deadlocks (the inner acquire then sees a
 			// conflicting exclusive lock held by the same request and throws).
 			$written = $view->file_put_contents($path, $part['body']);
-			if ($part['body'] === '') {
-				// 0-Byte-Sonderfall: die Storages liefern hier 0 geschriebene Bytes,
-				// was die View als falsy wertet und writeUpdate() (Scan + Propagation)
-				// überspringt — PermissionsMask macht aus der 0 sogar false. Erfolg
-				// deshalb direkt am Storage prüfen und das Cache-Update samt
-				// (gebatchter) Propagation explizit anstoßen.
-				if ($targetStorage === null || !$targetStorage->file_exists($targetInternalPath)) {
-					return ['error' => true, 'message' => 'Could not write file'];
-				}
-				$storedSize = $targetStorage->filesize($targetInternalPath);
-				if ($storedSize === false || (int)$storedSize !== 0) {
-					return ['error' => true, 'message' => 'Could not write file'];
-				}
-				$targetStorage->getUpdater()->update($targetInternalPath);
-			} elseif ($written === false || $written === null) {
-				// null: basicOperation() bricht ohne false ab (Hook-Veto, kein Storage)
+			if ($written === false || $written === null) {
+				// null: basicOperation() bricht ohne false ab (Hook-Veto, kein Storage).
+				// 0 ist kein Fehler, sondern eine leere Datei
 				return ['error' => true, 'message' => 'Could not write file'];
 			}
 
