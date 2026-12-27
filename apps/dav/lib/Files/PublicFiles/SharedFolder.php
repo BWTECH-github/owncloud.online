@@ -43,7 +43,7 @@ use Sabre\DAVACL\IACL;
  * @package OCA\DAV\Files\PublicFiles
  */
 class SharedFolder extends Collection implements IACL, IPublicSharedNode {
-	use SharedNodeTrait, NodeFactoryTrait, NameCheckTrait;
+	use SharedNodeTrait, NodeFactoryTrait, NameCheckTrait, CompleteUploadTrait;
 
 	/** @var Folder */
 	private $folder;
@@ -81,6 +81,7 @@ class SharedFolder extends Collection implements IACL, IPublicSharedNode {
 
 	public function createFile($name, $data = null) {
 		$this->verifyNewName($this->folder, $name);
+		$data = $this->receiveCompletely($data);
 		try {
 			$file = $this->folder->newFile($name);
 			$file->putContent($data);

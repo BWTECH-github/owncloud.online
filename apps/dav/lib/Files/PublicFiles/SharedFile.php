@@ -34,7 +34,7 @@ use Sabre\DAVACL\IACL;
  * @package OCA\DAV\Files\PublicFiles
  */
 class SharedFile extends File implements IACL, IFileNode, IPublicSharedNode {
-	use SharedNodeTrait;
+	use SharedNodeTrait, CompleteUploadTrait;
 
 	/** @var \OCP\Files\File */
 	private $file;
@@ -84,7 +84,7 @@ class SharedFile extends File implements IACL, IFileNode, IPublicSharedNode {
 
 	public function put($data) {
 		try {
-			$this->file->putContent($data);
+			$this->file->putContent($this->receiveCompletely($data));
 			return $this->file->getEtag();
 		} catch (NotPermittedException $ex) {
 			throw new Forbidden('Permission denied to change data');

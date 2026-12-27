@@ -47,7 +47,7 @@ use Sabre\DAVACL\IACL;
  * @package OCA\DAV\Files\PublicFiles
  */
 class PublicSharedRootNode extends Collection implements IACL {
-	use NodeFactoryTrait, ACLTrait, NameCheckTrait;
+	use NodeFactoryTrait, ACLTrait, NameCheckTrait, CompleteUploadTrait;
 
 	/** @var IShare */
 	private $share;
@@ -119,6 +119,7 @@ class PublicSharedRootNode extends Collection implements IACL {
 			throw new Forbidden('Permission denied to create file');
 		}
 		$this->verifyNewName($this->share->getNode(), $name);
+		$data = $this->receiveCompletely($data);
 		$pendingFile = null;
 		try {
 			$pendingFile = $this->share->getNode()->newFile($name);
