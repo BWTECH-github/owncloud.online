@@ -26,6 +26,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - look for other keys if the usual ones do not fit
  *   - keep the version number of the existing file if the storage does not accept the new content
  *   - do not hand over the content if its key could not be stored
  *   - report an error if the storage does not take all of the encrypted content
@@ -111,6 +112,9 @@ class Encryption extends Wrapper {
 
 	/** @var bool der Speicher hat weniger angenommen, als er sollte */
 	private $writeFailed = false;
+
+	/** @var array Argumente für IEncryptionModule::begin() */
+	private $beginArguments;
 
 	/** @var array */
 	protected $expectedContextProperties;
@@ -286,7 +290,16 @@ class Encryption extends Wrapper {
 		}
 
 		$accessList = $this->file->getAccessList($sharePath);
-		$this->newHeader = $this->encryptionModule->begin($this->fullPath, $this->uid, $mode, $this->header, $accessList, $context['sourceFileOfRename']);
+		$this->beginArguments = [$this->fullPath, $this->uid, $mode, $this->header, $accessList, $context['sourceFileOfRename']];
+		$unusableKeys = null;
+		try {
+			$this->newHeader = $this->encryptionModule->begin(...$this->beginArguments);
+		} catch (\Exception $e) {
+			if (!$this->canTryOtherKeys()) {
+				throw $e;
+			}
+			$unusableKeys = $e;
+		}
 		$this->unencryptedBlockSize = $this->encryptionModule->getUnencryptedBlockSize($this->signed);
 		if (isset($context['openSource'])) {
 			$this->setSourceStream(($context['openSource'])());
@@ -305,6 +318,9 @@ class Encryption extends Wrapper {
 			$this->size = $this->headerSize;
 		} else {
 			$this->skipHeader();
+			if ($unusableKeys !== null) {
+				$this->readCache($unusableKeys);
+			}
 		}
 
 		return true;
@@ -531,15 +547,32 @@ class Encryption extends Wrapper {
 
 	/**
 	 * read block to file
+	 *
+	 * @param \Exception|null $unusableKeys Fehler, mit dem das Verschlüsselungsmodul die üblichen Schlüssel schon abgelehnt hat
 	 */
-	protected function readCache() {
+	protected function readCache(?\Exception $unusableKeys = null) {
 		// cache should always be empty string when this function is called
 		// don't try to fill the cache when trying to write at the end of the unencrypted file when it coincides with new block
 		if ($this->cache === '' && !($this->position === $this->unencryptedSize && ($this->position % $this->unencryptedBlockSize) === 0)) {
 			// Get the data from the file handle
 			$data = $this->stream_read_block($this->util->getBlockSize());
-			$this->cache = $this->encryptionModule->decrypt($data, $this->getPosition());
+			$position = $this->getPosition();
+			try {
+				if ($unusableKeys !== null) {
+					throw $unusableKeys;
+				}
+				$this->cache = $this->encryptionModule->decrypt($data, $position);
+			} catch (\Exception $e) {
+				if (!$this->canTryOtherKeys()) {
+					throw $e;
+				}
+				$this->cache = $this->encryptionStorage->decryptWithOtherKeys($this->encryptionModule, $this->beginArguments, $data, $position, $e);
+			}
 		}
+	}
+
+	private function canTryOtherKeys(): bool {
+		return $this->readOnly && $this->signed;
 	}
 
 	public function getPosition() {

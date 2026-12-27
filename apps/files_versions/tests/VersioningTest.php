@@ -31,8 +31,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - versions of a renamed external storage
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -42,6 +43,8 @@ namespace OCA\Files_Versions\Tests;
 require_once __DIR__ . '/../appinfo/app.php';
 
 use OC;
+use OC\Files\External\PersonalMount;
+use OC\Files\External\StorageConfig;
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Storage\Temporary;
@@ -57,6 +60,7 @@ use OCA\Files_Versions\Hooks;
 use OCA\Files_Versions\MetaStorage;
 use OCP\Constants;
 use OCP\Files\Cache\IWatcher;
+use OCP\Files\External\Service\IUserStoragesService;
 use OCP\Files\Storage;
 use OCP\IConfig;
 use OCP\Util;
@@ -200,6 +204,27 @@ class VersioningTest extends TestCase {
 		}
 
 		Hooks::connectHooks();
+	}
+
+	/**
+	 * Fassungen liegen unter dem Pfad der Datei, auch die eines selbst eingehängten Speichers unter seinem Namen.
+	 */
+	public function testRenameExternalStorageOfTheUser(): void {
+		$this->overwriteConfig();
+		$service = $this->createMock(IUserStoragesService::class);
+		$service->method('getStorage')->willReturn(new StorageConfig(1));
+		Filesystem::getMountManager()->addMount(
+			new PersonalMount($service, 1, new Temporary([]), "/$this->user1/files/Heim")
+		);
+		Filesystem::file_put_contents('Heim/plan.txt', 'eins');
+		Filesystem::file_put_contents('Heim/plan.txt', 'zwei');
+		$this->assertCount(1, \OCA\Files_Versions\Storage::getVersions($this->user1, '/Heim/plan.txt'));
+
+		$this->assertTrue(Filesystem::rename('Heim', 'Laufwerk'));
+
+		$this->assertSame('zwei', Filesystem::file_get_contents('Laufwerk/plan.txt'));
+		$this->assertCount(1, \OCA\Files_Versions\Storage::getVersions($this->user1, '/Laufwerk/plan.txt'));
+		$this->assertCount(0, \OCA\Files_Versions\Storage::getVersions($this->user1, '/Heim/plan.txt'));
 	}
 
 	public function testSkipNextVersion(): void {

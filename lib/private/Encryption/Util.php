@@ -23,8 +23,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tell files on an external storage from files whose name only starts with its name
+ *   - recognise external storages where the same path stands for different files
+ *   - know where earlier versions put the keys of a file
+ *   - find the keys of shared files that are on an external storage of the owner
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -33,9 +37,12 @@ namespace OC\Encryption;
 use OC\Encryption\Exceptions\EncryptionHeaderKeyExistsException;
 use OC\Encryption\Exceptions\EncryptionHeaderToLargeException;
 use OC\Encryption\Exceptions\ModuleDoesNotExistsException;
+use OC\Files\External\LegacyUtil;
+use OC\Files\External\PersonalMount;
 use OC\Files\Filesystem;
 use OC\Files\View;
 use OCP\Encryption\IEncryptionModule;
+use OCP\Files\IHomeStorage;
 use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\IUser;
@@ -48,6 +55,25 @@ class Util {
 	public const HEADER_ENCRYPTION_MODULE_KEY = 'oc_encryption_module';
 
 	public const ID = 'OC_DEFAULT_MODULE';
+
+	/** Anmeldearten externer Speicher, bei denen alle Benutzer mit demselben Konto arbeiten */
+	private const SAME_LOGIN_FOR_ALL = [
+		'null::null',
+		'builtin::builtin',
+		'password::password',
+		'password::global',
+		'publickey::rsa',
+		'oauth1::oauth1',
+		'oauth2::oauth2',
+		'openstack::openstack',
+		'openstack::rackspace',
+		'amazons3::accesskey',
+		'wnd::hardcoded_config',
+		'wnd::global_credentials',
+	];
+
+	/** So viele Empfänger einer Freigabe durchsucht getFormerKeyOwners() höchstens */
+	private const MAX_RECIPIENTS = 50;
 
 	/**
 	 * block size will always be 8192 for a PHP stream
@@ -251,8 +277,10 @@ class Util {
 			if ($storage->instanceOfStorage('\OCA\Files_Sharing\SharedStorage')) {
 				// local sharing
 				$share = $storage->getShare();
-				$node = $share->getNode();
-				$originalPath = "/{$node->getInternalPath()}/{$internalPath}";
+				// where the owner has the file: strip "/<user>" as above. The internal path
+				// would lack "files/<name>" if the owner has it on an external storage
+				$sharedPath = \implode('/', \array_slice(\explode('/', $share->getNode()->getPath()), 2));
+				$originalPath = "/{$sharedPath}/{$internalPath}";
 			} else {
 				// remote sharing
 				// FIXME: The original owner is a remote one who won't be present locally.
@@ -306,10 +334,10 @@ class Util {
 	 * @return boolean
 	 */
 	public function isSystemWideMountPoint($path, $uid) {
-		if (\OCP\App::isEnabled("files_external")) {
-			$mounts = \OC\Files\External\LegacyUtil::getSystemMountPoints();
+		if (\OCP\App::isEnabled("files_external") && !$this->belongsToUser($path, $uid)) {
+			$mounts = LegacyUtil::getSystemMountPoints();
 			foreach ($mounts as $mount) {
-				if (\strpos($path, '/files/' . $mount['mountpoint']) === 0) {
+				if ($this->isOnMountPoint($path, $mount['mountpoint'])) {
 					if ($this->isMountPointApplicableToUser($mount, $uid)) {
 						return true;
 					}
@@ -317,6 +345,105 @@ class Util {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Eigene Dateien und Dateien auf einem selbst eingehängten Speicher. Der geht einem gleichnamigen vor, den der
+	 * Administrator eingehängt hat.
+	 */
+	private function belongsToUser($path, $uid): bool {
+		$mount = $this->rootView->getMount('/' . $uid . $path);
+		if ($mount === null) {
+			return false;
+		}
+		$storage = $mount->getStorage();
+		return $mount instanceof PersonalMount || ($storage !== null && $storage->instanceOfStorage(IHomeStorage::class));
+	}
+
+	/**
+	 * Auf dem Speicher „Daten“ liegt „Daten/Plan.txt“, aber nicht „Datenblatt.txt“.
+	 *
+	 * @param string $path relative to /data/user with leading '/'
+	 * @param string $mountPoint name of the mount point without leading '/'
+	 * @return bool
+	 */
+	public function isOnMountPoint($path, $mountPoint): bool {
+		return \strpos(\rtrim($path, '/') . '/', \rtrim('/files/' . $mountPoint, '/') . '/') === 0;
+	}
+
+	/**
+	 * Die Schlüssel aller Speicher, die der Administrator eingehängt hat, liegen in einem gemeinsamen Bereich, geordnet
+	 * nach dem Pfad der Datei. Bei Home-Laufwerken oder gleichnamigen Speichern verschiedener Gruppen steht derselbe
+	 * Pfad aber bei jedem Benutzer für eine andere Datei. Im Zweifel true.
+	 *
+	 * @param string $path relative to /data/user with leading '/'
+	 * @param string $uid
+	 * @return bool
+	 */
+	public function isPathAmbiguous($path, $uid): bool {
+		if (!\OCP\App::isEnabled('files_external') || $this->belongsToUser($path, $uid)) {
+			return false;
+		}
+		$isOnMount = $isAmbiguous = false;
+		$numberOfMounts = 0;
+		foreach (LegacyUtil::getSystemMountPoints() as $mount) {
+			if ($this->isOnMountPoint($path, $mount['mountpoint'])) {
+				$isOnMount = $isOnMount || $this->isMountPointApplicableToUser($mount, $uid);
+			} elseif (\strpos('/files/' . $mount['mountpoint'] . '/', \rtrim($path, '/') . '/') !== 0) {
+				// auch nicht innerhalb des Ordners eingehängt
+				continue;
+			}
+			$isAmbiguous = $isAmbiguous
+				|| $numberOfMounts++ > 0
+				|| !\in_array($mount['authMechanism'], self::SAME_LOGIN_FOR_ALL, true)
+				|| \strpos(\serialize($mount['options']), '$user') !== false;
+		}
+		return $isOnMount && $isAmbiguous;
+	}
+
+	/**
+	 * Hat der Benutzer innerhalb dieses Ordners selbst einen Speicher eingehängt?
+	 *
+	 * @param string $path relative to /data
+	 * @return bool
+	 */
+	public function containsPersonalMount($path): bool {
+		foreach (Filesystem::getMountManager()->findIn($path) as $mount) {
+			if ($mount instanceof PersonalMount) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * In wessen Bereich die Schlüssel einer Datei noch liegen können. Bis 11.1.4 landeten sie an falscher Stelle, wenn
+	 * der Name einer eigenen Datei so begann wie der eines Speichers des Administrators (im gemeinsamen Bereich) und
+	 * wenn jemand über eine Freigabe auf einen externen Speicher schrieb (in seinem eigenen).
+	 *
+	 * @param string $path relative to /data
+	 * @param string|null $uid angemeldeter Benutzer
+	 * @param bool $includeRecipients auch die Empfänger von Freigaben – das kann dauern
+	 * @return \Generator Benutzer, null steht für den gemeinsamen Bereich
+	 */
+	public function getFormerKeyOwners($path, $uid, $includeRecipients = false): \Generator {
+		list($owner, $filename) = $this->getUidAndFilename($path);
+		if (\strpos($filename, '/files/') !== 0) {
+			return;
+		}
+		yield $this->isSystemWideMountPoint($filename, $owner) ? $owner : null;
+
+		$storage = $this->rootView->getMount('/' . $owner . $filename)?->getStorage();
+		if ($storage === null || $storage->instanceOfStorage(IHomeStorage::class)) {
+			return;
+		}
+		if ($uid !== null && $uid !== $owner) {
+			yield $uid;
+		}
+		if ($includeRecipients) {
+			$recipients = \OCP\Share::getUsersSharingFile(\substr($filename, \strlen('/files')), $owner)['users'];
+			yield from \array_slice(\array_diff(\array_unique($recipients), [$owner, $uid]), 0, self::MAX_RECIPIENTS);
+		}
 	}
 
 	/**

@@ -19,6 +19,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - do not give the users of an external storage access to files whose name only starts with its name
  */
 
 namespace OC\Encryption;
@@ -83,7 +88,7 @@ class File implements \OCP\Encryption\IFile {
 		if (\OCP\App::isEnabled("files_external")) {
 			$mounts = \OC\Files\External\LegacyUtil::getSystemMountPoints();
 			foreach ($mounts as $mount) {
-				if ($mount['mountpoint'] == \substr($ownerPath, 1, \strlen($mount['mountpoint']))) {
+				if ($this->util->isOnMountPoint('/files' . $ownerPath, $mount['mountpoint'])) {
 					$mountedFor = $this->util->getUserWithAccessToMountPoint($mount['applicable']['users'], $mount['applicable']['groups']);
 					$userIds = \array_merge($userIds, $mountedFor);
 				}

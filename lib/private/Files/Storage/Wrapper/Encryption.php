@@ -26,6 +26,9 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - copies get their own version number instead of the one of the source, which made them unreadable
+ *   - a file keeps its keys if the storage does not delete or replace it
+ *   - look for other keys if the usual ones do not fit
  *   - moving to another storage: only delete the original after a complete copy
  *   - file_put_contents() fails if the content could not be written completely
  *   - keep the existing file if the encryption module refuses to write it
@@ -39,6 +42,7 @@
 namespace OC\Files\Storage\Wrapper;
 
 use OC\Encryption\Exceptions\ModuleDoesNotExistsException;
+use OC\Encryption\Keys\Storage as KeyStorage;
 use OC\Encryption\Update;
 use OC\Encryption\Util;
 use OC\Files\Cache\CacheEntry;
@@ -49,9 +53,9 @@ use OC\Files\Storage\LocalTempFileTrait;
 use OC\Files\Stream\Close;
 use OC\Memcache\ArrayCache;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
+use OCP\Encryption\IEncryptionModule;
 use OCP\Encryption\IFile;
 use OCP\Encryption\IManager;
-use OCP\Encryption\Keys\IStorage;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Storage;
 use OCP\ILogger;
@@ -85,7 +89,7 @@ class Encryption extends Wrapper {
 	/** @var IMountPoint */
 	private $mount;
 
-	/** @var IStorage */
+	/** @var KeyStorage */
 	private $keyStorage;
 
 	/** @var Update */
@@ -112,7 +116,7 @@ class Encryption extends Wrapper {
 	 * @param ILogger $logger
 	 * @param IFile $fileHelper
 	 * @param string $uid
-	 * @param IStorage $keyStorage
+	 * @param KeyStorage $keyStorage
 	 * @param Update $update
 	 * @param Manager $mountManager
 	 * @param ArrayCache $arrayCache
@@ -124,7 +128,7 @@ class Encryption extends Wrapper {
 		?ILogger $logger = null,
 		?IFile $fileHelper = null,
 		$uid = null,
-		?IStorage $keyStorage = null,
+		?KeyStorage $keyStorage = null,
 		?Update $update = null,
 		?Manager $mountManager = null,
 		?ArrayCache $arrayCache = null
@@ -272,11 +276,12 @@ class Encryption extends Wrapper {
 		}
 
 		$encryptionModule = ($this->encryptionManager->isEnabled()) ? $this->getEncryptionModule($path) : "";
-		if ($encryptionModule) {
-			$this->keyStorage->deleteAllFileKeys($this->getFullPath($path));
+		$result = $this->storage->unlink($path);
+		if ($result && $encryptionModule) {
+			$this->keyStorage->removeKeys($fullPath);
 		}
 
-		return $this->storage->unlink($path);
+		return $result;
 	}
 
 	/**
@@ -327,14 +332,15 @@ class Encryption extends Wrapper {
 			// need to remove the keys, either the old ones if the rename
 			// succeeded, or the new ones if the rename failed
 			if ($renameOk) {
-				$sourceKeyDeleteOk = $this->keyStorage->deleteAllFileKeys($source);
+				$sourceKeyDeleteOk = $this->keyStorage->removeKeys($source);
 				if (!$sourceKeyDeleteOk) {
 					$this->logger->error("Renaming {$path1} to {$path2} succeeded, but key for file {$target} wasn't removed from its original location");
 				}
 			} else {
 				$this->logger->error("Renaming {$path1} to {$path2} failed");
-				$targetKeyDeleteOk = $this->keyStorage->deleteAllFileKeys($target);
-				if (!$targetKeyDeleteOk) {
+				// Gibt es die Zieldatei noch, etwa weil sie auf einer Windows-Freigabe gerade geöffnet ist, braucht sie
+				// ihre Schlüssel weiter. Die der Zwischendatei eines Uploads öffnen auch sie.
+				if (!$this->storage->file_exists($path2) && !$this->keyStorage->removeKeys($target)) {
 					$this->logger->error("Copied key for file {$source} wasn't removed from its target location");
 				}
 			}
@@ -358,7 +364,7 @@ class Encryption extends Wrapper {
 			$this->util->isExcluded($fullPath) === false &&
 			$this->encryptionManager->isEnabled()
 		) {
-			$this->keyStorage->deleteAllFileKeys($fullPath);
+			$this->keyStorage->removeKeys($fullPath);
 		}
 
 		return $result;
@@ -381,10 +387,33 @@ class Encryption extends Wrapper {
 		) {
 			$fullPath = $this->getFullPath($path);
 			$module = $this->getEncryptionModule($path);
-			$isReadable = $module->isReadable($fullPath, $this->uid);
+			try {
+				$isReadable = $module->isReadable($fullPath, $this->uid);
+			} catch (GenericEncryptionException $e) {
+				if (!$this->canBeOpened($path)) {
+					throw $e;
+				}
+			}
+			$isReadable = $isReadable || $this->canBeOpened($path);
 		}
 
 		return $this->storage->isReadable($path) && $isReadable;
+	}
+
+	/**
+	 * Das Verschlüsselungsmodul sieht nur nach den üblichen Schlüsseln, beim Öffnen passt vielleicht ein anderer.
+	 */
+	private function canBeOpened($path): bool {
+		try {
+			$handle = $this->fopen($path, 'r');
+			$isReadable = \is_resource($handle) && \fread($handle, 1) !== false;
+			if ($isReadable) {
+				\fclose($handle);
+			}
+			return $isReadable;
+		} catch (\Exception $e) {
+			return false;
+		}
 	}
 
 	/**
@@ -723,7 +752,8 @@ class Encryption extends Wrapper {
 		}
 
 		// initialize encryption module to get the correct unencrypted block-size
-		$encryptionModule->begin($this->getFullPath($path), $this->uid, 'r', $header, [], null);
+		$beginArguments = [$this->getFullPath($path), $this->uid, 'r', $header, [], null];
+		$encryptionModule->begin(...$beginArguments);
 		$signed = (isset($header['signed']) && $header['signed'] === 'true') ? true : false;
 		$unencryptedBlockSize = $encryptionModule->getUnencryptedBlockSize($signed);
 
@@ -755,7 +785,14 @@ class Encryption extends Wrapper {
 		\fclose($stream);
 
 		// we have to decrypt the last chunk to get it actual size
-		$decryptedLastChunk = $encryptionModule->decrypt($lastChunkContentEncrypted, $lastChunkNr . 'end');
+		try {
+			$decryptedLastChunk = $encryptionModule->decrypt($lastChunkContentEncrypted, $lastChunkNr . 'end');
+		} catch (\Exception $e) {
+			if (!$signed) {
+				throw $e;
+			}
+			$decryptedLastChunk = $this->decryptWithOtherKeys($encryptionModule, $beginArguments, $lastChunkContentEncrypted, $lastChunkNr . 'end', $e);
+		}
 		$decryptedLastChunk .= $encryptionModule->end($this->getFullPath($path), $lastChunkNr . 'end');
 
 		// calc the real file size with the size of the last chunk
@@ -771,6 +808,26 @@ class Encryption extends Wrapper {
 		}
 
 		return $newUnencryptedSize;
+	}
+
+	/**
+	 * Einen Block mit den weiteren Schlüsseln entschlüsseln, die es für die Datei noch gibt, siehe
+	 * KeyStorage::tryOtherFileKeys(). Nur für signierte Dateien: Bei älteren käme mit einem falschen Schlüssel Unsinn
+	 * heraus statt einer Ausnahme.
+	 *
+	 * @param IEncryptionModule $module
+	 * @param array $beginArguments Argumente für IEncryptionModule::begin()
+	 * @param string $data
+	 * @param int|string $position
+	 * @param \Exception $reason warum es mit den üblichen Schlüsseln nicht ging
+	 * @return string
+	 * @throws \Exception $reason, wenn kein Schlüssel passt
+	 */
+	public function decryptWithOtherKeys(IEncryptionModule $module, array $beginArguments, $data, $position, \Exception $reason) {
+		return $this->keyStorage->tryOtherFileKeys(static function () use ($module, $beginArguments, $data, $position) {
+			$module->begin(...$beginArguments);
+			return $module->decrypt($data, $position);
+		}, $reason);
 	}
 
 	/**
@@ -848,7 +905,9 @@ class Encryption extends Wrapper {
 	}
 
 	/**
-	 * Update the encrypted cache version in the database
+	 * Im Dateicache vermerken, ob die neue Datei verschlüsselt ist und mit welcher Nummer sie unterschrieben ist,
+	 * mit einer anderen lässt sie sich nicht mehr lesen. Das Modul zählt beim Verschieben die Nummer der Quelle
+	 * weiter (siehe $sourcePath), beim Kopieren die der Datei, die bisher am Ziel lag, und trägt sie dort ein.
 	 *
 	 * @param Storage $sourceStorage
 	 * @param string $sourceInternalPath
@@ -856,51 +915,18 @@ class Encryption extends Wrapper {
 	 * @param bool $isRename
 	 */
 	private function updateEncryptedVersion(Storage $sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename) {
-		$isEncrypted = $this->encryptionManager->isEnabled() && $this->mount->getOption('encrypt', true) ? 1 : 0;
-		$cacheInformation = [
-			'encrypted' => (bool)$isEncrypted,
-		];
-		if ($isEncrypted === 1) {
-			$encryptedVersion = null;  // initialize as null for backwards compatibility
-			$sourceInfo = $sourceStorage->getCache()->get($sourceInternalPath);
-			// Ohne vollständigen Cache-Eintrag (etwa die .part-Datei, wenn ein Empfänger eine einzeln
-			// geteilte Datei überschreibt) bleibt es bei null, aber ohne Warnung „Undefined array key“
-			if ($sourceInfo !== false) {
-				$encryptedVersion = $sourceInfo['encryptedVersion'] ?? null;
-			}
-
-			// In case of a move operation from an unencrypted to an encrypted
-			// storage the old encrypted version would stay with "0" while the
-			// correct value would be "1". Thus we manually set the value to "1"
-			// for those cases.
-			// See also https://github.com/owncloud/core/issues/23078
-			if ($encryptedVersion === 0) {
-				$encryptedVersion = 1;
-			}
-
-			$cacheInformation['encryptedVersion'] = $encryptedVersion;
-		} else {
-			$cacheInformation['encryptedVersion'] = 0;
+		// Beim Verschieben zieht der Eintrag der Quelle anschließend ans Ziel um
+		$cache = $isRename ? $sourceStorage->getCache() : $this->getCache();
+		$path = $isRename ? $sourceInternalPath : $targetInternalPath;
+		$cacheInformation = ['encrypted' => false, 'encryptedVersion' => 0];
+		if (isset($this->unencryptedSize[$this->getFullPath($targetInternalPath)])) {
+			$encryptedVersion = $cache->get($path)['encryptedVersion'] ?? 0;
+			$cacheInformation = [
+				'encrypted' => true,
+				'encryptedVersion' => $isRename ? $encryptedVersion + 1 : \max(1, $encryptedVersion),
+			];
 		}
-
-		// in case of a rename we need to manipulate the source cache because
-		// this information will be kept for the new target
-		if ($isRename && !($this->isVersion($sourceInternalPath) || $this->isVersion($targetInternalPath))) {
-			/*
-			 * Rename is a process of creating a new file. Here we try to use the
-			 * incremented version of source file, for the destination file.
-			 * Note that if we're renaming or moving a version, the version is copied
-			 * without any change, so the encrypted version mustn't change in order to avoid
-			 * problems with the signature
-			 */
-			$encryptedVersion = $sourceStorage->getCache()->get($sourceInternalPath)['encryptedVersion'] ?? null;
-			if ($this->encryptionManager->isEnabled() && $isEncrypted) {
-				$cacheInformation['encryptedVersion'] = $encryptedVersion + 1;
-			}
-			$sourceStorage->getCache()->put($sourceInternalPath, $cacheInformation);
-		} else {
-			$this->getCache()->put($targetInternalPath, $cacheInformation);
-		}
+		$cache->put($path, $cacheInformation);
 	}
 
 	/**
@@ -950,19 +976,6 @@ class Encryption extends Wrapper {
 			return $result;
 		}
 
-		// first copy the keys that we reuse the existing file key on the target location
-		// and don't create a new one which would break versions for example.
-		$mount = $this->mountManager->findByStorageId($sourceStorage->getId());
-		if (\count($mount) > 0) {
-			// multiple mount points still refer to the same storage, so pick the first
-			$mountPoint = $mount[0]->getMountPoint();
-			$source = $mountPoint . '/' . $sourceInternalPath;
-			$target = $this->getFullPath($targetInternalPath);
-			$this->copyKeys($source, $target);
-		} else {
-			$this->logger->error(\sprintf('Could not find mount point, can\'t keep encryption keys. MountCount: %s', \count($mount)));
-		}
-
 		if ($sourceStorage->is_dir($sourceInternalPath)) {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
 			if (!\is_resource($dh)) {
@@ -977,6 +990,19 @@ class Encryption extends Wrapper {
 				}
 			}
 		} else {
+			// first copy the keys that we reuse the existing file key on the target location
+			// and don't create a new one which would break versions for example.
+			$mount = $this->mountManager->findByStorageId($sourceStorage->getId());
+			if (\count($mount) > 0) {
+				// multiple mount points still refer to the same storage, so pick the first
+				$mountPoint = $mount[0]->getMountPoint();
+				$source = $mountPoint . '/' . $sourceInternalPath;
+				$target = $this->getFullPath($targetInternalPath);
+				$this->copyKeys($source, $target);
+			} else {
+				$this->logger->error(\sprintf('Could not find mount point, can\'t keep encryption keys. MountCount: %s', \count($mount)));
+			}
+
 			try {
 				if ($isRename && (\count($mount) > 0)) {
 					$sourceStorageMountPoint = $mount[0]->getMountPoint();
@@ -993,15 +1019,7 @@ class Encryption extends Wrapper {
 				if ($preserveMtime) {
 					$this->touch($targetInternalPath, $sourceStorage->filemtime($sourceInternalPath));
 				}
-				if ($sourceStorage->getOwner($sourceInternalPath) === $this->uid
-					|| \substr($targetInternalPath, 0, \strlen('files_trashbin/')) !== 'files_trashbin/') {
-					// 1. user1 moves file from home storage to admins's shared folder
-					// 2. user2 grabs the file from admin's shared folder to his own home storage
-					// Admin has a broken copy in his trashbin, which is caused by a wrong encrypted
-					// version stored in the DB. We simply won't update the encrypted version in this
-					// particular case.
-					$this->updateEncryptedVersion($sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename);
-				}
+				$this->updateEncryptedVersion($sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename);
 			}
 		}
 		return (bool)$result;

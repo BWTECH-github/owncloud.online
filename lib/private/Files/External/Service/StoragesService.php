@@ -22,6 +22,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - encrypted files stay readable if the storage gets another name
  */
 
 namespace OC\Files\External\Service;
@@ -421,6 +426,18 @@ abstract class StoragesService implements IStoragesService {
 			throw new NotFoundException('Storage config with id "' . $id . '" and backend id "' . $oldStorageBackend->getInvalidId() . '" cannot be edited due to missing backend');
 		}
 
+		$oldMountPoint = $oldStorage->getMountPoint();
+		$newMountPoint = $updatedStorage->getMountPoint();
+		if ($newMountPoint !== $oldMountPoint) {
+			$isPersonal = (int)$oldStorage->getType() === IStorageConfig::MOUNT_TYPE_PERSONAl;
+			$owner = $isPersonal ? \current($oldStorage->getApplicableUsers()) : null;
+			$keyStorage = \OC::$server->getEncryptionKeyStorage();
+			'@phan-var \OC\Encryption\Keys\Storage $keyStorage';
+			if (!$keyStorage->copyMountPointKeys($owner, $oldMountPoint, $newMountPoint)) {
+				throw new \RuntimeException('Could not copy the encryption keys of the storage to its new name');
+			}
+		}
+
 		$removedUsers = \array_diff($oldStorage->getApplicableUsers(), $updatedStorage->getApplicableUsers());
 		$removedGroups = \array_diff($oldStorage->getApplicableGroups(), $updatedStorage->getApplicableGroups());
 		$addedUsers = \array_diff($updatedStorage->getApplicableUsers(), $oldStorage->getApplicableUsers());
@@ -469,8 +486,8 @@ abstract class StoragesService implements IStoragesService {
 			$this->dbConfig->setOption($id, $key, $value);
 		}
 
-		if ($updatedStorage->getMountPoint() !== $oldStorage->getMountPoint()) {
-			$this->dbConfig->setMountPoint($id, $updatedStorage->getMountPoint());
+		if ($newMountPoint !== $oldMountPoint) {
+			$this->dbConfig->setMountPoint($id, $newMountPoint);
 		}
 
 		if ($updatedStorage->getAuthMechanism()->getIdentifier() !== $oldStorage->getAuthMechanism()->getIdentifier()) {

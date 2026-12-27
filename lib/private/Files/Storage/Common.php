@@ -40,6 +40,7 @@
  * Changes:
  *   - moving to another storage: only delete the original after a complete copy
  *   - copying over an existing file: replace it only after a complete copy
+ *   - external storages belong to the user in whose account they are mounted
  */
 
 namespace OC\Files\Storage;
@@ -102,6 +103,16 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 	 */
 	public function setPersonalOwner($owner) {
 		$this->personalOwner = (string)$owner;
+	}
+
+	/**
+	 * Der Speicher ist im Konto dieses Benutzers eingehängt. Ohne diese Angabe gilt der angemeldete Benutzer
+	 * als Besitzer: bei einer Freigabe der Empfänger, bei öffentlichen Links, in occ und im Cron niemand.
+	 *
+	 * @param string $owner Benutzerkennung
+	 */
+	public function setOwner($owner) {
+		$this->owner = $owner;
 	}
 
 	/**

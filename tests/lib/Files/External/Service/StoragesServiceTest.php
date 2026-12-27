@@ -22,12 +22,14 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - encryption keys follow the name of the storage
  *   - doctrine/dbal:3 (#41450)
  */
 namespace Test\Files\External\Service;
 
+use OC\Encryption\Keys\Storage as KeyStorage;
 use OC\Files\Cache\Storage;
 use OC\Files\External\Service\StoragesService;
 use OCP\Files\External\Service\IStoragesService;
@@ -529,6 +531,56 @@ abstract class StoragesServiceTest extends TestCase {
 		$this->assertEquals('/mountpoint2', $savedStorage->getMountPoint());
 		$this->assertEquals($newAuthMechanism, $savedStorage->getAuthMechanism());
 		$this->assertEquals('password2', $savedStorage->getBackendOption('password'));
+	}
+
+	/**
+	 * @return string|null Benutzer, in dessen Bereich die Schlüssel des Speichers liegen, null beim Administrator
+	 */
+	protected function getKeyOwner(): ?string {
+		return null;
+	}
+
+	public function dataEncryptionKeysOfRenamedStorage() {
+		return [
+			'keys are copied' => [true, '/neuer Name'],
+			'keys cannot be copied' => [false, '/mountpoint'],
+		];
+	}
+
+	/**
+	 * Die Schlüssel verschlüsselter Dateien liegen unter dem Namen des Speichers.
+	 *
+	 * @dataProvider dataEncryptionKeysOfRenamedStorage
+	 */
+	public function testEncryptionKeysOfRenamedStorage(bool $isCopied, string $expectedMountPoint) {
+		$storage = new StorageConfig();
+		$storage->setMountPoint('mountpoint');
+		$storage->setBackend($this->backendService->getBackend('identifier:\Test\Files\External\Backend\DummyBackend'));
+		$storage->setAuthMechanism($this->backendService->getAuthMechanism('identifier:\Auth\Mechanism'));
+		$storage->setBackendOptions(['password' => 'testPassword']);
+		$id = $this->service->addStorage($storage)->getId();
+
+		$keyStorage = $this->createMock(KeyStorage::class);
+		$keyStorage->expects($this->once())
+			->method('copyMountPointKeys')
+			->with($this->getKeyOwner(), '/mountpoint', '/neuer Name')
+			->willReturn($isCopied);
+		$this->overwriteService('EncryptionKeyStorage', $keyStorage);
+		$isRefused = false;
+		try {
+			$storage = $this->service->getStorage($id);
+			$storage->setBackendOption('password', 'anotherPassword');
+			$this->service->updateStorage($storage);
+			$storage->setMountPoint('neuer Name');
+			$this->service->updateStorage($storage);
+		} catch (\RuntimeException $e) {
+			$isRefused = true;
+		} finally {
+			$this->restoreService('EncryptionKeyStorage');
+		}
+
+		$this->assertSame(!$isCopied, $isRefused);
+		$this->assertSame($expectedMountPoint, $this->service->getStorage($id)->getMountPoint());
 	}
 
 	/**

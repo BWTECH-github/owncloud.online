@@ -616,9 +616,9 @@ class EncryptionTest extends Storage {
 		);
 
 		if ($rmdirResult === true && $isExcluded === false && $encryptionEnabled === true) {
-			$this->keyStore->expects($this->once())->method('deleteAllFileKeys')->with('/mountPoint' . $path);
+			$this->keyStore->expects($this->once())->method('removeKeys')->with('/mountPoint' . $path);
 		} else {
-			$this->keyStore->expects($this->never())->method('deleteAllFileKeys');
+			$this->keyStore->expects($this->never())->method('removeKeys');
 		}
 
 		$encryptionStorage->rmdir($path);
@@ -855,48 +855,6 @@ class EncryptionTest extends Storage {
 		];
 	}
 
-	public function testCopyBetweenStorageMinimumEncryptedVersion() {
-		$storage2 = $this->getMockBuilder('OCP\Files\Storage')
-			->disableOriginalConstructor()
-			->getMock();
-
-		$sourceInternalPath = $targetInternalPath = 'file.txt';
-		$preserveMtime = $isRename = false;
-
-		$storage2->expects($this->any())
-			->method('fopen')
-			->willReturnCallback(function ($path, $mode) {
-				$temp = \OC::$server->getTempManager();
-				return \fopen($temp->getTemporaryFile(), $mode);
-			});
-		$cache = $this->createMock('\OCP\Files\Cache\ICache');
-		$cache->expects($this->once())
-			->method('get')
-			->with($sourceInternalPath)
-			->willReturn(['encryptedVersion' => 0]);
-		$storage2->expects($this->once())
-			->method('getCache')
-			->willReturn($cache);
-		$this->encryptionManager->expects($this->any())
-			->method('isEnabled')
-			->willReturn(true);
-		global $mockedMountPointEncryptionEnabled;
-		$mockedMountPointEncryptionEnabled = true;
-
-		$expectedCachePut = [
-			'encrypted' => true,
-		];
-		$expectedCachePut['encryptedVersion'] = 1;
-
-		$this->cache->expects($this->once())
-			->method('put')
-			->with($sourceInternalPath, $expectedCachePut);
-
-		self::invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, $preserveMtime, $isRename]);
-
-		$this->assertFalse(false);
-	}
-
 	/**
 	 * @dataProvider dataCopyBetweenStorage
 	 *
@@ -918,16 +876,9 @@ class EncryptionTest extends Storage {
 				$temp = \OC::$server->getTempManager();
 				return \fopen($temp->getTemporaryFile(), $mode);
 			});
-		if ($expectedEncrypted) {
-			$cache = $this->createMock('\OCP\Files\Cache\ICache');
-			$cache->expects($this->once())
-				->method('get')
-				->with($sourceInternalPath)
-				->willReturn(['encryptedVersion' => 12345]);
-			$storage2->expects($this->once())
-				->method('getCache')
-				->willReturn($cache);
-		}
+		// die neue Datei beginnt bei 1, egal wie oft die Quelle schon gespeichert wurde
+		$storage2->expects($this->never())->method('getCache');
+		$this->util->method('isExcluded')->willReturn(false);
 		$this->encryptionManager->expects($this->any())
 			->method('isEnabled')
 			->willReturn($encryptionEnabled);
@@ -944,7 +895,7 @@ class EncryptionTest extends Storage {
 			'encryptedVersion' => 0
 		];
 		if ($expectedEncrypted === true) {
-			$expectedCachePut['encryptedVersion'] = 12345;
+			$expectedCachePut['encryptedVersion'] = 1;
 		}
 
 		$this->arrayCache->expects($this->never())->method('set');
@@ -1263,6 +1214,7 @@ class EncryptionTest extends Storage {
 		$storage2->expects($this->any())
 			->method('getCache')
 			->willReturn($sourceCache);
+		$this->util->method('isExcluded')->willReturn(false);
 		$this->encryptionManager->expects($this->any())
 			->method('isEnabled')
 			->willReturn(true);
@@ -1486,7 +1438,7 @@ class EncryptionTest extends Storage {
 
 		$sourceStorage = $this->getMockBuilder(\OC\Files\Storage\Storage::class)
 			->disableOriginalConstructor()->getMock();
-		$sourceStorage->expects($this->once())->method('is_dir')->willReturn(true);
+		$sourceStorage->expects($this->once())->method('is_dir')->willReturn(false);
 
 		$instance = $this->getMockBuilder(Encryption::class)
 			->setConstructorArgs(

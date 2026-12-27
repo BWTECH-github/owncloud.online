@@ -70,6 +70,10 @@ class UserStoragesServiceTest extends StoragesServiceTest {
 		$this->service = new UserStoragesService($this->backendService, $this->dbConfig, $userSession, $this->mountCache, $this->crypto);
 	}
 
+	protected function getKeyOwner(): ?string {
+		return $this->userId;
+	}
+
 	private function makeTestStorageData(): StorageConfig {
 		return $this->makeStorageConfig([
 			'mountPoint' => 'mountpoint',

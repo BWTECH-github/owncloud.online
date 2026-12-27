@@ -152,6 +152,19 @@ class ConfigAdapterTest extends \Test\TestCase {
 		$this->assertEquals('abc', $options['test_value2']);
 	}
 
+	/**
+	 * Angemeldet ist womöglich ein anderer (Empfänger einer Freigabe) oder niemand (öffentlicher Link, occ).
+	 */
+	public function testStoragesBelongToTheUserOfTheMount() {
+		$storage1 = $this->createStorageConfig('/mount1', [], []);
+		$storage2 = $this->createStorageConfig('/globalmount1', [], []);
+
+		$result = $this->getMountsForUser([$storage2], [$storage1]);
+
+		$this->assertSame('user1', $result['/mount1']->getStorage()->getOwner(''));
+		$this->assertSame('user1', $result['/globalmount1']->getStorage()->getOwner('folder/file.txt'));
+	}
+
 	public function sharingOptionProvider() {
 		return [
 			[true, true],

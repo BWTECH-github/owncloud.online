@@ -87,6 +87,7 @@ class EncryptionWrapper {
 			$uid = $user ? $user->getUID() : null;
 			$fileHelper = \OC::$server->getEncryptionFilesHelper();
 			$keyStorage = \OC::$server->getEncryptionKeyStorage();
+			'@phan-var \OC\Encryption\Keys\Storage $keyStorage';
 
 			$util = new Util(
 				new View(),

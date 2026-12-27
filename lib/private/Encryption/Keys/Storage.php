@@ -27,6 +27,9 @@
  *   - do not save a file whose key could not be stored
  *   - keep the existing keys until the new ones are stored completely
  *   - a key that cannot be read is an error, not a missing key
+ *   - keep the keys of other files that have the same path on another external storage
+ *   - find keys that earlier versions stored in the wrong place
+ *   - move the keys if an external storage gets another name
  */
 
 namespace OC\Encryption\Keys;
@@ -42,6 +45,12 @@ use OC_Util;
 class Storage implements IStorage {
 	// hidden file which indicate that the folder is a valid key storage
 	public const KEY_STORAGE_MARKER = '.oc_key_storage';
+
+	/**
+	 * Im Schlüsselordner einer Datei liegt je Verschlüsselungsmodul ein Ordner mit ihren Schlüsseln. Weitere Schlüssel
+	 * für denselben Pfad stehen daneben, der Name ihres Ordners hat dann zusätzlich diese Endung.
+	 */
+	private const OTHER_KEYS = '/\.other-[0-9a-f]{12}$/';
 
 	/** @var View */
 	private $view;
@@ -65,6 +74,15 @@ class Storage implements IStorage {
 
 	/** @var string */
 	private $currentUser = null;
+
+	/** @var bool tryOtherFileKeys() läuft */
+	private $isTryingOtherKeys = false;
+
+	/** @var string|null Ordner, aus dem getFileKey() dabei liest. Leer: erst einmal nur merken, was gesucht wird */
+	private $otherKeys = null;
+
+	/** @var array Pfad und Verschlüsselungsmodul, nach denen getFileKey() dabei zuletzt gefragt wurde */
+	private $requestedKeys = [];
 
 	/**
 	 * @param View $view view
@@ -97,6 +115,13 @@ class Storage implements IStorage {
 	 */
 	public function getFileKey($path, $keyId, $encryptionModuleId) {
 		$realFile = OC_Util::stripPartialFileExtension($path);
+		if ($this->otherKeys !== null) {
+			$this->requestedKeys = [$realFile, $encryptionModuleId];
+			if ($this->otherKeys === '') {
+				throw new \RuntimeException('Still looking for other keys');
+			}
+			return $this->getKey($this->otherKeys . $keyId);
+		}
 		$keyDir = $this->getFileKeyDir($encryptionModuleId, $realFile);
 		$key = $this->getKey($keyDir . $keyId);
 
@@ -109,6 +134,88 @@ class Storage implements IStorage {
 		}
 
 		return $key;
+	}
+
+	/**
+	 * Lässt sich eine Datei mit ihren üblichen Schlüsseln nicht öffnen, ist sie noch nicht verloren: Für denselben Pfad
+	 * kann es mehrere Schlüssel geben (siehe copyKeys()), und bis 11.1.4 landeten manche an der falschen Stelle (siehe
+	 * Util::getFormerKeyOwners()). Passende Schlüssel stehen danach auch dort, wo sie hingehören.
+	 *
+	 * @param callable $attempt liest die Datei und wirft eine Ausnahme, wenn der Schlüssel nicht passt. Bei jedem
+	 *                          Aufruf bekommt das Verschlüsselungsmodul von getFileKey() andere Schlüssel.
+	 * @param \Throwable $reason warum es mit den üblichen Schlüsseln nicht ging
+	 * @return mixed was $attempt zurückgibt
+	 * @throws \Throwable $reason, wenn kein Schlüssel passt
+	 */
+	public function tryOtherFileKeys(callable $attempt, \Throwable $reason) {
+		if ($this->isTryingOtherKeys) {
+			throw $reason;
+		}
+		$this->isTryingOtherKeys = true;
+		$this->requestedKeys = [];
+		try {
+			// Den Schlüssel einer früheren Version sucht das Modul zum Beispiel unter dem Pfad der Datei
+			$this->attemptWithKeys('', $attempt);
+			foreach ($this->findOtherKeys(...$this->requestedKeys) as $otherKeys) {
+				$result = $this->attemptWithKeys($otherKeys, $attempt);
+				if ($result !== null) {
+					$this->keepOtherKeys($otherKeys);
+					return $result[0];
+				}
+			}
+		} finally {
+			$this->isTryingOtherKeys = false;
+		}
+		throw $reason;
+	}
+
+	/**
+	 * @return array|null das Ergebnis von $attempt, null, wenn es eine Ausnahme gab
+	 */
+	private function attemptWithKeys(string $otherKeys, callable $attempt): ?array {
+		$this->otherKeys = $otherKeys;
+		try {
+			return [$attempt()];
+		} catch (\Exception $e) {
+			return null;
+		} finally {
+			$this->otherKeys = null;
+		}
+	}
+
+	private function findOtherKeys($path = null, $encryptionModuleId = ''): \Generator {
+		if ($path === null) {
+			return;
+		}
+		foreach ($this->getOtherKeySets($this->getPathToKeys($path)) as $folder) {
+			if (\strpos(\basename($folder), $encryptionModuleId . '.') === 0) {
+				yield $folder;
+			}
+		}
+		foreach ($this->getFormerPathsToKeys($path, true) as $formerPath) {
+			foreach ($this->getSubFolders($formerPath) as $folder) {
+				if (\strpos(\basename($folder) . '.', $encryptionModuleId . '.') === 0) {
+					yield $folder;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Schlüssel aus einem fremden Bereich dorthin übernehmen, wo sie hingehören: Sonst verschwänden sie mit dem Konto,
+	 * dem der Bereich gehört.
+	 */
+	private function keepOtherKeys(string $otherKeys) {
+		$targetPath = $this->getPathToKeys($this->requestedKeys[0]);
+		if (\strpos($otherKeys, $targetPath) === 0) {
+			return;
+		}
+		try {
+			$this->addKeySet($otherKeys, $targetPath);
+		} catch (\Exception $e) {
+			// die Datei ist lesbar, das nächste Mal klappt es vielleicht
+			\OC::$server->getLogger()->logException($e, ['app' => 'core']);
+		}
 	}
 
 	/**
@@ -179,11 +286,35 @@ class Storage implements IStorage {
 	}
 
 	/**
+	 * Die Verschlüsselungsmodule tauschen so ihre Schlüssel aus, die weiteren für denselben Pfad bleiben.
+	 *
 	 * @inheritdoc
 	 */
 	public function deleteAllFileKeys($path) {
 		$keyDir = $this->getFileKeyDir('', $path);
-		return !$this->view->file_exists($keyDir) || $this->view->deleteAll($keyDir);
+		if (!$this->view->file_exists($keyDir) || $this->mustKeepKeys($path)) {
+			return true;
+		}
+		if ($this->getOtherKeySets($keyDir) === []) {
+			return $this->view->deleteAll($keyDir);
+		}
+		$result = true;
+		foreach ($this->getUsualKeySets($keyDir) as $folder) {
+			$result = $this->view->deleteAll($folder) && $result;
+		}
+		return $result;
+	}
+
+	/**
+	 * Eine Datei oder ein Ordner ist gelöscht oder heißt jetzt anders: alle Schlüssel für den alten Pfad entfernen, es
+	 * sei denn, dort liegen auch die anderer Dateien.
+	 *
+	 * @param string $path relative to data/
+	 * @return bool
+	 */
+	public function removeKeys($path) {
+		$keyDir = $this->getPathToKeys($path);
+		return !$this->view->file_exists($keyDir) || $this->mustKeepKeys($path) || $this->view->deleteAll($keyDir);
 	}
 
 	/**
@@ -299,31 +430,25 @@ class Storage implements IStorage {
 	 * @return string
 	 */
 	private function getFileKeyDir($encryptionModuleId, $path) {
-		list($owner, $filename) = $this->util->getUidAndFilename($path);
-
-		// in case of system wide mount points the keys are stored directly in the data directory
-		if ($this->util->isSystemWideMountPoint($filename, $owner)) {
-			$keyPath = $this->root_dir . '/' . $this->keys_base_dir . $filename . '/';
-		} else {
-			$this->setupUserMounts($owner);
-			$keyPath = $this->root_dir . '/' . $owner . $this->keys_base_dir . $filename . '/';
-		}
-
-		return Filesystem::normalizePath($keyPath . $encryptionModuleId . '/', false);
+		return Filesystem::normalizePath($this->getPathToKeys($path) . $encryptionModuleId . '/', false);
 	}
 
 	/**
-	 * move keys if a file was renamed
+	 * move keys, only those the encryption modules work with. Further keys for the same path stay where they are
 	 *
 	 * @param string $source
 	 * @param string $target
 	 * @return boolean
 	 */
 	public function renameKeys($source, $target) {
+		$this->keyCache = [];
 		$sourcePath = $this->getPathToKeys($source);
 		$targetPath = $this->getPathToKeys($target);
 
 		if ($this->view->file_exists($sourcePath)) {
+			if ($this->getOtherKeySets($sourcePath) !== [] || $this->getOtherKeySets($targetPath) !== []) {
+				return $this->renameUsualKeys($sourcePath, $targetPath);
+			}
 			$this->keySetPreparation(\dirname($targetPath));
 			return $this->view->rename($sourcePath, $targetPath);
 		}
@@ -331,26 +456,238 @@ class Storage implements IStorage {
 		return true;
 	}
 
+	private function renameUsualKeys($sourcePath, $targetPath) {
+		foreach ($this->getUsualKeySets($sourcePath) as $folder) {
+			$this->keySetPreparation(\rtrim($targetPath, '/'));
+			if (!$this->replaceKeys($folder, $targetPath . \basename($folder) . '/')) {
+				return false;
+			}
+			$this->view->deleteAll($folder);
+		}
+		if ($this->getSubFolders($sourcePath) === []) {
+			$this->view->deleteAll($sourcePath);
+		}
+		return true;
+	}
+
 	/**
 	 * copy keys if a file was renamed
+	 *
+	 * Gehören die Schlüssel am Ziel womöglich zu einer anderen Datei mit demselben Pfad, bleiben sie stehen, und die der
+	 * umbenannten Datei kommen daneben. Verdrängt, ließe sich die andere nie wieder öffnen.
 	 *
 	 * @param string $source
 	 * @param string $target
 	 * @return boolean
 	 */
 	public function copyKeys($source, $target) {
+		$this->keyCache = [];
 		$sourcePath = $this->getPathToKeys($source);
 		$targetPath = $this->getPathToKeys($target);
+		$result = true;
 
 		if ($this->view->file_exists($sourcePath)) {
-			$this->keySetPreparation(\dirname($targetPath));
-			if ($this->view->file_exists($targetPath)) {
-				return $this->replaceKeys($sourcePath, $targetPath);
+			if ($this->mustKeepKeys($source) || $this->mustKeepKeys($target)) {
+				$result = $this->addKeys($sourcePath, $targetPath, $source);
+			} else {
+				$this->keySetPreparation(\dirname($targetPath));
+				$result = $this->view->file_exists($targetPath)
+					? $this->replaceKeys($sourcePath, $targetPath)
+					: $this->view->copy($sourcePath, $targetPath);
 			}
-			return $this->view->copy($sourcePath, $targetPath);
 		}
 
-		return true;
+		if ($result && !$this->isTemporary($source)) {
+			foreach ($this->getFormerPathsToKeys($source) as $formerPath) {
+				$result = $this->addKeys($formerPath, $targetPath, $source) && $result;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Ein externer Speicher bekommt einen anderen Namen oder kommt in einen anderen Ordner. Seine Schlüssel liegen unter
+	 * dem Namen, dort fände sie danach niemand mehr. Die alten bleiben: Unter dem alten Namen kann es noch einen Speicher
+	 * oder einen Ordner geben.
+	 *
+	 * @param string|null $uid Benutzer, der den Speicher selbst eingehängt hat, null beim Administrator
+	 * @param string $oldName with leading '/'
+	 * @param string $newName with leading '/'
+	 * @return bool
+	 */
+	public function copyMountPointKeys($uid, $oldName, $newName) {
+		return $this->addKeys($this->getKeyPath($uid, '/files' . $oldName), $this->getKeyPath($uid, '/files' . $newName));
+	}
+
+	/**
+	 * Schlüssel hinzufügen, ohne vorhandene zu verdrängen.
+	 *
+	 * @param string $sourcePath
+	 * @param string $targetPath
+	 * @param string|null $file die Datei oder der Ordner dazu, relative to data/. Von einem Ordner kommen nur die Schlüssel
+	 *                          der Dateien mit, die es darin gibt: In den gemeinsamen Bereichen liegen unter seinem Pfad
+	 *                          auch die aus gleichnamigen Ordnern anderer Benutzer.
+	 * @return bool
+	 */
+	private function addKeys($sourcePath, $targetPath, $file = null) {
+		$result = true;
+		$existingNames = null;
+		foreach ($this->getSubFolders($sourcePath) as $folder) {
+			if ($this->isKeySet($folder)) {
+				$result = $this->addKeySet($folder, $targetPath, $file) && $result;
+				continue;
+			}
+			$name = \basename($folder);
+			if ($file !== null) {
+				$existingNames ??= $this->getNamesInFolder($file);
+				if (!isset($existingNames[\OC_Util::normalizeUnicode($name)])) {
+					continue;
+				}
+			}
+			$result = $this->addKeys($folder, $targetPath . $name . '/', $file === null ? null : $file . '/' . $name) && $result;
+		}
+		return $result;
+	}
+
+	/**
+	 * @param string $sourcePath Ordner mit den Schlüsseln eines Verschlüsselungsmoduls
+	 * @param string $targetPath Schlüsselordner der Zieldatei
+	 * @param string|null $file
+	 * @return bool
+	 */
+	private function addKeySet($sourcePath, $targetPath, $file = null) {
+		$module = \preg_replace(self::OTHER_KEYS, '', \basename($sourcePath));
+		$fingerprint = $this->getFingerprint($sourcePath);
+		$usualPath = $targetPath . $module . '/';
+		if (!$this->view->file_exists($usualPath)) {
+			$this->keySetPreparation(\rtrim($targetPath, '/'));
+			return $this->view->copy($sourcePath, $usualPath);
+		}
+		if ($fingerprint === $this->getFingerprint($usualPath)) {
+			return true;
+		}
+		if ($file !== null && OC_Util::stripPartialFileExtension($file) !== $file) {
+			// Die Verschlüsselungs-App verpackt den Schlüssel bis 3.0.4 bei jedem Speichern neu. Unter eigenem Namen
+			// käme jedes Mal ein weiterer dazu.
+			$fingerprint = \md5('upload ' . $this->util->getUidAndFilename($file)[0]);
+		}
+		return $this->replaceKeys($sourcePath, $targetPath . $module . '.other-' . \substr($fingerprint, 0, 12) . '/');
+	}
+
+	private function getFingerprint($path): string {
+		$keys = [];
+		$handle = $this->view->opendir($path);
+		while (\is_resource($handle) && ($name = \readdir($handle)) !== false) {
+			if (!Filesystem::isIgnoredDir($name)) {
+				$keys[$name] = \md5((string)$this->view->file_get_contents($path . $name));
+			}
+		}
+		\ksort($keys);
+		return \md5(\serialize($keys));
+	}
+
+	/**
+	 * Liegen unter diesem Pfad auch Schlüssel anderer Dateien?
+	 *
+	 * @param string $path relative to data/
+	 * @return bool
+	 */
+	private function mustKeepKeys($path) {
+		if ($this->isTemporary($path)) {
+			return false;
+		}
+		list($owner, $filename) = $this->util->getUidAndFilename($path);
+		return $this->util->isPathAmbiguous($filename, $owner) || $this->util->containsPersonalMount('/' . $owner . $filename);
+	}
+
+	/**
+	 * Zwischendatei eines Uploads oder Schlüssel, die gerade ausgetauscht werden: Den Namen gibt es kein zweites Mal.
+	 */
+	private function isTemporary($path): bool {
+		return OC_Util::stripPartialFileExtension($path) !== $path || \preg_match('/\.keys\d+\.old$/', $path) === 1;
+	}
+
+	/**
+	 * @param string $path relative to data/
+	 * @param bool $includeRecipients
+	 * @return \Generator vorhandene Schlüsselordner in den Bereichen, in denen frühere Versionen sie abgelegt haben können
+	 */
+	private function getFormerPathsToKeys($path, $includeRecipients = false): \Generator {
+		$filename = $this->util->getUidAndFilename($path)[1];
+		foreach ($this->util->getFormerKeyOwners($path, $this->currentUser, $includeRecipients) as $owner) {
+			try {
+				$folder = $this->getKeyPath($owner, $filename);
+			} catch (NoUserException $e) {
+				continue;
+			}
+			if ($this->view->file_exists($folder)) {
+				yield $folder;
+			}
+		}
+	}
+
+	/**
+	 * @return string[] sortiert, die üblichen Schlüssel eines Verschlüsselungsmoduls stehen vor seinen weiteren
+	 */
+	private function getSubFolders($path): array {
+		$folders = [];
+		$handle = $this->view->is_dir($path) ? $this->view->opendir($path) : false;
+		while (\is_resource($handle) && ($name = \readdir($handle)) !== false) {
+			if (!Filesystem::isIgnoredDir($name) && $this->view->is_dir($path . $name)) {
+				$folders[] = $path . $name . '/';
+			}
+		}
+		\usort($folders, static function ($a, $b) {
+			return \strcmp(\rtrim($a, '/'), \rtrim($b, '/'));
+		});
+		return $folders;
+	}
+
+	private function getOtherKeySets($path): array {
+		return \array_filter($this->getSubFolders($path), static function ($folder) {
+			return \preg_match(self::OTHER_KEYS, \rtrim($folder, '/')) === 1;
+		});
+	}
+
+	private function getUsualKeySets($path): array {
+		return \array_filter($this->getSubFolders($path), static function ($folder) {
+			return \preg_match(self::OTHER_KEYS, \rtrim($folder, '/')) !== 1;
+		});
+	}
+
+	/**
+	 * Schlüssel stecken als Dateien in Ordnern, die nach ihrem Verschlüsselungsmodul heißen. Alle Ordner darüber gehören
+	 * zum Pfad der Datei und enthalten nur Ordner.
+	 */
+	private function isKeySet($path): bool {
+		$handle = $this->view->opendir($path);
+		while (\is_resource($handle) && ($name = \readdir($handle)) !== false) {
+			if (!Filesystem::isIgnoredDir($name)) {
+				return !$this->view->is_dir($path . $name);
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param string $folder relative to data/
+	 * @return array Namen der Dateien und Ordner darin als Schlüssel
+	 */
+	private function getNamesInFolder($folder): array {
+		list($storage, $internalPath) = $this->view->resolvePath($folder);
+		if (!$storage->is_dir($internalPath)) {
+			return [];
+		}
+		$names = [];
+		$handle = $storage->opendir($internalPath);
+		if (!\is_resource($handle)) {
+			throw new \RuntimeException('Could not read the content of a folder');
+		}
+		while (($name = \readdir($handle)) !== false) {
+			$names[\OC_Util::normalizeUnicode($name)] = true;
+		}
+		return $names;
 	}
 
 	/**
@@ -367,13 +704,18 @@ class Storage implements IStorage {
 		$prefix = \dirname($targetPath) . '/' . $name . '.keys' . \random_int(0, \mt_getrandmax());
 		$newPath = $prefix . '.new/';
 		$oldPath = $prefix . '.old/';
+		$exists = $this->view->file_exists($targetPath);
 
-		if ($this->view->copy($sourcePath, $newPath) && $this->view->rename($targetPath, $oldPath)) {
+		if ($this->view->copy($sourcePath, $newPath) && (!$exists || $this->view->rename($targetPath, $oldPath))) {
 			if ($this->view->rename($newPath, $targetPath)) {
-				$this->view->deleteAll($oldPath);
+				if ($exists) {
+					$this->view->deleteAll($oldPath);
+				}
 				return true;
 			}
-			$this->view->rename($oldPath, $targetPath);
+			if ($exists) {
+				$this->view->rename($oldPath, $targetPath);
+			}
 		}
 
 		if ($this->view->file_exists($newPath)) {
@@ -392,14 +734,24 @@ class Storage implements IStorage {
 		list($owner, $relativePath) = $this->util->getUidAndFilename($path);
 		$systemWideMountPoint = $this->util->isSystemWideMountPoint($relativePath, $owner);
 
-		if ($systemWideMountPoint) {
-			$systemPath = $this->root_dir . '/' . $this->keys_base_dir . $relativePath . '/';
+		return $this->getKeyPath($systemWideMountPoint ? null : $owner, $relativePath);
+	}
+
+	/**
+	 * @param string|null $owner Benutzer, null für den gemeinsamen Bereich der Speicher, die der Administrator eingehängt hat
+	 * @param string $relativePath with leading '/'
+	 * @return string
+	 */
+	private function getKeyPath($owner, $relativePath) {
+		if ($owner === null) {
+			// in case of system wide mount points the keys are stored directly in the data directory
+			$path = $this->root_dir . '/' . $this->keys_base_dir . $relativePath . '/';
 		} else {
 			$this->setupUserMounts($owner);
-			$systemPath = $this->root_dir . '/' . $owner . $this->keys_base_dir . $relativePath . '/';
+			$path = $this->root_dir . '/' . $owner . $this->keys_base_dir . $relativePath . '/';
 		}
 
-		return  Filesystem::normalizePath($systemPath, false);
+		return Filesystem::normalizePath($path, false);
 	}
 
 	/**

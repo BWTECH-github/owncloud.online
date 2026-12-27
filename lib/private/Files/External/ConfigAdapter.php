@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - tell the storage in whose account it is mounted
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -32,6 +33,7 @@ namespace OC\Files\External;
 
 use OCP\Files\Storage;
 use OC\Files\Mount\MountPoint;
+use OC\Files\Storage\Common;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\Files\Config\IMountProvider;
 use OCP\IUser;
@@ -105,13 +107,17 @@ class ConfigAdapter implements IMountProvider {
 	 * Construct the storage implementation
 	 *
 	 * @param IStorageConfig $storageConfig
+	 * @param IUser $user Benutzer, in dessen Konto der Speicher eingehängt wird
 	 * @param string $personalOwner Besitzer einer eigenen Einhängung, siehe PersonalStorageId
 	 * @return Storage
 	 */
-	private function constructStorage(IStorageConfig $storageConfig, $personalOwner = '') {
+	private function constructStorage(IStorageConfig $storageConfig, IUser $user, $personalOwner = '') {
 		$class = $storageConfig->getBackend()->getStorageClass();
 		$storage = new $class($storageConfig->getBackendOptions());
 		PersonalStorageId::apply($storage, $personalOwner);
+		if ($storage instanceof Common) {
+			$storage->setOwner($user->getUID());
+		}
 
 		// auth mechanism should fire first
 		$storage = $storageConfig->getBackend()->wrapStorage($storage);
@@ -139,7 +145,7 @@ class ConfigAdapter implements IMountProvider {
 		foreach ($this->userGlobalStoragesService->getUniqueStorages() as $storage) {
 			try {
 				$this->prepareStorageConfig($storage, $user);
-				$impl = $this->constructStorage($storage);
+				$impl = $this->constructStorage($storage, $user);
 			} catch (\Exception $e) {
 				// propagate exception into filesystem
 				$impl = new FailedStorage(['exception' => $e]);
@@ -160,7 +166,7 @@ class ConfigAdapter implements IMountProvider {
 			try {
 				$this->prepareStorageConfig($storage, $user);
 				// Eigene Einhängung: eigene Speicher-ID, sonst öffnete sie den Dateicache anderer
-				$impl = $this->constructStorage($storage, PersonalStorageId::ownerFor($storage, $user->getUID()));
+				$impl = $this->constructStorage($storage, $user, PersonalStorageId::ownerFor($storage, $user->getUID()));
 			} catch (\Exception $e) {
 				// propagate exception into filesystem
 				$impl = new FailedStorage(['exception' => $e]);

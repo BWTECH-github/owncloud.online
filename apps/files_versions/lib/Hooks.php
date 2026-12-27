@@ -24,6 +24,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - keep the versions if a user renames an external storage of their own
  */
 
 /**
@@ -152,12 +157,13 @@ class Hooks {
 	public static function pre_renameOrCopy_hook($params) {
 		if (\OCP\App::isEnabled('files_versions')) {
 			// if we rename a movable mount point, then the versions don't have
-			// to be renamed
+			// to be renamed, except for a storage the user has mounted: its
+			// versions are stored under its name
 			$absOldPath = \OC\Files\Filesystem::normalizePath('/' . \OCP\User::getUser() . '/files' . $params['oldpath']);
 			$manager = \OC\Files\Filesystem::getMountManager();
 			$mount = $manager->find($absOldPath);
 			$internalPath = $mount->getInternalPath($absOldPath);
-			if ($internalPath === '' and $mount instanceof \OC\Files\Mount\MoveableMount) {
+			if ($internalPath === '' and $mount instanceof \OC\Files\Mount\MoveableMount and !$mount instanceof \OC\Files\External\PersonalMount) {
 				return;
 			}
 
