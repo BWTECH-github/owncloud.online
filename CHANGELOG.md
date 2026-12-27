@@ -59,13 +59,22 @@
 # Changelog for owncloud.online [11.1.5] (2026-12-23)
 
 The following sections list the changes in owncloud.online 11.1.5 relevant to
-admins and users. Security issues found in internal code reviews are fixed,
-libraries with published security advisories are updated, visitors can upload
-through upload-only links again, uploads to another server that never arrived
-are no longer reported as stored, the settings show what the server stored
-instead of what was clicked, the group search in the settings no longer hangs
-when typing quickly, and group administrators no longer get an error message in
-the user list options.
+admins and users.
+
+Several cases in which files were lost or damaged are fixed: documents saved
+with a nearly full quota, uploads to external storages that broke off or were
+refused, and encrypted files on external storages, on a full disk or from
+before encryption was switched on. The desktop clients notice every new content
+of a file, and a storage that does not answer no longer stops the sync of all
+other folders.
+
+Security issues found in internal code reviews are fixed, and libraries with
+published security advisories are updated. Visitors can upload through
+upload-only links again, uploads to another server that never arrived are no
+longer reported as stored, the settings show what the server stored instead of
+what was clicked, the group search in the settings no longer hangs when typing
+quickly, and group administrators no longer get an error message in the user
+list options.
 
 Check these settings before the update:
 
@@ -76,6 +85,13 @@ Check these settings before the update:
 * updater.server.url: without this entry the server no longer looks for updates.
 * marketplace.ca: takes only the path of a file or directory with CA
   certificates, false no longer switches the check off.
+* files_external_sftp_check_host_key: the server now remembers the host key of
+  every SFTP storage. If several servers with different keys answer at the same
+  address, set the entry to false.
+
+Update these apps in the marketplace as well, some of the fixes need both:
+Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
+(2.0.3), Collabora Online (5.0.4) and Custom Groups (1.0.15).
 
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
@@ -85,6 +101,8 @@ Check these settings before the update:
 * Security - Check the remote of incoming federated shares and of messages to it: [#a28b245](https://github.com/BWTECH-github/owncloud.online/commit/a28b245)
 * Security - Limit redirects of federated shares to the web ports: [#faf7c3c](https://github.com/BWTECH-github/owncloud.online/commit/faf7c3c)
 * Security - Add a switch against external storages in the internal network: [#5f41223](https://github.com/BWTECH-github/owncloud.online/commit/5f41223)
+* Security - Check the SSH host key of SFTP servers: [#140494a](https://github.com/BWTECH-github/owncloud.online/commit/140494a)
+* Security - Delete the stored credentials together with an account: [#b8d5f44](https://github.com/BWTECH-github/owncloud.online/commit/b8d5f44)
 * Security - Read X-Forwarded-For from the right: [#cfdd025](https://github.com/BWTECH-github/owncloud.online/commit/cfdd025)
 * Security - Count failed attempts with names the database cannot store: [#60065f2](https://github.com/BWTECH-github/owncloud.online/commit/60065f2)
 * Security - Count all pending chunks of uploads through public links: [#2102ebe](https://github.com/BWTECH-github/owncloud.online/commit/2102ebe)
@@ -109,13 +127,32 @@ Check these settings before the update:
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
 * Security - Update the Market app to 1.2.6: [#bee2327](https://github.com/BWTECH-github/owncloud.online/commit/bee2327)
+* Bugfix - Keep the original if overwriting, moving or deleting fails: [#20b9838](https://github.com/BWTECH-github/owncloud.online/commit/20b9838)
+* Bugfix - Refuse content that does not fit instead of cutting it off: [#3a6c895](https://github.com/BWTECH-github/owncloud.online/commit/3a6c895)
+* Bugfix - Let the clients notice every change of a file: [#1e43f01](https://github.com/BWTECH-github/owncloud.online/commit/1e43f01)
+* Bugfix - Only store complete uploads to public links via the DAV API: [#e179c67](https://github.com/BWTECH-github/owncloud.online/commit/e179c67)
+* Bugfix - Restore a version completely or not at all: [#df07e3c](https://github.com/BWTECH-github/owncloud.online/commit/df07e3c)
+* Bugfix - Keep versions if a file is changed through a public link: [#68495d5](https://github.com/BWTECH-github/owncloud.online/commit/68495d5)
+* Bugfix - Keep versions of files on shared external storages: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
+* Bugfix - Keep encrypted files readable if the disk is full: [#dfe554d](https://github.com/BWTECH-github/owncloud.online/commit/dfe554d)
+* Bugfix - Open versions from before encryption was switched on: [#0d8a2ed](https://github.com/BWTECH-github/owncloud.online/commit/0d8a2ed)
+* Bugfix - Keep copies of encrypted files readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
+* Bugfix - Keep encrypted files on external storages readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
+* Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
+* Bugfix - Keep shares and links if a storage fails while it is scanned: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
+* Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
+* Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
+* Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
 * Bugfix - Let visitors upload through upload-only links again: [#c341804](https://github.com/BWTECH-github/owncloud.online/commit/c341804)
 * Bugfix - Keep the password page of a link when attempts are slowed down: [#d16f860](https://github.com/BWTECH-github/owncloud.online/commit/d16f860)
 * Bugfix - Show the icon of the file type on a link page without a preview: [#3f9ab37](https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37)
+* Bugfix - Do not run background jobs from the login page: [#e4845cd](https://github.com/BWTECH-github/owncloud.online/commit/e4845cd)
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
+* Bugfix - Use real transactions again after a change of the database schema: [#b287e40](https://github.com/BWTECH-github/owncloud.online/commit/b287e40)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
 * Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
+* Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
 * Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
 * Bugfix - Store the real user id of a share recipient in the MCP connector: [#d5d3134](https://github.com/BWTECH-github/owncloud.online/commit/d5d3134)
 * Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
@@ -222,6 +259,36 @@ Check these settings before the update:
    now says why.
 
    https://github.com/BWTECH-github/owncloud.online/commit/5f41223
+
+* Security - Check the SSH host key of SFTP servers
+
+   An external storage over SFTP accepted every host key. Whoever was able to
+   redirect the connection to another server received the user name and the
+   password of the storage. The host key of the first connection is remembered now
+   and compared before every sign-in. If the server identifies itself with another
+   key, nothing is sent and the storage is unavailable. The settings of the storage
+   and the log name the reason.
+
+   To trust a new key, for example after the server was reinstalled, enter the host
+   again in the settings of the storage or run
+   occ files_external:verify --trust-host-key with the id of the storage. If
+   several servers with different keys answer at the same address, the check can be
+   switched off with 'files_external_sftp_check_host_key' => false.
+
+   Key pairs generated for the sign-in at SFTP servers have 3072 bits now instead
+   of 1024. Existing key pairs keep working.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/140494a
+
+* Security - Delete the stored credentials together with an account
+
+   Passwords that external storages store for an account, for example those entered
+   for a Windows network drive, stayed in the database when the account was
+   deleted. A new account with the same name took them over. They are deleted
+   together with the account now. Entries of accounts that were deleted before the
+   update stay.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b8d5f44
 
 * Security - Read X-Forwarded-For from the right
 
@@ -660,6 +727,247 @@ Check these settings before the update:
 
    https://github.com/BWTECH-github/owncloud.online/commit/bee2327
 
+* Bugfix - Keep the original if overwriting, moving or deleting fails
+
+   Several operations gave up the existing file before the new one was complete:
+
+   Overwriting: On storages that store a file only as a whole, such as S3, Google
+   Drive or a share received from another server, an upload that was interrupted or
+   refused replaced the existing file with the part that had arrived or deleted it.
+   The same happened to a single file shared by a public link with the permission
+   to edit, on every storage.
+
+   Moving, copying and deleting: If the connection to a WebDAV storage or to
+   another server broke off while a file was moved, the original was deleted
+   although only a part had arrived. A copy was cut off without a message. When
+   deleting, the trash bin kept only the part that had arrived.
+
+   Folders: If the storage could not delete everything after moving or deleting a
+   folder, for example because a file was open, the files that had already been
+   moved were not shown anywhere.
+
+   The existing file now stays until the new one is complete, incomplete copies are
+   removed, and the operation reports an error. If a file on an external storage
+   cannot be copied to the trash bin completely, it is not deleted. The same applies
+   to a folder that contains such a file; the log names the file, so it can be
+   deleted separately.
+
+   Copying a file over an existing one needs room for both of them for a moment. A
+   file that could not be stored in Google Drive is reported as an error.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/20b9838
+
+* Bugfix - Refuse content that does not fit instead of cutting it off
+
+   If the quota of an account was nearly full, saving a document cut the file off.
+   The text editor and ONLYOFFICE reported it as saved, Collabora Online reported
+   an error, but the previous content was lost in every case. The server now checks
+   the free space before it empties the existing file. Content that does not fit is
+   refused with an error, and the file stays as it is.
+
+   With encryption, the quota counted the encrypted size of a file. Files that
+   should have fitted according to the display were damaged or empty after an
+   upload that had been reported as successful. The quota now counts the actual
+   size, and a file that fits exactly is accepted.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/3a6c895
+
+* Bugfix - Let the clients notice every change of a file
+
+   New content with the same modification time as before did not change the ETag.
+   Other computers never received the new content, and their next change replaced
+   it with a file that was based on the old one. A file that was emptied in an
+   editor kept its size and ETag as well, and downloading it did not finish.
+
+   Every new content now gets a new ETag, and an empty file is shown as empty.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/1e43f01
+
+* Bugfix - Only store complete uploads to public links via the DAV API
+
+   Programs that upload through remote.php/dav/public-files wrote directly into the
+   file. If the connection broke off, half of the new content replaced the existing
+   file, and a wrong checksum was accepted. The server now receives the upload
+   completely before it touches the file. The web interface and the desktop client
+   use a different way and were not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/e179c67
+
+* Bugfix - Restore a version completely or not at all
+
+   If the quota had no room left for a copy of the current content, restoring a
+   version was reported as successful although nothing had been restored. The size
+   shown afterwards was wrong, and with encryption the file could not be opened any
+   more. The server now refuses to restore the version in this case and leaves the
+   file as it is.
+
+   If the disk was full, half a copy of the current content could remain and pass
+   for a complete version later on. Incomplete copies are removed now. On external
+   storages the file no longer disappears if the version cannot be read completely.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/df07e3c
+
+* Bugfix - Keep versions if a file is changed through a public link
+
+   Overwriting a single file through a public link with the permission to edit
+   never kept the previous content as a version. If encryption had been switched on
+   after the file was uploaded, the file could not be opened any more afterwards,
+   although the upload was reported as successful. Both work now, and the versions
+   stay hidden from the visitors of the link.
+
+   Deleting a folder through a public link no longer ends with an internal error if
+   it contains files with older versions.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/68495d5
+
+* Bugfix - Keep versions of files on shared external storages
+
+   The server took the current user for the owner of an external storage, not the
+   user who has the storage and shares files from it. Changes through a public link
+   therefore never kept the previous content as a version, and the list of versions
+   could come from the wrong account if several users had the same storage.
+
+   The versions of the files also remain available if users rename an external
+   storage they have mounted themselves in the files view.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/14eae81
+
+* Bugfix - Keep encrypted files readable if the disk is full
+
+   With encryption and a full disk, an existing file was lost when it was
+   overwritten: The upload was reported as successful, but the keys of the file had
+   been replaced by incomplete ones. The server now keeps the existing keys until
+   the new ones have been stored completely, and refuses an upload if its key or
+   its content cannot be stored completely.
+
+   If the encryption is not ready, for example because the key of the account is
+   missing, the existing file is no longer emptied before the upload is refused. We
+   recommend to update the app "Default encryption module" to version 3.0.5 or
+   newer as well.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/dfe554d
+
+* Bugfix - Open versions from before encryption was switched on
+
+   Versions of files that had been uploaded before encryption was switched on were
+   marked as encrypted although their content is not. They could not be opened, and
+   restoring such a version made the file itself unreadable until it was
+   overwritten. The same applied to external storages that are excluded from
+   encryption.
+
+   New versions are marked correctly. Wrong marks from before are corrected as soon
+   as somebody opens the file, the first attempt can still end with an error. Files
+   that ownCloud 7 and older encrypted without a header can be opened again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/0d8a2ed
+
+* Bugfix - Keep copies of encrypted files readable
+
+   With encryption, the copy of a file that had already been saved several times
+   could not be opened, and neither could an existing file that was replaced by
+   such a copy. This concerned copies made by apps and by programs which use the
+   address remote.php/webdav. The same happened to files that were deleted from an
+   external storage through a public link and restored from the trash bin later, and
+   to files that were moved between an encrypted external storage and an own area
+   that is excluded from encryption.
+
+   Such files can be repaired with occ encryption:fix-encrypted-version.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/14eae81
+
+* Bugfix - Keep encrypted files on external storages readable
+
+   With encryption, files on or next to external storages could not be opened any
+   more in several cases. The keys were looked for or stored in the wrong place, or
+   the action of one user changed the keys of the files of others:
+
+   - An external storage for all users, for example "Data", made private files and
+   folders unreadable whose names start in the same way, such as "Datasheet.txt".
+   Users who had such files with the same name destroyed the keys of each other.
+   - On home drives (with $user or the login of the user), and on storages which
+   have the same name for different users, renaming or deleting a file made files
+   with the same name of other users unreadable.
+   - Files on an external storage which not everybody has could not be read by the
+   recipients of a share or through a public link, and not by the owner any more
+   after a recipient had changed them.
+   - All files became unreadable if an external storage was renamed, or moved into
+   another folder.
+   - Earlier versions of a file became unreadable if the recipient of a share moved
+   the file from an external storage of the owner to an own folder.
+
+   Files that cannot be read for one of these reasons are readable again after the
+   update, as long as their keys still exist somewhere. If a storage has been
+   renamed before the update, rename it back and then again to the new name.
+
+   occ encryption:encrypt-all no longer stops at the first external storage of a
+   single user, and occ encryption:decrypt-all decrypts the files on it as well.
+
+   If an external storage refuses to delete or replace a file, for example because
+   it is opened on another computer, the file keeps its keys.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/14eae81
+
+* Bugfix - Report failed downloads instead of sending a wrong file
+
+   If a file turned out to be unreadable during the download, for example because
+   its key was missing or its content was damaged, the server still announced the
+   length of the file. Clients waited in vain for the rest until they gave up. In
+   the browser and through public links, the error page was even saved under the
+   name of the file and looked like a completed download. The server now answers
+   with a complete error message.
+
+   The error page also tells the reason again if a download has been refused.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/1c646f6
+
+* Bugfix - Keep shares and links if a storage fails while it is scanned
+
+   If an SFTP server did not answer, the storage reported its files as missing. If
+   that happened during a scan, by the background job or with occ files:scan, the
+   entries were removed. After the outage the files came back with new ids, without
+   their shares, public links, favorites, tags and comments. An SFTP storage that
+   does not answer is unavailable now, as with all other types. If the server
+   refuses connections because too many arrive at once, the connection is tried
+   again for a few seconds.
+
+   For every type of storage, a folder that cannot be listed keeps its known
+   contents, and nothing is removed if the root of a storage is missing.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/a2740fc
+
+* Bugfix - Keep syncing if a single storage does not answer
+
+   If an external storage or a server that shares files did not answer, the desktop
+   client took the message for the maintenance mode and stopped the whole sync.
+   Files in all other folders were not synchronised either until the storage was
+   back. The client now skips the affected files and synchronises the rest as
+   usual.
+
+   The reason appears once in the log as a warning. A failed copy is reported as an
+   error instead of "created".
+
+   https://github.com/BWTECH-github/owncloud.online/commit/aa92b84
+
+* Bugfix - End the background scan if a storage fails
+
+   The background job that completes the file cache asked for the same folder again
+   and again if its storage was unavailable or the folder was locked. It did not
+   end, and the jobs after it did not run. It continues with the next storage now.
+
+   If a storage failed in the middle of a folder, the database transaction stayed
+   open. Everything the same process wrote afterwards was lost. The transaction is
+   closed now.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/a2740fc
+
+* Bugfix - Do not ask external storages for a folder named "."
+
+   Whenever a file directly in a folder shared from an external storage changed,
+   the server asked the storage for the time of "<folder>/." instead of "<folder>".
+   S3 storages do not know such a name, so every upload left errors in the log.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41
+
 * Bugfix - Let visitors upload through upload-only links again
 
    Since 11.1.1 the page of a public link that only allows uploading ("anonymous
@@ -691,6 +999,18 @@ Check these settings before the update:
 
    https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37
 
+* Bugfix - Do not run background jobs from the login page
+
+   With background jobs in AJAX mode every page starts one job after it has
+   loaded, the login page included. Whoever sent the login form within that moment,
+   for example through a password manager that submits by itself, was logged in and
+   thrown out again at once: The job request still carried the old session, and the
+   server answered it with a new, empty one that replaced the session of the login.
+   The pages that ask for a login, a second factor or the password of a link no
+   longer start a job. Installations that use the system cron were not affected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/e4845cd
+
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive
 
    An upload to a federated share or to an external WebDAV storage was reported as
@@ -712,6 +1032,19 @@ Check these settings before the update:
    together with the key.
 
    https://github.com/BWTECH-github/owncloud.online/commit/942e720
+
+* Bugfix - Use real transactions again after a change of the database schema
+
+   MySQL and MariaDB end a transaction on their own as soon as a table is created
+   or changed. The server did not notice that and took the transaction for open
+   until the end of the process. An update that had created a table therefore wrote
+   everything after that without protection: If it was interrupted, half of the
+   changes stayed in the database.
+
+   A transaction also stayed open if an entry could not be written. Whatever the
+   process wrote after that was lost at its end. Both are corrected.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b287e40
 
 * Bugfix - Finish the exchange with trusted servers
 
@@ -745,6 +1078,15 @@ Check these settings before the update:
    was told that the file is already shared.
 
    https://github.com/BWTECH-github/owncloud.online/commit/122d38d
+
+* Bugfix - Allow links to files in shares received from other servers
+
+   Creating a public link for a file inside a share that came from another server
+   ended with an internal error. It works again, provided that the other server
+   allows sharing. Removing a received share whose server cannot be reached no
+   longer ends with an internal error either.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/602eb61
 
 * Bugfix - Keep the file cache of personal external storages with shares
 
