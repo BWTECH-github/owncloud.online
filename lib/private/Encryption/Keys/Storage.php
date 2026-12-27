@@ -20,6 +20,13 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - do not save a file whose key could not be stored
+ *   - keep the existing keys until the new ones are stored completely
+ *   - a key that cannot be read is an error, not a missing key
  */
 
 namespace OC\Encryption\Keys;
@@ -125,7 +132,12 @@ class Storage implements IStorage {
 	 */
 	public function setFileKey($path, $keyId, $key, $encryptionModuleId) {
 		$keyDir = $this->getFileKeyDir($encryptionModuleId, $path);
-		return $this->setKey($keyDir . $keyId, $key);
+		if (!$this->setKey($keyDir . $keyId, $key)) {
+			// Kein Modul prüft das Ergebnis. Der Upload gälte als gelungen, aber ohne den Schlüssel
+			// könnte die Datei niemand mehr öffnen. Den Pfad bekäme auch der Besucher eines Links zu sehen.
+			throw new \RuntimeException('Could not store the encryption key of the file');
+		}
+		return true;
 	}
 
 	/**
@@ -238,6 +250,11 @@ class Storage implements IStorage {
 				$key =  $this->keyCache[$path];
 			} else {
 				$key = $this->view->file_get_contents($path);
+				if (!\is_string($key)) {
+					// Ein leerer Schlüssel hieße für die Module „gibt es noch nicht“: Sie legten einen neuen an
+					// und überschrieben damit den einzigen, der die vorhandenen Dateien öffnet
+					throw new \RuntimeException('Could not read an encryption key');
+				}
 				$this->keyCache[$path] = $key;
 			}
 		}
@@ -256,13 +273,21 @@ class Storage implements IStorage {
 	private function setKey($path, $key) {
 		$this->keySetPreparation(\dirname($path));
 
-		$result = $this->view->file_put_contents($path, $key);
+		// Überschrieben wäre der alte Schlüssel sofort weg. Ist die Platte voll, käme der neue
+		// nicht nach, und niemand könnte die Datei je wieder öffnen.
+		$temporaryPath = $path . '.ocTransferId' . \random_int(0, \mt_getrandmax()) . '.part';
+		$result = $this->view->file_put_contents($temporaryPath, $key);
 
-		if (\is_int($result) && $result > 0) {
+		// Speicher mit eingeschränkten Rechten (öffentliche Links) melden nur true statt der Anzahl
+		$isStored = $key !== '' && ($result === true || $result === \strlen($key));
+		if ($isStored && $this->view->rename($temporaryPath, $path)) {
 			$this->keyCache[$path] = $key;
 			return true;
 		}
 
+		if ($this->view->file_exists($temporaryPath)) {
+			$this->view->unlink($temporaryPath);
+		}
 		return false;
 	}
 
@@ -319,10 +344,42 @@ class Storage implements IStorage {
 
 		if ($this->view->file_exists($sourcePath)) {
 			$this->keySetPreparation(\dirname($targetPath));
+			if ($this->view->file_exists($targetPath)) {
+				return $this->replaceKeys($sourcePath, $targetPath);
+			}
 			return $this->view->copy($sourcePath, $targetPath);
 		}
 
 		return true;
+	}
+
+	/**
+	 * Die Schlüssel einer vorhandenen Datei durch Kopien anderer ersetzen. copy() löscht das Ziel, bevor es
+	 * schreibt – bei voller Platte verlöre die Datei ihre Schlüssel, ohne neue zu bekommen.
+	 *
+	 * @param string $sourcePath
+	 * @param string $targetPath
+	 * @return bool
+	 */
+	private function replaceKeys($sourcePath, $targetPath) {
+		// Lange Dateinamen gekürzt, mehr als 255 Zeichen nimmt kein Dateisystem
+		$name = \mb_strcut(OC_Util::basename($targetPath), 0, 200, 'UTF-8');
+		$prefix = \dirname($targetPath) . '/' . $name . '.keys' . \random_int(0, \mt_getrandmax());
+		$newPath = $prefix . '.new/';
+		$oldPath = $prefix . '.old/';
+
+		if ($this->view->copy($sourcePath, $newPath) && $this->view->rename($targetPath, $oldPath)) {
+			if ($this->view->rename($newPath, $targetPath)) {
+				$this->view->deleteAll($oldPath);
+				return true;
+			}
+			$this->view->rename($oldPath, $targetPath);
+		}
+
+		if ($this->view->file_exists($newPath)) {
+			$this->view->deleteAll($newPath);
+		}
+		return false;
 	}
 
 	/**

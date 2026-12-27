@@ -22,7 +22,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
@@ -32,6 +32,8 @@ namespace Test\Encryption\Keys;
 
 use OC\Encryption\Keys\Storage;
 use OC\Encryption\Util;
+use OC\Files\Filesystem;
+use OC\Files\Storage\Temporary;
 use OC\Files\View;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -94,6 +96,17 @@ class StorageTest extends TestCase {
 		parent::tearDown();
 	}
 
+	private function isTemporaryPathOf(string $path) {
+		return $this->matchesRegularExpression('#^' . \preg_quote($path, '#') . '\.ocTransferId\d+\.part$#');
+	}
+
+	private function expectRenameTo(string $path): void {
+		$this->view->expects($this->once())
+			->method('rename')
+			->with($this->isTemporaryPathOf($path), $path)
+			->willReturn(true);
+	}
+
 	public function testSetFileKey() {
 		$this->util->expects($this->any())
 			->method('getUidAndFilename')
@@ -104,14 +117,45 @@ class StorageTest extends TestCase {
 		$this->view->expects($this->once())
 			->method('file_put_contents')
 			->with(
-				$this->equalTo('/user1/files_encryption/keys/files/foo.txt/encModule/fileKey'),
+				$this->isTemporaryPathOf('/user1/files_encryption/keys/files/foo.txt/encModule/fileKey'),
 				$this->equalTo('key')
 			)
 			->willReturn(\strlen('key'));
+		$this->expectRenameTo('/user1/files_encryption/keys/files/foo.txt/encModule/fileKey');
 
 		$this->assertTrue(
 			$this->storage->setFileKey('user1/files/foo.txt', 'fileKey', 'key', 'encModule')
 		);
+	}
+
+	/**
+	 * Unter der Rechtemaske eines öffentlichen Links kommt true zurück, nicht die Anzahl der Zeichen.
+	 */
+	public function testSetFileKeyWithRestrictedPermissions() {
+		$this->util->method('getUidAndFilename')->willReturn(['user1', '/files/foo.txt']);
+		$this->util->method('isSystemWideMountPoint')->willReturn(false);
+		$this->view->expects($this->once())->method('file_put_contents')->willReturn(true);
+		$this->view->method('rename')->willReturn(true);
+
+		$this->assertTrue($this->storage->setFileKey('user1/files/foo.txt', 'fileKey', 'key', 'encModule'));
+		// steht danach im Zwischenspeicher
+		$this->view->method('file_exists')->willReturn(true);
+		$this->view->expects($this->never())->method('file_get_contents');
+		$this->assertSame('key', $this->storage->getFileKey('user1/files/foo.txt', 'fileKey', 'encModule'));
+	}
+
+	/**
+	 * Kein Verschlüsselungsmodul prüft das Ergebnis. Ohne Fehler gälte der Upload als
+	 * gelungen, und niemand könnte die Datei je wieder öffnen.
+	 */
+	public function testFileKeyThatCannotBeStoredIsAnError() {
+		$this->util->method('getUidAndFilename')->willReturn(['user1', '/files/foo.txt']);
+		$this->util->method('isSystemWideMountPoint')->willReturn(false);
+		$this->view->expects($this->once())->method('file_put_contents')->willReturn(false);
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Could not store the encryption key of the file');
+		$this->storage->setFileKey('user1/files/foo.txt', 'fileKey', 'key', 'encModule');
 	}
 
 	public function dataTestGetFileKey() {
@@ -186,10 +230,11 @@ class StorageTest extends TestCase {
 		$this->view->expects($this->once())
 			->method('file_put_contents')
 			->with(
-				$this->equalTo('/files_encryption/keys/files/foo.txt/encModule/fileKey'),
+				$this->isTemporaryPathOf('/files_encryption/keys/files/foo.txt/encModule/fileKey'),
 				$this->equalTo('key')
 			)
 			->willReturn(\strlen('key'));
+		$this->expectRenameTo('/files_encryption/keys/files/foo.txt/encModule/fileKey');
 
 		$this->assertTrue(
 			$this->storage->setFileKey('user1/files/foo.txt', 'fileKey', 'key', 'encModule')
@@ -222,10 +267,11 @@ class StorageTest extends TestCase {
 		$this->view->expects($this->once())
 			->method('file_put_contents')
 			->with(
-				$this->equalTo('/files_encryption/encModule/shareKey_56884'),
+				$this->isTemporaryPathOf('/files_encryption/encModule/shareKey_56884'),
 				$this->equalTo('key')
 			)
 			->willReturn(\strlen('key'));
+		$this->expectRenameTo('/files_encryption/encModule/shareKey_56884');
 
 		$this->assertTrue(
 			$this->storage->setSystemUserKey('shareKey_56884', 'key', 'encModule')
@@ -236,10 +282,11 @@ class StorageTest extends TestCase {
 		$this->view->expects($this->once())
 			->method('file_put_contents')
 			->with(
-				$this->equalTo('/user1/files_encryption/encModule/user1.publicKey'),
+				$this->isTemporaryPathOf('/user1/files_encryption/encModule/user1.publicKey'),
 				$this->equalTo('key')
 			)
 			->willReturn(\strlen('key'));
+		$this->expectRenameTo('/user1/files_encryption/encModule/user1.publicKey');
 
 		$this->assertTrue(
 			$this->storage->setUserKey('user1', 'publicKey', 'key', 'encModule')
@@ -453,7 +500,9 @@ class StorageTest extends TestCase {
 	public function testCopyKeys($source, $target, $systemWideMountSource, $systemWideMountTarget, $expectedSource, $expectedTarget) {
 		$this->view->expects($this->any())
 			->method('file_exists')
-			->willReturn(true);
+			->willReturnCallback(static function ($path) use ($expectedTarget) {
+				return $path !== $expectedTarget;
+			});
 		$this->view->expects($this->any())
 			->method('is_dir')
 			->willReturn(true);
@@ -477,6 +526,113 @@ class StorageTest extends TestCase {
 			});
 
 		$this->storage->copyKeys($source, $target);
+	}
+
+	/**
+	 * Auf einem Speicher, der nach der erlaubten Zahl an Dateien voll ist.
+	 */
+	private function getStorageOnFullDisk(int $writes): array {
+		$disk = new class([]) extends Temporary {
+			/** @var int */
+			public $writes = 100;
+			private function isWritable(string $path): bool {
+				if ($this->writes-- > 0) {
+					return true;
+				}
+				// geöffnet und damit geleert, aber nichts geschrieben
+				\file_put_contents($this->getSourcePath($path), '');
+				return false;
+			}
+			public function file_put_contents($path, $data) {
+				return $this->isWritable($path) ? parent::file_put_contents($path, $data) : false;
+			}
+			public function copy($path1, $path2) {
+				return ($this->is_dir($path1) || $this->isWritable($path2)) && parent::copy($path1, $path2);
+			}
+		};
+		Filesystem::mount($disk, [], '/user1/');
+		$this->util->method('getUidAndFilename')->will($this->returnCallback([$this, 'getUidAndFilenameCallback']));
+		$this->util->method('isSystemWideMountPoint')->willReturn(false);
+		$userSession = $this->createMock(IUserSession::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user1');
+		$userSession->method('getUser')->willReturn($user);
+		$newStorage = function () use ($userSession) {
+			// ohne die Schlüssel, die sich die Ablage innerhalb einer Anfrage merkt
+			return new Storage(new View(), $this->util, $userSession);
+		};
+		foreach (['old.txt', 'new.txt'] as $file) {
+			foreach (['fileKey', 'user1.shareKey'] as $keyId) {
+				$newStorage()->setFileKey('/user1/files/' . $file, $keyId, "$file $keyId", 'encModule');
+			}
+		}
+		$disk->writes = $writes;
+		return [$disk, $newStorage];
+	}
+
+	public function testExistingKeySurvivesAFullDisk() {
+		[$disk, $newStorage] = $this->getStorageOnFullDisk(0);
+
+		try {
+			$newStorage()->setFileKey('/user1/files/old.txt', 'fileKey', 'another key', 'encModule');
+			$this->fail('The key was not stored');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('Could not store the encryption key of the file', $e->getMessage());
+		}
+
+		$this->assertSame('old.txt fileKey', $newStorage()->getFileKey('/user1/files/old.txt', 'fileKey', 'encModule'));
+		$this->assertCount(4, \scandir($disk->getSourcePath('files_encryption/keys/files/old.txt/encModule')));
+	}
+
+	public function dataFullDisk() {
+		return [
+			'nothing fits' => [0, false],
+			'one of two keys fits' => [1, false],
+			'both fit' => [2, true],
+		];
+	}
+
+	/**
+	 * Beim Hochladen ersetzen die Schlüssel der Zwischendatei die der vorhandenen Datei.
+	 *
+	 * @dataProvider dataFullDisk
+	 */
+	public function testReplacedKeysAreCompleteOrTheOldOnes(int $writes, bool $expected) {
+		[$disk, $newStorage] = $this->getStorageOnFullDisk($writes);
+
+		$this->assertSame($expected, $newStorage()->copyKeys('/user1/files/new.txt', '/user1/files/old.txt'));
+
+		$file = $expected ? 'new.txt' : 'old.txt';
+		foreach (['fileKey', 'user1.shareKey'] as $keyId) {
+			$this->assertSame("$file $keyId", $newStorage()->getFileKey('/user1/files/old.txt', $keyId, 'encModule'));
+			$this->assertSame("new.txt $keyId", $newStorage()->getFileKey('/user1/files/new.txt', $keyId, 'encModule'));
+		}
+		$this->assertSame(['.', '..', 'new.txt', 'old.txt'], \scandir($disk->getSourcePath('files_encryption/keys/files')));
+	}
+
+	public function testReplacingKeysOfAFileWithALongName() {
+		[$disk, $newStorage] = $this->getStorageOnFullDisk(100);
+		$name = \str_repeat('ü', 125) . '.txt';
+		$newStorage()->setFileKey('/user1/files/' . $name, 'fileKey', 'key', 'encModule');
+
+		$this->assertTrue($newStorage()->copyKeys('/user1/files/new.txt', '/user1/files/' . $name));
+
+		$this->assertSame('new.txt fileKey', $newStorage()->getFileKey('/user1/files/' . $name, 'fileKey', 'encModule'));
+		$this->assertCount(5, \scandir($disk->getSourcePath('files_encryption/keys/files')));
+	}
+
+	/**
+	 * Als leere Zeichenkette hielten die Module ihn für nicht vorhanden und legten einen neuen an.
+	 */
+	public function testUnreadableKeyIsAnError() {
+		$this->util->method('getUidAndFilename')->willReturn(['user1', '/files/foo.txt']);
+		$this->util->method('isSystemWideMountPoint')->willReturn(false);
+		$this->view->method('file_exists')->willReturn(true);
+		$this->view->method('file_get_contents')->willReturn(false);
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Could not read an encryption key');
+		$this->storage->getFileKey('user1/files/foo.txt', 'fileKey', 'encModule');
 	}
 
 	public function getUidAndFilenameCallback() {
