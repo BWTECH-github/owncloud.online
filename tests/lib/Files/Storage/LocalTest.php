@@ -23,6 +23,8 @@
 namespace Test\Files\Storage;
 
 use OC\Files\Storage\Local;
+use org\bovigo\vfs\vfsStream;
+use org\bovigo\vfs\visitor\vfsStreamStructureVisitor;
 
 /**
  * Class LocalTest
@@ -93,6 +95,32 @@ class LocalTest extends Storage {
 			$this->assertFileDoesNotExist("$otherDisk/folder");
 		} finally {
 			\OC_Helper::rmdirr($otherDisk);
+		}
+	}
+
+	/**
+	 * Bei voller Platte schreibt copy(), so weit es geht, und meldet erst dann den Fehler.
+	 */
+	public function testCopyToAFullDisk() {
+		$files = ['source.txt' => '0123456789', 'existing.txt' => 'existing'];
+		$disk = vfsStream::setup('disk', null, $files)->url();
+		$storage = new Local(['datadir' => $disk]);
+		self::invokePrivate($storage, 'allowSymlinks', [true]);
+		vfsStream::setQuota(\strlen(\implode('', $files)) + 5);
+		try {
+			$this->assertFalse($storage->copy('source.txt', 'new.txt'));
+			$this->assertFalse($storage->copy('source.txt', 'existing.txt'));
+			$this->assertSame(['disk' => $files], vfsStream::inspect(new vfsStreamStructureVisitor())->getStructure());
+
+			vfsStream::setQuota(-1);
+			$this->assertTrue($storage->copy('source.txt', 'new.txt'));
+			$this->assertTrue($storage->copy('source.txt', 'existing.txt'));
+			$this->assertEquals(
+				['disk' => ['source.txt' => '0123456789', 'existing.txt' => '0123456789', 'new.txt' => '0123456789']],
+				vfsStream::inspect(new vfsStreamStructureVisitor())->getStructure()
+			);
+		} finally {
+			vfsStream::setQuota(-1);
 		}
 	}
 

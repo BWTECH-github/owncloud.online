@@ -37,6 +37,7 @@
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
  *   - moving a folder to another disk: leave nothing behind if it cannot be copied completely
+ *   - full disk: keep the existing file and leave no truncated copy behind
  *   - keep paths on the server out of the error about a symbolic link
  */
 
@@ -298,9 +299,20 @@ class Local extends Common {
 	public function copy($path1, $path2) {
 		if ($this->is_dir($path1)) {
 			return parent::copy($path1, $path2);
-		} else {
-			return \copy($this->getSourcePath($path1), $this->getSourcePath($path2));
 		}
+		return $this->replaceFile($path2, function ($target) use ($path1) {
+			$targetPath = $this->getSourcePath($target);
+			$isNew = !\file_exists($targetPath);
+			if (\copy($this->getSourcePath($path1), $targetPath)) {
+				return true;
+			}
+			if ($isNew && \file_exists($targetPath)) {
+				// Bei voller Platte schreibt copy(), so weit es geht. Der Rest einer Fassung sähe aus wie eine
+				// ganze: Beim nächsten Zurückholen gälte der jetzige Inhalt als gesichert und würde ersetzt
+				\unlink($targetPath);
+			}
+			return false;
+		});
 	}
 
 	public function fopen($path, $mode) {

@@ -116,6 +116,90 @@ class CommonTest extends Storage {
 		$this->assertSame('existing', $storage->file_get_contents('target/existing.txt'));
 	}
 
+	/**
+	 * @return string[] alles, was im Ordner liegt, auch vergessene Zwischendateien
+	 */
+	private function listFolder(\OCP\Files\Storage $storage, string $folder): array {
+		$names = [];
+		$dir = $storage->opendir($folder);
+		while (($name = \readdir($dir)) !== false) {
+			if ($name !== '.' && $name !== '..') {
+				$names[] = $name;
+			}
+		}
+		\closedir($dir);
+		\sort($names);
+		return $names;
+	}
+
+	public function dataExistingTargets() {
+		return ['in the root folder' => [''], 'in a sub folder' => ['sub/']];
+	}
+
+	/**
+	 * Eine vorhandene Datei bleibt, bis der neue Inhalt vollständig ist.
+	 *
+	 * @dataProvider dataExistingTargets
+	 */
+	public function testCopyOverAnExistingFile(string $folder) {
+		$source = new RemoteStorage();
+		$source->file_put_contents('file.txt', '0123456789');
+		foreach ([$this->instance, $source] as $target) {
+			$target->mkdir('sub');
+			$target->file_put_contents($folder . 'target.txt', 'existing');
+			$before = $this->listFolder($target, $folder);
+
+			$source->tornReads['file.txt'] = 4;
+			$this->assertFalse((bool)$target->copyFromStorage($source, 'file.txt', $folder . 'target.txt'));
+			$this->assertSame('existing', $target->file_get_contents($folder . 'target.txt'));
+			$this->assertSame($before, $this->listFolder($target, $folder));
+
+			$source->tornReads = [];
+			$this->assertTrue((bool)$target->copyFromStorage($source, 'file.txt', $folder . 'target.txt'));
+			$this->assertSame('0123456789', $target->file_get_contents($folder . 'target.txt'));
+			$this->assertSame($before, $this->listFolder($target, $folder));
+		}
+	}
+
+	/**
+	 * Ändern erlaubt, anlegen nicht: Dann geht es nur direkt.
+	 */
+	public function testCopyOverAnExistingFileInAReadOnlyFolder() {
+		$storage = $this->getMockBuilder(RemoteStorage::class)->setMethods(['isCreatable', 'rename'])->getMock();
+		$storage->method('isCreatable')->willReturn(false);
+		$storage->expects($this->never())->method('rename');
+		$storage->file_put_contents('file.txt', '0123456789');
+		$storage->file_put_contents('target.txt', 'existing');
+		$this->assertTrue($storage->copy('file.txt', 'target.txt'));
+		$this->assertSame('0123456789', $storage->file_get_contents('target.txt'));
+	}
+
+	/**
+	 * Manche Speicher löschen die alte Datei vor dem Umbenennen. Scheitert es dann, gibt es den Inhalt
+	 * nur noch in der Zwischendatei.
+	 */
+	public function testTheOnlyCopyIsNotDeleted() {
+		$storage = $this->getMockBuilder(RemoteStorage::class)->setMethods(['rename'])->getMock();
+		$storage->method('rename')->willReturnCallback(static function ($from, $to) use ($storage) {
+			$storage->unlink($to);
+			return false;
+		});
+		$storage->file_put_contents('file.txt', '0123456789');
+		$storage->file_put_contents('target.txt', 'existing');
+		$this->assertFalse($storage->copy('file.txt', 'target.txt'));
+		$names = $this->listFolder($storage, '');
+		$this->assertCount(2, $names);
+		$this->assertStringEndsWith('.part', $names[0]);
+		$this->assertSame('0123456789', $storage->file_get_contents($names[0]));
+	}
+
+	public function testIncompleteCopyOfAFolderIsRemoved() {
+		$storage = $this->getRemoteFolder();
+		$storage->tornReads['folder/sub/second.txt'] = 3;
+		$this->assertFalse($storage->copy('folder', 'copy'));
+		$this->assertSame(['folder'], $this->listFolder($storage, ''));
+	}
+
 	public function testPutContentsWithoutAStream() {
 		$storage = new RemoteStorage();
 		$storage->unreadable[] = 'refused.txt';

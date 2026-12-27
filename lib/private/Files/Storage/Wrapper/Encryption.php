@@ -967,6 +967,7 @@ class Encryption extends Wrapper {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
 			if (!\is_resource($dh)) {
 				// Kein Zugriff auf den Inhalt ist kein leerer Ordner, siehe Common::copyFromStorage()
+				FileTransfer::logUnreadable($sourceInternalPath);
 				return false;
 			}
 			$result = $this->mkdir($targetInternalPath);

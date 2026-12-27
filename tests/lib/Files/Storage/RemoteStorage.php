@@ -20,6 +20,7 @@ namespace Test\Files\Storage;
 
 use OC\Files\Storage\CommonTest as CommonStorage;
 use OC\Files\Stream\Close;
+use OC\Files\Stream\Quota;
 
 /**
  * Verhält sich wie ein Speicher am anderen Ende einer Leitung, und zwar auch dann, wenn etwas schiefgeht.
@@ -42,6 +43,9 @@ class RemoteStorage extends CommonStorage {
 
 	/** @var string[] Dateien, die sich nicht überschreiben lassen */
 	public $unwritable = [];
+
+	/** @var int|null so viele Bytes passen noch in eine Datei, null für beliebig viele */
+	public $room;
 
 	/** @var string[] Dateien, die sich nicht löschen lassen */
 	public $undeletable = [];
@@ -72,7 +76,8 @@ class RemoteStorage extends CommonStorage {
 			return false;
 		}
 		if ($this->partFiles) {
-			return parent::fopen($path, $mode);
+			$target = parent::fopen($path, $mode);
+			return $this->room === null ? $target : Quota::wrap($target, $this->room);
 		}
 		$tmpFile = \OC::$server->getTempManager()->getTemporaryFile();
 		Close::registerCallback($tmpFile, function ($tmpFile) use ($path) {
@@ -88,6 +93,17 @@ class RemoteStorage extends CommonStorage {
 
 	public function unlink($path) {
 		return !\in_array($path, $this->undeletable, true) && parent::unlink($path);
+	}
+
+	/**
+	 * Wie bei SMB und SFTP: Eine vorhandene Datei wird vor dem Umbenennen gelöscht. Geht das nicht, etwa
+	 * weil jemand sie geöffnet hat, bleibt alles, wie es ist.
+	 */
+	public function rename($path1, $path2) {
+		if (\in_array($path2, $this->unwritable, true) || ($this->file_exists($path2) && !$this->remove($path2))) {
+			return false;
+		}
+		return parent::rename($path1, $path2);
 	}
 
 	/**

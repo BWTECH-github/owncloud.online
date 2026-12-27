@@ -21,6 +21,7 @@ namespace Test\Files\Storage;
 use OC\Files\Storage\FileTransfer;
 use OC\Files\Storage\Temporary;
 use OCP\Files\StorageNotAvailableException;
+use OCP\ILogger;
 use Test\TestCase;
 
 /**
@@ -85,7 +86,16 @@ class FileTransferTest extends TestCase {
 		$this->target->file_put_contents('copy.txt', 'existing');
 		$this->target->partFiles = $partFiles;
 		$this->source->unreadable[] = 'file.txt';
-		$this->assertFalse($this->copy());
+		// in einem Ordner mit vielen Dateien ist das der einzige Hinweis, an welcher es liegt
+		$logger = $this->createMock(ILogger::class);
+		$logger->expects($this->once())->method('error')->with($this->stringContains('"file.txt"'));
+		$original = \OC::$server->getLogger();
+		self::invokePrivate(\OC::$server, 'logger', [$logger]);
+		try {
+			$this->assertFalse($this->copy());
+		} finally {
+			self::invokePrivate(\OC::$server, 'logger', [$original]);
+		}
 		$this->assertSame('existing', $this->target->file_get_contents('copy.txt'));
 	}
 
@@ -117,6 +127,18 @@ class FileTransferTest extends TestCase {
 		$source = $this->getMockBuilder(RemoteStorage::class)->setMethods(['filesize'])->getMock();
 		$source->file_put_contents('file.txt', self::CONTENT);
 		$source->method('filesize')->willReturn(3);
+		$this->source = $source;
+		$this->assertTrue($this->copy());
+		$this->assertSame(self::CONTENT, $this->target->file_get_contents('copy.txt'));
+	}
+
+	/**
+	 * Google-Dokumente werden erst beim Abruf in ein anderes Format gebracht und sind dann auch kürzer.
+	 */
+	public function testExportedFileHasNoKnownSize() {
+		$source = $this->getMockBuilder(RemoteStorage::class)->setMethods(['stat'])->getMock();
+		$source->file_put_contents('file.txt', self::CONTENT);
+		$source->method('stat')->willReturn(['size' => 1024, 'mtime' => 1700000000, 'exported' => true]);
 		$this->source = $source;
 		$this->assertTrue($this->copy());
 		$this->assertSame(self::CONTENT, $this->target->file_get_contents('copy.txt'));

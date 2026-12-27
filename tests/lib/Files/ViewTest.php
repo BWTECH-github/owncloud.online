@@ -1244,10 +1244,10 @@ class ViewTest extends TestCase {
 		$this->assertFalse($storage2->getCache()->get('foo.txt'));
 		$this->assertTrue($storage1->file_exists('foo.txt'));
 
-		// if target exists, it will be deleted too
+		// if target exists, it stays as it is
 		$this->assertFalse($view->$operation('/test/foo.txt', '/test/sub/storage/existing.txt'));
-		$this->assertFalse($storage2->file_exists('existing.txt'));
-		$this->assertFalse($storage2->getCache()->get('existing.txt'));
+		$this->assertSame('0123', \file_get_contents($storage2->getSourcePath('existing.txt')));
+		$this->assertSame(4, $storage2->getCache()->get('existing.txt')['size']);
 		$this->assertTrue($storage1->file_exists('foo.txt'));
 
 		// move folder

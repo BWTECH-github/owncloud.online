@@ -1135,10 +1135,6 @@ class VersioningTest extends TestCase {
 	}
 
 	/**
-	 * @param string $hookName name of hook called
-	 * @param array $params variable to receive parameters provided by hook
-	 */
-	/**
 	 * Neben „report.txt.v1700000000“ liegt für den Ordner „report.txt“ der Ordner mit den Fassungen
 	 * der Dateien darin. Er heißt genau so wie der gesuchte Name, ist aber keine Fassung.
 	 */
@@ -1163,6 +1159,9 @@ class VersioningTest extends TestCase {
 				$storage->partFiles = false;
 				$storage->commitError = new \RuntimeException('no connection');
 			}, true, 2],
+			'storage is full' => [static function (RemoteStorage $storage) {
+				$storage->room = 1;
+			}, false, 2],
 			'current content cannot be kept' => [static function (RemoteStorage $storage) {
 				$storage->unreadable = ['plan.txt'];
 			}, false, 1],
@@ -1193,6 +1192,7 @@ class VersioningTest extends TestCase {
 		}
 		$storage->unwritable = $storage->unreadable = [];
 		$storage->partFiles = true;
+		$storage->room = null;
 
 		$this->assertSame('current content', $this->rootView->file_get_contents("/$this->user1/files/Remote/plan.txt"));
 		$this->assertSame(\strlen('current content'), $this->rootView->getFileInfo("/$this->user1/files/Remote/plan.txt")->getSize());
@@ -1241,6 +1241,10 @@ class VersioningTest extends TestCase {
 		);
 	}
 
+	/**
+	 * @param string $hookName name of hook called
+	 * @param array $params variable to receive parameters provided by hook
+	 */
 	private function connectMockHooks($hookName, &$params): void {
 		if ($hookName === null) {
 			return;

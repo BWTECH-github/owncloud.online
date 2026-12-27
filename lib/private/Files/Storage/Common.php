@@ -39,6 +39,7 @@
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
  *   - moving to another storage: only delete the original after a complete copy
+ *   - copying over an existing file: replace it only after a complete copy
  */
 
 namespace OC\Files\Storage;
@@ -261,6 +262,9 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			while (($file = \readdir($dir)) !== false) {
 				if (!Filesystem::isIgnoredDir($file) && !Filesystem::isForbiddenFileOrDir($file)) {
 					if (!$this->copy($path1 . '/' . $file, $path2 . '/' . $file)) {
+						\closedir($dir);
+						// die halbe Kopie stünde in keiner Dateiliste und belegte trotzdem Platz
+						$this->rmdir($path2);
 						return false;
 					}
 				}
@@ -268,10 +272,40 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			\closedir($dir);
 			return true;
 		} else {
-			$result = FileTransfer::copy($this, $path1, $this, $path2);
+			$result = $this->replaceFile($path2, function ($target) use ($path1) {
+				return FileTransfer::copy($this, $path1, $this, $target);
+			});
 			$this->removeCachedFile($path2);
 			return $result;
 		}
+	}
+
+	/**
+	 * Setzt neuen Inhalt erst dann an die Stelle einer vorhandenen Datei, wenn er vollständig ist.
+	 * Direkt in sie geschrieben, wäre sie nach einer abgerissenen Verbindung oder bei voller Platte weg.
+	 *
+	 * @param string $path
+	 * @param callable $write schreibt den Inhalt an den Pfad, den es bekommt; false, wenn es nicht geklappt hat
+	 * @return bool
+	 */
+	protected function replaceFile($path, callable $write) {
+		$folder = \dirname($path);
+		$folder = $folder === '.' ? '' : \rtrim($folder, '/');
+		if (!$this->usePartFile() || !$this->file_exists($path) || !$this->isCreatable($folder)) {
+			return $write($path);
+		}
+
+		$partFile = ($folder === '' && $path[0] !== '/' ? '' : "$folder/") . '.ocTransferId' . \rand() . '.part';
+		$replaced = false;
+		try {
+			$replaced = $write($partFile) && $this->rename($partFile, $path);
+		} finally {
+			// Scheitert erst das Umbenennen, kann die alte Datei schon weg sein. Dann ist dies die einzige Kopie
+			if (!$replaced && $this->file_exists($path) && $this->file_exists($partFile)) {
+				$this->unlink($partFile);
+			}
+		}
+		return $replaced;
 	}
 
 	public function getMimeType($path) {
@@ -610,6 +644,7 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			if (!\is_resource($dh)) {
 				// Kein Zugriff auf den Inhalt ist kein leerer Ordner: moveFromStorage() löschte sonst
 				// den Ordner in der Quelle, obwohl nichts kopiert wurde
+				FileTransfer::logUnreadable($sourceInternalPath);
 				return false;
 			}
 			$result = $this->mkdir($targetInternalPath);
@@ -624,7 +659,9 @@ abstract class Common implements Storage, ILockingStorage, IVersionedStorage, IP
 			// for this operation. Same is true for all other operations which
 			// are not the same as the original one.Once this is fixed we also
 			// need to adjust the encryption wrapper.
-			$result = FileTransfer::copy($sourceStorage, $sourceInternalPath, $this, $targetInternalPath);
+			$result = $this->replaceFile($targetInternalPath, function ($target) use ($sourceStorage, $sourceInternalPath) {
+				return FileTransfer::copy($sourceStorage, $sourceInternalPath, $this, $target);
+			});
 			if ($result and $preserveMtime) {
 				$this->touch($targetInternalPath, $sourceStorage->filemtime($sourceInternalPath));
 			}

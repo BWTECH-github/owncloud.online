@@ -44,6 +44,7 @@ class FileTransfer {
 	public static function copy(IStorage $sourceStorage, $sourcePath, IStorage $targetStorage, $targetPath): bool {
 		$source = $sourceStorage->fopen($sourcePath, 'r');
 		if (!\is_resource($source)) {
+			self::logUnreadable($sourcePath);
 			return false;
 		}
 		$target = null;
@@ -71,6 +72,16 @@ class FileTransfer {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Wer einen Ordner verschiebt oder löscht, erfährt nur, dass es nicht ging. Welche Datei darin der
+	 * Grund ist, muss sich nachlesen lassen.
+	 *
+	 * @param string $path
+	 */
+	public static function logUnreadable($path) {
+		\OC::$server->getLogger()->error("\"$path\" could not be opened for reading, so it was not copied", ['app' => 'core']);
 	}
 
 	/**
@@ -107,6 +118,10 @@ class FileTransfer {
 		}
 		$size = $sourceStorage->filesize($sourcePath);
 		if (!\is_numeric($size) || $count >= $size) {
+			return true;
+		}
+		if (!empty($sourceStorage->stat($sourcePath)['exported'])) {
+			// der Inhalt entsteht erst beim Abruf, wie lang er wird, steht vorher nirgends
 			return true;
 		}
 		\OC::$server->getLogger()->error(
