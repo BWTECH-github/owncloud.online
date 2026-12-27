@@ -84,7 +84,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 
 	public function testPutContentsNewFileNoUpdate() {
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_ALL - Constants::PERMISSION_UPDATE);
-		$this->assertTrue($storage->file_put_contents('foo', 'bar'));
+		$this->assertSame(3, $storage->file_put_contents('foo', 'bar'));
 		$this->assertEquals('bar', $storage->file_get_contents('foo'));
 	}
 
@@ -97,6 +97,14 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->sourceStorage->touch('foo');
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_ALL - Constants::PERMISSION_UPDATE);
 		$this->assertFalse($storage->file_put_contents('foo', 'bar'));
+	}
+
+	/**
+	 * Eine geleerte Datei ist kein Fehlschlag.
+	 */
+	public function testPutContentsReturnsTheNumberOfBytes() {
+		$this->assertSame(3, $this->instance->file_put_contents('foo', 'bar'));
+		$this->assertSame(0, $this->instance->file_put_contents('foo', ''));
 	}
 
 	public function testFopenExistingFileNoUpdate() {

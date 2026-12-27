@@ -118,7 +118,7 @@ class DirMaskTest extends TestCase {
 
 	public function testFilePutContents() {
 		$storage = $this->getStorage(Constants::PERMISSION_ALL);
-		$this->assertTrue($storage->file_put_contents(
+		$this->assertSame(9, $storage->file_put_contents(
 			'masked/barbaz.txt',
 			'something'
 		));

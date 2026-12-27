@@ -19,27 +19,35 @@
 
 namespace OC\Files\Storage\Wrapper;
 
+use OCP\Constants;
+
 /**
  * Rechte eines öffentlichen Links über den Speichern des Besitzers.
  *
- * Die Maske liegt über jedem Speicher, also auch über dem Ordner cache/ des
- * Besitzers, in dem der Server die Chunks des alten Chunk-Verfahrens
- * zwischenlagert. Fehlt dem Link das Löschrecht (Datei-Ablage, "Hochladen und
- * Ansehen"), konnte der Server sie dort nicht mehr entfernen: Nach dem
- * Zusammensetzen blieb jeder Upload ein zweites Mal liegen, bis der Besitzer
- * sich das nächste Mal anmeldete.
+ * Die Maske liegt über jedem Speicher, also auch über den Ordnern neben files/,
+ * die der Server selbst verwaltet. Über den Link sind sie nicht erreichbar, der
+ * bleibt auf den geteilten Ordner unter files/ beschränkt. Was der Server dort
+ * erledigen muss, damit der Schreibzugriff des Links gelingt, darf nicht an den
+ * Rechten des Links scheitern:
  *
- * Der Ordner ist über den Link nicht erreichbar, der bleibt auf den geteilten
- * Ordner unter files/ beschränkt. Ausgenommen ist deshalb nur das Entfernen, und
- * nur dort; für die Dateien des Besitzers gilt die Maske unverändert.
+ * - cache/: Die Chunks des alten Chunk-Verfahrens entfernen. Ohne Löschrecht
+ *   (Datei-Ablage, "Hochladen und Ansehen") blieb sonst nach dem Zusammensetzen
+ *   jeder Upload ein zweites Mal liegen, bis der Besitzer sich anmeldete.
+ * - files_versions/: Den Ordner für die frühere Fassung anlegen. Ein Link auf
+ *   eine einzelne Datei darf sie ändern, aber nichts anlegen. Gab es den Ordner
+ *   noch nicht, war der bisherige Inhalt nach dem Überschreiben verloren.
+ * - files_encryption/: Schlüssel ablegen und entfernen. Bekam eine bisher
+ *   unverschlüsselte Datei über einen solchen Link neuen Inhalt, ging ihr
+ *   Schlüssel verloren, und niemand konnte sie je wieder öffnen.
+ *
+ * Für alles unter files/ gilt die Maske unverändert.
  */
 class PublicLinkPermissionsMask extends PermissionsMask {
-	/**
-	 * @var string|null Pfad des Zwischenspeichers in diesem Speicher mit "/" am
-	 * Ende, '' wenn der Speicher selbst der Zwischenspeicher ist, null wenn er
-	 * woanders liegt
-	 */
-	private $cachePath;
+	/** @var string|null wo der Speicher eingehängt ist, mit "/" am Ende, z. B. "/alice/" */
+	private $mountPoint;
+
+	/** @var string|null Zwischenspeicher des Besitzers mit "/" am Ende, z. B. "/alice/cache/" */
+	private $cacheDir;
 
 	/**
 	 * @param array $arguments ['storage' => $storage, 'mask' => $mask, 'mountPoint' => $mountPoint, 'cacheDir' => $cacheDir]
@@ -50,43 +58,48 @@ class PublicLinkPermissionsMask extends PermissionsMask {
 	 */
 	public function __construct($arguments) {
 		parent::__construct($arguments);
-		$mountPoint = $arguments['mountPoint'] ?? null;
-		$cacheDir = $arguments['cacheDir'] ?? null;
-		if (\is_string($mountPoint) && \is_string($cacheDir)) {
-			// beide mit "/" am Ende, damit "/alice/cache/" nicht auch zu "/ali/" oder "cachefiles/" passt
-			$mountPoint = \rtrim($mountPoint, '/') . '/';
-			$cacheDir = \rtrim($cacheDir, '/') . '/';
-			if (\strncmp($cacheDir, $mountPoint, \strlen($mountPoint)) === 0) {
-				$this->cachePath = \substr($cacheDir, \strlen($mountPoint));
-			}
+		if (\is_string($arguments['mountPoint'] ?? null)) {
+			$this->mountPoint = \rtrim($arguments['mountPoint'], '/') . '/';
 		}
+		if (\is_string($arguments['cacheDir'] ?? null)) {
+			$this->cacheDir = \rtrim($arguments['cacheDir'], '/') . '/';
+		}
+	}
+
+	protected function maskAllows($path, $permissions) {
+		return parent::maskAllows($path, $permissions)
+			|| ($permissions & ~$this->getServerPermissions($path)) === 0;
 	}
 
 	/**
 	 * @param string $path
-	 * @return bool ob $path eine Datei im Zwischenspeicher meint, nicht den Ordner selbst
+	 * @return int was der Server an dieser Stelle auch ohne die Rechte des Links darf
 	 */
-	private function isInCache($path) {
-		if ($this->cachePath === null) {
-			return false;
+	private function getServerPermissions($path): int {
+		if ($this->mountPoint === null || \strpos('/' . $path . '/', '/../') !== false) {
+			return 0;
 		}
-		$length = \strlen($this->cachePath);
-		return \strlen($path) > $length
-			&& \strncmp($path, $this->cachePath, $length) === 0
-			&& \strpos('/' . $path . '/', '/../') === false;
-	}
-
-	public function isDeletable($path) {
-		if ($this->isInCache($path)) {
-			return $this->getWrapperStorage()->isDeletable($path);
+		$fullPath = $this->mountPoint . \ltrim((string)$path, '/');
+		$parts = \explode('/', \trim($fullPath, '/'));
+		$folder = $parts[1] ?? '';
+		if ($folder === 'files') {
+			// die Dateien eines Kontos, auch wenn ein Ordner darin zufällig so heißt wie einer der unteren
+			return 0;
 		}
-		return parent::isDeletable($path);
-	}
-
-	public function unlink($path) {
-		if ($this->isInCache($path)) {
-			return $this->getWrapperStorage()->unlink($path);
+		// auch "/files_encryption/" für systemweite Speicher und ein eigener Ort für die Schlüssel davor
+		if (\in_array('files_encryption', $parts, true)) {
+			return Constants::PERMISSION_ALL;
 		}
-		return parent::unlink($path);
+		if ($folder === 'files_versions') {
+			return Constants::PERMISSION_CREATE;
+		}
+		if ($this->cacheDir !== null
+			&& \strlen($fullPath) > \strlen($this->cacheDir)
+			&& \strncmp($fullPath, $this->cacheDir, \strlen($this->cacheDir)) === 0
+		) {
+			// nur was darin liegt, nicht der Ordner selbst
+			return Constants::PERMISSION_DELETE;
+		}
+		return 0;
 	}
 }

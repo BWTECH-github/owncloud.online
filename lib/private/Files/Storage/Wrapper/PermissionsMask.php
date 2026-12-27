@@ -22,6 +22,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - let subclasses decide by path
+ *   - file_put_contents() returns the number of bytes like every other storage
  */
 
 namespace OC\Files\Storage\Wrapper;
@@ -53,24 +59,29 @@ class PermissionsMask extends Wrapper {
 		$this->mask = $arguments['mask'];
 	}
 
-	private function checkMask($permissions) {
+	/**
+	 * @param string $path
+	 * @param int $permissions
+	 * @return bool whether the mask allows an operation that needs $permissions on $path
+	 */
+	protected function maskAllows($path, $permissions) {
 		return ($this->mask & $permissions) === $permissions;
 	}
 
 	public function isUpdatable($path) {
-		return $this->checkMask(Constants::PERMISSION_UPDATE) and parent::isUpdatable($path);
+		return $this->maskAllows($path, Constants::PERMISSION_UPDATE) and parent::isUpdatable($path);
 	}
 
 	public function isCreatable($path) {
-		return $this->checkMask(Constants::PERMISSION_CREATE) and parent::isCreatable($path);
+		return $this->maskAllows($path, Constants::PERMISSION_CREATE) and parent::isCreatable($path);
 	}
 
 	public function isDeletable($path) {
-		return $this->checkMask(Constants::PERMISSION_DELETE) and parent::isDeletable($path);
+		return $this->maskAllows($path, Constants::PERMISSION_DELETE) and parent::isDeletable($path);
 	}
 
 	public function isSharable($path) {
-		return $this->checkMask(Constants::PERMISSION_SHARE) and parent::isSharable($path);
+		return $this->maskAllows($path, Constants::PERMISSION_SHARE) and parent::isSharable($path);
 	}
 
 	public function getPermissions($path) {
@@ -83,33 +94,35 @@ class PermissionsMask extends Wrapper {
 
 	public function rename($path1, $path2) {
 		// allow renaming part files
-		return ($this->isPartFile($path1) || $this->checkMask(Constants::PERMISSION_UPDATE)) && parent::rename($path1, $path2);
+		$allowed = $this->isPartFile($path1)
+			|| ($this->maskAllows($path1, Constants::PERMISSION_UPDATE) && $this->maskAllows($path2, Constants::PERMISSION_UPDATE));
+		return $allowed && parent::rename($path1, $path2);
 	}
 
 	public function copy($path1, $path2) {
-		return $this->checkMask(Constants::PERMISSION_CREATE) and parent::copy($path1, $path2);
+		return $this->maskAllows($path2, Constants::PERMISSION_CREATE) and parent::copy($path1, $path2);
 	}
 
 	public function touch($path, $mtime = null) {
 		$permissions = $this->file_exists($path) ? Constants::PERMISSION_UPDATE : Constants::PERMISSION_CREATE;
-		return ($this->isPartFile($path) || $this->checkMask($permissions)) && parent::touch($path, $mtime);
+		return ($this->isPartFile($path) || $this->maskAllows($path, $permissions)) && parent::touch($path, $mtime);
 	}
 
 	public function mkdir($path) {
-		return $this->checkMask(Constants::PERMISSION_CREATE) and parent::mkdir($path);
+		return $this->maskAllows($path, Constants::PERMISSION_CREATE) and parent::mkdir($path);
 	}
 
 	public function rmdir($path) {
-		return $this->checkMask(Constants::PERMISSION_DELETE) and parent::rmdir($path);
+		return $this->maskAllows($path, Constants::PERMISSION_DELETE) and parent::rmdir($path);
 	}
 
 	public function unlink($path) {
-		return ($this->isPartFile($path) || $this->checkMask(Constants::PERMISSION_DELETE)) && parent::unlink($path);
+		return ($this->isPartFile($path) || $this->maskAllows($path, Constants::PERMISSION_DELETE)) && parent::unlink($path);
 	}
 
 	public function file_put_contents($path, $data) {
 		$permissions = $this->file_exists($path) ? Constants::PERMISSION_UPDATE : Constants::PERMISSION_CREATE;
-		return ($this->isPartFile($path) || $this->checkMask($permissions)) && parent::file_put_contents($path, $data);
+		return ($this->isPartFile($path) || $this->maskAllows($path, $permissions)) ? parent::file_put_contents($path, $data) : false;
 	}
 
 	public function fopen($path, $mode) {
@@ -117,7 +130,7 @@ class PermissionsMask extends Wrapper {
 			return parent::fopen($path, $mode);
 		} else {
 			$permissions = $this->file_exists($path) ? Constants::PERMISSION_UPDATE : Constants::PERMISSION_CREATE;
-			return ($this->isPartFile($path) || $this->checkMask($permissions)) ? parent::fopen($path, $mode) : false;
+			return ($this->isPartFile($path) || $this->maskAllows($path, $permissions)) ? parent::fopen($path, $mode) : false;
 		}
 	}
 
