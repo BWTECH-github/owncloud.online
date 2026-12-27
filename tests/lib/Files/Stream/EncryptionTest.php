@@ -2,13 +2,23 @@
 
 namespace Test\Files\Stream;
 
+use OC\Files\Cache\CacheEntry;
+use OC\Files\Stream\Close;
+use OC\Files\Stream\Quota;
 use OC\Files\View;
 use OC\User\Manager;
+use OCP\Files\Cache\ICache;
 use Test\TestCase;
 
 class EncryptionTest extends TestCase {
 	/** @var  \OCP\Encryption\IEncryptionModule | \PHPUnit\Framework\MockObject\MockObject  */
 	private $encryptionModule;
+
+	/** @var \OC\Files\Storage\Storage | \PHPUnit\Framework\MockObject\MockObject */
+	private $storage;
+
+	/** @var \OC\Files\Storage\Wrapper\Encryption | \PHPUnit\Framework\MockObject\MockObject */
+	private $encryptionStorage;
 
 	/**
 	 * @param string $fileName
@@ -16,10 +26,13 @@ class EncryptionTest extends TestCase {
 	 * @param integer $unencryptedSize
 	 * @return resource
 	 */
-	protected function getStream($fileName, $mode, $unencryptedSize, $wrapper = '\OC\Files\Stream\Encryption') {
+	protected function getStream($fileName, $mode, $unencryptedSize, $wrapper = '\OC\Files\Stream\Encryption', $usePartFile = true, $space = null) {
 		\clearstatcache();
 		$size = \filesize($fileName);
 		$source = \fopen($fileName, $mode);
+		if ($space !== null) {
+			$source = Quota::wrap($source, $space);
+		}
 		$internalPath = $fileName;
 		$fullPath = $fileName;
 		$header = [];
@@ -29,6 +42,9 @@ class EncryptionTest extends TestCase {
 			->disableOriginalConstructor()->getMock();
 		$encStorage = $this->getMockBuilder('\OC\Files\Storage\Wrapper\Encryption')
 			->disableOriginalConstructor()->getMock();
+		$storage->method('usePartFile')->willReturn($usePartFile);
+		$this->storage = $storage;
+		$this->encryptionStorage = $encStorage;
 		$config = $this->getMockBuilder('\OCP\IConfig')
 			->disableOriginalConstructor()
 			->getMock();
@@ -326,6 +342,140 @@ class EncryptionTest extends TestCase {
 		$this->assertEquals($expectedData, $data);
 
 		\unlink($fileName);
+	}
+
+	/**
+	 * Wie bei S3: Der Speicher bekommt den Inhalt erst beim Schließen.
+	 *
+	 * @return resource
+	 */
+	private function getStreamToBufferingStorage(?\Exception $commitError, array &$stored, ?int $space = null) {
+		$tmpFile = \OC::$server->getTempManager()->getTemporaryFile();
+		Close::registerCallback($tmpFile, static function ($tmpFile) use ($commitError, &$stored) {
+			if ($commitError !== null) {
+				throw $commitError;
+			}
+			$stored[] = \file_get_contents($tmpFile);
+		});
+		return $this->getStream('close://' . $tmpFile, 'w', 0, '\OC\Files\Stream\Encryption', false, $space);
+	}
+
+	/**
+	 * end() stellt Schlüssel und Fassungsnummer auf den neuen Inhalt um. Bekommt der Speicher ihn
+	 * nicht, darf auch das nicht geschehen.
+	 */
+	public function testDiscardedStreamIsNotFinished() {
+		$stored = [];
+		$stream = $this->getStreamToBufferingStorage(null, $stored);
+		$this->encryptionModule->expects($this->never())->method('end');
+		$this->encryptionStorage->expects($this->never())->method('updateUnencryptedSize');
+		\fwrite($stream, 'half');
+
+		Close::discard($stream);
+		$this->assertSame([], $stored);
+	}
+
+	public function dataVersionAfterClosing() {
+		return [
+			'storage takes the content' => [null, false],
+			'storage refuses the content' => [new \Exception('no space left'), true],
+		];
+	}
+
+	/**
+	 * Die Fassungsnummer steckt in der Signatur jedes Blocks. Mit einer falschen lässt sich die
+	 * unveränderte Datei nicht mehr öffnen.
+	 *
+	 * @dataProvider dataVersionAfterClosing
+	 */
+	public function testVersionAfterClosing(?\Exception $commitError, bool $restored) {
+		$stored = [];
+		$stream = $this->getStreamToBufferingStorage($commitError, $stored);
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturn(new CacheEntry(['fileid' => 5, 'encrypted' => 3, 'encryptedVersion' => 3]));
+		$cache->expects($restored ? $this->once() : $this->never())
+			->method('update')
+			->with(5, ['encrypted' => 3, 'encryptedVersion' => 3]);
+		$this->storage->method('getCache')->willReturn($cache);
+		\fwrite($stream, 'complete');
+
+		$caught = null;
+		try {
+			\fclose($stream);
+		} catch (\Exception $e) {
+			$caught = $e;
+		}
+		$this->assertSame($commitError, $caught);
+		$this->assertCount($restored ? 0 : 1, $stored);
+	}
+
+	/**
+	 * Ohne seinen Schlüssel ist der neue Inhalt wertlos. Der Speicher darf ihn nicht bekommen,
+	 * auch nicht, wenn PHP den Strom am Ende selbst schließt.
+	 */
+	public function testContentWithoutKeyIsDiscarded() {
+		$stored = [];
+		$stream = $this->getStreamToBufferingStorage(null, $stored);
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturn(new CacheEntry(['fileid' => 5, 'encrypted' => 3, 'encryptedVersion' => 3]));
+		$cache->expects($this->once())
+			->method('update')
+			->with(5, ['encrypted' => 3, 'encryptedVersion' => 3]);
+		$this->storage->method('getCache')->willReturn($cache);
+		$keyError = new \RuntimeException('Could not store the encryption key of the file');
+		$this->encryptionModule->expects($this->once())->method('end')->willThrowException($keyError);
+		\fwrite($stream, 'complete');
+
+		$caught = null;
+		try {
+			\fclose($stream);
+		} catch (\Exception $e) {
+			$caught = $e;
+		}
+		unset($stream);
+		\gc_collect_cycles();
+		$this->assertSame($keyError, $caught);
+		$this->assertSame([], $stored);
+	}
+
+	public function dataStorageWithoutSpace() {
+		return [
+			'not even the header' => [100, 10, true],
+			// der letzte Block wird erst beim Schließen geschrieben
+			'the header only' => [8192, 10, false],
+			'half of the last block' => [8192 + 5, 10, false],
+			'a block in the middle' => [8192 + 8192 + 5, 4 * 6126, true],
+		];
+	}
+
+	/**
+	 * Kopf und verschlüsselte Blöcke sieht nur dieser Strom. Nimmt der Speicher sie nicht ganz an,
+	 * darf der Aufrufer nicht glauben, seine Datei sei gespeichert.
+	 *
+	 * @dataProvider dataStorageWithoutSpace
+	 */
+	public function testContentThatDoesNotFitIsDiscarded(int $space, int $length, bool $noticedWhileWriting) {
+		$stored = [];
+		$stream = $this->getStreamToBufferingStorage(null, $stored, $space);
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturn(new CacheEntry(['fileid' => 5, 'encrypted' => 3, 'encryptedVersion' => 3]));
+		$this->storage->method('getCache')->willReturn($cache);
+		$this->encryptionModule->expects($this->never())->method('end');
+		$this->encryptionStorage->expects($this->never())->method('updateUnencryptedSize');
+		$written = \fwrite($stream, \str_repeat('x', $length));
+
+		$caught = null;
+		try {
+			\fclose($stream);
+		} catch (\Exception $e) {
+			$caught = $e;
+		}
+		unset($stream);
+		\gc_collect_cycles();
+		$this->assertInstanceOf(\RuntimeException::class, $caught);
+		$this->assertStringContainsString('no space left', $caught->getMessage());
+		$this->assertSame([], $stored);
+		$this->assertSame($noticedWhileWriting, $written < $length);
 	}
 
 	/**

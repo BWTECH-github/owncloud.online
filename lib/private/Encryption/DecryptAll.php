@@ -21,6 +21,13 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-27.
+ * Changes:
+ *   - a file that was only marked as encrypted does not count as a failure
+ *   - decrypt versions and the trash bin as well, keep files that could not be decrypted
+ *   - PHP 8.4 compatibility
  */
 
 namespace OC\Encryption;
@@ -311,6 +318,11 @@ class DecryptAll {
 			// Kopie wird entfernt, der Fehler geht an den Aufrufer, der die Datei als
 			// fehlgeschlagen sammelt. Das Kennzeichen im Dateicache bleibt stehen.
 			$this->removeDecryptedCopy($target);
+			$info = $this->rootView->getFileInfo($source, false);
+			if ($info && !$info->isEncrypted()) {
+				// war gar nicht verschlüsselt, der Verschlüsselungs-Wrapper hat den Vermerk beim Lesen berichtigt
+				return false;
+			}
 			throw $e;
 		}
 

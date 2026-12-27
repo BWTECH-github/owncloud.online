@@ -24,8 +24,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-02.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - moving to another storage: only delete the original after a complete copy
+ *   - file_put_contents() fails if the content could not be written completely
+ *   - keep the existing file if the encryption module refuses to write it
+ *   - versions of files that are not encrypted stay readable
  *   - cut per-request hot-path costs across session, cache, storage and status
  *   - Adjust code to avoid PHP8 messages (#41597)
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -40,7 +44,9 @@ use OC\Encryption\Util;
 use OC\Files\Cache\CacheEntry;
 use OC\Files\Filesystem;
 use OC\Files\Mount\Manager;
+use OC\Files\Storage\FileTransfer;
 use OC\Files\Storage\LocalTempFileTrait;
+use OC\Files\Stream\Close;
 use OC\Memcache\ArrayCache;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Encryption\IFile;
@@ -241,6 +247,11 @@ class Encryption extends Wrapper {
 		$handle = $this->fopen($path, 'w');
 		if (\is_resource($handle)) {
 			$written = \fwrite($handle, $data);
+			if ($written !== \strlen($data)) {
+				// Platte oder Kontingent voll. Die kleinere Zahl hielten die Aufrufer für einen Erfolg.
+				Close::discard($handle);
+				return false;
+			}
 			\fclose($handle);
 			return $written;
 		}
@@ -533,9 +544,23 @@ class Encryption extends Wrapper {
 				}
 
 				$headerSize = $this->getHeaderSize($path);
-				$source = $this->storage->fopen($path, $mode);
-				if (!\is_resource($source)) {
-					return false;
+				if ($headerSize === 0 && $mode[0] !== 'w' && !$this->hasLegacyFormat($path)) {
+					return $this->openFileWithoutHeader($path, $mode);
+				}
+				$notOpened = new \RuntimeException("Could not open $path");
+				if ($mode[0] === 'w' && $this->storage->file_exists($path)) {
+					$source = function () use ($path, $mode, $notOpened) {
+						$source = $this->storage->fopen($path, $mode);
+						if (!\is_resource($source)) {
+							throw $notOpened;
+						}
+						return $source;
+					};
+				} else {
+					$source = $this->storage->fopen($path, $mode);
+					if (!\is_resource($source)) {
+						return false;
+					}
 				}
 
 				if (isset($this->sourcePath[$path])) {
@@ -543,30 +568,84 @@ class Encryption extends Wrapper {
 				} else {
 					$sourceFileOfRename = null;
 				}
-				$handle = \OC\Files\Stream\Encryption::wrap(
-					$source,
-					$path,
-					$fullPath,
-					$header,
-					$this->uid,
-					$encryptionModule,
-					$this->storage,
-					$this,
-					$this->util,
-					$this->fileHelper,
-					$mode,
-					$size,
-					$unencryptedSize,
-					$headerSize,
-					$signed,
-					$sourceFileOfRename
-				);
+				try {
+					$handle = \OC\Files\Stream\Encryption::wrap(
+						$source,
+						$path,
+						$fullPath,
+						$header,
+						$this->uid,
+						$encryptionModule,
+						$this->storage,
+						$this,
+						$this->util,
+						$this->fileHelper,
+						$mode,
+						$size,
+						$unencryptedSize,
+						$headerSize,
+						$signed,
+						$sourceFileOfRename
+					);
+				} catch (\Throwable $e) {
+					if ($e === $notOpened) {
+						return false;
+					}
+					if ($mode[0] === 'w' && \is_resource($source)) {
+						// a new file that never got any content
+						Close::discard($source);
+						$this->storage->unlink($path);
+					}
+					throw $e;
+				}
 				unset($this->sourcePath[$path]);
 
 				return $handle;
 			}
 		}
 
+		return $this->storage->fopen($path, $mode);
+	}
+
+	/**
+	 * Verschlüsselte Dateien haben einen Kopf. Nur ownCloud 7 und älter schrieb ihn noch nicht, dort endet
+	 * aber jeder Block mit der Kennung „00iv00“, dem Startwert (16 Zeichen) und „xx“.
+	 *
+	 * @param string $path
+	 * @return bool
+	 */
+	private function hasLegacyFormat($path) {
+		$realFile = OC_Util::stripPartialFileExtension($path);
+		$firstBlock = $this->readFirstBlock($this->storage->file_exists($realFile) ? $realFile : $path);
+		return \substr($firstBlock, -24, 6) === '00iv00';
+	}
+
+	/**
+	 * Laut Dateicache ist die Datei verschlüsselt, ihr Inhalt ist es nicht. Bis 11.1.4 bekamen Fassungen von
+	 * Dateien aus der Zeit vor dem Einschalten der Verschlüsselung diesen Vermerk, und jede daraus
+	 * wiederhergestellte Datei. Als Größe steht dann die auf dem Speicher im Cache oder die, welche
+	 * fixUnencryptedSize() daraus errechnet hat: alle Blöcke ohne den letzten, ohne Kopf zu je 6126 Byte.
+	 * In diesem Fall wird der Eintrag berichtigt. Alles andere kann eine beschädigte Datei sein und bleibt
+	 * ein Fehler.
+	 *
+	 * @param string $path
+	 * @param string $mode
+	 * @return resource|bool
+	 */
+	private function openFileWithoutHeader($path, $mode) {
+		$info = $this->getCache()->get($path);
+		$size = $this->storage->filesize($path);
+		$calculatedSize = ((int)\ceil($size / $this->util->getBlockSize()) - 1) * 6126;
+		if ($info === false || !$size || !\in_array($info['size'], [$size, $calculatedSize], true)) {
+			throw new \RuntimeException("$path is marked as encrypted, but its content has no encryption header");
+		}
+
+		$this->logger->warning("$path was marked as encrypted, but is not encrypted. The entry in the file cache has been corrected", ['app' => 'core']);
+		$this->getCache()->update($info['fileid'], ['encrypted' => false, 'encryptedVersion' => 0, 'size' => $size]);
+		if ($info['size'] !== $size) {
+			// der Aufrufer kennt noch die falsche Größe und bekäme eine leere oder abgeschnittene Datei
+			throw new \RuntimeException("The size of $path was wrong and has been corrected, please try again");
+		}
 		return $this->storage->fopen($path, $mode);
 	}
 
@@ -614,6 +693,10 @@ class Encryption extends Wrapper {
 	 */
 	protected function fixUnencryptedSize($path, $size, $unencryptedSize) {
 		$headerSize = $this->getHeaderSize($path);
+		if ($headerSize === 0 && !$this->hasLegacyFormat($path)) {
+			// der Inhalt ist nicht verschlüsselt, siehe openFileWithoutHeader()
+			return $size;
+		}
 		$header = $this->getHeader($path);
 		$encryptionModule = $this->getEncryptionModule($path);
 
@@ -715,7 +798,17 @@ class Encryption extends Wrapper {
 		if (!$this->encryptionManager->isEnabled()) {
 			return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
 		}
-		$result = $this->copyBetweenStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime, true);
+		$isNew = !$this->file_exists($targetInternalPath);
+		$result = false;
+		try {
+			$result = $this->copyBetweenStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime, true);
+		} finally {
+			if (!$result && $isNew && $this->is_dir($targetInternalPath)) {
+				// nur zum Teil angekommen, siehe Common::moveFromStorage()
+				$this->rmdir($targetInternalPath);
+				$this->getCache()->remove($targetInternalPath);
+			}
+		}
 		if ($result) {
 			if ($sourceStorage->is_dir($sourceInternalPath)) {
 				$result &= $sourceStorage->rmdir($sourceInternalPath);
@@ -844,7 +937,15 @@ class Encryption extends Wrapper {
 						$info['size']
 					);
 				}
-				$this->updateEncryptedVersion($sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename);
+				// Eine 1:1-Kopie ist genau so verschlüsselt wie ihre Quelle. Fassungen von Dateien aus der Zeit
+				// vor dem Einschalten der Verschlüsselung und von externen Speichern ohne Verschlüsselung
+				// bleiben offen; als verschlüsselt vermerkt, ließen sie sich nicht mehr lesen
+				if (isset($info['encrypted'])) {
+					$this->getCache()->put($targetInternalPath, [
+						'encrypted' => $info['encrypted'],
+						'encryptedVersion' => $info['encryptedVersion'] ?? (int)$info['encrypted']
+					]);
+				}
 			}
 			return $result;
 		}
@@ -864,41 +965,27 @@ class Encryption extends Wrapper {
 
 		if ($sourceStorage->is_dir($sourceInternalPath)) {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
+			if (!\is_resource($dh)) {
+				// Kein Zugriff auf den Inhalt ist kein leerer Ordner, siehe Common::copyFromStorage()
+				return false;
+			}
 			$result = $this->mkdir($targetInternalPath);
-			if (\is_resource($dh)) {
-				while ($result and ($file = \readdir($dh)) !== false) {
-					if (!Filesystem::isIgnoredDir($file)) {
-						$result &= $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file, false, $isRename);
-					}
+			while ($result and ($file = \readdir($dh)) !== false) {
+				if (!Filesystem::isIgnoredDir($file)) {
+					$result &= $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file, false, $isRename);
 				}
 			}
 		} else {
 			try {
-				$source = $sourceStorage->fopen($sourceInternalPath, 'r');
 				if ($isRename && (\count($mount) > 0)) {
 					$sourceStorageMountPoint = $mount[0]->getMountPoint();
 					$this->sourcePath[$targetInternalPath] = $sourceStorageMountPoint . '/' . $sourceInternalPath;
 				} else {
 					unset($this->sourcePath[$targetInternalPath]);
 				}
-				$target = $this->fopen($targetInternalPath, 'w');
-				list(, $result) = \OC_Helper::streamCopy($source, $target);
-				// fopen kann false liefern (Datei fehlt auf der Platte): dann ist der Kopiervorgang
-				// gescheitert, aber kein TypeError aus fclose(false) mit Fehler 500
-				if (\is_resource($source)) {
-					\fclose($source);
-				}
-				if (\is_resource($target)) {
-					\fclose($target);
-				}
+				$result = FileTransfer::copy($sourceStorage, $sourceInternalPath, $this, $targetInternalPath);
 			} catch (\Exception $e) {
 				Encryption::setDisableWriteEncryption(false);
-				if (\is_resource($source)) {
-					\fclose($source);
-				}
-				if (\is_resource($target)) {
-					\fclose($target);
-				}
 				throw $e;
 			}
 			if ($result) {
@@ -914,11 +1001,6 @@ class Encryption extends Wrapper {
 					// particular case.
 					$this->updateEncryptedVersion($sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename);
 				}
-			} else {
-				// delete partially written target file
-				$this->unlink($targetInternalPath);
-				// delete cache entry that was created by fopen
-				$this->getCache()->remove($targetInternalPath);
 			}
 		}
 		return (bool)$result;
@@ -1010,8 +1092,11 @@ class Encryption extends Wrapper {
 		$firstBlock = '';
 		if ($this->storage->file_exists($path)) {
 			$handle = $this->storage->fopen($path, 'r');
-			$firstBlock = \fread($handle, $this->util->getHeaderSize());
-			\fclose($handle);
+			// the caller notices by itself that the file cannot be opened
+			if (\is_resource($handle)) {
+				$firstBlock = \fread($handle, $this->util->getHeaderSize());
+				\fclose($handle);
+			}
 		}
 		return $firstBlock;
 	}

@@ -15,10 +15,14 @@ use OC\Files\Cache\Cache;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\PermissionsMask;
+use OC\Files\Stream\Close;
+use OC\Files\Stream\Quota;
 use OC\Files\View;
 use OC\User\Manager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\Files\Storage\Storage;
+use Test\Files\Storage\RemoteStorage;
 
 class EncryptionTest extends Storage {
 	/**
@@ -954,6 +958,270 @@ class EncryptionTest extends Storage {
 		$this->assertFalse(false);
 	}
 
+	public function dataSpaceForContent() {
+		return [
+			'enough' => [6, 6, ['foobar']],
+			'too little' => [5, false, []],
+			'none' => [0, false, []],
+		];
+	}
+
+	/**
+	 * Die Platte ist voll: Die Zahl der Bytes, die noch hineingingen, hielt der Aufrufer für einen Erfolg.
+	 *
+	 * @dataProvider dataSpaceForContent
+	 */
+	public function testFilePutContentsIsCompleteOrFails(int $space, $expected, array $expectedStored) {
+		$stored = [];
+		$tmpFile = \OC::$server->getTempManager()->getTemporaryFile();
+		Close::registerCallback($tmpFile, static function ($tmpFile) use (&$stored) {
+			$stored[] = \file_get_contents($tmpFile);
+		});
+		$wrapper = $this->getMockBuilder(Encryption::class)
+			->disableOriginalConstructor()
+			->setMethods(['fopen'])
+			->getMock();
+		$wrapper->method('fopen')->willReturn(Quota::wrap(\fopen('close://' . $tmpFile, 'w'), $space));
+
+		$this->assertSame($expected, $wrapper->file_put_contents('foo.txt', 'foobar'));
+		$this->assertSame($expectedStored, $stored);
+	}
+
+	/**
+	 * @return Encryption auf $storage, dessen Modul jedes Öffnen mit $refusal ablehnt
+	 */
+	private function getRefusingInstance(\OCP\Files\Storage $storage, ?\Exception $refusal): Encryption {
+		$module = $this->createMock(\OCP\Encryption\IEncryptionModule::class);
+		$module->method('shouldEncrypt')->willReturn(true);
+		$module->method('getUnencryptedBlockSize')->willReturn(8192);
+		$refusal === null ? $module->method('begin')->willReturn([]) : $module->method('begin')->willThrowException($refusal);
+		return $this->getInstanceWithModule($storage, $module, $this->cache);
+	}
+
+	private function getInstanceWithModule(\OCP\Files\Storage $storage, \OCP\Encryption\IEncryptionModule $module, Cache $cache): Encryption {
+		global $mockedMountPointEncryptionEnabled;
+		$mockedMountPointEncryptionEnabled = true;
+		$manager = $this->getMockBuilder(\OC\Encryption\Manager::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getEncryptionModule', 'isEnabled'])
+			->getMock();
+		$manager->method('isEnabled')->willReturn(true);
+		$manager->method('getEncryptionModule')->willReturn($module);
+		$this->util->method('isExcluded')->willReturn(false);
+		$instance = $this->getMockBuilder(Encryption::class)
+			->setConstructorArgs([
+				['storage' => $storage, 'root' => 'foo', 'mountPoint' => '/', 'mount' => $this->mount],
+				$manager, $this->util, $this->logger, $this->file, null, $this->keyStore, $this->update, $this->mountManager, $this->arrayCache
+			])
+			->onlyMethods(['getCache'])
+			->getMock();
+		$instance->method('getCache')->willReturn($cache);
+		return $instance;
+	}
+
+	/**
+	 * Cache mit genau einem Eintrag, der sich ändern lässt
+	 */
+	private function getCacheWithEntry(array $entry): Cache {
+		$entry = new \ArrayObject($entry + ['fileid' => 7, 'path' => 'foo.txt']);
+		$cache = $this->createMock(Cache::class);
+		$cache->method('get')->willReturnCallback(static function () use ($entry) {
+			return new \OC\Files\Cache\CacheEntry($entry->getArrayCopy());
+		});
+		$cache->method('update')->willReturnCallback(static function ($id, array $data) use ($entry) {
+			foreach ($data as $key => $value) {
+				$entry[$key] = $value;
+			}
+		});
+		return $cache;
+	}
+
+	public function dataFilesThatAreOnlyMarkedAsEncrypted() {
+		$content = 'written before encryption was switched on';
+		return [
+			'size got lost' => [$content, 0, 'please try again', false],
+			'size was calculated' => [\str_repeat('0123456789', 3000), 3 * 6126, 'please try again', false],
+			'size is right' => [$content, \strlen($content), null, false],
+			'could be a damaged file' => [$content, 12, 'no encryption header', true],
+			'nothing left on the storage' => ['', 12, 'no encryption header', true],
+		];
+	}
+
+	/**
+	 * Bis 11.1.4 galten Fassungen offener Dateien als verschlüsselt, ebenso daraus wiederhergestellte Dateien
+	 *
+	 * @dataProvider dataFilesThatAreOnlyMarkedAsEncrypted
+	 */
+	public function testFileThatIsOnlyMarkedAsEncrypted(string $content, int $size, ?string $error, bool $marked) {
+		$cache = $this->getCacheWithEntry(['encrypted' => true, 'encryptedVersion' => 1, 'size' => $size]);
+		$storage = $this->getMockBuilder(RemoteStorage::class)->onlyMethods(['getCache'])->getMock();
+		$storage->method('getCache')->willReturn($cache);
+		$storage->file_put_contents('foo.txt', $content);
+		$module = $this->createMock(\OCP\Encryption\IEncryptionModule::class);
+		$module->expects($this->never())->method('decrypt');
+		$instance = $this->getInstanceWithModule($storage, $module, $cache);
+
+		try {
+			$read = \stream_get_contents($instance->fopen('foo.txt', 'r'));
+			$this->assertNull($error);
+			$this->assertSame($content, $read);
+		} catch (\RuntimeException $e) {
+			$this->assertNotNull($error, $e->getMessage());
+			$this->assertStringContainsString($error, $e->getMessage());
+		}
+
+		$this->assertSame($marked, $cache->get('foo.txt')['encrypted']);
+		if (!$marked) {
+			$this->assertSame(\strlen($content), $cache->get('foo.txt')['size']);
+			$this->assertSame(\strlen($content), $instance->filesize('foo.txt'));
+			$this->assertSame($content, \stream_get_contents($instance->fopen('foo.txt', 'r')));
+		}
+	}
+
+	/**
+	 * Der Inhalt ist nicht verschlüsselt, also ist die Größe auf dem Speicher auch die richtige
+	 */
+	public function testSizeOfAFileThatIsOnlyMarkedAsEncrypted() {
+		$cache = $this->getCacheWithEntry(['encrypted' => true, 'encryptedVersion' => 1, 'size' => 11]);
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('foo.txt', 'old content');
+		$module = $this->createMock(\OCP\Encryption\IEncryptionModule::class);
+		$module->expects($this->never())->method('decrypt');
+
+		$this->assertSame(11, $this->getInstanceWithModule($storage, $module, $cache)->filesize('foo.txt'));
+	}
+
+	/**
+	 * ownCloud 7 und älter schrieb verschlüsselte Dateien ohne Kopf
+	 */
+	public function testFileWithoutHeaderFromAnOldInstallation() {
+		$content = \str_repeat('0123456789', 1000);
+		$cache = $this->getCacheWithEntry(['encrypted' => true, 'encryptedVersion' => 1, 'size' => \strlen($content)]);
+		$storage = $this->getMockBuilder(RemoteStorage::class)->onlyMethods(['getCache'])->getMock();
+		$storage->method('getCache')->willReturn($cache);
+		$storage->file_put_contents('foo.txt', \implode('', \array_map(static function ($block) {
+			return \base64_encode($block) . '00iv00' . \str_repeat('i', 16) . 'xx';
+		}, \str_split($content, 6126))));
+		$module = $this->createMock(\OCP\Encryption\IEncryptionModule::class);
+		$module->method('getUnencryptedBlockSize')->willReturn(6126);
+		$module->method('decrypt')->willReturnCallback(static function ($block) {
+			return \base64_decode(\substr($block, 0, -24));
+		});
+
+		$this->assertSame($content, \stream_get_contents($this->getInstanceWithModule($storage, $module, $cache)->fopen('foo.txt', 'r')));
+	}
+
+	public function dataRefusedWrites() {
+		return [
+			'written directly, stream' => [true, 'fopen', 'w'],
+			'written directly, content' => [true, 'file_put_contents', 'new content'],
+			'handed over when closing, stream' => [false, 'fopen', 'w'],
+			'handed over when closing, content' => [false, 'file_put_contents', 'new content'],
+		];
+	}
+
+	/**
+	 * Zum Schreiben geöffnet ist eine Datei leer. Lehnte das Modul danach ab, etwa weil der Sitzung der Schlüssel
+	 * fehlt, war der alte Inhalt verloren.
+	 *
+	 * @dataProvider dataRefusedWrites
+	 */
+	public function testRefusedWriteKeepsTheExistingFile(bool $partFiles, string $method, string $argument) {
+		$storage = new RemoteStorage();
+		$storage->partFiles = $partFiles;
+		$storage->file_put_contents('foo.txt', 'old content');
+		$refusal = new \Exception('No key in this session');
+		$instance = $this->getRefusingInstance($storage, $refusal);
+
+		foreach (['foo.txt', 'new.txt'] as $path) {
+			try {
+				$instance->$method($path, $argument);
+				$this->fail('The refusal must be reported');
+			} catch (\Exception $e) {
+				$this->assertSame($refusal, $e);
+			}
+		}
+
+		$this->assertSame('old content', $storage->file_get_contents('foo.txt'));
+		$this->assertFalse($storage->file_exists('new.txt'));
+	}
+
+	public function dataFilesThatCannotBeOpened() {
+		return [
+			'not writable' => [\OCP\Constants::PERMISSION_READ, []],
+			'not even readable' => [\OCP\Constants::PERMISSION_ALL, ['foo.txt']],
+		];
+	}
+
+	/**
+	 * Der Speicher selbst lässt das Schreiben nicht zu, zum Beispiel ein Link ohne Schreibrecht
+	 *
+	 * @dataProvider dataFilesThatCannotBeOpened
+	 */
+	public function testStorageRefusesToOpenAnExistingFile(int $permissions, array $unreadable) {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('foo.txt', 'old content');
+		$instance = $this->getRefusingInstance(new PermissionsMask(['storage' => $storage, 'mask' => $permissions]), null);
+		$warnings = [];
+		\set_error_handler(static function ($errno, $errstr) use (&$warnings) {
+			$warnings[] = $errstr;
+			return true;
+		});
+		try {
+			$storage->unreadable = $unreadable;
+			$this->assertFalse($instance->fopen('foo.txt', 'w'));
+			$this->assertFalse($instance->file_put_contents('foo.txt', 'new content'));
+		} finally {
+			\restore_error_handler();
+		}
+		$this->assertSame([], $warnings);
+		$storage->unreadable = [];
+		$this->assertSame('old content', $storage->file_get_contents('foo.txt'));
+	}
+
+	public function testExistingFileIsReplaced() {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('foo.txt', \str_repeat('old content', 2000));
+
+		$this->assertSame(11, $this->getRefusingInstance($storage, null)->file_put_contents('foo.txt', 'new content'));
+
+		$content = $storage->file_get_contents('foo.txt');
+		$this->assertStringStartsWith('HBEGIN:', $content);
+		$this->assertStringNotContainsString('old', $content);
+	}
+
+	public function dataFailedMoves() {
+		return [
+			'reading a file ends early' => ['tornReads', ['folder/sub/second.txt' => 3]],
+			'a file cannot be opened' => ['unreadable', ['folder/sub/second.txt']],
+			'a sub folder cannot be opened' => ['unreadable', ['folder/sub']],
+			'the folder cannot be opened' => ['unreadable', ['folder']],
+		];
+	}
+
+	/**
+	 * Mit Verschlüsselung kopiert der Wrapper selbst. Auch hier darf das Original erst weg, wenn alles
+	 * angekommen ist, und am Ziel bleibt nichts Halbes liegen.
+	 *
+	 * @dataProvider dataFailedMoves
+	 */
+	public function testFailedMoveKeepsTheOriginal(string $fault, array $value) {
+		$this->encryptionManager->method('isEnabled')->willReturn(true);
+		$source = $this->getMockBuilder(RemoteStorage::class)->setMethods(['getCache'])->getMock();
+		$source->method('getCache')->willReturn($this->cache);
+		$source->mkdir('folder');
+		$source->mkdir('folder/sub');
+		$source->file_put_contents('folder/first.txt', 'first file');
+		$source->file_put_contents('folder/sub/second.txt', 'second file');
+		$source->$fault = $value;
+
+		$this->assertFalse((bool)$this->instance->moveFromStorage($source, 'folder', 'moved'));
+		$source->$fault = [];
+		$this->assertSame('first file', $source->file_get_contents('folder/first.txt'));
+		$this->assertSame('second file', $source->file_get_contents('folder/sub/second.txt'));
+		$this->assertFalse($this->sourceStorage->file_exists('moved'));
+	}
+
 	public function dataCopyBetweenStorageRenameSourceWithoutVersion() {
 		return [
 			'Teildaten ohne encryptedVersion' => [['encrypted' => true, 'size' => 12]],
@@ -1085,7 +1353,11 @@ class EncryptionTest extends Storage {
 		if ($copyResult) {
 			$sourceCache->expects($this->once())->method('get')
 				->with($sourceInternalPath)
-				->willReturn(['encrypted' => $encrypted, 'size' => 42]);
+				->willReturn(['encrypted' => $encrypted, 'encryptedVersion' => $encrypted ? 3 : 0, 'size' => 42]);
+			// eine 1:1-Kopie ist so verschlüsselt wie ihre Quelle, auch bei eingeschalteter Verschlüsselung
+			$this->encryptionManager->method('isEnabled')->willReturn(true);
+			$cache->expects($this->once())->method('put')
+				->with($targetInternalPath, ['encrypted' => $encrypted, 'encryptedVersion' => $encrypted ? 3 : 0]);
 			if ($encrypted) {
 				$instance->expects($this->once())->method('updateUnencryptedSize')
 					->with($mountPoint . $targetInternalPath, 42);
@@ -1190,6 +1462,7 @@ class EncryptionTest extends Storage {
 			->method('getCache')
 			->willReturn($cache);
 
+		$this->instance->method('readFirstBlock')->willReturn('HBEGIN:oc_encryption_module:someModule:HEND');
 		$this->util->method('getEncryptionModuleId')->willReturn('someModule');
 		$this->util->method('isExcluded')->willReturn(false);
 		$res = $this->instance->fopen('test', 'r');

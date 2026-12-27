@@ -24,8 +24,13 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
+ *   - keep the version number of the existing file if the storage does not accept the new content
+ *   - do not hand over the content if its key could not be stored
+ *   - report an error if the storage does not take all of the encrypted content
+ *   - open an existing file for writing only after the encryption module has agreed
+ *   - read encrypted files without a header again
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -34,6 +39,7 @@ namespace OC\Files\Stream;
 
 use Icewind\Streams\Wrapper;
 use OC\Encryption\Exceptions\EncryptionHeaderKeyExistsException;
+use OCP\Files\Cache\ICacheEntry;
 
 #[\AllowDynamicProperties]
 class Encryption extends Wrapper {
@@ -103,6 +109,9 @@ class Encryption extends Wrapper {
 	/** @var bool */
 	protected $writeFlag;
 
+	/** @var bool der Speicher hat weniger angenommen, als er sollte */
+	private $writeFailed = false;
+
 	/** @var array */
 	protected $expectedContextProperties;
 
@@ -129,7 +138,8 @@ class Encryption extends Wrapper {
 	/**
 	 * Wraps a stream with the provided callbacks
 	 *
-	 * @param resource $source
+	 * @param resource|\Closure $source a closure opens the file only after the encryption module has agreed: opened for
+	 *                                  writing, the file is empty, and it would stay like this if the module refused
 	 * @param string $internalPath relative to mount point
 	 * @param string $fullPath relative to data/
 	 * @param array $header
@@ -169,9 +179,15 @@ class Encryption extends Wrapper {
 		$sourceFileOfRename = null,
 		$wrapper =  'OC\Files\Stream\Encryption'
 	) {
+		$openSource = null;
+		if ($source instanceof \Closure) {
+			$openSource = $source;
+			$source = \fopen('php://memory', 'r');
+		}
 		$context = \stream_context_create([
 			'ocencryption' => [
 				'source' => $source,
+				'openSource' => $openSource,
 				'storage' => $storage,
 				'internalPath' => $internalPath,
 				'fullPath' => $fullPath,
@@ -272,7 +288,10 @@ class Encryption extends Wrapper {
 		$accessList = $this->file->getAccessList($sharePath);
 		$this->newHeader = $this->encryptionModule->begin($this->fullPath, $this->uid, $mode, $this->header, $accessList, $context['sourceFileOfRename']);
 		$this->unencryptedBlockSize = $this->encryptionModule->getUnencryptedBlockSize($this->signed);
-		
+		if (isset($context['openSource'])) {
+			$this->setSourceStream(($context['openSource'])());
+		}
+
 		if (
 			$mode === 'w'
 			|| $mode === 'w+'
@@ -341,6 +360,9 @@ class Encryption extends Wrapper {
 	}
 
 	public function stream_write($data) {
+		if ($this->writeFailed) {
+			return 0;
+		}
 		$length = 0;
 		// loop over $data to fit it in 6126 sized unencrypted blocks
 		while (isset($data[0])) {
@@ -377,6 +399,10 @@ class Encryption extends Wrapper {
 					$this->cache = \substr($this->cache, 0, $blockPosition) .
 						\substr($data, 0, $this->unencryptedBlockSize - $blockPosition);
 					$this->flush();
+					if ($this->writeFailed) {
+						// diesen Block nicht mitzählen: Daran erkennt der Aufrufer, dass etwas fehlt
+						break;
+					}
 					$this->position += ($this->unencryptedBlockSize - $blockPosition);
 					$length += ($this->unencryptedBlockSize - $blockPosition);
 					$data = \substr($data, $this->unencryptedBlockSize - $blockPosition);
@@ -429,16 +455,48 @@ class Encryption extends Wrapper {
 	}
 
 	public function stream_close() {
-		$this->flush('end');
-		$position = (int)\floor($this->position/$this->unencryptedBlockSize);
-		$remainingData = $this->encryptionModule->end($this->fullPath, $position . 'end');
-		if ($this->readOnly === false) {
-			if (!empty($remainingData)) {
-				parent::stream_write($remainingData);
-			}
-			$this->encryptionStorage->updateUnencryptedSize($this->fullPath, $this->unencryptedSize);
+		if (Close::isDiscarding()) {
+			// end() würde Schlüssel und Fassungsnummer schon auf den neuen Inhalt umstellen,
+			// den der Speicher aber gar nicht bekommt
+			return parent::stream_close();
 		}
-		return parent::stream_close();
+
+		// Speicher ohne Zwischendatei nehmen den Inhalt erst unten beim Schließen an, end() zählt
+		// die Fassungsnummer im Dateicache aber schon vorher hoch
+		$existing = false;
+		if ($this->readOnly === false && !$this->storage->usePartFile()) {
+			$existing = $this->storage->getCache()->get($this->internalPath);
+		}
+
+		try {
+			$this->flush('end');
+			$this->assertCompletelyWritten();
+			$position = (int)\floor($this->position/$this->unencryptedBlockSize);
+			$remainingData = $this->encryptionModule->end($this->fullPath, $position . 'end');
+			if ($this->readOnly === false) {
+				if (!empty($remainingData)) {
+					$this->writeEncrypted($remainingData);
+					$this->assertCompletelyWritten();
+				}
+				$this->encryptionStorage->updateUnencryptedSize($this->fullPath, $this->unencryptedSize);
+			}
+			return parent::stream_close();
+		} catch (\Throwable $e) {
+			if (\is_resource($this->source)) {
+				// Der Schlüssel fehlt oder ein Teil des Inhalts: Was bis hierhin geschrieben wurde, ist unbrauchbar.
+				// Bliebe der Strom offen, schlösse PHP ihn selbst, und der Speicher übernähme es doch noch.
+				Close::discard($this->source);
+			}
+			if ($existing instanceof ICacheEntry) {
+				// Die vorhandene Datei ist unverändert. Mit der Nummer der neuen Fassung stimmte
+				// ihre Signatur nicht mehr („Bad Signature“), sie ließe sich nicht mehr öffnen.
+				$this->storage->getCache()->update($existing->getId(), [
+					'encrypted' => $existing['encrypted'],
+					'encryptedVersion' => $existing['encryptedVersion'],
+				]);
+			}
+			throw $e;
+		}
 	}
 
 	/**
@@ -454,7 +512,7 @@ class Encryption extends Wrapper {
 			// get into an infinite loop
 			$position = (int)\floor($this->position/$this->unencryptedBlockSize);
 			$encrypted = $this->encryptionModule->encrypt($this->cache, $position . $positionPrefix);
-			$bytesWritten = parent::stream_write($encrypted);
+			$bytesWritten = $this->writeEncrypted($encrypted);
 			$this->writeFlag = false;
 			// Check whether the write concerns the last block
 			// If so then update the encrypted filesize
@@ -501,14 +559,42 @@ class Encryption extends Wrapper {
 	 */
 	protected function writeHeader() {
 		$header = $this->util->createHeader($this->newHeader, $this->encryptionModule);
-		return parent::stream_write($header);
+		return $this->writeEncrypted($header);
+	}
+
+	/**
+	 * Hinter dem Aufrufer von fwrite() entstehen Kopf und verschlüsselte Blöcke, die er nicht sieht.
+	 * Nimmt der Speicher sie nicht ganz an (Platte oder Kontingent voll), gälte der Upload sonst als
+	 * gelungen, und ein abgeschnittener Inhalt ersetzte die vorhandene Datei.
+	 *
+	 * @param string $data
+	 * @return int
+	 */
+	private function writeEncrypted($data) {
+		$written = (int)parent::stream_write($data);
+		if ($written !== \strlen($data)) {
+			$this->writeFailed = true;
+		}
+		return $written;
+	}
+
+	/**
+	 * @throws \RuntimeException
+	 */
+	private function assertCompletelyWritten(): void {
+		if ($this->writeFailed) {
+			throw new \RuntimeException('Could not write the encrypted file completely, there may be no space left');
+		}
 	}
 
 	/**
 	 * read first block to skip the header
 	 */
 	protected function skipHeader() {
-		$this->stream_read_block($this->headerSize);
+		// Dateien aus ownCloud 7 und älter haben keinen Kopf, und fread() lehnt die Länge 0 seit PHP 8 ab
+		if ($this->headerSize > 0) {
+			$this->stream_read_block($this->headerSize);
+		}
 	}
 
 	/**

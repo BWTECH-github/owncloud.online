@@ -816,6 +816,26 @@ class DecryptAllTest extends TestCase {
 	/**
 	 * Test to verify the fileid after the decryptFile method should be same
 	 */
+	/**
+	 * Eine Datei, die nur als verschlüsselt vermerkt war: Der Wrapper lehnt den ersten Zugriff ab und berichtigt den Eintrag
+	 *
+	 * @dataProvider dataTrueFalse
+	 */
+	public function testDecryptFileThatWasOnlyMarkedAsEncrypted(bool $corrected): void {
+		$info = $this->createMock(\OC\Files\FileInfo::class);
+		$info->method('isEncrypted')->willReturn(!$corrected);
+		$this->view->method('copy')->willThrowException(new \RuntimeException('try again'));
+		$this->view->method('getFileInfo')->with('/user/files_versions/test.txt.v1')->willReturn($info);
+		$this->view->expects($this->never())->method('rename');
+		$instance = new DecryptAll($this->encryptionManager, $this->userManager, $this->view, $this->logger);
+		if (!$corrected) {
+			$this->expectExceptionMessage('try again');
+		}
+		$this->view->method('fopen')->willThrowException(new \RuntimeException('try again'));
+
+		$this->assertFalse(self::invokePrivate($instance, 'decryptFile', ['/user/files_versions/test.txt.v1']));
+	}
+
 	public function testDecryptFileForFileId() {
 		$this->createUser('user1', 'user1');
 		//To create /user1/files folder
