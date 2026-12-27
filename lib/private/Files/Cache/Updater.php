@@ -28,6 +28,7 @@
  * Modified by BW-Tech GmbH on 2026-12-27.
  * Changes:
  *   - new content always gets a new etag, even if the modification time stays the same
+ *   - do not ask the storage for a folder named "."
  */
 
 namespace OC\Files\Cache;
@@ -268,6 +269,10 @@ class Updater implements IUpdater {
 	private function correctParentStorageMtime($internalPath) {
 		$parentId = $this->cache->getParentId($internalPath);
 		$parent = \dirname($internalPath);
+		if ($parent === '.') {
+			// in einer Freigabe würde daraus „<Ordner>/.“, ein Objekt mit diesem Namen gibt es auf S3 nicht
+			$parent = '';
+		}
 		if ($parentId != -1) {
 			$mtime = $this->storage->filemtime($parent);
 			if ($mtime !== false) {

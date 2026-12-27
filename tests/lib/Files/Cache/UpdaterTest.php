@@ -292,6 +292,27 @@ class UpdaterTest extends \Test\TestCase {
 		$this->assertNotEquals($testmtime, $cachedTargetParent['mtime'], 'target folder mtime changed, not from storage');
 	}
 
+	/**
+	 * Mit „.“ fragte eine Freigabe den Speicher nach „<Ordner>/.“, das beantwortet S3 mit einem Fehler.
+	 */
+	public function testStorageIsAskedForTheRootFolderByItsPath() {
+		$storage = new class([]) extends Temporary {
+			public $paths = [];
+			public function filemtime($path) {
+				$this->paths[] = $path;
+				return 1700000000;
+			}
+		};
+		$storage->getScanner()->scan('');
+		$storage->file_put_contents('foo.txt', 'bar');
+		$storage->paths = [];
+
+		$storage->getUpdater()->update('foo.txt');
+
+		$this->assertSame(['foo.txt', ''], $storage->paths);
+		$this->assertSame(1700000000, $storage->getCache()->get('')['storage_mtime']);
+	}
+
 	public function testNewFileDisabled() {
 		$this->storage->file_put_contents('foo.txt', 'bar');
 		$this->assertFalse($this->cache->inCache('foo.txt'));
