@@ -9,7 +9,7 @@ because the key lives there.
 
 !!! note "Availability"
     Listed in the Marketplace, no API key needed. App ID `encryption`,
-    version 3.0.4. Name in the Market: "Default encryption module".
+    version 3.0.6. Name in the Market: "Default encryption module".
 
 !!! warning "Read before you switch it on"
     The only way back is a complete decryption run (see "Switching encryption
@@ -57,9 +57,9 @@ as described in the next section.
    reloads.
 3. Check "Enable server-side encryption". A list of warnings appears. Confirm
    with **Enable encryption**.
-4. Log out and log in again. Until then the page shows "Encryption App is
-   enabled but your keys are not initialized, please log-out and log-in
-   again". Afterwards it shows "Encryption type: Master Key".
+
+Afterwards the page shows "Encryption type: Master Key". Nobody has to log in
+again.
 
 If you skip step 2, the app selects the master key itself on the first page
 load after encryption is switched on.
@@ -85,6 +85,11 @@ While it runs, the command puts the instance into single-user mode (only
 admins can log in) and disables the trash bin. Depending on the amount of
 data, this takes a long time, so start it in `screen` or `tmux`. `-y` skips the
 confirmation prompt.
+
+While it is converted, every file exists twice for a moment. If the disk or the
+quota of the account does not have enough room, the file stays unencrypted. At the
+end, the command lists all files it left out and ends with an error. Free up space
+and start it again; it skips files that are already encrypted.
 
 If the run is killed, for example because the connection drops, both settings
 stay in place. To reset them:
@@ -122,7 +127,7 @@ Commands of the app:
 
 | Command | Purpose |
 | --- | --- |
-| `encryption:recreate-master-key [-y]` | decrypts all files, creates a new master key, and encrypts everything again; afterwards all accounts must log in again |
+| `encryption:recreate-master-key [-y]` | decrypts all files, creates a new master key, and encrypts everything again. Turn on single-user mode first (`occ maintenance:singleuser --on`). If files cannot be decrypted, the old key stays and the command lists them. Afterwards all accounts must log in again, in the clients as well |
 | `encryption:fix-encrypted-version <account> [-p <path>] [-i <count>]` | repairs files that can no longer be read because of "Bad Signature"; repair shared files in the owner's account |
 | `encryption:migrate [<account> …]` | moves the key storage of the predecessor app `files_encryption` to the current layout; without arguments for all accounts |
 | `encryption:hsmdaemon`, `encryption:hsmdaemon:decrypt` | only with a configured HSM service (`hsm.url`) |
@@ -169,8 +174,8 @@ longer be read.
 ## Limits and notes
 
 - **Content only.** File names, the folder structure, shares, and everything
-  in the database stay unencrypted. Encrypted files take up slightly more
-  space.
+  in the database stay unencrypted. Encrypted files take up a good one percent
+  more space.
 - **Back up the key storage.** The keys are in
   `<data directory>/files_encryption/` and
   `<data directory>/<account>/files_encryption/`. If the key storage was moved
@@ -203,8 +208,9 @@ and [Backups and updates](../../administration/backups-updates.en.md).
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| "Encryption App is enabled but your keys are not initialized, please log-out and log-in again" | The keys of this session are not loaded. | Log out and log in again |
+| "Encryption App is enabled but your keys are not initialized, please log-out and log-in again" | Per-account key mode: the keys of this session are not loaded. With the master key, only app versions up to 3.0.5 show this message. | Log out and log in again, update the app |
 | Download fails, the log shows "Bad Signature" | The stored version number does not match the content, for example after a restore or a move. | `occ encryption:fix-encrypted-version <account> -p <path>` |
+| Log: "The encryption key pair … was created earlier but cannot be found", uploads fail with HTTP 500 or 503 | The folder `files_encryption` is missing or not readable, for example because a storage is not mounted. The app then deliberately creates no new master key, because it could not open the existing files. | Mount the storage, check the permissions, or restore the folder from the backup |
 | Log: "Can not get secret …" | `secret` is missing in `config/config.php`. | Restore the value from the backup |
 | `encryption:recreate-master-key` reports "Master key is not enabled." | `useMasterKey` is not `1`. | Select the master key (see "Configuration") |
 | HTTP 403 or 503 with "Encryption not ready: Private Key missing …" with OAuth2 or OpenID Connect | The per-account key mode needs the login password. | Use master key mode |

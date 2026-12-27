@@ -198,9 +198,10 @@ ebenso der Papierkorb.
 3. Beim gewünschten Stand auf das Symbol rechts klicken (*Wiederherstellen*).
 
 Der bisherige Stand geht dabei nicht verloren: owncloud.online legt ihn vorher
-als Version ab. Ein Klick auf die Zeitangabe lädt eine Version herunter, ohne
-etwas zu ändern. Wiederherstellen können Sie nur Dateien, die Sie bearbeiten
-dürfen.
+als Version ab. Reicht Ihr Speicherplatz dafür nicht, bleibt die Datei ab
+11.1.5, wie sie ist, und Sie sehen eine Fehlermeldung. Ein Klick auf die
+Zeitangabe lädt eine Version herunter, ohne etwas zu ändern. Wiederherstellen
+können Sie nur Dateien, die Sie bearbeiten dürfen.
 
 Wie viele Versionen erhalten bleiben, hängt vom Alter ab:
 

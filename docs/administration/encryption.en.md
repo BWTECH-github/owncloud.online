@@ -56,10 +56,10 @@ In the web interface, the same is under **Settings → Admin → Encryption**:
 2. On the **Server-side encryption** card, check **Enable server-side
    encryption**, read the warnings, and confirm with **Enable encryption**.
 
-Anyone who is logged in during the change has to log out and log back in once,
-so that the keys are available in the session. Until then, the page shows a
-notice that the keys are not initialized. Afterwards, it shows "Encryption
-type: Master Key".
+Afterwards, the page shows "Encryption type: Master Key". Anyone who is logged in
+during the change can keep working. This applies from version 3.0.5 of the app. With
+older versions, a session from before the change can make files unusable. So
+update the app before you turn encryption on.
 
 Existing files are **not** encrypted automatically, only files written from now
 on. To encrypt existing files afterwards:
@@ -74,6 +74,17 @@ the `admin` group can reach the web interface, and it disables the trash bin
 temporarily. Do **not** turn on maintenance mode for this: in maintenance mode,
 `occ` loads no apps, so the encryption module is missing and the command
 aborts.
+
+While a file is converted, it exists twice for a moment. There must be enough room
+for that on the disk **and** in the quota of the account, otherwise the file stays
+as it is. At the end, the command lists all files it left out and ends with an
+error. Free up space or raise the quota and start it again; it skips files that are
+already encrypted.
+
+!!! danger "Update the app first"
+    Up to version 3.0.4, the app cuts off files that do not fit and still reports
+    success. Run `encrypt-all` and `recreate-master-key` only with version 3.0.5 or
+    later.
 
 Depending on the amount of data, the run takes a long time. Start it in a
 session that is not interrupted (`screen`, `tmux`, or a systemd unit). If the
@@ -129,8 +140,33 @@ answers "Server side encryption not enabled. Nothing to do.", turn encryption
 back on first with `occ encryption:enable`; after a run for a single account,
 encryption stays on until `encryption:disable` succeeds.
 
+While it is decrypted, every file exists twice for a moment as well. Files that
+cannot be decrypted stay encrypted; at the end, the command lists the accounts and
+files concerned.
+
 Only then disable the app: without the enabled app, any remaining encrypted
 files can no longer be read.
+
+## Repair unreadable files {#unlesbare-dateien}
+
+Up to 11.1.4, individual encrypted files could become unreadable: files on external
+storages, and copies made by an app or by a program that uses the address
+`remote.php/webdav`. 11.1.5 fixes the causes. After the update, files that are
+already affected can usually be recovered:
+
+1. Open files on external storages again. If the key is in another place, the
+   server now finds it by itself.
+2. If the storage was renamed, rename it back and then once more, see
+   [External storage](external-storage.en.md#papierkorb-und-versionen).
+3. If the log still shows "Bad Signature", repair the account. The command checks
+   every file and only changes what cannot be read; `-p <path>` limits it:
+
+```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ encryption:fix-encrypted-version <account>
+```
+
+Files that were cut off, and files whose key no longer exists, only come back from
+the backup.
 
 ## Operating notes {#betriebshinweise}
 
@@ -141,7 +177,8 @@ files can no longer be read.
 - **Back up `secret`**: the value `secret` in `config/config.php` is the
   password of the private master key. A backup without the key storage or
   without `secret` is worthless.
-- **Disk usage** grows slightly (block structure and a header per file).
+- **Disk usage** grows by a good one percent (block structure and a header per
+  file).
 - **Previews** have to be decrypted on the server. That costs CPU, see
   [Performance](performance.en.md).
 - Errors during encryption and decryption are in the log, see

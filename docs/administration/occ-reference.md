@@ -217,7 +217,7 @@ dem Konto auch dessen Daten und Dateien.** Im Regelbetrieb gehört dort
 | `files_external:option` | Einhängeoptionen eines Speichers verwalten |
 | `files_external:applicable` | Zuständige Konten und Gruppen eines Speichers verwalten |
 | `files_external:backends` | Verfügbare Speicher- und Anmelde-Backends anzeigen |
-| `files_external:verify` | Konfiguration eines Speichers gegen das Ziel prüfen |
+| `files_external:verify` | Konfiguration eines Speichers gegen das Ziel prüfen; `--trust-host-key` nimmt einen neuen Schlüssel des SFTP-Servers an (ab 11.1.5) |
 | `files_external:import` | Speicherkonfigurationen einlesen |
 | `files_external:export` | Speicherkonfigurationen ausgeben |
 

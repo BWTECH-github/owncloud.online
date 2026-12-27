@@ -1,7 +1,7 @@
 # Virus scanning
 
 Virus scanning is not a core feature. It comes from the `files_antivirus` app
-(called "Anti-Virus" in the Market app, version 2.0.2). The app hooks into the
+(called "Anti-Virus" in the Market app, version 2.0.3). The app hooks into the
 write path and passes every upload to an external scanner: ClamAV directly or a
 product that speaks ICAP. In addition, a background job scans files that are
 already stored.
@@ -141,14 +141,16 @@ This also applies to writes that the server triggers itself, such as saving in
 the text editor or newly generated previews. As long as the scanner does not
 answer, no new previews are created.
 
-!!! warning "S3 as primary storage"
-    An object store used as primary storage (app `files_primary_s3`) has no
-    part files; an upload writes directly to the target path. If an existing
-    file is overwritten and the scan does not return a clean result, the app
-    therefore removes the target file itself, including its entry in the file
+!!! warning "S3, Google Drive, and shares from other servers"
+    On local storage, an upload first goes to a part file. If it is rejected, the
+    existing file stays unchanged. An object store used as primary storage (app
+    `files_primary_s3`), mounted S3 buckets, Google Drive, and shares from other
+    servers have no part files. There, the existing file stays as well if
+    owncloud.online 11.1.5 and version 2.0.3 of the app come together: the scan is
+    then finished before the storage takes over the new content. If one of them is
+    older, the app removes the target file itself, including its entry in the file
     list and without the trash bin. The file is missing until a new upload
-    succeeds. On local storage the app only removes the part file, and the
-    existing file stays unchanged.
+    succeeds.
 
 ## File size limit and larger files {#groessengrenze}
 

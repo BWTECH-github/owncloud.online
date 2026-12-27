@@ -13,17 +13,17 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Admin Config Report | `configreport` | 1.0.2 | tools | Marktplatz |
 | AI Documents | `ai_documents` | 2.3.19 | tools | Marktplatz |
 | Announcement Center | `announcementcenter` | 2.0.8 | tools | Marktplatz |
-| Anti-Virus | `files_antivirus` | 2.0.2 | security | Marktplatz |
+| Anti-Virus | `files_antivirus` | 2.0.3 | security | Marktplatz |
 | Audit Log | `audit_log` | 2.0.13 | security | Support-Vertrag |
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marktplatz |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marktplatz |
 | BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support-Vertrag |
 | Calendar | `calendar` | 3.0.12 | productivity | Support-Vertrag |
-| Collabora Online | `richdocuments` | 5.0.3 | office | Marktplatz |
-| Custom Groups | `customgroups` | 1.0.14 | collaboration | Marktplatz |
-| Default encryption module | `encryption` | 3.0.4 | security | Marktplatz |
+| Collabora Online | `richdocuments` | 5.0.4 | office | Marktplatz |
+| Custom Groups | `customgroups` | 1.0.15 | collaboration | Marktplatz |
+| Default encryption module | `encryption` | 3.0.6 | security | Marktplatz |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marktplatz |
-| External Storage: S3 | `files_external_s3` | 3.0.6 | storage | Marktplatz |
+| External Storage: S3 | `files_external_s3` | 3.0.7 | storage | Marktplatz |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marktplatz |
 | Gallery | `gallery` | 17.0.17 | multimedia | Marktplatz |
 | Guests | `guests` | 1.0.11 | collaboration | Marktplatz |

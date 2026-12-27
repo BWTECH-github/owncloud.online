@@ -2,7 +2,7 @@
 
 !!! note "Öffentlich im Marktplatz"
     Die App ist ohne API-Schlüssel im Marktplatz sichtbar und lässt sich direkt
-    über den Markt installieren. Diese Seite beschreibt Version 3.0.6.
+    über den Markt installieren. Diese Seite beschreibt Version 3.0.7.
 
 Die App bindet einen Bucket aus Amazon S3 oder einem S3-kompatiblen
 Objektspeicher als Ordner in die Dateiansicht ein. Die Dateien bleiben im
@@ -78,9 +78,16 @@ Objektspeicher unverschlüsselt über HTTP an, ohne Portangabe auf Port 80.
 Setzen Sie das Häkchen für Amazon S3 und für jeden Endpunkt, der HTTPS
 spricht.
 
-Fehlt der Bucket, legt die App ihn beim ersten Zugriff an. Dafür braucht der
-Schlüssel das Recht, Buckets anzulegen. Hat er es nicht, legen Sie den Bucket
-vorher beim Anbieter an.
+Der Schlüssel braucht diese Rechte:
+
+| Recht | Gilt für |
+| --- | --- |
+| `s3:ListBucket` | den Bucket |
+| `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` | die Objekte im Bucket |
+| `s3:CreateBucket` | nur nötig, wenn die App den Bucket anlegen soll |
+
+Fehlt der Bucket, legt die App ihn beim ersten Zugriff an. Darf der Schlüssel das
+nicht, legen Sie den Bucket vorher beim Anbieter an.
 
 Über das Zahnrad am Ende der Zeile öffnen sich die *Erweiterten
 Einstellungen*. Zwei davon sind für S3 wichtig:
@@ -147,6 +154,12 @@ Teilen geht nur, wenn der Administrator *Freigaben einschalten* gesetzt hat.
   Speicher eines Kontos. Beim Update auf die Linie 3.0 stellt die App
   vorhandene Speicher-IDs um. Teilten sich bisher mehrere Einbindungen eine
   ID, lesen die übrigen ihren Inhalt neu ein.
+- Antwortet der Endpunkt nicht, legt owncloud.online den Speicher für bis zu zehn
+  Minuten still. Dateien, Freigaben und Links bleiben erhalten. Sofort weiter geht
+  es mit `occ files_external:verify <id>`.
+- Nimmt S3 eine Datei nicht an, etwa weil ein Recht fehlt oder der Speicher voll
+  ist, scheitert der Upload mit einem Fehler, und die vorhandene Datei bleibt.
+- Dateien über 5 GB überträgt die App in Teilen, mehr nimmt S3 je Anfrage nicht an.
 - Für Vorschaubilder lädt der Server die Datei aus dem Bucket. Bei vielen
   großen Bildern kann es sinnvoll sein, *Vorschau aktivieren* in den
   erweiterten Einstellungen abzuschalten.
@@ -159,9 +172,9 @@ Teilen geht nur, wenn der Administrator *Freigaben einschalten* gesetzt hat.
 | --- | --- | --- |
 | *S3-kompatibler Objektspeicher* fehlt bei *Speicher hinzufügen* | `files_external` oder `files_external_s3` ausgeschaltet | `occ app:enable files_external`, dann `occ app:enable files_external_s3` |
 | Rotes Statussymbol am Anfang der Zeile | Schlüssel, Bucket oder Endpunkt falsch, oder der Server erreicht den Endpunkt nicht | Mauszeiger auf das Symbol halten, der Tooltip nennt den Fehler. Ein Klick auf das Symbol prüft erneut. Außerdem `occ files_external:verify <id>` und die Verbindung vom Server zum Endpunkt prüfen |
-| `Creation of bucket failed` im Serverprotokoll | Die App fragt den Bucket beim Verbinden ab. Scheitert das, hält sie ihn für nicht vorhanden und versucht ihn anzulegen. Häufige Gründe: Access Key oder Secret Key falsch, dem Schlüssel fehlt das Recht `s3:ListBucket` für den Bucket, oder der Bucket fehlt wirklich und der Schlüssel darf keine Buckets anlegen | Schlüssel und Rechte prüfen. Fehlt der Bucket, ihn beim Anbieter anlegen |
+| `Bucket … not available` im Serverprotokoll | Die App fragt den Bucket beim Verbinden ab und versucht ihn anzulegen, wenn es ihn nicht gibt. Häufige Gründe: Access Key oder Secret Key falsch, dem Schlüssel fehlt das Recht `s3:ListBucket` für den Bucket, oder der Bucket fehlt wirklich und der Schlüssel darf keine Buckets anlegen | Schlüssel und Rechte prüfen. Fehlt der Bucket, ihn beim Anbieter anlegen |
 | Ordner bleibt leer | Bei MinIO oder Ceph fehlt *Path-Style-Adressierung verwenden*, oder *Hostname* und *Port* passen nicht zum Endpunkt | *Path-Style-Adressierung verwenden* setzen, Hostname und Port prüfen |
-| Der Ordner meldet „Speicher nicht verfügbar“ | Zugangsdaten falsch oder Speicher nicht erreichbar | Schlüssel, Endpunkt und Verbindung vom Server prüfen |
+| Der Ordner meldet „Speicher ist vorübergehend nicht verfügbar“ | Zugangsdaten falsch oder Speicher nicht erreichbar; owncloud.online fragt ihn bis zu zehn Minuten lang nicht mehr | Schlüssel, Endpunkt und Verbindung vom Server prüfen, danach `occ files_external:verify <id>` |
 | TLS-Fehler | Endpunkt spricht nur HTTP, oder sein Zertifikat ist ungültig | *SSL verwenden* abschalten und den Port anpassen, oder das Zertifikat des Endpunkts reparieren |
 
 Verbindungsfehler stehen mit Ursache im Serverprotokoll, siehe

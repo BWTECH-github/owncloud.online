@@ -1,7 +1,7 @@
 # Collabora Online
 
 !!! note "Available on the Marketplace"
-    The app is listed on the Marketplace without an API key. App ID: `richdocuments`. This page describes version 5.0.3.
+    The app is listed on the Marketplace without an API key. App ID: `richdocuments`. This page describes version 5.0.4.
 
 With this app, users edit text documents, spreadsheets, and presentations in the browser.
 The editing itself runs on a Collabora Online server; the app does not include any office

@@ -8,7 +8,7 @@ ankommen, etwa über öffentliche Links oder von Gästen.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `files_antivirus`,
-    Version 2.0.2. Name im Markt: „Anti-Virus“.
+    Version 2.0.3. Name im Markt: „Anti-Virus“.
 
 ## Voraussetzungen
 
@@ -157,9 +157,10 @@ werden“ nicht: Ein infizierter Upload wird immer abgewiesen.
   Bestand; ab zehn liegengebliebenen Funden kann der Hintergrund-Scan ganz
   stehen bleiben. Entfernen Sie gemeldete Dateien zügig oder wählen Sie
   „Datei löschen“.
-- **S3 als Primärspeicher.** Ein Objektspeicher kennt keine Teildateien. Wird
-  beim Überschreiben einer Datei die neue Fassung abgewiesen, entfernt die App
-  die Datei selbst, ohne Papierkorb. Bis zum erneuten Upload fehlt sie.
+- **S3, Google Drive und Freigaben anderer Server.** Diese Speicher kennen keine
+  Teildateien. Wird beim Überschreiben die neue Fassung abgewiesen, bleibt die
+  bestehende Datei ab owncloud.online 11.1.5. Mit älteren Versionen entfernt die
+  App sie, ohne Papierkorb; bis zum erneuten Upload fehlt sie dann.
 - **Termine und Kontakte** liegen in der Datenbank und werden nicht geprüft.
 - **ICAP.** Die Auswahl „Modus“ enthält auch drei ICAP-Betriebsarten. Sie
   verlangen einen Lizenzschlüssel, für den es in owncloud.online keinen

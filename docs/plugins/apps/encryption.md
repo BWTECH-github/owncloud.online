@@ -9,7 +9,7 @@ Server hilft sie nicht, denn dort liegt der Schlüssel.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `encryption`,
-    Version 3.0.4. Name im Markt: „Default encryption module“.
+    Version 3.0.6. Name im Markt: „Default encryption module“.
 
 !!! warning "Vor dem Einschalten lesen"
     Zurück geht es nur über einen vollständigen Entschlüsselungslauf (siehe
@@ -59,10 +59,9 @@ Verschlüsselung wie im nächsten Abschnitt beschrieben ein.
    klicken. Die Seite lädt neu.
 3. „Serverseitige Verschlüsselung aktivieren“ anhaken. Es erscheinen
    Warnhinweise. Mit **Verschlüsselung aktivieren** bestätigen.
-4. Abmelden und wieder anmelden. Bis dahin meldet die Seite „Die
-   Verschlüsselung-App ist aktiviert, aber Deine Schlüssel sind nicht
-   initialisiert. Bitte melde Dich nochmals ab und wieder an.“ Danach steht dort
-   „Verschlüsselungstyp: Hauptschlüssel“.
+
+Danach steht dort „Verschlüsselungstyp: Hauptschlüssel“. Eine neue Anmeldung
+braucht niemand.
 
 Lassen Sie Schritt 2 aus, stellt die App den Hauptschlüssel beim ersten
 Seitenaufruf nach dem Einschalten selbst ein.
@@ -88,6 +87,11 @@ Während des Laufs schaltet der Befehl die Instanz in den Einzelbenutzermodus
 (nur Administratoren können sich anmelden) und den Papierkorb ab. Je nach
 Datenmenge dauert das lange. Starten Sie ihn deshalb in `screen` oder `tmux`.
 `-y` überspringt die Rückfrage.
+
+Jede Datei liegt dabei kurz doppelt vor. Reicht der Platz auf der Platte oder im
+Kontingent des Kontos nicht, bleibt sie unverschlüsselt. Der Befehl nennt am Ende
+alle ausgelassenen Dateien und endet mit einem Fehler. Schaffen Sie Platz und
+starten Sie ihn noch einmal; schon verschlüsselte Dateien überspringt er.
 
 Bricht der Lauf hart ab, etwa weil die Verbindung abreißt, bleiben beide
 Einstellungen stehen. So nehmen Sie sie zurück:
@@ -125,7 +129,7 @@ Befehle der App:
 
 | Befehl | Zweck |
 | --- | --- |
-| `encryption:recreate-master-key [-y]` | entschlüsselt alle Dateien, erzeugt einen neuen Hauptschlüssel und verschlüsselt wieder; danach müssen sich alle Konten neu anmelden |
+| `encryption:recreate-master-key [-y]` | entschlüsselt alle Dateien, erzeugt einen neuen Hauptschlüssel und verschlüsselt wieder. Vorher den Einzelbenutzermodus einschalten (`occ maintenance:singleuser --on`). Lassen sich Dateien nicht entschlüsseln, bleibt der alte Schlüssel, und der Befehl nennt sie. Danach müssen sich alle Konten neu anmelden, auch in den Clients |
 | `encryption:fix-encrypted-version <konto> [-p <pfad>] [-i <anzahl>]` | repariert Dateien, die sich wegen „Bad Signature“ nicht mehr lesen lassen; freigegebene Dateien reparieren Sie beim Eigentümer |
 | `encryption:migrate [<konto> …]` | stellt die Schlüsselablage der Vorgänger-App `files_encryption` auf das heutige Layout um; ohne Angabe für alle Konten |
 | `encryption:hsmdaemon`, `encryption:hsmdaemon:decrypt` | nur mit einem eingetragenen HSM-Dienst (`hsm.url`) |
@@ -173,8 +177,8 @@ Reste nicht mehr lesen.
 ## Grenzen und Hinweise
 
 - **Nur der Inhalt.** Dateinamen, Ordnerstruktur, Freigaben und alles in der
-  Datenbank bleiben unverschlüsselt. Verschlüsselte Dateien belegen etwas mehr
-  Platz.
+  Datenbank bleiben unverschlüsselt. Verschlüsselte Dateien belegen gut ein
+  Prozent mehr Platz.
 - **Schlüsselablage sichern.** Die Schlüssel liegen unter
   `<datenverzeichnis>/files_encryption/` und
   `<datenverzeichnis>/<konto>/files_encryption/`. Wurde der Ablageort mit
@@ -208,8 +212,9 @@ und [Backups und Updates](../../administration/backups-updates.md).
 
 | Meldung | Ursache | Abhilfe |
 | --- | --- | --- |
-| „Die Verschlüsselung-App ist aktiviert, aber Deine Schlüssel sind nicht initialisiert. …“ | Die Schlüssel dieser Sitzung sind nicht geladen. | Ab- und wieder anmelden |
+| „Die Verschlüsselung-App ist aktiviert, aber Deine Schlüssel sind nicht initialisiert. …“ | Betrieb mit Schlüsseln je Konto: Die Schlüssel dieser Sitzung sind nicht geladen. Mit Hauptschlüssel zeigen nur App-Versionen bis 3.0.5 die Meldung. | Ab- und wieder anmelden, die App aktualisieren |
 | Download bricht ab, im Protokoll „Bad Signature“ (Oberfläche: „ungültige Signatur“) | Die gespeicherte Versionsangabe passt nicht zum Inhalt, etwa nach einer Rücksicherung oder einem Umzug. | `occ encryption:fix-encrypted-version <konto> -p <pfad>` |
+| Protokoll: „The encryption key pair … was created earlier but cannot be found“, Uploads scheitern mit HTTP 500 oder 503 | Der Ordner `files_encryption` fehlt oder ist nicht lesbar, etwa weil ein Speicher nicht eingehängt ist. Die App legt dann absichtlich keinen neuen Hauptschlüssel an, denn er könnte die vorhandenen Dateien nicht öffnen. | Speicher einhängen, Rechte prüfen oder den Ordner aus der Sicherung zurückspielen |
 | Protokoll: „Can not get secret …“ | `secret` fehlt in `config/config.php`. | Wert aus der Sicherung wiederherstellen |
 | `encryption:recreate-master-key` meldet „Master key is not enabled.“ | `useMasterKey` steht nicht auf `1`. | Hauptschlüssel wählen (siehe Einrichtung) |
 | HTTP 403 oder 503 mit „Encryption not ready: Private Key missing …“ bei OAuth2 oder OpenID Connect | Der Betrieb mit Schlüsseln je Konto braucht das Anmeldepasswort. | Hauptschlüsselbetrieb verwenden |

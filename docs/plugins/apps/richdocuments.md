@@ -1,7 +1,7 @@
 # Collabora Online
 
 !!! note "Öffentlich im Marktplatz"
-    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `richdocuments`. Diese Seite beschreibt Version 5.0.3.
+    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `richdocuments`. Diese Seite beschreibt Version 5.0.4.
 
 Mit dieser App bearbeiten Anwender Texte, Tabellen und Präsentationen im Browser. Die
 Bearbeitung übernimmt ein Collabora-Online-Server, die App selbst bringt keine

@@ -214,7 +214,7 @@ account together with its data and files.** For regular operation, use
 | `files_external:option` | Manage the mount options of a storage |
 | `files_external:applicable` | Manage the accounts and groups a storage applies to |
 | `files_external:backends` | Show the available storage and authentication backends |
-| `files_external:verify` | Check the configuration of a storage against its target |
+| `files_external:verify` | Check the configuration of a storage against its target; `--trust-host-key` accepts a new host key of the SFTP server (from 11.1.5) |
 | `files_external:import` | Import storage configurations |
 | `files_external:export` | Export storage configurations |
 

@@ -382,6 +382,77 @@ sudo -u www-data php8.4 occ wnd:test fileserver.example.com projects svc_cloud -
 
 If you leave out the password, the command asks for it without echoing it.
 
+## SFTP specifics {#sftp}
+
+### Host key of the server {#schlussel-des-servers}
+
+An SSH server identifies itself with a key. owncloud.online remembers the key of
+the first connection and compares it before every later login. If the server
+shows a different one, neither the username nor the password is sent, and the
+storage is unavailable: another machine could be answering at this address. Most
+of the time the reason is harmless, for example a reinstalled server.
+
+If the change was intended:
+
+1. Compare the fingerprints. The log and `occ files_external:verify` name the
+   known and the new one. On the SFTP server, for example
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` shows it.
+2. Accept the new key: enter the *Host* field again in the storage settings, even
+   if the name stays the same, or use `occ`:
+
+```bash
+sudo -u www-data php8.4 occ files_external:verify --trust-host-key 3
+```
+
+The known key belongs to the address and the port. It is shared by all storages
+that the administration has mounted, and kept separately for every account with
+its own storages. An account only confirms a key for itself. If the server gets an
+additional key of another type and keeps the old one, there is nothing to do.
+
+If several servers take turns answering at one address, for example behind a load
+balancer, they need the same key. If that is not possible, this entry in
+`config.php` switches the comparison off:
+
+```php
+'files_external_sftp_check_host_key' => false,
+```
+
+### Login with a key {#anmeldung-mit-schlussel}
+
+*Generate keys* creates an RSA pair with 3072 bits. Up to 11.1.4 it had 1024 bits.
+Existing pairs stay valid as long as the SFTP server accepts them. To replace
+one, generate a new pair and enter the public key on the server.
+
+### Outage of the server {#ausfall-des-servers}
+
+If the server does not answer, the storage counts as unavailable. owncloud.online
+tries again after ten minutes, or at once if you click the status in the storage
+settings or run `occ files_external:verify`. File IDs, shares, links, and
+favorites are kept, even if `occ files:scan` or the background scan runs in the
+meantime.
+
+## Trash bin, versions, and encryption {#papierkorb-und-versionen}
+
+For external storages, too, the trash bin and the versions are in the data
+directory of owncloud.online, not on the remote storage. This means:
+
+* **Deleting**: the file is copied to the trash bin first. If that does not
+  succeed completely, for example because the connection breaks, the file stays on
+  the storage from 11.1.5 on, and deleting it ends with an error. The same applies
+  to a folder that contains such a file. The log names the file, so you can delete
+  it separately.
+* **Versions** belong to the account the storage is mounted for. If several
+  accounts have it, each one sees the versions of its own changes. A change
+  through a share or a public link counts for the account that shares.
+* **Renaming a storage**: earlier versions are stored under the old folder name. If
+  you give the storage a new name in the settings, they only show up again once it
+  has its old name. If an account renames its own storage in the Files app, the
+  versions move along from 11.1.5 on.
+* **Encrypted files**: their keys are stored under the folder name as well. From
+  11.1.5 on, they move along with every renaming. With older versions the files
+  could not be opened afterwards. If that has already happened, rename the storage
+  back after the update to 11.1.5 and then rename it once more.
+
 ## Troubleshooting {#fehlersuche}
 
 | Symptom | Cause | Fix |
@@ -392,6 +463,7 @@ If you leave out the password, the command asks for it without echoing it.
 | A backend is missing from the list although the app is enabled | Missing dependency; the storage page hides backends with unmet dependencies | Install the dependency; read the message above the table |
 | *Local* is not offered | `files_external_allow_create_new_local` is not set | Set the key to `true` in `config/config.php`, or choose another backend |
 | "This host is not allowed: it is this server itself, belongs to an internal network or …" | `files_external_allow_local_hosts` is `false` | Enter a host that can be reached from the internet, with its full name; see [Blocking storages in the internal network](#speicher-im-eigenen-netz) |
+| "The server identifies itself with a different SSH key than before …" | The SFTP server has new keys, or another machine answers at this address | Compare the fingerprints, then confirm; see [Host key of the server](#schlussel-des-servers) |
 | Red row, dialog *Credentials required* | The mechanism expects credentials per account and has none for this account yet | Enter the credentials in the dialog. It only appears for mechanisms that take input per account, such as *User entered, stored in database*. For other mechanisms the server refuses to save with "Storage with id "…" is not user editable". |
 | Red row in the file list; clicking it reports "Insufficient data" | Mechanism *Log-in credentials, save in session*, and the session holds no credentials | Log out and log in again with a password; for access without a password login, choose a mechanism with stored credentials |
 | `files_external:verify` reports missing data, the web interface shows the storage as green | `occ` has no session that a session-based mechanism could read | Supply the values with `-c user=… -c password=…` |
@@ -401,6 +473,8 @@ If you leave out the password, the command asks for it without echoing it.
 | A storage an account mounted itself cannot be shared | `allow_user_mount_sharing` is `no` and overrides `enable_sharing` | Set the app value to `yes` |
 | *Enable sharing* is grayed out | Mechanism *Log-in credentials, save in session* | Choose a mechanism with stored credentials if the storage needs to be shared |
 | `files_external:applicable` stops with "Can't change applicables on personal mounts" | The ID belongs to a personal storage | A personal storage always applies to exactly one account; use a system storage |
+| "Storage is temporarily not available" | The server of the storage did not answer. owncloud.online asks it again only after ten minutes | Fix the cause, then click the status in the storage settings or run `occ files_external:verify <id>` |
+| The desktop client syncs nothing at all while one storage is down | Up to 11.1.4, the client took the message for maintenance mode | Update to 11.1.5; after that it only skips this storage |
 | Files stay local although `objectstore` is set | The primary object storage was set up afterwards | owncloud.online does not move existing data by itself |
 
 Connection errors and their causes are in the log, see

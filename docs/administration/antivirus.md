@@ -1,7 +1,7 @@
 # Virenprüfung
 
 Die Virenprüfung ist keine Kernfunktion, sondern die App `files_antivirus` (im
-Markt: „Anti-Virus“, Version 2.0.2). Sie hängt sich in den Schreibpfad und
+Markt: „Anti-Virus“, Version 2.0.3). Sie hängt sich in den Schreibpfad und
 reicht jeden Upload an einen externen Scanner weiter: ClamAV direkt oder ein
 ICAP-fähiges Produkt. Zusätzlich prüft ein Hintergrund-Job bereits gespeicherte
 Dateien nach.
@@ -144,14 +144,16 @@ Das gilt auch für Schreibvorgänge, die der Server selbst auslöst, etwa das
 Speichern im Texteditor oder neu erzeugte Vorschaubilder. Solange der Scanner
 nicht antwortet, entstehen keine neuen Vorschaubilder.
 
-!!! warning "S3 als Primärspeicher"
-    Ein Objektspeicher als Primärspeicher (App `files_primary_s3`) kennt keine
-    Teildateien; ein Upload schreibt direkt auf den Zielpfad. Wird eine
-    bestehende Datei überschrieben und liefert die Prüfung keinen sauberen
-    Befund, entfernt die App deshalb die Zieldatei selbst, samt Eintrag in der
-    Dateiliste und ohne Papierkorb. Bis zum erfolgreichen neuen Upload fehlt die
-    Datei. Auf lokalem Speicher entfernt die App nur die Teildatei, die
-    bestehende Datei bleibt unverändert.
+!!! warning "S3, Google Drive und Freigaben anderer Server"
+    Auf lokalem Speicher landet ein Upload zuerst in einer Teildatei. Wird er
+    abgewiesen, bleibt die bestehende Datei unverändert. Ein Objektspeicher als
+    Primärspeicher (App `files_primary_s3`), eingebundene S3-Buckets, Google Drive
+    und Freigaben anderer Server kennen keine Teildateien. Auch dort bleibt die
+    bestehende Datei, wenn owncloud.online 11.1.5 und Version 2.0.3 der App
+    zusammenkommen: Die Prüfung ist dann fertig, bevor der Speicher den neuen
+    Inhalt übernimmt. Ist eines von beiden älter, entfernt die App die Zieldatei
+    selbst, samt Eintrag in der Dateiliste und ohne Papierkorb. Bis zum
+    erfolgreichen neuen Upload fehlt sie.
 
 ## Größengrenze und größere Dateien
 

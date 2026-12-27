@@ -1,7 +1,7 @@
 # Benutzerdefinierte Gruppen
 
 !!! note "Öffentlich im Marktplatz"
-    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `customgroups`. Diese Seite beschreibt Version 1.0.14.
+    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `customgroups`. Diese Seite beschreibt Version 1.0.15.
 
 Mit dieser App legen Anwender selbst Gruppen an, etwa für ein Projekt oder ein Team, und
 teilen Dateien mit allen Mitgliedern auf einmal. Die Gruppen dienen nur dem Teilen, nicht

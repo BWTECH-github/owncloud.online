@@ -2,7 +2,7 @@
 
 !!! note "Available on the Marketplace"
     The app is listed on the Marketplace without an API key and installs
-    directly from the Market app. This page covers version 3.0.6.
+    directly from the Market app. This page covers version 3.0.7.
 
 The app mounts a bucket in Amazon S3 or an S3-compatible object store as a
 folder in the Files app. The files stay in the bucket. Access, sharing, and
@@ -74,9 +74,16 @@ sudo -u www-data php8.4 occ config:app:set core enable_external_storage --value 
 object store over plain HTTP, on port 80 unless you set a port. Check it for
 Amazon S3 and for any endpoint that uses HTTPS.
 
-If the bucket does not exist, the app creates it on first access. This
-requires a key that may create buckets. If yours may not, create the bucket
-with your provider first.
+The key needs these permissions:
+
+| Permission | Applies to |
+| --- | --- |
+| `s3:ListBucket` | the bucket |
+| `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` | the objects in the bucket |
+| `s3:CreateBucket` | only needed if the app should create the bucket |
+
+If the bucket does not exist, the app creates it on first access. If your key may
+not do that, create the bucket with your provider first.
 
 The gear icon at the end of the row opens *Advanced settings*. Two of them
 matter for S3:
@@ -141,6 +148,13 @@ sharing*.
   of an account. When updating to the 3.0 line, the app converts existing
   storage IDs. If several mounts shared one ID so far, the others scan their
   content again.
+- If the endpoint does not answer, owncloud.online pauses the storage for up to ten
+  minutes. Files, shares, and links are kept. `occ files_external:verify <id>` ends
+  the pause at once.
+- If S3 does not accept a file, for example because a permission is missing or the
+  storage is full, the upload fails with an error and the existing file stays.
+- The app transfers files over 5 GB in parts, because S3 does not accept more in one
+  request.
 - To create thumbnails, the server downloads the file from the bucket. With
   many large pictures, it can make sense to turn off *Enable previews* in the
   advanced settings.
@@ -153,9 +167,9 @@ sharing*.
 | --- | --- | --- |
 | *Amazon S3 compatible (SDK v3)* is missing under *Add storage* | `files_external` or `files_external_s3` is disabled | `occ app:enable files_external`, then `occ app:enable files_external_s3` |
 | Red status icon at the start of the row | Wrong key, bucket, or endpoint, or the server cannot reach the endpoint | Hover over the icon, the tooltip shows the error. Clicking the icon checks again. Also run `occ files_external:verify <id>` and check the connection from the server to the endpoint |
-| `Creation of bucket failed` in the server log | The app queries the bucket when it connects. If that fails, it assumes the bucket is missing and tries to create it. Common reasons: wrong access key or secret key, the key lacks the `s3:ListBucket` permission for the bucket, or the bucket really is missing and the key may not create buckets | Check the keys and permissions. If the bucket is missing, create it with your provider |
+| `Bucket … not available` in the server log | The app queries the bucket when it connects and tries to create it if it does not exist. Common reasons: wrong access key or secret key, the key lacks the `s3:ListBucket` permission for the bucket, or the bucket really is missing and the key may not create buckets | Check the keys and permissions. If the bucket is missing, create it with your provider |
 | The folder stays empty | MinIO or Ceph without *Enable Path Style*, or *Hostname* and *Port* do not match the endpoint | Check *Enable Path Style*, check host name and port |
-| The folder reports "Storage not available" | Wrong credentials, or the storage cannot be reached | Check the keys, the endpoint, and the connection from the server |
+| The folder reports "Storage is temporarily not available" | Wrong credentials, or the storage cannot be reached; owncloud.online does not ask it again for up to ten minutes | Check the keys, the endpoint, and the connection from the server, then run `occ files_external:verify <id>` |
 | TLS errors | The endpoint only speaks HTTP, or its certificate is invalid | Uncheck *Enable SSL* and adjust the port, or fix the endpoint certificate |
 
 Connection errors and their cause are in the server log, see

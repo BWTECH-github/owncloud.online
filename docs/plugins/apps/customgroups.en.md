@@ -1,7 +1,7 @@
 # Custom Groups
 
 !!! note "Available on the Marketplace"
-    The app is listed on the Marketplace without an API key. App ID: `customgroups`. This page describes version 1.0.14.
+    The app is listed on the Marketplace without an API key. App ID: `customgroups`. This page describes version 1.0.15.
 
 With this app, users create their own groups, for example for a project or a team, and
 share files with all members at once. The groups are only for sharing, not for granting

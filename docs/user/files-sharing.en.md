@@ -189,8 +189,10 @@ files. It is enabled by default, and so is the trash bin.
 3. Click the icon on the right of the version you want (*Restore*).
 
 You don't lose the state you are replacing: owncloud.online saves it as a
-version first. Clicking the time of a version downloads it without changing
-anything. You can only restore files you are allowed to edit.
+version first. If you don't have enough space left for that, the file stays as
+it is from 11.1.5 on, and you see an error message. Clicking the time of a
+version downloads it without changing anything. You can only restore files you
+are allowed to edit.
 
 How many versions are kept depends on their age:
 

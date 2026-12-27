@@ -8,7 +8,7 @@ public links or from guests.
 
 !!! note "Availability"
     Listed in the Marketplace, no API key needed. App ID `files_antivirus`,
-    version 2.0.2. Name in the Market: "Anti-Virus".
+    version 2.0.3. Name in the Market: "Anti-Virus".
 
 ## Requirements
 
@@ -155,9 +155,10 @@ uploads. An infected upload is always rejected.
   remaining files; with ten or more of them, the background scan can stop
   making progress altogether. Remove reported files promptly or choose
   "Delete file".
-- **S3 primary storage.** An object store has no partial files. If the new
-  version of an existing file is rejected, the app removes the file itself,
-  bypassing the trash bin. The file is missing until it is uploaded again.
+- **S3, Google Drive, and shares from other servers.** These storages have no
+  partial files. If the new version of an existing file is rejected, the existing
+  file stays from owncloud.online 11.1.5 on. With older versions the app removes it,
+  bypassing the trash bin; it is then missing until it is uploaded again.
 - **Calendars and contacts** are stored in the database and are not scanned.
 - **ICAP.** The "Mode" list also contains three ICAP modes. They require a
   license key that owncloud.online does not offer. Without a valid license,

@@ -447,6 +447,29 @@ in den Speichereinstellungen oder mit `occ files_external:verify`. Dateinummern,
 Freigaben, Links und Favoriten bleiben dabei erhalten, auch wenn währenddessen
 `occ files:scan` oder der Hintergrundabgleich läuft.
 
+## Papierkorb, Versionen und Verschlüsselung {#papierkorb-und-versionen}
+
+Papierkorb und Versionen liegen auch für externe Speicher im Datenverzeichnis von
+owncloud.online, nicht auf dem fremden Speicher. Daraus folgt:
+
+* **Löschen**: Die Datei wird zuerst in den Papierkorb kopiert. Gelingt das nicht
+  vollständig, etwa weil die Verbindung abbricht, bleibt sie ab 11.1.5 auf dem
+  Speicher, und das Löschen endet mit einem Fehler. Dasselbe gilt für einen
+  Ordner, in dem eine solche Datei liegt. Das Protokoll nennt die Datei; sie lässt
+  sich dann einzeln löschen.
+* **Versionen** gehören zu dem Konto, für das der Speicher eingebunden ist. Haben
+  ihn mehrere Konten, sieht jedes die Versionen seiner eigenen Änderungen. Eine
+  Änderung über eine Freigabe oder einen öffentlichen Link zählt zu dem Konto, das
+  teilt.
+* **Speicher umbenennen**: Frühere Versionen liegen unter dem alten Ordnernamen.
+  Bekommt der Speicher in den Einstellungen einen neuen Namen, sind sie erst
+  wieder zu sehen, wenn er wie vorher heißt. Benennt ein Konto seinen eigenen
+  Speicher in der Dateiansicht um, ziehen die Versionen ab 11.1.5 mit.
+* **Verschlüsselte Dateien**: Auch ihre Schlüssel liegen unter dem Ordnernamen. Ab
+  11.1.5 ziehen sie bei jedem Umbenennen mit um. Mit älteren Versionen ließen sich
+  die Dateien danach nicht mehr öffnen. Ist das schon passiert, benennen Sie den
+  Speicher nach dem Update auf 11.1.5 zurück und dann noch einmal um.
+
 ## Fehlersuche
 
 | Symptom | Ursache | Abhilfe |
@@ -467,6 +490,8 @@ Freigaben, Links und Favoriten bleiben dabei erhalten, auch wenn währenddessen
 | Selbst eingebundener Speicher lässt sich nicht teilen | `allow_user_mount_sharing` steht auf `no` und überschreibt `enable_sharing` | App-Wert auf `yes` setzen |
 | *Freigaben einschalten* ist ausgegraut | Mechanismus *Anmeldedaten in Sitzung speichern* | einen Mechanismus mit gespeicherten Zugangsdaten wählen, wenn der Speicher geteilt werden soll |
 | `files_external:applicable` bricht mit „Can't change applicables on personal mounts“ ab | Die ID gehört zu einem persönlichen Speicher | Persönliche Speicher haben immer genau ein zuständiges Konto; Systemspeicher verwenden |
+| „Speicher ist vorübergehend nicht verfügbar“ | Der Server des Speichers hat nicht geantwortet. owncloud.online fragt ihn erst nach zehn Minuten wieder | Ursache beheben, dann auf den Status in den Speichereinstellungen klicken oder `occ files_external:verify <id>` aufrufen |
+| Der Desktop-Client gleicht nichts mehr ab, solange ein Speicher ausfällt | Bis 11.1.4 hielt der Client die Meldung für den Wartungsmodus | auf 11.1.5 aktualisieren, danach überspringt er nur diesen Speicher |
 | Dateien liegen weiter lokal, obwohl `objectstore` gesetzt ist | Der primäre Objektspeicher wurde nachträglich eingerichtet | owncloud.online verschiebt Bestandsdaten nicht selbst |
 
 Verbindungsfehler stehen mit Ursache im Protokoll, siehe

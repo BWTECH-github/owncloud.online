@@ -60,10 +60,11 @@ Verschlüsselung**:
    **Serverseitige Verschlüsselung aktivieren** ankreuzen, die Warnhinweise
    lesen und mit **Verschlüsselung aktivieren** bestätigen.
 
-Wer während der Umstellung angemeldet ist, muss sich einmal ab- und wieder
-anmelden, damit die Schlüssel in der Sitzung bereitstehen. Bis dahin zeigt die
-Seite den Hinweis, dass die Schlüssel nicht initialisiert sind. Danach steht
-dort „Verschlüsselungstyp: Hauptschlüssel“.
+Danach zeigt die Seite „Verschlüsselungstyp: Hauptschlüssel“. Wer während der
+Umstellung angemeldet ist, kann weiterarbeiten. Das gilt ab Version 3.0.5 der App.
+Mit älteren Versionen kann eine Sitzung von vor der Umstellung Dateien
+unbrauchbar machen. Aktualisieren Sie die App deshalb, bevor Sie die
+Verschlüsselung einschalten.
 
 Bereits vorhandene Dateien werden dabei **nicht** automatisch verschlüsselt,
 nur neu geschriebene. Bestand nachträglich verschlüsseln:
@@ -78,6 +79,17 @@ Gruppe `admin` die Weboberfläche erreichen, und schaltet den Papierkorb
 vorübergehend ab. Den Wartungsmodus schalten Sie dafür **nicht** ein: Im
 Wartungsmodus lädt `occ` keine Apps, das Verschlüsselungsmodul fehlt dann, und
 der Befehl bricht ab.
+
+Jede Datei liegt während der Umwandlung kurz doppelt vor. Dafür muss der Platz auf
+der Platte **und** im Kontingent des Kontos reichen, sonst bleibt die Datei, wie
+sie ist. Am Ende nennt der Befehl alle ausgelassenen Dateien und endet mit einem
+Fehler. Schaffen Sie Platz oder heben Sie das Kontingent an und starten Sie ihn
+noch einmal; schon verschlüsselte Dateien überspringt er.
+
+!!! danger "Vorher die App aktualisieren"
+    Die App bis Version 3.0.4 schneidet Dateien ab, für die der Platz nicht
+    reicht, und meldet trotzdem Erfolg. Starten Sie `encrypt-all` und
+    `recreate-master-key` nur mit Version 3.0.5 oder neuer.
 
 Je nach Datenmenge dauert der Lauf lange. Starten Sie ihn in einer Sitzung, die
 nicht abbricht (`screen`, `tmux` oder eine systemd-Unit). Bricht der Lauf hart
@@ -136,8 +148,33 @@ encryption not enabled. Nothing to do.“, schalten Sie die Verschlüsselung
 vorher mit `occ encryption:enable` wieder ein; nach einem Lauf für ein
 einzelnes Konto bleibt sie eingeschaltet, bis `encryption:disable` durchläuft.
 
+Auch beim Entschlüsseln liegt jede Datei kurz doppelt vor. Was sich nicht
+entschlüsseln lässt, bleibt verschlüsselt; der Befehl nennt am Ende die
+betroffenen Konten und Dateien.
+
 Erst danach die App abschalten: Ohne aktive App sind verschlüsselte Restbestände
 nicht mehr lesbar.
+
+## Unlesbare Dateien reparieren {#unlesbare-dateien}
+
+Bis 11.1.4 konnten einzelne verschlüsselte Dateien unlesbar werden: Dateien auf
+externen Speichern sowie Kopien, die eine App oder ein Programm über die Adresse
+`remote.php/webdav` angelegt hat. 11.1.5 behebt die Ursachen. Was schon betroffen
+ist, lässt sich nach dem Update meist zurückholen:
+
+1. Dateien auf externen Speichern noch einmal öffnen. Liegt der Schlüssel an einer
+   anderen Stelle, findet der Server ihn jetzt selbst.
+2. Wurde der Speicher umbenannt, zurück- und dann noch einmal umbenennen, siehe
+   [Externe Speicher](external-storage.md#papierkorb-und-versionen).
+3. Bleibt „Bad Signature“ im Protokoll, das Konto reparieren. Der Befehl prüft jede
+   Datei und ändert nur, was sich nicht lesen lässt; `-p <pfad>` beschränkt ihn:
+
+```bash
+sudo -u www-data php8.4 /var/www/owncloud.online/occ encryption:fix-encrypted-version <konto>
+```
+
+Abgeschnittene Dateien und Dateien, deren Schlüssel es nicht mehr gibt, kommen nur
+aus der Sicherung zurück.
 
 ## Betriebshinweise
 
@@ -148,7 +185,8 @@ nicht mehr lesbar.
 - **`secret` mitsichern**: Der Wert `secret` aus `config/config.php` ist das
   Passwort des privaten Hauptschlüssels. Ein Backup ohne Schlüsselablage oder
   ohne `secret` ist wertlos.
-- **Platzbedarf** steigt leicht (Blockstruktur und Kopfdaten je Datei).
+- **Platzbedarf** steigt um gut ein Prozent (Blockstruktur und Kopfdaten je
+  Datei).
 - **Vorschaubilder** müssen serverseitig entschlüsselt werden. Das kostet CPU,
   siehe [Performance](performance.md).
 - Fehler beim Ver- und Entschlüsseln stehen im Protokoll, siehe
