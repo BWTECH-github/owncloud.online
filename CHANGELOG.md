@@ -91,8 +91,9 @@ Check these settings before the update:
 
 Update these apps in the marketplace as well, some of the fixes need both:
 Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
-(2.0.3), Text Editor (3.0.5), Collabora Online (5.0.5), Office (Collabora Online)
-(1.0.5), ONLYOFFICE (10.0.14) and Custom Groups (1.0.15).
+(2.0.4), Text Editor (3.0.5), Collabora Online (5.0.5), Office (Collabora Online)
+(1.0.5), ONLYOFFICE (10.0.14) and Custom Groups (1.0.15), with a support contract
+also File Firewall (3.0.20) and Workflow (2.0.6).
 
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
