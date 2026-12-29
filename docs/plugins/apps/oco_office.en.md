@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `oco_office`,
-    version 1.0.4.
+    version 1.0.5.
 
 Office (Collabora Online) connects owncloud.online to a Collabora Online server. Users
 open text documents, spreadsheets, and presentations in the browser with
@@ -44,7 +44,7 @@ sudo -u www-data php8.4 occ market:install oco_office
 The command downloads the package and enables the app. The app creates its table,
 background job, file action, and settings card on its own. If the package is already
 on the server, install it with
-`sudo -u www-data php8.4 occ market:install --local /path/oco_office-1.0.4.tar.gz`.
+`sudo -u www-data php8.4 occ market:install --local /path/oco_office-1.0.5.tar.gz`.
 
 ## Configuration
 
@@ -345,4 +345,5 @@ sudo -u www-data php8.4 occ config:app:set oco_office wopi_allowlist --value="19
 | "The office server is not reachable. …" or "The office server does not respond. …" | Collabora does not load or rejects the WOPI host | Check `alias_groups` in `coolwsd.xml` and the way from the browser to Collabora |
 | "SecureView is not effective while these apps are enabled …" | Another office app is enabled | Disable the app named in the message |
 | "No shared cache (Redis or Memcached) is configured …" | `memcache.distributed` is missing | Set up Redis |
+| Saving fails, log: "Not enough free space, the document stays as it is." | Quota or disk full. For shares, the quota of the person who owns the document counts | Download the changed version in the editor, free up space or raise the quota, and open the document again. The saved document stays as it is |
 | A sync client reports error 403 for a file | The file is in a SecureView share | Intended behavior |

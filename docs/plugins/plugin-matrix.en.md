@@ -19,7 +19,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marketplace |
 | BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support contract |
 | Calendar | `calendar` | 3.0.12 | productivity | Support contract |
-| Collabora Online | `richdocuments` | 5.0.4 | office | Marketplace |
+| Collabora Online | `richdocuments` | 5.0.5 | office | Marketplace |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marketplace |
 | Default encryption module | `encryption` | 3.0.6 | security | Marketplace |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marketplace |
@@ -32,15 +32,15 @@ is decided by its operator. Apps with a support contract are marked in the
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marketplace |
 | Notifications | `notifications` | 1.0.5 | tools | Marketplace |
 | OAuth2 | `oauth2` | 1.1.1 | security | Marketplace |
-| Office (Collabora Online) | `oco_office` | 1.0.4 | office | Support contract |
-| ONLYOFFICE | `onlyoffice` | 10.0.12 | tools | Marketplace |
+| Office (Collabora Online) | `oco_office` | 1.0.5 | office | Support contract |
+| ONLYOFFICE | `onlyoffice` | 10.0.14 | tools | Marketplace |
 | OpenID Connect | `openidconnect` | 3.1.2 | integration | Marketplace |
 | owncloud.online Theme | `theme-owncloudonline` | 3.1.17 | – | Support contract |
 | Password Policy | `password_policy` | 3.0.4 | security | Marketplace |
 | PDF Viewer | `files_pdfviewer` | 2.0.13 | productivity | Marketplace |
 | S3 Primary Object Storage | `files_primary_s3` | 2.1.1 | storage | Marketplace |
 | SAML/SSO Integration | `user_shibboleth` | 5.0.4 | integration | Support contract |
-| Text Editor | `files_texteditor` | 3.0.4 | productivity | Marketplace |
+| Text Editor | `files_texteditor` | 3.0.5 | productivity | Marketplace |
 | Web tools | `oco_webtools` | 1.0.2 | integration | Support contract |
 | Windows Network Drive | `wnd` | 2.0.20 | storage | Support contract |
 | Workflow | `workflow` | 2.0.5 | automation | Support contract |

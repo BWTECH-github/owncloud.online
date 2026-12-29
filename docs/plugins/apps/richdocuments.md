@@ -1,7 +1,7 @@
 # Collabora Online
 
 !!! note "Öffentlich im Marktplatz"
-    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `richdocuments`. Diese Seite beschreibt Version 5.0.4.
+    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `richdocuments`. Diese Seite beschreibt Version 5.0.5.
 
 Mit dieser App bearbeiten Anwender Texte, Tabellen und Präsentationen im Browser. Die
 Bearbeitung übernimmt ein Collabora-Online-Server, die App selbst bringt keine
@@ -149,5 +149,6 @@ Die App schreibt ihre Meldungen unter der Kennung `richdocuments` ins Serverprot
 | Protokoll: „SSL certificate is not installed“ | Das Zertifikat des Collabora-Servers ist owncloud.online nicht bekannt | CA-Zertifikat mit `occ security:certificates:import <datei>` aufnehmen |
 | Protokoll: Discovery „is not a well-formed XML string“ | Unter `/hosting/discovery` antwortet nicht Collabora, sondern zum Beispiel eine Fehlerseite des Reverse-Proxys | Weiterleitung prüfen, Adresse direkt im Browser aufrufen |
 | Editor lädt, bleibt aber leer oder meldet einen Fehler | Collabora erreicht owncloud.online nicht | Rückweg zu `…/wopi/files/…` prüfen, bei mehreren Webroots `canonical_webroot` setzen |
+| Speichern scheitert, Protokoll: „PutFile: Not enough free space, the document stays as it is.“ | Kontingent oder Platte voll. Bei Freigaben zählt das Kontingent der Person, der das Dokument gehört | Geänderte Fassung im Editor herunterladen, Platz schaffen oder das Kontingent anheben, Dokument neu öffnen. Das gespeicherte Dokument bleibt, wie es ist |
 | Eintrag „Office“ fehlt in der Seitenleiste | `menu_option` steht auf `false`, oder das Konto ist nicht in `collabora_group` | Wert oder Gruppenmitgliedschaft prüfen |
 | Tabelle `richdocuments_wopi` wächst dauerhaft | Hintergrund-Jobs laufen nicht | Cron einrichten |

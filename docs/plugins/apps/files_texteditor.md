@@ -3,7 +3,7 @@
 !!! note "Öffentlich im Marktplatz"
     Die App ist ohne API-Schlüssel im Marktplatz sichtbar und lässt sich direkt
     über den Markt installieren. Im Markt heißt sie *Text Editor*. Diese Seite
-    beschreibt Version 3.0.4.
+    beschreibt Version 3.0.5.
 
 Der Texteditor öffnet Textdateien direkt im Browser und speichert Änderungen in
 die Datei zurück. Neue Textdateien legen Anwender über das Menü *+* der
@@ -106,6 +106,7 @@ Datei nacheinander, nicht gemeinsam:
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
 | „Diese Datei ist zu groß.“ | Datei über 4 MiB | Datei herunterladen, lokal bearbeiten, wieder hochladen |
+| „Die Datei konnte nicht gespeichert werden, weil nicht genug Speicherplatz frei ist“ | Kontingent oder Platte voll. Bei Freigaben und Links zählt das Kontingent der Person, der die Datei gehört | Platz schaffen oder das Kontingent anheben, dann mit `Strg+S` erneut speichern. Der Text bleibt so lange im Editor stehen, die gespeicherte Datei bleibt, wie sie ist |
 | „Datei ist schreibgeschützt, blockiert von …“ mit dem Namen einer anderen Person | Diese Person hat die Datei im Editor offen | Warten, bis sie den Editor schließt oder die Sperre abläuft |
 | „Datei ist schreibgeschützt, blockiert von …“ mit dem eigenen Namen, etwa „Anna Becker via Texteditor“ | Die Datei ist nicht UTF-8 kodiert. Der Editor zeigt sie umgerechnet an und hält die Sperre selbst | Editor schließen, Datei lokal nach UTF-8 umwandeln und wieder hochladen |
 | „Die Datei konnte nicht gespeichert werden, weil sie seit dem Öffnen verändert worden ist“ | Die Datei wurde inzwischen an anderer Stelle geändert | Eigenen Text zwischenspeichern, Editor schließen, Datei neu öffnen, Änderungen erneut einfügen |

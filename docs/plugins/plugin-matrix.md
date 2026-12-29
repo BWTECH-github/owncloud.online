@@ -19,7 +19,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marktplatz |
 | BW-Tech File Firewall | `file_firewall` | 3.0.19 | security | Support-Vertrag |
 | Calendar | `calendar` | 3.0.12 | productivity | Support-Vertrag |
-| Collabora Online | `richdocuments` | 5.0.4 | office | Marktplatz |
+| Collabora Online | `richdocuments` | 5.0.5 | office | Marktplatz |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marktplatz |
 | Default encryption module | `encryption` | 3.0.6 | security | Marktplatz |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marktplatz |
@@ -32,15 +32,15 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Media Viewer | `files_mediaviewer` | 2.0.9 | multimedia | Marktplatz |
 | Notifications | `notifications` | 1.0.5 | tools | Marktplatz |
 | OAuth2 | `oauth2` | 1.1.1 | security | Marktplatz |
-| Office (Collabora Online) | `oco_office` | 1.0.4 | office | Support-Vertrag |
-| ONLYOFFICE | `onlyoffice` | 10.0.12 | tools | Marktplatz |
+| Office (Collabora Online) | `oco_office` | 1.0.5 | office | Support-Vertrag |
+| ONLYOFFICE | `onlyoffice` | 10.0.14 | tools | Marktplatz |
 | OpenID Connect | `openidconnect` | 3.1.2 | integration | Marktplatz |
 | owncloud.online Theme | `theme-owncloudonline` | 3.1.17 | – | Support-Vertrag |
 | Password Policy | `password_policy` | 3.0.4 | security | Marktplatz |
 | PDF Viewer | `files_pdfviewer` | 2.0.13 | productivity | Marktplatz |
 | S3 Primary Object Storage | `files_primary_s3` | 2.1.1 | storage | Marktplatz |
 | SAML/SSO Integration | `user_shibboleth` | 5.0.4 | integration | Support-Vertrag |
-| Text Editor | `files_texteditor` | 3.0.4 | productivity | Marktplatz |
+| Text Editor | `files_texteditor` | 3.0.5 | productivity | Marktplatz |
 | Web tools | `oco_webtools` | 1.0.2 | integration | Support-Vertrag |
 | Windows Network Drive | `wnd` | 2.0.20 | storage | Support-Vertrag |
 | Workflow | `workflow` | 2.0.5 | automation | Support-Vertrag |

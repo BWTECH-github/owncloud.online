@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `oco_office`,
-    Version 1.0.4.
+    Version 1.0.5.
 
 Office (Collabora Online) verbindet owncloud.online mit einem Collabora-Online-Server.
 Anwender öffnen Texte, Tabellen und Präsentationen mit „Mit Collabora öffnen“ im Browser.
@@ -45,7 +45,7 @@ sudo -u www-data php8.4 occ market:install oco_office
 Der Befehl lädt das Paket und schaltet die App ein. Ihre Tabelle, den Hintergrund-Job, die
 Dateiaktion und die Karte in den Einstellungen legt die App dabei selbst an. Liegt das Paket
 bereits auf dem Server, spielen Sie es mit
-`sudo -u www-data php8.4 occ market:install --local /pfad/oco_office-1.0.4.tar.gz` ein.
+`sudo -u www-data php8.4 occ market:install --local /pfad/oco_office-1.0.5.tar.gz` ein.
 
 ## Einrichtung
 
@@ -353,4 +353,5 @@ sudo -u www-data php8.4 occ config:app:set oco_office wopi_allowlist --value="19
 | „Der Office-Server ist nicht erreichbar. …“ oder „Der Office-Server antwortet nicht. …“ | Collabora lädt nicht oder lehnt den WOPI-Host ab | `alias_groups` in `coolwsd.xml` und den Weg vom Browser zu Collabora prüfen |
 | „SecureView ist nicht wirksam, solange diese Apps eingeschaltet sind …“ | Eine weitere Office-App ist eingeschaltet | Die genannte App abschalten |
 | „Kein gemeinsamer Cache (Redis oder Memcached) eingerichtet …“ | `memcache.distributed` fehlt | Redis einrichten |
+| Speichern scheitert, Protokoll: „Not enough free space, the document stays as it is.“ | Kontingent oder Platte voll. Bei Freigaben zählt das Kontingent der Person, der das Dokument gehört | Geänderte Fassung im Editor herunterladen, Platz schaffen oder das Kontingent anheben, Dokument neu öffnen. Das gespeicherte Dokument bleibt, wie es ist |
 | Sync-Client meldet für eine Datei den Fehler 403 | Die Datei liegt in einer SecureView-Freigabe | Gewolltes Verhalten |

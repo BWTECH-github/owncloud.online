@@ -1,7 +1,7 @@
 # ONLYOFFICE
 
 !!! note "Öffentlich im Marktplatz"
-    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `onlyoffice`. Diese Seite beschreibt Version 10.0.12.
+    Die App steht ohne API-Schlüssel im Marktplatz. App-ID: `onlyoffice`. Diese Seite beschreibt Version 10.0.14.
 
 Mit ONLYOFFICE erstellen und bearbeiten Anwender Dokumente, Tabellen, Präsentationen und
 PDF-Formulare im Browser, auch gleichzeitig mit anderen. Die Editoren laufen in
@@ -145,6 +145,9 @@ und nicht mit vertraulichen Daten.
   denselben Zugangsdaten auf den Speicher zugreifen, etwa mit der Anmeldeart
   „Benutzername und Passwort“. Bei „Anmeldedaten in Sitzung speichern“ öffnen sich die
   Dateien nicht im Editor.
+* Reicht der Speicherplatz für das geänderte Dokument nicht, lehnt die App das Speichern
+  ab, und ONLYOFFICE meldet einen Fehler. Die gespeicherte Datei bleibt, wie sie ist. Bei
+  Freigaben zählt das Kontingent der Person, der die Datei gehört.
 * Freigaben ohne Download-Recht geben die Originaldatei nicht heraus. Im Editor sind
   dann Drucken und die Zwischenablage des Systems gesperrt. Kopieren und Einfügen innerhalb des Editors geht über die Symbolleiste und
   das Kontextmenü.

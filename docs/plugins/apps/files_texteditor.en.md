@@ -2,7 +2,7 @@
 
 !!! note "Available on the Marketplace"
     The app is listed on the Marketplace without an API key and installs
-    directly from the Market app. This page covers version 3.0.4.
+    directly from the Market app. This page covers version 3.0.5.
 
 The Text Editor opens text files right in the browser and saves changes back to
 the file. Users create new text files from the *+* menu of the file list. The
@@ -102,6 +102,7 @@ the other, not together:
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "This file is too big to be opened." | File larger than 4 MiB | Download the file, edit it locally, upload it again |
+| "Cannot save file as there is not enough free space" | Quota or disk full. For shares and links, the quota of the person who owns the file counts | Free up space or raise the quota, then save again with `Ctrl+S`. Until then, the text stays in the editor and the saved file stays as it is |
 | "file is read-only, locked by …" with someone else's name | That person has the file open in the editor | Wait until they close the editor or the lock expires |
 | "file is read-only, locked by …" with your own name, such as "Daniel Miller via Text Editor" | The file is not UTF-8 encoded. The editor shows it converted and holds the lock itself | Close the editor, convert the file to UTF-8 locally, and upload it again |
 | "Cannot save file as it has been modified since opening" | The file was changed elsewhere in the meantime | Copy your text, close the editor, open the file again, and add your changes again |

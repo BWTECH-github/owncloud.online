@@ -1,7 +1,7 @@
 # ONLYOFFICE
 
 !!! note "Available on the Marketplace"
-    The app is listed on the Marketplace without an API key. App ID: `onlyoffice`. This page describes version 10.0.12.
+    The app is listed on the Marketplace without an API key. App ID: `onlyoffice`. This page describes version 10.0.14.
 
 With ONLYOFFICE, users create and edit documents, spreadsheets, presentations, and PDF
 forms in the browser, alone or together with others at the same time. The editors run in
@@ -139,6 +139,9 @@ server for 30 days. Use it only for trying things out and never with confidentia
 * External storage: co-editing only works if everyone accesses the storage with the same
   credentials, for example with the "Username and password" authentication type. With
   "Log-in credentials, save in session", files do not open in the editor.
+* If there is not enough space for the changed document, the app refuses to save it and
+  ONLYOFFICE reports an error. The saved file stays as it is. For shares, the quota of the
+  person who owns the file counts.
 * Shares without download permission do not hand out the original file. Printing and
   the system clipboard are then blocked in the editor. Copy and paste within the editor still works through the toolbar and the
   context menu.
