@@ -17,7 +17,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | Audit Log | `audit_log` | 2.0.13 | security | Support contract |
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marketplace |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marketplace |
-| BW-Tech File Firewall | `file_firewall` | 3.0.20 | security | Support contract |
+| BW-Tech File Firewall | `file_firewall` | 3.0.21 | security | Support contract |
 | Calendar | `calendar` | 3.0.12 | productivity | Support contract |
 | Collabora Online | `richdocuments` | 5.0.5 | office | Marketplace |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marketplace |

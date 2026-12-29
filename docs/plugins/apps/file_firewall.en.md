@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `file_firewall`,
-    version 3.0.20.
+    version 3.0.21.
 
 The `file_firewall` app blocks file access according to rules you define: by
 IP range, group, device, time of day, file size, file type, tag, or type of
@@ -119,6 +119,12 @@ in parts, the folder is only named in the target, so the target counts as well
     its number, for example as a preview or in an editor, or in the archive of a
     folder above it. Give the folder a tag and base the rule on the system file
     tag: it checks the file itself.
+
+Whether a request reads does not depend on its method: POST or PUT to the
+address of a download counts like GET. Since 3.0.21, choosing an image as
+profile picture counts as reading as well, and so do the preview of a public
+link through `remote.php/dav/public-files` and fetching the changes that
+ONLYOFFICE keeps for the version history.
 
 Tag rules that block reading also apply to copying and moving: if a blocked
 file would be readable at the target afterwards, for example because a copy
@@ -266,6 +272,13 @@ an error of the app concerned.
   returns to its former place, it stays blocked.
 - **IP rules behind a reverse proxy** need `trusted_proxies`; otherwise every
   request appears to come from the proxy's address.
+- **IP rules and document servers.** ONLYOFFICE and Collabora fetch documents
+  from the server themselves. The rules of the user they read for apply, but a
+  condition on the IP address sees the address of the document server. Allow its
+  network in such rules, otherwise documents no longer open. With encryption
+  switched on, the app only checks this access since 3.0.21.
+- **Programs on the server.** The virus scanner, the search index, and AI
+  Documents read files on the server themselves. Rules do not apply there.
 - **Rule group names** are visible to blocked users in the error message.
   Choose names that can be shown to users.
 - **Storage.** Rules, the logging option, and the counters are stored as app

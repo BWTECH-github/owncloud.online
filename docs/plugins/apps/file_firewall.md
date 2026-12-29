@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `file_firewall`,
-    Version 3.0.20.
+    Version 3.0.21.
 
 Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen:
 nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der
@@ -123,6 +123,12 @@ Adresse, wie sie ankommt.
     auch über ihre Nummer abrufen, etwa als Vorschau oder in einem Editor, oder
     im Archiv eines übergeordneten Ordners. Geben Sie dem Ordner einen Tag und
     legen Sie die Regel auf den Systemtag: Sie prüft die Datei selbst.
+
+Ob eine Anfrage liest, entscheidet nicht ihre Methode: POST oder PUT an die
+Adresse eines Downloads zählt wie GET. Als Lesen zählt seit 3.0.21 auch, ein
+Bild als Profilbild auszuwählen, ebenso die Vorschau eines öffentlichen Links
+über `remote.php/dav/public-files` und der Abruf der Änderungen, die ONLYOFFICE
+für den Versionsverlauf aufhebt.
 
 Tag-Regeln, die das Lesen sperren, gelten auch für Kopieren und Verschieben:
 Wäre eine gesperrte Datei danach am Ziel lesbar, etwa weil eine Kopie keine
@@ -275,6 +281,14 @@ Texteditor, endet mit einem Fehler der jeweiligen App.
   bleibt sie gesperrt.
 - **IP-Regeln hinter einem Reverse-Proxy** brauchen `trusted_proxies`, sonst
   zählt für alle Anfragen die Adresse des Proxys.
+- **IP-Regeln und Dokumentenserver.** ONLYOFFICE und Collabora holen Dokumente
+  selbst vom Server. Es gelten die Regeln des Benutzers, für den sie lesen, aber
+  eine Bedingung auf die IP-Adresse sieht die Adresse des Dokumentenservers.
+  Lassen Sie sein Netz in solchen Regeln zu, sonst öffnen sich Dokumente nicht
+  mehr. Mit eingeschalteter Verschlüsselung prüft die App diese Zugriffe erst
+  seit 3.0.21.
+- **Programme auf dem Server.** Virenscanner, Suchindex und AI Documents lesen
+  Dateien selbst auf dem Server. Regeln gelten dort nicht.
 - **Namen der Regelgruppen** sehen gesperrte Anwender in der Fehlermeldung.
   Wählen Sie Namen, die nach außen passen.
 - **Gespeichert** werden Regeln, Protokollierung und Zähler als App-Werte in der
