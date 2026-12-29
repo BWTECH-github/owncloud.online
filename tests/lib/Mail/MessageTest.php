@@ -106,6 +106,16 @@ class MessageTest extends TestCase {
 		$this->message->setTo(['hausmeister']);
 	}
 
+	/**
+	 * Das weiche Trennzeichen fällt beim Umwandeln weg, übrig bliebe
+	 * "foo@bar.org": Die Ausnahme zeigt, dass vorher Schluss ist.
+	 */
+	public function testSetToRefusesADomainLongerThanAnyDomain(): void {
+		$this->email->expects($this->never())->method('to');
+		$this->expectException(\Symfony\Component\Mime\Exception\RfcComplianceException::class);
+		$this->message->setTo(['foo@b' . \str_repeat("\u{00AD}", 300) . 'ar.org' => 'Foo']);
+	}
+
 	public function testSetFrom() {
 		$this->email
 			->expects($this->once())

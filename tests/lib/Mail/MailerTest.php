@@ -109,7 +109,15 @@ class MailerTest extends TestCase {
 			['lukas@éxämplè.com', true],
 			['españa@domain.com', true],
 			['asdf', false],
-			['lukas@domain.com@owncloud.com', false]
+			['lukas@domain.com@owncloud.com', false],
+			'längste Adresse' => [\str_repeat('l', 64) . '@' . \implode('.', \array_fill(0, 4, \str_repeat('ü', 50))), true],
+			// Das weiche Trennzeichen fällt beim Umwandeln weg, übrig bliebe
+			// "lukas@owncloud.com": false zeigt, dass vorher Schluss ist.
+			'länger als jede Adresse' => ['lukas@own' . \str_repeat("\u{00AD}", 400) . 'cloud.com', false],
+			'Zeilenumbruch in Anführungszeichen' => ["\"lukas\r\nRCPT TO:<x@example.com>\"@owncloud.com", false],
+			'Zeilenumbruch im Kommentar' => ["lukas(a\r\nb)@owncloud.com", false],
+			'Zeilenumbruch in der Adresse eines Servers' => ["lukas@[127.0.0.1\r\nDATA]", false],
+			'umbrochene Zeile, die symfony/mime nicht verschickt' => ["\"lukas\r\n b\"@owncloud.com", false],
 		];
 	}
 

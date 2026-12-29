@@ -20,7 +20,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
  *   - request option 'remote_check': check the target of a request and of every
  *     redirect, and bind the connection to the checked addresses
@@ -81,6 +81,9 @@ class Client implements IClient {
 	private const MAX_CHECKED_REDIRECTS = 5;
 
 	private const USER_AGENT = 'owncloud.online Server Crawler';
+
+	/** Ein Name hat im DNS höchstens 253 Zeichen, jedes in UTF-8 bis zu vier Bytes. */
+	private const MAX_HOST_BYTES = 4 * 253;
 
 	/** @var GuzzleClient */
 	private $client;
@@ -449,6 +452,11 @@ class Client implements IClient {
 	public static function asciiHost(string $host): ?string {
 		// Der WebDAV-Client ersetzt Umlaute durch Prozentzeichen.
 		$host = \rawurldecode($host);
+		// Die Rechenzeit der Umwandlung wächst mit dem Quadrat der Länge, und
+		// die Adresse kann ein fremder Server ohne Anmeldung nennen.
+		if (\strlen($host) > self::MAX_HOST_BYTES) {
+			return null;
+		}
 		if (\preg_match('/[\x80-\xFF]/', $host) === 1) {
 			$host = \function_exists('idn_to_ascii')
 				? (string)@\idn_to_ascii($host, \IDNA_NONTRANSITIONAL_TO_ASCII, \INTL_IDNA_VARIANT_UTS46)

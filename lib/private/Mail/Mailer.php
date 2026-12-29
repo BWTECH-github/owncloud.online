@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
+ *   - refuse overlong mail addresses and control characters in them
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -54,6 +55,9 @@ use Symfony\Component\Mailer as CoreMailer;
  * @package OC\Mail
  */
 class Mailer implements IMailer {
+	/** 64 Zeichen vor dem @, 255 dahinter */
+	private const MAX_ADDRESS_LENGTH = 320;
+
 	/** @var CoreMailer\Mailer Cached mailer */
 	private $instance = null;
 	/** @var IConfig */
@@ -137,6 +141,13 @@ class Mailer implements IMailer {
 	 * @return bool True if the mail address is valid, false otherwise
 	 */
 	public function validateMailAddress($email) {
+		$email = (string)$email;
+		// Länger ist keine Adresse, und die Umwandlung der Domain kostet
+		// Rechenzeit, die mit dem Quadrat der Länge wächst. Steuerzeichen lehnt
+		// symfony/mime beim Versand ab: Gültig ist nur, wohin auch Post geht.
+		if (\mb_strlen($email, 'UTF-8') > self::MAX_ADDRESS_LENGTH || \preg_match('/[\x00-\x1F\x7F]/', $email) === 1) {
+			return false;
+		}
 		$validator = new EmailValidator();
 		return $validator->isValid($this->convertEmail($email), new RFCValidation());
 	}

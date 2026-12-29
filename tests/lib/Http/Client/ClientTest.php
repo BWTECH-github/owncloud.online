@@ -282,6 +282,10 @@ class ClientTest extends \Test\TestCase {
 			'Zeilenumbruch' => ["cloud.example\n", null],
 			'Leerzeichen' => ['my cloud.example', null],
 			'kein UTF-8' => ["m\xFCnchen.example", null],
+			// Das weiche Trennzeichen fällt beim Umwandeln weg, übrig bliebe ein
+			// kurzer Name: null zeigt, dass vorher Schluss ist.
+			'länger als jeder Name' => ['cl' . \str_repeat("\u{00AD}", 600) . 'oud.example', null],
+			'länger als jeder Name, in Prozentzeichen' => ['cl' . \str_repeat('%C2%AD', 600) . 'oud.example', null],
 		];
 	}
 
@@ -290,6 +294,15 @@ class ClientTest extends \Test\TestCase {
 	 */
 	public function testAsciiHost(string $host, ?string $expected): void {
 		$this->assertSame($expected, Client::asciiHost($host));
+	}
+
+	public function testAsciiHostKeepsLongNames(): void {
+		$host = \implode('.', \array_fill(0, 4, \str_repeat('ü', 50)));
+
+		$ascii = (string)Client::asciiHost($host);
+
+		$this->assertGreaterThan(200, \strlen($ascii));
+		$this->assertSame($host, \idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE, INTL_IDNA_VARIANT_UTS46));
 	}
 
 	public function testWithAsciiHostChangesOnlyTheHost(): void {

@@ -20,8 +20,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-24.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
+ *   - refuse addresses whose domain is longer than any domain
  *   - set the iMIP calendar body content type correctly
  *   - render HTML mail bodies as multipart/alternative instead of attachments
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -32,6 +33,7 @@ namespace OC\Mail;
 
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Mime\Part\DataPart;
 
 /**
@@ -160,6 +162,7 @@ class Message {
 	 *
 	 * @param string $address
 	 * @return string
+	 * @throws RfcComplianceException the domain is longer than any domain
 	 */
 	private function convertDomain($address) {
 		$address = (string)$address;
@@ -169,6 +172,12 @@ class Message {
 		}
 		$name = \substr($address, 0, $at);
 		$domain = \substr($address, $at + 1);
+		// symfony/mime lehnte so eine Adresse auch ab. Die Umwandlung davor
+		// kostet aber Rechenzeit, die mit dem Quadrat der Länge wächst, und ein
+		// Termin darf jede Adresse nennen.
+		if (\mb_strlen($domain, 'UTF-8') > 255) {
+			throw new RfcComplianceException('The mail address has a domain that is longer than any domain.');
+		}
 		if (\defined('INTL_IDNA_VARIANT_UTS46')) {
 			$converted = \idn_to_ascii($domain, 0, INTL_IDNA_VARIANT_UTS46);
 		} else {
