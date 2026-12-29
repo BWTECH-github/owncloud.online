@@ -135,7 +135,7 @@ eingetragen ist.
 | `webdav_any` | WebDAV, jede Methode (remote.php) | jeder Dateizugriff über `remote.php` (`webdav`, `files`, `dav/files`, `dav/uploads`, `dav/bulk`), gleich mit welcher Methode |
 | `public` | Öffentliche Linkfreigabe | `public.php`, `/s/…`, `/remote.php/dav/public-files/`, Vorschau und Galerie öffentlicher Links; wer im selben Browser angemeldet ist, gilt dabei als Besucher des Links |
 | `api` | API-Anfrage | OCS-Aufrufe (`ocs/v1.php`, `ocs/v2.php`) und API-Adressen der Apps (`index.php/apps/<app>/api/…`) |
-| `other` | Andere (förmlich: Sonstige) | alles Übrige, unter anderem DELETE über WebDAV |
+| `other` | Andere (förmlich: Sonstige) | alles Übrige, unter anderem DELETE über WebDAV und das Speichern im Texteditor, in ONLYOFFICE und in Collabora Online |
 
 Die Zuordnung `public` hat Vorrang: Ein Upload über einen öffentlichen Link
 gilt als `public`, nicht als `upload`. `file_upload` und `webdav_any` gelten
@@ -350,7 +350,7 @@ jedoch keinen Eintrag in der Oberfläche, sie ist also nur programmatisch
 erreichbar.
 
 Als Anfragetyp stehen hier nur *Öffentlicher Link*, *WebDAV* und *Sonstige* zur
-Auswahl. Gerätetypen sind `android`,
+Auswahl. *WebDAV* sind Uploads über die Weboberfläche und die Clients. Gerätetypen sind `android`,
 `ios`, `desktop` und `other`, ergänzt um die Branded-Werte, sofern der
 Systemschlüssel `workflow.branded_clients` gefüllt ist.
 
@@ -370,8 +370,9 @@ Ende vor dem Beginn liegt, als Fenster über Mitternacht.
 * Die einzige mitgelieferte Aktion ist das Setzen von Tags. Weitere Typen
   lassen sich nur über die Ereignisschnittstelle der App durch eine eigene
   Erweiterung ergänzen.
-* Freigaben (geteilte Speicher) werden bewusst nicht eingebunden. Ein Upload
-  in eine Freigabe löst beim Empfänger keinen Workflow aus.
+* Auch ein Upload in eine empfangene Freigabe wird getaggt, der Tag steht an
+  der Datei des Eigentümers. Die Bedingung *Anfrage-URL* sieht dabei die
+  Adresse des Hochladenden, also den Ordnernamen, wie er bei ihm heißt.
 * Es gibt weder Testmodus noch Trefferzähler. Ein Workflow wirkt sofort nach
   dem Speichern.
 * Bei der Bedingung *Dateigröße* fällt die Prüfung durch, wenn die Größe des
@@ -557,7 +558,7 @@ Einplanung bleibt davon unberührt.
 | `api`-Regel verhindert das Anlegen von Freigaben nicht | OCS-Aufrufe selbst prüft die Firewall nicht, nur Dateioperationen auf der Speicherebene | Erwartetes Verhalten; Freigaben über die Freigabe-Richtlinien steuern |
 | Testtreffer stehen im Protokoll, obwohl die Protokollierung auf *Aus* steht | Testtreffer werden bewusst immer protokolliert | Testmodus abschalten, wenn die Meldungen stören |
 | Zeitfenster passt nicht zur Ortszeit | Ohne Zeitzonenauswahl rechnet die Firewall in der Serverzeit (UTC), die Workflow-App immer in UTC | In der Firewall die IANA-Zeitzone setzen; bei Workflows die UTC-Verschiebung einrechnen |
-| Auto-Tagging bleibt bei Uploads in eine Freigabe aus | Geteilte Speicher werden vom Workflow nicht eingebunden | Kein Umgehungsweg vorhanden |
+| Regel auf die *Anfrage-URL* greift bei Uploads in eine Freigabe nicht | In der Adresse steht der Ordnername, wie er beim Hochladenden heißt, nicht der des Eigentümers | Dem Ordner einen Tag geben und die Bedingung *Systemtag der Datei* verwenden |
 | Auto-Tagging bleibt bei einer geänderten Datei aus | Workflows werten nur das Anlegen neuer Dateien aus | Erwartetes Verhalten |
 | Aufbewahrung löscht nichts | Cron läuft nicht, oder der Arbeits-Job wurde noch nicht wieder fällig | `background:queue:status` prüfen, siehe [Hintergrund-Jobs (Cron)](background-jobs.md) |
 | Aufbewahrung löscht nichts, Protokoll meldet `No upload time stored for file id` | `workflow.tag-based-retention.use-upload-time` ist aktiv, für die Datei ist aber keine Upload-Zeit gespeichert | `record_upload_time` einschalten; für ältere Dateien den Schalter entfernen, damit wieder die Änderungszeit gilt |

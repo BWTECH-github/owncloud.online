@@ -126,7 +126,7 @@ for platforms that actually have an identifier configured there.
 | `webdav_any` | WebDAV, any method (remote.php) | any file access via `remote.php` (`webdav`, `files`, `dav/files`, `dav/uploads`, `dav/bulk`), whatever the method |
 | `public` | Public Link Share | `public.php`, `/s/…`, `/remote.php/dav/public-files/`, previews and gallery of public links; anyone logged in in the same browser counts as a visitor of the link |
 | `api` | API Request | OCS calls (`ocs/v1.php`, `ocs/v2.php`) and the API addresses of apps (`index.php/apps/<app>/api/…`) |
-| `other` | Other | everything else, including DELETE via WebDAV |
+| `other` | Other | everything else, including DELETE via WebDAV and saving in the text editor, ONLYOFFICE, and Collabora Online |
 
 The `public` type takes precedence: an upload through a public link counts as
 `public`, not as `upload`. `file_upload` and `webdav_any` apply regardless of
@@ -332,7 +332,8 @@ also has a `regex` condition with the target fields `cidr`, `subnet`,
 `requesturl`, `useragent`, and `usergroup`. There is no entry for it in the user
 interface, so it can only be used programmatically.
 
-The request type offers only *Public Share Link*, *WebDAV*, and *Other*. Device
+The request type offers only *Public Share Link*, *WebDAV*, and *Other*.
+*WebDAV* covers uploads through the web interface and the clients. Device
 types are `android`, `ios`, `desktop`, and `other`, plus the branded values if
 the system key `workflow.branded_clients` is set.
 
@@ -351,8 +352,9 @@ spans midnight.
 
 * The only built-in action is setting tags. Other types can only be added with
   a custom extension through the app's event interface.
-* Shares (shared storages) are deliberately not included. An upload into a
-  share does not trigger a workflow for the recipient.
+* An upload into a received share is tagged as well; the tag is on the owner's
+  file. The *Request URL* condition sees the address the uploader uses, so the
+  folder name as the uploader sees it.
 * There is neither a test mode nor a hit counter. A workflow takes effect
   immediately after saving.
 * For the *File size* condition, the check fails if the size of the running
@@ -531,7 +533,7 @@ not affected.
 | An `api` rule does not prevent creating shares | The firewall does not check OCS calls themselves, only file operations on the storage layer | Expected behavior; control sharing through the sharing policies |
 | Test hits appear in the log although logging is set to *Off* | Test hits are always logged on purpose | Turn off test mode if the messages are in the way |
 | A time window does not match local time | Without a time zone selection, the firewall uses server time (UTC); the Workflow app always uses UTC | Set the IANA time zone in the firewall; for workflows, account for the UTC offset |
-| Auto-tagging does not happen for uploads into a share | Shared storages are not included by the workflow | No workaround available |
+| A rule on the *Request URL* does not match uploads into a share | The address contains the folder name as the uploader sees it, not the owner's | Put a tag on the folder and use the *System file tag* condition |
 | Auto-tagging does not happen for a changed file | Workflows only evaluate the creation of new files | Expected behavior |
 | Retention deletes nothing | Cron is not running, or the worker job is not due again yet | Check `background:queue:status`, see [Background jobs (cron)](background-jobs.en.md) |
 | Retention deletes nothing, the log shows `No upload time stored for file id` | `workflow.tag-based-retention.use-upload-time` is active, but no upload time is stored for the file | Turn on `record_upload_time`; for older files, remove the switch so that the modification time applies again |

@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `workflow`,
-    Version 2.0.6.
+    Version 2.0.7.
 
 Workflow vergibt beim Hochladen nach Regeln automatisch Tags und löscht
 Dateien mit einem bestimmten Tag nach einer Frist. Die Regeln legen
@@ -69,6 +69,10 @@ unter [Regeln und Aufbewahrung](../../administration/workflow-retention.md).
 Für die *Anfrage-URL* schreiben Sie Namen so, wie man sie liest, etwa
 `/Geschäftsführung/`. Bei großen Dateien, die in Teilen ankommen, zählt der
 Ordner, in den sie kommen (beides seit 2.0.6).
+
+Neue Dateien bis 1 MiB schickt der Desktop-Client gesammelt in einer Anfrage.
+Auch dafür gelten alle Bedingungen (seit 2.0.7). Für Dateien, die schon vorher
+hochgeladen waren, vergibt die App nachträglich keine Tags.
 
 ### Aufbewahrungsfristen
 

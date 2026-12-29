@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `file_firewall`,
-    version 3.0.21.
+    version 3.0.22.
 
 The `file_firewall` app blocks file access according to rules you define: by
 IP range, group, device, time of day, file size, file type, tag, or type of
@@ -150,7 +150,7 @@ apply to the user (since 3.0.19).
 | WebDAV, any method (remote.php) | `webdav_any` | every file access through `remote.php` |
 | Public Link Share | `public` | access through public links, including previews and WebDAV; a user who is logged in in the same browser counts as a visitor of the link |
 | API Request | `api` | file access during an OCS or API call |
-| Other | `other` | everything else, for example DELETE |
+| Other | `other` | everything else, for example DELETE and saving in the text editor, ONLYOFFICE, and Collabora Online |
 
 Assign your own branded clients to a device type in `config/config.php`. The
 app compares the pattern with the user agent, ignoring case. A `*` at the start
@@ -276,7 +276,10 @@ an error of the app concerned.
   from the server themselves. The rules of the user they read for apply, but a
   condition on the IP address sees the address of the document server. Allow its
   network in such rules, otherwise documents no longer open. With encryption
-  switched on, the app only checks this access since 3.0.21.
+  switched on, the app only checks reading since 3.0.21 and saving since 3.0.22.
+- **Saving in an editor** does not count as a file upload. If a rule should also
+  block saving in the text editor, ONLYOFFICE, and Collabora Online, leave out
+  the request type.
 - **Programs on the server.** The virus scanner, the search index, and AI
   Documents read files on the server themselves. Rules do not apply there.
 - **Rule group names** are visible to blocked users in the error message.

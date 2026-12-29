@@ -9,7 +9,7 @@ Server hilft sie nicht, denn dort liegt der Schlüssel.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `encryption`,
-    Version 3.0.6. Name im Markt: „Default encryption module“.
+    Version 3.0.7. Name im Markt: „Default encryption module“.
 
 !!! warning "Vor dem Einschalten lesen"
     Zurück geht es nur über einen vollständigen Entschlüsselungslauf (siehe
@@ -217,6 +217,7 @@ und [Backups und Updates](../../administration/backups-updates.md).
 | Protokoll: „The encryption key pair … was created earlier but cannot be found“, Uploads scheitern mit HTTP 500 oder 503 | Der Ordner `files_encryption` fehlt oder ist nicht lesbar, etwa weil ein Speicher nicht eingehängt ist. Die App legt dann absichtlich keinen neuen Hauptschlüssel an, denn er könnte die vorhandenen Dateien nicht öffnen. | Speicher einhängen, Rechte prüfen oder den Ordner aus der Sicherung zurückspielen |
 | Protokoll: „Can not get secret …“ | `secret` fehlt in `config/config.php`. | Wert aus der Sicherung wiederherstellen |
 | `encryption:recreate-master-key` meldet „Master key is not enabled.“ | `useMasterKey` steht nicht auf `1`. | Hauptschlüssel wählen (siehe Einrichtung) |
+| `encryption:recreate-master-key` bricht ab und nennt Dateien auf einem externen Speicher, den es nicht mehr gibt | Die Dateien stehen noch in der Dateiliste, entschlüsseln kann sie niemand mehr. | Den Speicher mit der Nummer aus der Meldung entfernen: `occ files:remove-storage <nummer>`, dann neu starten. Was auf dem Speicher noch liegt, bleibt verschlüsselt und lässt sich danach nicht mehr öffnen |
 | HTTP 403 oder 503 mit „Encryption not ready: Private Key missing …“ bei OAuth2 oder OpenID Connect | Der Betrieb mit Schlüsseln je Konto braucht das Anmeldepasswort. | Hauptschlüsselbetrieb verwenden |
 | Protokoll: „Unsupported cipher (…) defined in config.php …“ | `cipher` in `config/config.php` wird nicht unterstützt. | Einen der vier erlaubten Werte eintragen |
 | Dateien im Hauptspeicher bleiben unverschlüsselt | `encryptHomeStorage` steht auf `0`. | Auf `1` setzen, danach `occ encryption:encrypt-all` |

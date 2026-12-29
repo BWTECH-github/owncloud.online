@@ -9,7 +9,7 @@ because the key lives there.
 
 !!! note "Availability"
     Listed in the Marketplace, no API key needed. App ID `encryption`,
-    version 3.0.6. Name in the Market: "Default encryption module".
+    version 3.0.7. Name in the Market: "Default encryption module".
 
 !!! warning "Read before you switch it on"
     The only way back is a complete decryption run (see "Switching encryption
@@ -213,6 +213,7 @@ and [Backups and updates](../../administration/backups-updates.en.md).
 | Log: "The encryption key pair … was created earlier but cannot be found", uploads fail with HTTP 500 or 503 | The folder `files_encryption` is missing or not readable, for example because a storage is not mounted. The app then deliberately creates no new master key, because it could not open the existing files. | Mount the storage, check the permissions, or restore the folder from the backup |
 | Log: "Can not get secret …" | `secret` is missing in `config/config.php`. | Restore the value from the backup |
 | `encryption:recreate-master-key` reports "Master key is not enabled." | `useMasterKey` is not `1`. | Select the master key (see "Configuration") |
+| `encryption:recreate-master-key` stops and lists files on an external storage that no longer exists | The files are still in the file list, but nobody can decrypt them any more. | Remove the storage by the number in the message: `occ files:remove-storage <number>`, then run the command again. Files left on that storage stay encrypted and cannot be opened afterwards |
 | HTTP 403 or 503 with "Encryption not ready: Private Key missing …" with OAuth2 or OpenID Connect | The per-account key mode needs the login password. | Use master key mode |
 | Log: "Unsupported cipher (…) defined in config.php …" | `config/config.php` sets a `cipher` that is not supported. | Enter one of the four allowed values |
 | Files in the home storage stay unencrypted | `encryptHomeStorage` is `0`. | Set it to `1`, then run `occ encryption:encrypt-all` |

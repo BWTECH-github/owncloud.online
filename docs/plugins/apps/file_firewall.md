@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `file_firewall`,
-    Version 3.0.21.
+    Version 3.0.22.
 
 Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen:
 nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der
@@ -154,7 +154,7 @@ Tag-Regel den Benutzer treffen könnte (seit 3.0.19).
 | WebDAV, jede Methode (remote.php) | `webdav_any` | jeden Dateizugriff über `remote.php` |
 | Öffentliche Linkfreigabe | `public` | Zugriffe über öffentliche Links, auch Vorschau und WebDAV; wer im selben Browser angemeldet ist, gilt dabei als Besucher des Links |
 | API-Anfrage | `api` | Dateizugriffe während eines OCS- oder API-Aufrufs |
-| Andere | `other` | alles Übrige, etwa DELETE |
+| Andere | `other` | alles Übrige, etwa DELETE und das Speichern im Texteditor, in ONLYOFFICE und in Collabora Online |
 
 Eigene Clients mit Branding ordnen Sie in `config/config.php` einem Gerätetyp zu.
 Die App vergleicht das Muster mit dem User-Agent, ohne Groß- und
@@ -285,8 +285,11 @@ Texteditor, endet mit einem Fehler der jeweiligen App.
   selbst vom Server. Es gelten die Regeln des Benutzers, für den sie lesen, aber
   eine Bedingung auf die IP-Adresse sieht die Adresse des Dokumentenservers.
   Lassen Sie sein Netz in solchen Regeln zu, sonst öffnen sich Dokumente nicht
-  mehr. Mit eingeschalteter Verschlüsselung prüft die App diese Zugriffe erst
-  seit 3.0.21.
+  mehr. Mit eingeschalteter Verschlüsselung prüft die App das Lesen erst seit
+  3.0.21, das Speichern seit 3.0.22.
+- **Speichern in einem Editor** zählt nicht als Datei-Upload. Soll eine Regel
+  auch das Speichern im Texteditor, in ONLYOFFICE und in Collabora Online
+  sperren, lassen Sie den Anfragetyp weg.
 - **Programme auf dem Server.** Virenscanner, Suchindex und AI Documents lesen
   Dateien selbst auf dem Server. Regeln gelten dort nicht.
 - **Namen der Regelgruppen** sehen gesperrte Anwender in der Fehlermeldung.

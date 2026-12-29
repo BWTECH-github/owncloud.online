@@ -17,11 +17,11 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Audit Log | `audit_log` | 2.0.13 | security | Support-Vertrag |
 | Auto Expire | `oco_expire` | 2.0.2 | tools | Marktplatz |
 | Brute-Force Protection | `brute_force_protection` | 2.0.0 | security | Marktplatz |
-| BW-Tech File Firewall | `file_firewall` | 3.0.21 | security | Support-Vertrag |
+| BW-Tech File Firewall | `file_firewall` | 3.0.22 | security | Support-Vertrag |
 | Calendar | `calendar` | 3.0.12 | productivity | Support-Vertrag |
 | Collabora Online | `richdocuments` | 5.0.5 | office | Marktplatz |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marktplatz |
-| Default encryption module | `encryption` | 3.0.6 | security | Marktplatz |
+| Default encryption module | `encryption` | 3.0.7 | security | Marktplatz |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marktplatz |
 | External Storage: S3 | `files_external_s3` | 3.0.7 | storage | Marktplatz |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marktplatz |
@@ -43,4 +43,4 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Text Editor | `files_texteditor` | 3.0.5 | productivity | Marktplatz |
 | Web tools | `oco_webtools` | 1.0.2 | integration | Support-Vertrag |
 | Windows Network Drive | `wnd` | 2.0.20 | storage | Support-Vertrag |
-| Workflow | `workflow` | 2.0.6 | automation | Support-Vertrag |
+| Workflow | `workflow` | 2.0.7 | automation | Support-Vertrag |
