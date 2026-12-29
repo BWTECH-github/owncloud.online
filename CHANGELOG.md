@@ -150,6 +150,8 @@ also File Firewall (3.0.21) and Workflow (2.0.6).
 * Bugfix - Let visitors upload through upload-only links again: [#c341804](https://github.com/BWTECH-github/owncloud.online/commit/c341804)
 * Bugfix - Keep the password page of a link when attempts are slowed down: [#d16f860](https://github.com/BWTECH-github/owncloud.online/commit/d16f860)
 * Bugfix - Show the icon of the file type on a link page without a preview: [#3f9ab37](https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37)
+* Bugfix - Show the current picture after others changed the file: [#bc63aee](https://github.com/BWTECH-github/owncloud.online/commit/bc63aee)
+* Bugfix - Keep previews of public links with the owner of the file: [#bc63aee](https://github.com/BWTECH-github/owncloud.online/commit/bc63aee)
 * Bugfix - Do not run background jobs from the login page: [#e4845cd](https://github.com/BWTECH-github/owncloud.online/commit/e4845cd)
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
@@ -1030,6 +1032,34 @@ also File Firewall (3.0.21) and Workflow (2.0.6).
    a picture. That attempt never worked and is gone.
 
    https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37
+
+* Bugfix - Show the current picture after others changed the file
+
+   Every account keeps its own previews. On an external storage that several
+   accounts use, changing a file only removed the preview of the account that
+   changed it. All others kept seeing the old picture, in the file list as well.
+   The same happened if the file was changed on the storage itself or, in a
+   federated share, on the other server.
+
+   Previews of such files now remember which state of the file they show. If the
+   file has changed since, the preview is created again. After the update, previews
+   of files on external storages are created again once, when they are needed.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bc63aee
+
+* Bugfix - Keep previews of public links with the owner of the file
+
+   Public links have a second address, remote.php/dav/public-files, for other
+   programs. Previews requested there were stored in the data folder itself or, if
+   the visitor was logged in to another account, in the folder of that account.
+   They were not renewed there: after the picture was changed the link still showed
+   the old one. Those in the data folder stayed even after the file was deleted.
+
+   These previews are stored with the owner now, like all other previews of a link.
+   Previews left behind by older versions are in the folder "thumbnails" directly
+   in the data folder. It only contains previews and can be deleted.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bc63aee
 
 * Bugfix - Do not run background jobs from the login page
 
