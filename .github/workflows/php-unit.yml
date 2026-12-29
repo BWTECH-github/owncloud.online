@@ -13,6 +13,8 @@ jobs:
   php-unit:
     name: PHP Unit
     runs-on: ubuntu-latest
+    # Normal sind 4 bis 8 Minuten. Am 29.12.2026 hing die Installation der Pakete, ohne Grenze liefe der Auftrag sechs Stunden.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
