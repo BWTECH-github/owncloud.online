@@ -91,7 +91,8 @@ Check these settings before the update:
 
 Update these apps in the marketplace as well, some of the fixes need both:
 Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
-(2.0.3), Collabora Online (5.0.4) and Custom Groups (1.0.15).
+(2.0.3), Text Editor (3.0.5), Collabora Online (5.0.5), Office (Collabora Online)
+(1.0.5), ONLYOFFICE (10.0.14) and Custom Groups (1.0.15).
 
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
@@ -105,6 +106,7 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
 * Security - Delete the stored credentials together with an account: [#b8d5f44](https://github.com/BWTECH-github/owncloud.online/commit/b8d5f44)
 * Security - Read X-Forwarded-For from the right: [#cfdd025](https://github.com/BWTECH-github/owncloud.online/commit/cfdd025)
 * Security - Count failed attempts with names the database cannot store: [#60065f2](https://github.com/BWTECH-github/owncloud.online/commit/60065f2)
+* Security - Refuse overlong mail addresses and host names before converting them: [#8da6c98](https://github.com/BWTECH-github/owncloud.online/commit/8da6c98)
 * Security - Count all pending chunks of uploads through public links: [#2102ebe](https://github.com/BWTECH-github/owncloud.online/commit/2102ebe)
 * Security - Generate the address in a public link mail on the server: [#80a0a79](https://github.com/BWTECH-github/owncloud.online/commit/80a0a79)
 * Security - Pin the ImageMagick coder for previews of very large images: [#bebfa10](https://github.com/BWTECH-github/owncloud.online/commit/bebfa10)
@@ -138,6 +140,7 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
 * Bugfix - Open versions from before encryption was switched on: [#0d8a2ed](https://github.com/BWTECH-github/owncloud.online/commit/0d8a2ed)
 * Bugfix - Keep copies of encrypted files readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
 * Bugfix - Keep encrypted files on external storages readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
+* Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
 * Bugfix - Keep shares and links if a storage fails while it is scanned: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
@@ -330,6 +333,21 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
    now counted by their checksum.
 
    https://github.com/BWTECH-github/owncloud.online/commit/60065f2
+
+* Security - Refuse overlong mail addresses and host names before converting them
+
+   Names with letters such as "ü" are converted for the DNS. The time this takes
+   grows with the square of the length: a name of 156 KB kept a PHP process busy
+   for almost four seconds. The mail address of an account and the attendees of a
+   calendar event had no limit, so a user could keep processes of the web server
+   busy with a few requests.
+
+   Mail addresses with more than 320 characters, domains with more than 255 and
+   host names that are longer than any valid name are refused now. Mail addresses
+   with control characters are not valid any more either, no mail could be sent
+   to them.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/8da6c98
 
 * Security - Count all pending chunks of uploads through public links
 
@@ -763,7 +781,8 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
    The text editor and ONLYOFFICE reported it as saved, Collabora Online reported
    an error, but the previous content was lost in every case. The server now checks
    the free space before it empties the existing file. Content that does not fit is
-   refused with an error, and the file stays as it is.
+   refused with an error, and the file stays as it is. The current versions of the
+   apps Text Editor and Collabora Online name the missing space as the reason.
 
    With encryption, the quota counted the encrypted size of a file. Files that
    should have fitted according to the display were damaged or empty after an
@@ -907,6 +926,17 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
 
    https://github.com/BWTECH-github/owncloud.online/commit/14eae81
 
+* Bugfix - Say if files are still encrypted after decrypt-all
+
+   `occ encryption:decrypt-all` listed the files that it could not decrypt, but
+   ended like a complete run. With keys per user, it stopped at the first account
+   whose key could not be opened, claimed that all files had been decrypted, and
+   left the files of the remaining accounts encrypted. The command now goes on with
+   the next account, names the accounts it had to skip, and ends with an error as
+   long as something is still encrypted.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/7630432
+
 * Bugfix - Report failed downloads instead of sending a wrong file
 
    If a file turned out to be unreadable during the download, for example because
@@ -916,7 +946,8 @@ Default encryption module (3.0.6), External Storage: S3 (3.0.7), Anti-Virus
    name of the file and looked like a completed download. The server now answers
    with a complete error message.
 
-   The error page also tells the reason again if a download has been refused.
+   The error page also tells the reason again if a download has been refused, and a
+   file that is busy at the moment is answered with an error status as well.
 
    https://github.com/BWTECH-github/owncloud.online/commit/1c646f6
 
