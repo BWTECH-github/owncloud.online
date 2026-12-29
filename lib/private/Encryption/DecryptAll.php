@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
+ *   - tell the command if something is still encrypted, a missing key only skips its account
  *   - a file that was only marked as encrypted does not count as a failure
  *   - decrypt versions and the trash bin as well, keep files that could not be decrypted
  *   - PHP 8.4 compatibility
@@ -133,6 +134,13 @@ class DecryptAll {
 	}
 
 	/**
+	 * @return bool true if something is still encrypted after decryptAll()
+	 */
+	public function hasFailed(): bool {
+		return $this->failed !== [];
+	}
+
+	/**
 	 * prepare encryption modules to perform the decrypt all function
 	 *
 	 * @param $user
@@ -178,10 +186,13 @@ class DecryptAll {
 				return false;
 			}
 			$this->userManager->callForSeenUsers(function (IUser $user) use ($progress, &$userNo, $numberOfUsers) {
-				if (\OC::$server->getAppConfig()->getValue('encryption', 'userSpecificKey', '0') !== '0') {
-					if ($this->prepareEncryptionModules($user->getUID()) === false) {
-						return false;
-					}
+				if (\OC::$server->getAppConfig()->getValue('encryption', 'userSpecificKey', '0') !== '0'
+					&& $this->prepareEncryptionModules($user->getUID()) === false
+				) {
+					// Es fehlt nur der Schlüssel dieses Kontos, die übrigen sind trotzdem an der Reihe
+					$this->skipUser($user->getUID());
+					$userNo++;
+					return;
 				}
 				$this->decryptUsersFiles(
 					$user->getUID(),
@@ -195,6 +206,7 @@ class DecryptAll {
 				$userObject = $this->userManager->get($user);
 				if ($userObject !== null) {
 					if ($this->prepareEncryptionModules($userObject->getUID()) === false) {
+						$this->skipUser($user);
 						return false;
 					}
 				}
@@ -209,6 +221,16 @@ class DecryptAll {
 
 		$this->output->writeln("\n\n");
 		return true;
+	}
+
+	/**
+	 * @param string $uid
+	 */
+	private function skipUser($uid) {
+		$this->failed[$uid][] = [
+			'path' => "/$uid/",
+			'exception' => new DecryptionFailedException('The key of this account could not be opened, its files were skipped')
+		];
 	}
 
 	/**

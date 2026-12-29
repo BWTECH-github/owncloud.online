@@ -150,7 +150,11 @@ einzelnes Konto bleibt sie eingeschaltet, bis `encryption:disable` durchläuft.
 
 Auch beim Entschlüsseln liegt jede Datei kurz doppelt vor. Was sich nicht
 entschlüsseln lässt, bleibt verschlüsselt; der Befehl nennt am Ende die
-betroffenen Konten und Dateien.
+betroffenen Konten und Dateien und endet seit 11.1.5 mit einem Fehler. Mit
+Benutzerschlüsseln überspringt er Konten, deren Schlüssel er nicht öffnen kann,
+und nennt sie ebenso. Beheben Sie die Ursache, schalten Sie die Verschlüsselung
+mit `occ encryption:enable` wieder ein und starten Sie den Befehl noch einmal;
+schon entschlüsselte Dateien überspringt er.
 
 Erst danach die App abschalten: Ohne aktive App sind verschlüsselte Restbestände
 nicht mehr lesbar.

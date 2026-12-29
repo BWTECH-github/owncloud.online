@@ -142,7 +142,10 @@ encryption stays on until `encryption:disable` succeeds.
 
 While it is decrypted, every file exists twice for a moment as well. Files that
 cannot be decrypted stay encrypted; at the end, the command lists the accounts and
-files concerned.
+files concerned and, since 11.1.5, ends with an error. With per-user keys, it
+skips accounts whose key it cannot open and lists them as well. Solve the
+problem, turn encryption back on with `occ encryption:enable` and start the
+command once more; files that are already decrypted are skipped.
 
 Only then disable the app: without the enabled app, any remaining encrypted
 files can no longer be read.

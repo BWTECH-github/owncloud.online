@@ -21,6 +21,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-29.
+ * Changes:
+ *   - end with an error if something is still encrypted
+ *   - leave the single user mode after every kind of error
  */
 
 namespace OC\Core\Command\Encryption;
@@ -176,6 +182,15 @@ class DecryptAll extends Command {
 					$this->config->setAppValue('core', 'encryption_enabled', 'yes');
 				}
 				$this->resetSingleUserAndTrashbin();
+				if ($result === false) {
+					return 1;
+				}
+				if ($this->decryptAll->hasFailed()) {
+					$output->writeln('<error>Not all files were decrypted, see the list above.</error>');
+					$output->writeln('Files that are still encrypted can only be opened while the encryption app is enabled and its keys exist.');
+					$output->writeln('To try again, solve the problems, run "occ encryption:enable" and start this command once more.');
+					return 1;
+				}
 			} else {
 				$output->write('Enable server side encryption... ');
 				$this->config->setAppValue('core', 'encryption_enabled', 'yes');

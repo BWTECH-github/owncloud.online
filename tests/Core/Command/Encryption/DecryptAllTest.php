@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-29.
+ * Changes:
+ *   - cover the exit code if something is still encrypted
  */
 
 namespace Tests\Core\Command\Encryption;
@@ -223,6 +228,42 @@ class DecryptAllTest extends TestCase {
 			});
 
 		self::invokePrivate($instance, 'execute', [$this->consoleInput, $this->consoleOutput]);
+	}
+
+	public function providesResults() {
+		return [
+			'everything decrypted' => [true, false, 0, 'no'],
+			'some files are still encrypted' => [true, true, 1, 'no'],
+			'the module refused' => [false, false, 1, 'yes'],
+		];
+	}
+
+	/**
+	 * @dataProvider providesResults
+	 */
+	public function testExecuteEndsWithAnErrorIfSomethingIsStillEncrypted(bool $result, bool $hasFailed, int $expectedExitCode, string $encryptionEnabled): void {
+		$instance = new DecryptAll(
+			$this->encryptionManager,
+			$this->appManager,
+			$this->config,
+			$this->decryptAll,
+			$this->questionHelper
+		);
+		$this->consoleInput->method('getOption')->with('continue')->willReturn('yes');
+		$this->consoleInput->method('getArgument')->with('user')->willReturn('');
+		$this->encryptionManager->method('isEnabled')->willReturn(true);
+		$enabled = '';
+		$this->config->method('setAppValue')->willReturnCallback(function ($app, $key, $value) use (&$enabled) {
+			$enabled = $value;
+		});
+		$this->decryptAll->expects($this->once())->method('decryptAll')->willReturn($result);
+		$this->decryptAll->method('hasFailed')->willReturn($hasFailed);
+
+		$this->assertSame(
+			$expectedExitCode,
+			self::invokePrivate($instance, 'execute', [$this->consoleInput, $this->consoleOutput])
+		);
+		$this->assertSame($encryptionEnabled, $enabled);
 	}
 
 	public function providesConfirmVal() {

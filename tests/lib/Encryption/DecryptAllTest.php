@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
+ *   - cover accounts whose key cannot be opened
  *   - doctrine/dbal:3 (#41450)
  */
 
@@ -139,6 +140,53 @@ class DecryptAllTest extends TestCase {
 
 		self::invokePrivate($instance, 'failed', [['user1' => [['path' => 'a.txt', 'exception' => new \Exception('Missing file')]]]]);
 		$this->assertTrue($instance->decryptAll($this->inputInterface, $this->outputInterface, 'user1'));
+		$this->assertTrue($instance->hasFailed());
+	}
+
+	/**
+	 * Lässt sich der Schlüssel eines Kontos nicht öffnen, endete der Lauf dort mit
+	 * „all files could be decrypted successfully!“, und die übrigen Konten blieben verschlüsselt.
+	 */
+	public function testAMissingKeySkipsOnlyItsAccount(): void {
+		/** @var DecryptAll | \PHPUnit\Framework\MockObject\MockObject $instance */
+		$instance = $this->getMockBuilder(DecryptAll::class)
+			->setConstructorArgs([$this->encryptionManager, $this->userManager, $this->view, $this->logger])
+			->setMethods(['prepareEncryptionModules', 'decryptUsersFiles'])
+			->getMock();
+		$users = \array_map(function ($uid) {
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn($uid);
+			return $user;
+		}, ['user1', 'user2', 'user3']);
+		$this->userManager->method('countSeenUsers')->willReturn(3);
+		$this->userManager->method('callForSeenUsers')->willReturnCallback(function ($callback) use ($users) {
+			foreach ($users as $user) {
+				if ($callback($user) === false) {
+					break;
+				}
+			}
+		});
+		$instance->method('prepareEncryptionModules')->willReturnCallback(fn ($uid) => $uid !== 'user2');
+		$decrypted = [];
+		$instance->method('decryptUsersFiles')->willReturnCallback(function ($uid, $progress, $message) use (&$decrypted) {
+			$decrypted[] = $message;
+		});
+		$written = '';
+		$this->outputInterface->method('writeln')->willReturnCallback(function ($line) use (&$written) {
+			$written .= $line . "\n";
+		});
+		$config = \OC::$server->getConfig();
+		$config->setAppValue('encryption', 'userSpecificKey', '1');
+		try {
+			$this->assertTrue($instance->decryptAll($this->inputInterface, $this->outputInterface));
+		} finally {
+			$config->deleteAppValue('encryption', 'userSpecificKey');
+		}
+
+		$this->assertSame(['user1 (1 of 3)', 'user3 (3 of 3)'], $decrypted);
+		$this->assertTrue($instance->hasFailed());
+		$this->assertStringNotContainsString('successfully', $written);
+		$this->assertStringContainsString('/user2/ - The key of this account could not be opened', $written);
 	}
 
 	public function dataDecryptAll() {
@@ -191,7 +239,8 @@ class DecryptAllTest extends TestCase {
 			$instance->expects($this->never())->method('decryptAllUsersFiles');
 		}
 
-		$instance->decryptAll($this->inputInterface, $this->outputInterface, $user);
+		$this->assertSame($prepareResult, $instance->decryptAll($this->inputInterface, $this->outputInterface, $user));
+		$this->assertFalse($instance->hasFailed());
 
 		\OC::$server->getAppConfig()->deleteKey('encryption', 'useMasterKey');
 	}
@@ -348,6 +397,7 @@ class DecryptAllTest extends TestCase {
 		} else {
 			$this->assertFalse($result);
 		}
+		$this->assertSame($user === 'userfails', $instance->hasFailed());
 	}
 
 	public function providerDecryptAllUsersFilesUsersSeen() {
