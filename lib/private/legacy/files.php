@@ -36,7 +36,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
  *   - tell why a download is refused, and answer with an error status if it fails
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -189,7 +189,7 @@ class OC_Files {
 			$l = \OC::$server->getL10N('lib');
 			/* @phan-suppress-next-line PhanUndeclaredMethod */
 			$hint = \method_exists($ex, 'getHint') ? $ex->getHint() : '';
-			\OC_Template::printErrorPage($l->t('File is currently busy, please try again later'), $hint);
+			\OC_Template::printErrorPage($l->t('File is currently busy, please try again later'), $hint, 423);
 		} catch (\OCP\Files\ForbiddenException $ex) {
 			self::unlockFiles($view, $dir, $listOfFiles);
 			OC::$server->getLogger()->logException($ex);
