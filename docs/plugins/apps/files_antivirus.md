@@ -8,7 +8,7 @@ ankommen, etwa über öffentliche Links oder von Gästen.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `files_antivirus`,
-    Version 2.0.3. Name im Markt: „Anti-Virus“.
+    Version 2.0.4. Name im Markt: „Anti-Virus“.
 
 ## Voraussetzungen
 
@@ -129,6 +129,7 @@ Eintrag „Datei %s ist infiziert mit %s“.
 | --- | --- |
 | Upload eines angemeldeten Kontos | Upload abgewiesen, geschriebene Teile gelöscht, Warnung im Protokoll mit Virusname, Konto und Pfad, Aktivitätseintrag |
 | Upload über einen öffentlichen Link | Upload abgewiesen, bevor etwas geschrieben wird; Warnung im Protokoll, kein Aktivitätseintrag |
+| Speichern aus Collabora (seit 2.0.4) | nicht gespeichert, das vorhandene Dokument bleibt; Warnung im Protokoll und Aktivitätseintrag |
 | Hintergrund-Scan mit „Nur protokollieren“ | Datei bleibt liegen; Protokolleintrag „File is infected.“ und Aktivitätseintrag, bei jedem Lauf erneut |
 | Hintergrund-Scan mit „Datei löschen“ | Datei wird gelöscht; Protokolleintrag „Infected file deleted.“ und Aktivitätseintrag |
 
@@ -139,13 +140,15 @@ werden“ nicht: Ein infizierter Upload wird immer abgewiesen.
 
 - **Scanner-Ausfall sperrt Uploads.** Ist der Scanner nicht erreichbar oder
   bricht er mitten in der Prüfung ab, weist die App den Upload ab. Das betrifft
-  auch das Speichern im Texteditor und das Erzeugen von Vorschaubildern.
-  Überwachen Sie `clamd` wie den Webserver.
+  auch das Speichern im Texteditor, in ONLYOFFICE und in Collabora und das
+  Erzeugen von Vorschaubildern. Überwachen Sie `clamd` wie den Webserver.
 - **Größengrenze.** Uploads über `av_max_file_size` speichert die App ungeprüft.
   Bei Uploads über öffentliche Links prüft sie nur den Anfang bis zu dieser
   Grenze. Der Hintergrund-Scan nimmt größere Dateien nicht auf.
 - **Chunk-Uploads.** Die App prüft nicht die einzelnen Teile, sondern die
-  zusammengesetzte Datei.
+  zusammengesetzte Datei. Eigene Programme schließen einen solchen Upload mit
+  `MOVE` ab; ein `COPY` aus `remote.php/dav/uploads` lehnt die App seit 2.0.4
+  ab.
 - **Hintergrund-Scan.** Der Job läuft höchstens alle 15 Minuten und prüft je Lauf
   10 Dateien, also rund 960 am Tag. Ein großer Altbestand braucht entsprechend
   lange. Geänderte Dateien kommen über ihren ETag erneut an die Reihe. Er prüft

@@ -1,7 +1,7 @@
 # Virus scanning
 
 Virus scanning is not a core feature. It comes from the `files_antivirus` app
-(called "Anti-Virus" in the Market app, version 2.0.3). The app hooks into the
+(called "Anti-Virus" in the Market app, version 2.0.4). The app hooks into the
 write path and passes every upload to an external scanner: ClamAV directly or a
 product that speaks ICAP. In addition, a background job scans files that are
 already stored.
@@ -138,8 +138,10 @@ same applies to an answer the app cannot interpret. So a scanner outage blocks
 uploads.
 
 This also applies to writes that the server triggers itself, such as saving in
-the text editor or newly generated previews. As long as the scanner does not
-answer, no new previews are created.
+the text editor, in ONLYOFFICE, and, since version 2.0.4, in Collabora, or newly
+generated previews. As long as the scanner does not answer, no new previews are
+created, and changed documents cannot be saved. The existing document stays
+unchanged.
 
 !!! warning "S3, Google Drive, and shares from other servers"
     On local storage, an upload first goes to a part file. If it is rejected, the
@@ -167,8 +169,9 @@ works differently in three places:
   link), the scanner stops after `av_max_file_size` bytes and only evaluates
   that beginning.
 
-Writes by the server itself (text editor, previews) are always scanned, without
-a size limit.
+Writes by the server itself (text editor, ONLYOFFICE, previews) are always
+scanned, without a size limit. For documents saved by Collabora, the limit
+applies as it does to uploads.
 
 If the upload size cannot be determined, there is no scan either (debug log:
 "No upload in progress or chunk is being uploaded."). This mainly affects

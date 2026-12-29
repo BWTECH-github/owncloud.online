@@ -8,7 +8,7 @@ public links or from guests.
 
 !!! note "Availability"
     Listed in the Marketplace, no API key needed. App ID `files_antivirus`,
-    version 2.0.3. Name in the Market: "Anti-Virus".
+    version 2.0.4. Name in the Market: "Anti-Virus".
 
 ## Requirements
 
@@ -127,6 +127,7 @@ infected with %s".
 | --- | --- |
 | Upload by a logged-in account | upload rejected, written parts deleted, warning in the log with the virus name, account, and path, activity entry |
 | Upload through a public link | upload rejected before anything is written; warning in the log, no activity entry |
+| Saving from Collabora (since 2.0.4) | not saved, the existing document stays; warning in the log and activity entry |
 | Background scan with "Only log" | file stays in place; log entry "File is infected." and activity entry, again on every run |
 | Background scan with "Delete file" | file is deleted; log entry "Infected file deleted." and activity entry |
 
@@ -137,13 +138,14 @@ uploads. An infected upload is always rejected.
 
 - **A scanner outage blocks uploads.** If the scanner cannot be reached or
   stops in the middle of a scan, the app rejects the upload. This also affects
-  saving in the text editor and generating previews. Monitor `clamd` like the
-  web server.
+  saving in the text editor, in ONLYOFFICE, and in Collabora, and generating
+  previews. Monitor `clamd` like the web server.
 - **Size limit.** The app stores uploads above `av_max_file_size` without
   scanning them. For uploads through public links, it scans only the
   beginning, up to this limit. The background scan skips larger files.
 - **Chunked uploads.** The app does not scan the single chunks but the
-  assembled file.
+  assembled file. Your own programs finish such an upload with `MOVE`; since
+  2.0.4 the app rejects a `COPY` from `remote.php/dav/uploads`.
 - **Background scan.** The job runs at most every 15 minutes and checks 10
   files per run, about 960 per day, so a large number of existing files takes a
   long time. A changed file is scanned again because its ETag changes. The job

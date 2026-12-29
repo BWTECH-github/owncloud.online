@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `file_firewall`,
-    version 3.0.19.
+    version 3.0.20.
 
 The `file_firewall` app blocks file access according to rules you define: by
 IP range, group, device, time of day, file size, file type, tag, or type of
@@ -94,7 +94,7 @@ The app always logs matches in test mode, whatever this option says.
 | IP Range (IPv4) | `ip_range_ipv4` | is, is not | CIDR, for example `192.168.0.0/16` |
 | IP Range (IPv6) | `ip_range_ipv6` | is, is not | CIDR |
 | Request Time | `time` | is, is not | start time, end time, time zone |
-| Request URL | `request_url` | contains, does not contain | part of the URL |
+| Request URL | `request_url` | contains, does not contain | part of the URL, with names as you read them (`/Management Board`) |
 | Request Type | `request_type` | is, is not | see the next table |
 | File Size Upload | `upload_size` | less than, greater or equal | size in bytes |
 | File Mimetype Upload | `file_mimetype` | is, is not, begins with, doesn't begin with, ends with, doesn't end with | MIME type, for example `application/x-msdownload` |
@@ -107,6 +107,18 @@ cross midnight, for example 18:00 to 06:00.
 
 Write regular expressions with delimiters (`/secret/i`) or without
 (`secret\.txt$`, then matched case-insensitively).
+
+"Contains" and regular expressions on the request URL compare the address as it
+arrives and as owncloud.online reads it: with decoded umlauts and spaces, in
+every spelling of the same path. When copying, moving, and uploading large files
+in parts, the folder is only named in the target, so the target counts as well
+(since 3.0.20). "Does not contain" only looks at the address as it arrives.
+
+!!! tip "Protecting a folder"
+    A rule on the address only sees the address. A file can also be requested by
+    its number, for example as a preview or in an editor, or in the archive of a
+    folder above it. Give the folder a tag and base the rule on the system file
+    tag: it checks the file itself.
 
 Tag rules that block reading also apply to copying and moving: if a blocked
 file would be readable at the target afterwards, for example because a copy

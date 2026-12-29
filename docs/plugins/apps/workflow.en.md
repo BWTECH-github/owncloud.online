@@ -7,7 +7,7 @@
     been entered: in the **Market** sidebar, open **Support contract**,
     paste the key, and click **Save**. For details, see
     [Market: support contract](market.en.md#api-schluessel). App ID `workflow`,
-    version 2.0.5.
+    version 2.0.6.
 
 Workflow assigns tags automatically on upload, based on rules, and deletes
 files with a certain tag after a set period. Admins define the rules. Users
@@ -64,6 +64,10 @@ group*, *Device type*, *Request type*, *Request URL*, *User agent*, *Request
 time*, *System file tag*, *Client IP Subnet (IPv4)* and *(IPv6)*, and *Server
 IP Subnet (IPv4)* and *(IPv6)*. Operators and values are described under
 [Rules and retention](../../administration/workflow-retention.en.md).
+
+For the *Request URL*, write names as you read them, for example
+`/Management Board/`. For large files that arrive in parts, the folder they end
+up in counts (both since 2.0.6).
 
 ### Retention periods
 

@@ -88,7 +88,7 @@ Deaktivierte Gruppen werden vollständig übersprungen.
 | `ip_range_ipv4` | IP-Bereich (IPv4) | `is`, `is_not` | CIDR oder einzelne Adresse |
 | `ip_range_ipv6` | IP-Bereich (IPv6) | `is`, `is_not` | CIDR oder einzelne Adresse |
 | `time` | Anfragezeit | `is`, `is_not` | Start/Ende, optional Zeitzone |
-| `request_url` | Anfrage-URL | `contains`, `not_contains` | Zeichenkette |
+| `request_url` | Anfrage-URL | `contains`, `not_contains` | Zeichenkette, Namen so, wie man sie liest; beim Kopieren, Verschieben und Hochladen in Teilen zählt auch das Ziel. Zum Schutz eines Ordners besser `system_tag` |
 | `request_type` | Anfragetyp | `is`, `is_not` | siehe Anfragetypen |
 | `upload_size` | Dateigröße (Upload) | `less`, `greater_equal` | Bytes oder `10KB`, `10MB`, `2GB`, `1TB` |
 | `file_mimetype` | Datei-MIME-Typ (Upload) | `is`, `is_not`, `begins_with`, `not_begins_with`, `ends_with`, `not_ends_with` | MIME-Typ |
@@ -335,7 +335,7 @@ speichert ihn.
 | `devicetype` | Gerätetyp | `equals`, `not_equals` |
 | `filesize` | Dateigröße | `less`, `less_or_equal`, `greater`, `greater_or_equal` |
 | `filetype` | Datei-MIME-Typ | `equals`, `not_equals`, `begins_with`, `not_begins_with`, `contains`, `not_contains`, `ends_with`, `not_ends_with` |
-| `requesturl` | Anfrage-URL | wie `filetype` |
+| `requesturl` | Anfrage-URL, Namen so, wie man sie liest; bei Uploads in Teilen zählt der Zielordner | wie `filetype` |
 | `useragent` | User-Agent | wie `filetype` |
 | `request` | Anfragetyp | `equals`, `not_equals` |
 | `systemtag` | Systemtag der Datei | `equals`, `not_equals` |

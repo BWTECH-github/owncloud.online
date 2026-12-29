@@ -82,7 +82,7 @@ Disabled groups are skipped entirely.
 | `ip_range_ipv4` | IP Range (IPv4) | `is`, `is_not` | CIDR or single address |
 | `ip_range_ipv6` | IP Range (IPv6) | `is`, `is_not` | CIDR or single address |
 | `time` | Request Time | `is`, `is_not` | start/end, optional time zone |
-| `request_url` | Request URL | `contains`, `not_contains` | string |
+| `request_url` | Request URL | `contains`, `not_contains` | string, with names as you read them; when copying, moving, and uploading in parts, the target counts as well. To protect a folder, prefer `system_tag` |
 | `request_type` | Request Type | `is`, `is_not` | see request types |
 | `upload_size` | File Size Upload | `less`, `greater_equal` | bytes or `10KB`, `10MB`, `2GB`, `1TB` |
 | `file_mimetype` | File Mimetype Upload | `is`, `is_not`, `begins_with`, `not_begins_with`, `ends_with`, `not_ends_with` | MIME type |
@@ -320,7 +320,7 @@ workflow; *Add workflow* saves it.
 | `devicetype` | Device type | `equals`, `not_equals` |
 | `filesize` | File size | `less`, `less_or_equal`, `greater`, `greater_or_equal` |
 | `filetype` | File mimetype | `equals`, `not_equals`, `begins_with`, `not_begins_with`, `contains`, `not_contains`, `ends_with`, `not_ends_with` |
-| `requesturl` | Request URL | same as `filetype` |
+| `requesturl` | Request URL, with names as you read them; for uploads in parts, the target folder counts | same as `filetype` |
 | `useragent` | User agent | same as `filetype` |
 | `request` | Request type | `equals`, `not_equals` |
 | `systemtag` | System file tag | `equals`, `not_equals` |

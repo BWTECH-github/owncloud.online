@@ -8,7 +8,7 @@
     der Seitenleiste **Support-Vertrag** öffnen, den Schlüssel einfügen und
     **Speichern** klicken. Einzelheiten stehen unter
     [Markt: Support-Vertrag](market.md#api-schluessel). App-ID `file_firewall`,
-    Version 3.0.19.
+    Version 3.0.20.
 
 Die App `file_firewall` sperrt Dateizugriffe nach Regeln, die Sie festlegen:
 nach IP-Bereich, Gruppe, Gerät, Uhrzeit, Dateigröße, Dateityp, Tag oder Art der
@@ -97,7 +97,7 @@ Treffer im Testmodus schreibt die App immer, unabhängig von dieser Auswahl.
 | IP-Bereich (IPv4) | `ip_range_ipv4` | ist, ist nicht | CIDR, z. B. `192.168.0.0/16` |
 | IP-Bereich (IPv6) | `ip_range_ipv6` | ist, ist nicht | CIDR |
 | Anfragezeit | `time` | ist, ist nicht | Startzeit, Endzeit, Zeitzone |
-| Anfrage-URL | `request_url` | enthält, enthält nicht | Teil der URL |
+| Anfrage-URL | `request_url` | enthält, enthält nicht | Teil der URL, Namen so, wie man sie liest (`/Geschäftsführung`) |
 | Anfragetyp | `request_type` | ist, ist nicht | siehe nächste Tabelle |
 | Dateigröße (Upload) | `upload_size` | kleiner als, größer oder gleich | Größe in Bytes |
 | Datei-MIME-Typ (Upload) | `file_mimetype` | ist, ist nicht, beginnt mit, beginnt nicht mit, endet mit, endet nicht mit | MIME-Typ, z. B. `application/x-msdownload` |
@@ -110,6 +110,19 @@ Bürozeiten wählen Sie eine Zeitzone, etwa `Europe/Berlin`. Ein Zeitfenster dar
 
 Reguläre Ausdrücke schreiben Sie mit Begrenzern (`/geheim/i`) oder ohne
 (`geheim\.txt$`, dann ohne Unterscheidung von Groß- und Kleinschreibung).
+
+„Enthält“ und reguläre Ausdrücke auf die Anfrage-URL vergleichen die Adresse
+so, wie sie ankommt, und so, wie owncloud.online sie liest: mit dekodierten
+Umlauten und Leerzeichen, in jeder Schreibweise desselben Pfads. Beim Kopieren,
+Verschieben und Hochladen großer Dateien in Teilen steht der Ordner nur im
+Ziel, deshalb zählt auch das Ziel (seit 3.0.20). „Enthält nicht“ sieht nur die
+Adresse, wie sie ankommt.
+
+!!! tip "Einen Ordner schützen"
+    Eine Regel auf die Adresse sieht nur die Adresse. Eine Datei lässt sich
+    auch über ihre Nummer abrufen, etwa als Vorschau oder in einem Editor, oder
+    im Archiv eines übergeordneten Ordners. Geben Sie dem Ordner einen Tag und
+    legen Sie die Regel auf den Systemtag: Sie prüft die Datei selbst.
 
 Tag-Regeln, die das Lesen sperren, gelten auch für Kopieren und Verschieben:
 Wäre eine gesperrte Datei danach am Ziel lesbar, etwa weil eine Kopie keine

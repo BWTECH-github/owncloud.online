@@ -1,7 +1,7 @@
 # Virenprüfung
 
 Die Virenprüfung ist keine Kernfunktion, sondern die App `files_antivirus` (im
-Markt: „Anti-Virus“, Version 2.0.3). Sie hängt sich in den Schreibpfad und
+Markt: „Anti-Virus“, Version 2.0.4). Sie hängt sich in den Schreibpfad und
 reicht jeden Upload an einen externen Scanner weiter: ClamAV direkt oder ein
 ICAP-fähiges Produkt. Zusätzlich prüft ein Hintergrund-Job bereits gespeicherte
 Dateien nach.
@@ -141,8 +141,10 @@ System-Administration!“. Im ICAP-Betrieb gilt dasselbe für eine Antwort, die
 die App nicht auswerten kann. Ein Scanner-Ausfall blockiert Uploads also.
 
 Das gilt auch für Schreibvorgänge, die der Server selbst auslöst, etwa das
-Speichern im Texteditor oder neu erzeugte Vorschaubilder. Solange der Scanner
-nicht antwortet, entstehen keine neuen Vorschaubilder.
+Speichern im Texteditor, in ONLYOFFICE und seit Version 2.0.4 in Collabora, oder
+neu erzeugte Vorschaubilder. Solange der Scanner nicht antwortet, entstehen keine
+neuen Vorschaubilder, und geänderte Dokumente lassen sich nicht speichern. Das
+vorhandene Dokument bleibt dabei unverändert.
 
 !!! warning "S3, Google Drive und Freigaben anderer Server"
     Auf lokalem Speicher landet ein Upload zuerst in einer Teildatei. Wird er
@@ -170,8 +172,9 @@ Die Grenze wirkt an drei Stellen unterschiedlich:
   Link) schneidet der Scanner nach `av_max_file_size` Bytes ab und bewertet nur
   diesen Anfang.
 
-Schreibvorgänge des Servers selbst (Texteditor, Vorschaubilder) prüft die App
-immer, ohne Größengrenze.
+Schreibvorgänge des Servers selbst (Texteditor, ONLYOFFICE, Vorschaubilder) prüft
+die App immer, ohne Größengrenze. Für Dokumente, die Collabora speichert, gilt die
+Grenze wie beim Upload.
 
 Lässt sich die Uploadgröße nicht bestimmen, wird ebenfalls nicht geprüft
 (Debug-Protokoll: „No upload in progress or chunk is being uploaded.“). Das
