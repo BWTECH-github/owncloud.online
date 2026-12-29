@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-29.
  * Changes:
+ *   - Create the preview again if a file on an external storage was changed by others
  *   - Report a missing preview without trying the icon of the file type
  *   - Use fully qualified class name for the pregeneration job
  *   - Pregenerate image previews in the background
@@ -46,6 +47,7 @@ use OCA\Files_Sharing\SharedMount;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
+use OCP\Files\IHomeStorage;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IImage;
@@ -410,6 +412,11 @@ class Preview {
 		$allThumbnails = $this->userView->getDirectoryContent($previewPath);
 		list($maxPreviewWidth, $maxPreviewHeight) = $this->getMaxPreviewSize($allThumbnails);
 
+		if ($maxPreviewWidth !== null && $this->isOutdated($allThumbnails)) {
+			$this->deletePreview(false);
+			return false;
+		}
+
 		// Only use the cache if we have a max preview
 		if ($maxPreviewWidth !== null && $maxPreviewHeight !== null) {
 			/**
@@ -481,6 +488,57 @@ class Preview {
 		}
 
 		return [$maxPreviewX, $maxPreviewY];
+	}
+
+	/**
+	 * Zeigt die gespeicherte Vorschau einen älteren Stand der Datei?
+	 *
+	 * post_write() räumt nur beim Besitzer auf. Auf einem externen Speicher
+	 * sieht aber jedes Konto seine eigene Vorschau, und Dateien dort oder in
+	 * einer Freigabe von einem anderen Server ändern sich auch ohne diesen
+	 * Kern. Die große Vorschau trägt deshalb die Änderungszeit der Datei, die
+	 * sie zeigt (siehe savePreview()).
+	 *
+	 * @param FileInfo[] $allThumbnails the list of all our cached thumbnails
+	 */
+	private function isOutdated(array $allThumbnails): bool {
+		if (!$this->canChangeUnnoticed()) {
+			return false;
+		}
+		$mtime = (int)$this->getFile()->getMTime();
+		foreach ($allThumbnails as $thumbnail) {
+			if (\strpos($thumbnail->getName(), 'max') && (int)$thumbnail->getMTime() !== $mtime) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Schreibt eine Vorschau. Die große trägt danach die Änderungszeit der
+	 * Datei, siehe isOutdated(). Sie entsteht nicht nur in storeMaxPreview():
+	 * Ist die verlangte Größe dieselbe, schreibt storePreview() sie noch einmal.
+	 */
+	private function savePreview(string $path, IImage $image): void {
+		$this->userView->file_put_contents($path, $image->data());
+		if (\strpos(\basename($path), 'max') && $this->canChangeUnnoticed()) {
+			$this->userView->putFileInfo($path, ['mtime' => (int)$this->getFile()->getMTime()]);
+		}
+	}
+
+	/**
+	 * Liegt die Datei nicht im eigenen Bereich eines Kontos, sondern auf einem
+	 * externen Speicher oder einem anderen Server (auch weitergeteilt)? Eine
+	 * Version ändert sich nie.
+	 */
+	private function canChangeUnnoticed(): bool {
+		if ($this->versionId !== null) {
+			return false;
+		}
+		$storage = $this->getFile()->getStorage();
+
+		return $storage !== null && !$storage->instanceOfStorage(IHomeStorage::class);
 	}
 
 	/**
@@ -1056,8 +1114,7 @@ class Preview {
 				Util::DEBUG
 			);
 		} else {
-			$cachePath = $this->buildCachePath($previewWidth, $previewHeight);
-			$this->userView->file_put_contents($cachePath, $this->preview->data());
+			$this->savePreview($this->buildCachePath($previewWidth, $previewHeight), $this->preview);
 		}
 	}
 
@@ -1218,7 +1275,7 @@ class Preview {
 			$previewHeight = $preview->height();
 			$previewPath = $previewPath . \strval($previewWidth) . '-' . \strval($previewHeight);
 			$previewPath .= '-max.png';
-			$this->userView->file_put_contents($previewPath, $preview->data());
+			$this->savePreview($previewPath, $preview);
 			$this->maxPreviewWidth = $previewWidth;
 			$this->maxPreviewHeight = $previewHeight;
 		}

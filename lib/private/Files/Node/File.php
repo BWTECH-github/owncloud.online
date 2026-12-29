@@ -22,6 +22,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-29.
+ * Changes:
+ *   - Keep the preview of a file in a public link with its owner
  */
 
 namespace OC\Files\Node;
@@ -157,7 +162,7 @@ class File extends Node implements \OCP\Files\File, IPreviewNode {
 		$keepAspect = \array_key_exists('a', $options) ? true : false;
 		$mode = \array_key_exists('mode', $options) ? $options['mode'] : 'fill';
 
-		$preview = new \OC\Preview();
+		$preview = new \OC\Preview($this->getAccountOfPath());
 		$preview->setFile($this);
 		$preview->setMaxX($maxX);
 		$preview->setMaxY($maxY);
@@ -168,5 +173,18 @@ class File extends Node implements \OCP\Files\File, IPreviewNode {
 			$preview->setMimetype($options['mimeType']);
 		}
 		return $preview->getPreview();
+	}
+
+	/**
+	 * Konto, in dessen Bereich die Datei liegt (/<Konto>/files/…), sonst ''.
+	 *
+	 * Ohne Angabe nimmt Preview das angemeldete Konto. Über einen öffentlichen
+	 * Link (remote.php/dav/public-files) ist das niemand oder ein fremdes: Die
+	 * Vorschau lag dann im Datenordner selbst bzw. bei dem fremden Konto. Dort
+	 * räumt niemand auf, und der Link zeigte nach einer Änderung weiter das
+	 * alte Bild.
+	 */
+	private function getAccountOfPath(): string {
+		return \preg_match('#^/([^/]+)/(?:files|files_trashbin)/#', $this->path, $matches) === 1 ? $matches[1] : '';
 	}
 }

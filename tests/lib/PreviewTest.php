@@ -190,6 +190,198 @@ class PreviewTest extends TestCase {
 		$this->assertFalse($this->rootView->file_exists($thumbCacheFile));
 	}
 
+	private function pictureOf(int $red, int $green, int $blue): string {
+		$picture = \imagecreatetruecolor(100, 100);
+		\imagefill($picture, 0, 0, \imagecolorallocate($picture, $red, $green, $blue));
+		\ob_start();
+		\imagepng($picture);
+		return \ob_get_clean();
+	}
+
+	/** @return int[] */
+	private function colourOf(\OCP\IImage $image): array {
+		$colour = \imagecolorsforindex($image->resource(), \imagecolorat($image->resource(), 10, 10));
+		return [$colour['red'], $colour['green'], $colour['blue']];
+	}
+
+	/**
+	 * Über einen öffentlichen Link (dav/public-files) ist niemand oder ein
+	 * fremdes Konto angemeldet. Die Vorschau gehört trotzdem zum Besitzer: Nur
+	 * dort räumt post_write() auf. Sie lag bisher im Datenordner selbst bzw.
+	 * beim fremden Konto, und der Link zeigte weiter das alte Bild.
+	 *
+	 * @dataProvider visitorProvider
+	 */
+	public function testThumbnailOfAPublicLinkBelongsToTheOwner(bool $loggedIn) {
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/link.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('link.png');
+		$visitor = self::getUniqueID();
+		$this->createUser($visitor, 'pass');
+
+		\OC_User::setUserId($loggedIn ? $visitor : null);
+		try {
+			$this->assertSame([200, 0, 0], $this->colourOf($file->getThumbnail(['x' => 64, 'y' => 64])));
+			$this->rootView->file_put_contents($path, $this->pictureOf(0, 0, 200));
+			Preview::post_write(['path' => '/link.png', 'user' => self::TEST_PREVIEW_USER1]);
+			$this->assertSame([0, 0, 200], $this->colourOf($file->getThumbnail(['x' => 64, 'y' => 64])));
+		} finally {
+			\OC_User::setUserId(self::TEST_PREVIEW_USER1);
+		}
+
+		$folder = '/' . Preview::THUMBNAILS_FOLDER . '/' . $file->getId();
+		$this->assertTrue($this->rootView->file_exists('/' . self::TEST_PREVIEW_USER1 . $folder));
+		$this->assertFalse($this->rootView->file_exists($folder), 'im Datenordner selbst');
+		$this->assertFalse($this->rootView->file_exists("/$visitor$folder"), 'beim Besucher');
+	}
+
+	public static function visitorProvider(): array {
+		return ['niemand angemeldet' => [false], 'anderes Konto angemeldet' => [true]];
+	}
+
+	/**
+	 * Eine Datei auf einem externen Speicher ändert auch ein anderes Konto, ein
+	 * anderer Server oder ein Programm daneben. post_write() räumt dann die
+	 * Vorschau dieses Kontos nicht auf; sie blieb für immer die alte. Es zählt
+	 * jede andere Änderungszeit, auch eine ältere (Clients schicken sie mit).
+	 *
+	 * @dataProvider mtimeProvider
+	 */
+	public function testPreviewOfAFileChangedByOthers(int $offset) {
+		// Temporary ist wie ein externer Speicher kein eigener Bereich
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/extern.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$folder = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1);
+		$this->assertSame([200, 0, 0], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), 32, 32))->getPreview()));
+		$this->assertSame([200, 0, 0], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), 64, 64))->getPreview()));
+
+		// am Kern vorbei, danach findet ein Scan den neuen Stand
+		$mtime = $folder->get('extern.png')->getMTime() + $offset;
+		[$storage, $internalPath] = $this->rootView->resolvePath($path);
+		$storage->file_put_contents($internalPath, $this->pictureOf(0, 0, 200));
+		$storage->touch($internalPath, $mtime);
+		$storage->getScanner()->scan($internalPath);
+		$this->assertSame($mtime, $folder->get('extern.png')->getMTime());
+
+		foreach ([32, 64, 48] as $size) {
+			$this->assertSame([0, 0, 200], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), $size, $size))->getPreview()), "$size Pixel");
+		}
+
+		// und danach wieder aus dem Zwischenspeicher
+		$this->rootView->file_put_contents('/' . self::TEST_PREVIEW_USER1 . '/thumbnails/' . $folder->get('extern.png')->getId() . '/32-32.png', $this->pictureOf(0, 200, 0));
+		$this->assertSame([0, 200, 0], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), 32, 32))->getPreview()));
+	}
+
+	public static function mtimeProvider(): array {
+		return ['neuer' => [60], 'älter' => [-3600]];
+	}
+
+	/** Unverändert kommt die Vorschau aus dem Zwischenspeicher, auf jedem Speicher */
+	public function testPreviewOfAnUnchangedFileIsNotCreatedAgain() {
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/extern.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$this->rootView->touch($path, 1500000000);
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('extern.png');
+		(new Preview(self::TEST_PREVIEW_USER1, '', $file, 32, 32))->getPreview();
+
+		// an der gespeicherten Vorschau zu erkennen: ein anderes Bild
+		$this->rootView->file_put_contents('/' . self::TEST_PREVIEW_USER1 . '/thumbnails/' . $file->getId() . '/32-32.png', $this->pictureOf(0, 200, 0));
+		$this->assertSame([0, 200, 0], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $file, 32, 32))->getPreview()));
+	}
+
+	/**
+	 * Ohne den Stand der Datei entstünde die große Vorschau bei jedem Abruf neu.
+	 *
+	 * @dataProvider sizeProvider
+	 */
+	public function testLargestPreviewNamesTheStateOfTheFile(int $size, string $mode) {
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/extern.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$this->rootView->touch($path, 1500000000);
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('extern.png');
+		$previewOf = static function () use ($file, $size, $mode): Preview {
+			$preview = new Preview(self::TEST_PREVIEW_USER1, '', $file, $size, $size);
+			$preview->setMode($mode);
+			return $preview;
+		};
+		$previewOf()->getPreview();
+
+		$times = [];
+		foreach ($this->rootView->getDirectoryContent('/' . self::TEST_PREVIEW_USER1 . '/thumbnails/' . $file->getId()) as $thumbnail) {
+			if (\strpos($thumbnail->getName(), 'max')) {
+				$times[$thumbnail->getName()] = $thumbnail->getMTime();
+			}
+		}
+		$this->assertSame([1500000000], \array_values(\array_unique($times)), \json_encode($times));
+		$this->assertIsString($previewOf()->isCached());
+	}
+
+	/**
+	 * Ist das Bild so groß wie die verlangte Vorschau, wird die große ein
+	 * zweites Mal geschrieben. Fällt das in die nächste Sekunde, nimmt der
+	 * Scanner die neue Zeit vom Speicher.
+	 */
+	public function testLargestPreviewWrittenAgainASecondLater() {
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/extern.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$this->rootView->touch($path, 1500000000);
+		$file = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1)->get('extern.png');
+		$preview = new Preview(self::TEST_PREVIEW_USER1, '', $file, 100, 100);
+		$preview->getPreview();
+		$max = '/' . self::TEST_PREVIEW_USER1 . '/thumbnails/' . $file->getId() . '/100-100-max.png';
+		$this->assertSame(1500000000, $this->rootView->getFileInfo($max)->getMTime());
+
+		$this->rootView->putFileInfo($max, ['mtime' => 1500000000, 'storage_mtime' => 1600000000]);
+		self::invokePrivate($preview, 'storePreview', [100, 100]);
+
+		$this->assertGreaterThan(1600000000, $this->rootView->getFileInfo($max)['storage_mtime'], 'neu geschrieben');
+		$this->assertSame(1500000000, $this->rootView->getFileInfo($max)->getMTime());
+	}
+
+	public static function sizeProvider(): array {
+		return [
+			'kleiner als das Bild' => [32, Preview::MODE_FILL],
+			'so groß wie das Bild' => [100, Preview::MODE_FILL],
+			'so groß wie das Bild, abdeckend' => [100, Preview::MODE_COVER],
+			'größer als das Bild' => [300, Preview::MODE_FILL],
+		];
+	}
+
+	/** Eine Version ändert sich nie, auch wenn sich ihre Datei ändert */
+	public function testPreviewOfAVersionIsNotCreatedAgain() {
+		$path = '/' . self::TEST_PREVIEW_USER1 . '/files/extern.png';
+		$this->rootView->file_put_contents($path, $this->pictureOf(200, 0, 0));
+		$folder = \OC::$server->getUserFolder(self::TEST_PREVIEW_USER1);
+		$id = $folder->get('extern.png')->getId();
+		(new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), 32, 32, true, '1700000000'))->getPreview();
+
+		$this->rootView->file_put_contents('/' . self::TEST_PREVIEW_USER1 . "/thumbnails/$id/1700000000/32-32.png", $this->pictureOf(0, 200, 0));
+		$this->rootView->touch($path, 1600000000);
+		$this->assertSame([0, 200, 0], $this->colourOf((new Preview(self::TEST_PREVIEW_USER1, '', $folder->get('extern.png'), 32, 32, true, '1700000000'))->getPreview()));
+	}
+
+	/**
+	 * Im eigenen Bereich räumt post_write() auf. Vorschauen dort behalten ihre
+	 * eigene Zeit und gelten weiter, sonst würden mit dem Update alle neu erzeugt.
+	 */
+	public function testPreviewInTheOwnAreaKeepsItsTime() {
+		$user = self::getUniqueID('preview');
+		$this->createUser($user, 'pass');
+		self::loginAsUser($user);
+		$folder = \OC::$server->getUserFolder($user);
+		$file = $folder->newFile('eigen.png');
+		$file->putContent($this->pictureOf(200, 0, 0));
+		$file->touch(1500000000);
+		$file = $folder->get('eigen.png');
+		(new Preview($user, '', $file, 32, 32))->getPreview();
+
+		$thumbnails = "/$user/thumbnails/" . $file->getId() . '/';
+		$max = $this->rootView->getFileInfo($thumbnails . '100-100-max.png');
+		$this->assertGreaterThan(1500000000, $max->getMTime());
+		$this->rootView->file_put_contents($thumbnails . '32-32.png', $this->pictureOf(0, 200, 0));
+		$this->assertSame([0, 200, 0], $this->colourOf((new Preview($user, '', $file, 32, 32))->getPreview()));
+	}
+
 	public function txtBlacklist() {
 		$txt = 'random text file';
 
