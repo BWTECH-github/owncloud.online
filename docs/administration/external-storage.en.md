@@ -68,6 +68,11 @@ Notes on individual backends:
   Accounts can never use this backend, whatever the settings.
 * *SMB Collaborative* and *Windows Network Drive (Collaborative)* are limited to
   administrators as well.
+* Use *owncloud.online* or *WebDAV* to mount a folder of another owncloud.online
+  server or of a Nextcloud server. *owncloud.online* finds the path on the server
+  itself, with *WebDAV* you have to add `remote.php/dav/files/<account>`. Tested
+  with Nextcloud 33. Uploading to a Nextcloud server through *WebDAV* works since
+  11.1.5.
 * Not every entry in the last column is a scheme. `smb-coll` lists only
   `password::sessioncredentials`, and `wnd_custom_collaborative` lists it in
   addition. That value is the *identifier* of the mechanism *Log-in
@@ -434,7 +439,8 @@ meantime.
 Since 11.1.5, this also applies to storages of the types WebDAV and
 owncloud.online and to shares from other servers. If such a server accepts
 connections without answering, the first request waits for about 20 seconds.
-After that, the server is skipped.
+After that, the server is skipped. `occ` and background jobs started by cron wait
+for up to five minutes, so that the server has time to list a very large folder.
 
 ## Trash bin, versions, and encryption {#papierkorb-und-versionen}
 
