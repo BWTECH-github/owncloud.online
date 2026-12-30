@@ -21,8 +21,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - do nothing if the own token wins
  *   - check the target if trusted servers are added automatically
  *   - a refused token no longer ends the own exchange
  *   - harden the edges of the v11.0.0 security batch
@@ -146,6 +147,15 @@ class GetSharedSecret extends Job {
 		$source = $this->urlGenerator->getAbsoluteURL('/');
 		$source = \rtrim($source, '/');
 		$token = $argument['token'];
+
+		if (!empty($argument['ownTokenWins'])) {
+			// siehe OCSAuthAPIController::requestSharedSecret()
+			$this->logger->info(
+				'remote server (' . $target . ') presented lower token. We will initiate the exchange of the shared secret.',
+				['app' => 'federation']
+			);
+			return;
+		}
 
 		$result = null;
 		try {

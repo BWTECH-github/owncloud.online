@@ -105,7 +105,7 @@ class OCSAuthAPITest extends TestCase {
 	 * @param int $expected
 	 * @param bool $expectedJob
 	 */
-	public function testRequestSharedSecret($token, $localToken, $isTrustedServer, $expected, $expectedJob = false) {
+	public function testRequestSharedSecret($token, $localToken, $isTrustedServer, $expected, $ownTokenWins = null) {
 		$url = 'url';
 
 		$this->trustedServers
@@ -114,12 +114,14 @@ class OCSAuthAPITest extends TestCase {
 		$this->dbHandler->expects($this->any())
 			->method('getToken')->with($url)->willReturn($localToken);
 
-		if ($expectedJob) {
-			$this->jobList->expects($this->once())->method('add')
-				->with('OCA\Federation\BackgroundJob\GetSharedSecret', ['url' => $url, 'token' => $token]);
-		} else {
+		if ($ownTokenWins === null) {
 			$this->jobList->expects($this->never())->method('add');
+		} else {
+			// Der Auftrag entsteht in jedem Fall. Sonst verriete die Dauer der Antwort, welches Token gewinnt.
+			$this->jobList->expects($this->once())->method('add')
+				->with('OCA\Federation\BackgroundJob\GetSharedSecret', ['url' => $url, 'token' => $token, 'ownTokenWins' => $ownTokenWins]);
 		}
+		$this->logger->expects($ownTokenWins === null ? $this->any() : $this->never())->method($this->anything());
 		// Ob der Aufruf wirklich vom genannten Server kommt, weiß hier niemand:
 		// Der eigene Austausch läuft deshalb in jedem Fall weiter.
 		$this->jobList->expects($this->never())->method('remove');
@@ -141,11 +143,11 @@ class OCSAuthAPITest extends TestCase {
 	 */
 	public function dataTestRequestSharedSecret() {
 		return [
-			'token of the other server is greater' => ['token2', 'token1', true, Http::STATUS_OK, true],
-			'own token is greater' => ['token1', 'token2', true, Http::STATUS_OK, false],
+			'token of the other server is greater' => ['token2', 'token1', true, Http::STATUS_OK, 0],
+			'own token is greater' => ['token1', 'token2', true, Http::STATUS_OK, 1],
 			'server is not trusted' => ['token2', 'token1', false, Http::STATUS_FORBIDDEN],
-			'no own exchange pending' => ['token2', '', true, Http::STATUS_OK, true],
-			'server without a token' => ['token2', null, true, Http::STATUS_OK, true],
+			'no own exchange pending' => ['token2', '', true, Http::STATUS_OK, 0],
+			'server without a token' => ['token2', null, true, Http::STATUS_OK, 0],
 			// ohne Token kann der Austausch nie gelingen
 			'request without a token' => ['', '', true, Http::STATUS_FORBIDDEN],
 			'request with null as token' => [null, '', true, Http::STATUS_FORBIDDEN],

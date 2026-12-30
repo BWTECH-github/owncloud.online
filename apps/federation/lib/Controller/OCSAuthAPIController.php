@@ -143,19 +143,15 @@ class OCSAuthAPIController extends OCSController {
 		// Hier waren es früher ihre Hashes: Dann hielt in jedem vierten Fall jede
 		// Seite das Token der anderen für das kleinere, und beide warteten für immer.
 		//
-		// SEC-22: Die Antwort verrät das Ergebnis nicht. Sonst könnte jemand ohne
-		// Anmeldung das gespeicherte Token mit einigen Dutzend Anfragen eingrenzen
-		// und das Geheimnis selbst abholen.
+		// SEC-22: Die Antwort verrät das Ergebnis nicht, auch nicht über ihre Dauer:
+		// Der Hintergrundjob wird in jedem Fall angelegt und tut nichts, wenn das
+		// eigene Token gewinnt. Sonst könnte jemand ohne Anmeldung das gespeicherte
+		// Token mit einigen Dutzend Anfragen eingrenzen und das Geheimnis selbst
+		// abholen.
 		//
 		// Ein leeres eigenes Token heißt: Hier ist kein Austausch offen.
 		$localToken = (string)$this->dbHandler->getToken($url);
-		if (\strcmp($localToken, $token) > 0) {
-			$this->logger->info(
-				'remote server (' . $url . ') presented lower token. We will initiate the exchange of the shared secret.',
-				['app' => 'federation']
-			);
-			return ['statuscode' => Http::STATUS_OK];
-		}
+		$ownTokenWins = \strcmp($localToken, $token) > 0;
 
 		// Der eigene Austausch bleibt offen, bis das Geheimnis da ist
 		// (GetSharedSecret): Ob der Aufruf wirklich vom genannten Server kommt,
@@ -166,6 +162,7 @@ class OCSAuthAPIController extends OCSController {
 			[
 				'url' => $url,
 				'token' => $token,
+				'ownTokenWins' => (int)$ownTokenWins,
 			]
 		);
 

@@ -232,6 +232,20 @@ class GetSharedSecretTest extends TestCase {
 	/**
 	 * Eine Antwort ohne Geheimnis ist kein Erfolg.
 	 */
+	/**
+	 * Der andere Server holt das Geheimnis dann mit unserem Token ab.
+	 */
+	public function testNothingToDoIfTheOwnTokenWins() {
+		$this->trustedServers->method('isTrustedServer')->willReturn(true);
+		$this->httpClient->expects($this->never())->method('get');
+		$this->dbHandler->expects($this->never())->method('addToken');
+		$argument = ['url' => 'url', 'token' => 'token', 'ownTokenWins' => 1];
+		$this->getSharedSecret->setArgument($argument);
+		$this->jobList->expects($this->once())->method('remove')->with($this->getSharedSecret, $argument);
+
+		$this->getSharedSecret->execute($this->jobList, $this->logger);
+	}
+
 	public function testAnswerWithoutSecretKeepsTheOwnExchange() {
 		$this->urlGenerator->method('getAbsoluteURL')->willReturn('sourceURL');
 		$this->httpClient->method('get')->willReturn($this->response);
