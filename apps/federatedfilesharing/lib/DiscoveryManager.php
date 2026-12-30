@@ -22,8 +22,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a server that does not answer is an outage, not a server with the default
+ *     endpoints; do not wait for it again and again
  *   - the check gets the port of the remote that is being asked
  *   - optional check of the target of every discovery request
  */
@@ -32,7 +34,10 @@ namespace OCA\FederatedFileSharing;
 
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\Request;
 use OCA\FederatedFileSharing\AppInfo\Application;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\ICache;
@@ -45,6 +50,12 @@ use OCP\ICacheFactory;
  * @package OCA\FederatedFileSharing
  */
 class DiscoveryManager {
+	/** So viele Sekunden lang wird ein Server, der nicht geantwortet hat, nicht noch einmal gefragt */
+	private const UNREACHABLE_TTL = 60;
+
+	/** @var array<string, int> Server, die nicht geantwortet haben, und wann */
+	private static $unreachable = [];
+
 	/** @var ICache */
 	private $cache;
 	/** @var IClient */
@@ -94,6 +105,7 @@ class DiscoveryManager {
 	 *
 	 * @param string $remote
 	 * @return array
+	 * @throws GuzzleException siehe makeRequest()
 	 */
 	private function discover($remote) {
 		// Check if something is in the cache
@@ -111,7 +123,7 @@ class DiscoveryManager {
 			return $discoveredServices;
 		}
 
-		$decodedService = $this->makeRequest($remote . '/ocs-provider/');
+		$decodedService = $this->makeRequest($remote, '/ocs-provider/');
 		if (!empty($decodedService)) {
 			$endpoints = [
 				'webdav',
@@ -141,6 +153,7 @@ class DiscoveryManager {
 	 *
 	 * @param string $remote
 	 * @return array
+	 * @throws GuzzleException siehe makeRequest()
 	 */
 	private function ocmDiscover($remote) {
 		// Check if something is in the cache
@@ -158,7 +171,7 @@ class DiscoveryManager {
 			return $discoveredServices;
 		}
 
-		$decodedService = $this->makeRequest($remote . '/ocm-provider/');
+		$decodedService = $this->makeRequest($remote, '/ocm-provider/');
 		if (!empty($decodedService) && $decodedService['enabled'] === true) {
 			$discoveredServices['ocm'] = $decodedService['endPoint'];
 			$types = [];
@@ -186,11 +199,26 @@ class DiscoveryManager {
 	/**
 	 * Send GET request and return decoded body of response on success
 	 *
-	 * @param $url
+	 * Weist der Server die Anfrage ab, nennt er keine Adressen, und es gelten die
+	 * Vorgaben. Antwortet er gar nicht oder mit einem eigenen Fehler, ist nichts über
+	 * ihn bekannt: Das ist eine Ausnahme. Die Vorgaben wären sonst für immer gemerkt
+	 * worden, und bei einem Server mit anderen Adressen hätte es die Freigabe dort
+	 * nicht mehr gegeben.
+	 *
+	 * @param string $remote
+	 * @param string $path
 	 *
 	 * @return array
+	 * @throws GuzzleException
 	 */
-	private function makeRequest($url) {
+	private function makeRequest($remote, $path) {
+		$url = $remote . $path;
+		$server = \rtrim($remote, '/');
+		if (\time() - (self::$unreachable[$server] ?? 0) < self::UNREACHABLE_TTL) {
+			// Eine einzige Annahme fragt mehrmals nach, und ein stummer Server ließe sie
+			// jedes Mal bis zur Zeitgrenze warten.
+			throw new ConnectException("No answer from $server a moment ago", new Request('GET', $url));
+		}
 		$decodedService = [];
 		try {
 			// make timeout configurable?
@@ -212,7 +240,10 @@ class DiscoveryManager {
 		} catch (ClientException $e) {
 			// Don't throw any exception since exceptions are handled before
 		} catch (ConnectException $e) {
-			// Don't throw any exception since exceptions are handled before
+			if (($e->getHandlerContext()['errno'] ?? 0) === \CURLE_OPERATION_TIMEDOUT) {
+				self::$unreachable[$server] = \time();
+			}
+			throw $e;
 		}
 		return $decodedService;
 	}
@@ -222,12 +253,21 @@ class DiscoveryManager {
 	 *
 	 * @param string $host
 	 * @return string
+	 * @throws StorageNotAvailableException wenn der Server nicht antwortet
 	 */
 	public function getWebDavEndpoint($host) {
-		$ocmWebDavEndpoint = $this->ocmDiscover($host)['webdav'];
-		return ($ocmWebDavEndpoint !== false)
-			? $ocmWebDavEndpoint
-			: $this->discover($host)['webdav'];
+		try {
+			$ocmWebDavEndpoint = $this->ocmDiscover($host)['webdav'];
+			return ($ocmWebDavEndpoint !== false)
+				? $ocmWebDavEndpoint
+				: $this->discover($host)['webdav'];
+		} catch (GuzzleException $e) {
+			throw new StorageNotAvailableException(
+				"$host does not answer: " . $e->getMessage(),
+				StorageNotAvailableException::STATUS_NETWORK_ERROR,
+				$e
+			);
+		}
 	}
 
 	/**
@@ -235,11 +275,17 @@ class DiscoveryManager {
 	 *
 	 * @param string $host
 	 * @return string
+	 * @throws GuzzleException wenn der Server nicht antwortet
 	 */
 	public function getShareEndpoint($host) {
 		return $this->discover($host)['share'];
 	}
 
+	/**
+	 * @param string $host
+	 * @return string|false false, wenn der Server OCM nicht kennt
+	 * @throws GuzzleException wenn der Server nicht antwortet
+	 */
 	public function getOcmShareEndPoint($host) {
 		return $this->ocmDiscover($host)['ocm'];
 	}

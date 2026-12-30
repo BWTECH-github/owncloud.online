@@ -257,7 +257,12 @@ class ApplicationTest extends TestCase {
 
 		$discoveryManager = $container->query(DiscoveryManager::class);
 		$discoveryManager->underTest = true;
-		$discoveryManager->getShareEndpoint('https://' . \uniqid() . '.example');
+		try {
+			$discoveryManager->getShareEndpoint('https://' . \uniqid() . '.example');
+			$this->fail('The request has been sent');
+		} catch (ConnectException $e) {
+			$this->assertSame('not sent in this test', $e->getMessage());
+		}
 
 		$this->assertNotEmpty($sent);
 		$check = $sent[0][Client::REMOTE_CHECK] ?? null;

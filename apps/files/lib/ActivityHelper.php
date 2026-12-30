@@ -17,11 +17,18 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - skip a favorite whose storage does not respond
  */
 
 namespace OCA\Files;
 
 use OCP\Files\Folder;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\ITagManager;
 
 class ActivityHelper {
@@ -59,7 +66,12 @@ class ActivityHelper {
 		$rootFolder = \OC::$server->getUserFolder($user);
 		$folders = $items = [];
 		foreach ($favorites as $favorite) {
-			$nodes = $rootFolder->getById($favorite, true);
+			try {
+				$nodes = $rootFolder->getById($favorite, true);
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
+				// Der Speicher antwortet gerade nicht: die übrigen Favoriten gibt es trotzdem.
+				continue;
+			}
 			$node = $nodes[0] ?? null;
 			if ($node) {
 				$path = \substr($node->getPath(), \strlen($user . '/files/'));

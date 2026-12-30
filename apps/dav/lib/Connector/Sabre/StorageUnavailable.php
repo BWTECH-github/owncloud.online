@@ -18,11 +18,13 @@
 
 namespace OCA\DAV\Connector\Sabre;
 
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\Exception\ServiceUnavailable;
 
 /**
- * Ein einzelner Speicher antwortet gerade nicht: 503 für diese Datei, nicht für den ganzen Server.
+ * Ein einzelner Speicher antwortet gerade nicht oder weist die hinterlegte Anmeldung ab: 503 für diese Datei, nicht für
+ * den ganzen Server.
  *
  * Die Sync-Clients halten jede ServiceUnavailable von Sabre für den Wartungsmodus und brechen den
  * ganzen Abgleich ab, auch für alle Dateien, die mit dem Speicher nichts zu tun haben, und das bei
@@ -33,7 +35,10 @@ use Sabre\DAV\Exception\ServiceUnavailable;
 class StorageUnavailable {
 	public const MESSAGE = 'Storage is temporarily not available';
 
-	public static function convert(StorageNotAvailableException $e): ServiceUnavailable {
+	/**
+	 * @param StorageNotAvailableException|StorageInvalidException $e
+	 */
+	public static function convert(\Exception $e): ServiceUnavailable {
 		return new ServiceUnavailable(self::MESSAGE, 0, $e);
 	}
 }

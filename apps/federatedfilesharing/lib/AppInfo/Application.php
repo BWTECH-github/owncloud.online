@@ -19,14 +19,14 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - internal errors of the other server are handled in Notifications
  *   - messages to other servers, endpoint discovery and incoming shares get the address check
  */
 
 namespace OCA\FederatedFileSharing\AppInfo;
 
-use GuzzleHttp\Exception\ServerException;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\Command\PollIncomingShares;
 use OCA\FederatedFileSharing\Controller\OcmController;
@@ -40,7 +40,6 @@ use OCA\FederatedFileSharing\Ocm\NotificationManager;
 use OCA\FederatedFileSharing\Ocm\Permissions;
 use OCA\FederatedFileSharing\TokenHandler;
 use OCP\AppFramework\App;
-use OCP\AppFramework\Http;
 use OCP\Share\Events\AcceptShare;
 use OCP\Share\Events\DeclineShare;
 use OCP\Util;
@@ -313,19 +312,11 @@ class Application extends App {
 			function (DeclineShare $event) use ($container) {
 				/** @var Notifications $notifications */
 				$notifications = $container->query('Notifications');
-				try {
-					$notifications->sendDeclineShare(
-						$event->getRemote(),
-						$event->getRemoteId(),
-						$event->getShareToken()
-					);
-				} catch (ServerException $e) {
-					// ownCloud lower than 10.2 responded with Internal Server Error
-					// on declining nonexistent share. It can't be caught outside the closure
-					if ($e->getCode() !== Http::STATUS_INTERNAL_SERVER_ERROR) {
-						throw $e;
-					}
-				}
+				$notifications->sendDeclineShare(
+					$event->getRemote(),
+					$event->getRemoteId(),
+					$event->getShareToken()
+				);
 			}
 		);
 

@@ -22,14 +22,18 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - answer 503 instead of 500 if a storage does not respond, on every address
  *   - answer with a complete error message if a file cannot be read to its end
  */
 
 namespace OCA\DAV\Connector\Sabre;
 
 use OCA\DAV\DAV\CopyPlugin;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
+use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 use Sabre\HTTP\Sapi;
 
@@ -52,6 +56,24 @@ class Server extends \Sabre\DAV\Server {
 		$this->enablePropfindDepthInfinity = true;
 		$this->addPlugin(new CopyPlugin());
 		$this->on('exception', [$this, 'discardStartedAnswer']);
+	}
+
+	/**
+	 * Ordner und Dateien melden selbst, wenn ihr Speicher nicht antwortet. Kommentare, Schlagworte, Versionen und
+	 * Links suchen die Datei erst, und dort endete der Ausfall als Fehler 500 - ebenso überall, wenn der Speicher die
+	 * hinterlegte Anmeldung nicht mehr annimmt.
+	 *
+	 * @param RequestInterface $request
+	 * @param ResponseInterface $response
+	 * @param bool $sendResponse
+	 * @return void
+	 */
+	public function invokeMethod(RequestInterface $request, ResponseInterface $response, $sendResponse = true) {
+		try {
+			parent::invokeMethod($request, $response, $sendResponse);
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
+			throw StorageUnavailable::convert($e);
+		}
 	}
 
 	/**

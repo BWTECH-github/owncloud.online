@@ -37,6 +37,9 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\OCSController;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
+use OCP\Util;
 use OCP\ISession;
 use OCP\AppFramework\Controller;
 use OCP\IUserSession;
@@ -600,6 +603,38 @@ class SecurityMiddlewareTest extends TestCase {
 			->method('buildResponse')
 			->willReturn($expectedResponse);
 		$response = $this->middleware->afterException($controller, 'test', $nonAdminException);
+		$this->assertSame($expectedResponse, $response);
+	}
+
+	public function providesUnavailableStorages(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('10.0.0.1: connection refused'), Util::WARN],
+			'paused' => [new StorageNotAvailableException(), Util::DEBUG],
+			'refuses the login' => [new StorageInvalidException('10.0.0.1: Unauthorized'), Util::WARN],
+		];
+	}
+
+	/**
+	 * Antwortet ein einzelner Speicher nicht, ist das kein Fehler des Servers.
+	 * Der Grund steht im Protokoll, nicht in der Antwort.
+	 *
+	 * @dataProvider providesUnavailableStorages
+	 */
+	public function testAfterExceptionForUnavailableStorage(\Exception $exception, int $expectedLevel) {
+		$expectedResponse = $this->createMock(Response::class);
+		$controller = $this->createMock(OCSController::class);
+		$controller->expects($this->once())
+			->method('buildResponse')
+			->with($this->callback(static function (Result $result): bool {
+				return $result->getStatusCode() === 503
+					&& $result->getMeta()['message'] === 'Storage is temporarily not available';
+			}))
+			->willReturn($expectedResponse);
+		$this->logger->expects($this->once())
+			->method('logException')
+			->with($exception, ['app' => 'core', 'level' => $expectedLevel]);
+
+		$response = $this->middleware->afterException($controller, 'test', $exception);
 		$this->assertSame($expectedResponse, $response);
 	}
 

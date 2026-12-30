@@ -26,6 +26,7 @@ use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\StorageNotAvailableException;
 use OCP\ITagManager;
 use OCP\ITags;
 use OCP\IUserManager;
@@ -56,6 +57,8 @@ class FeedServiceTest extends \Test\TestCase {
 	private Temporary $other;
 	/** @var array<int, string> sichtbare Dateien des fremden Speichers: Kennung => Pfad beim Betrachter */
 	private array $visibleElsewhere = [];
+	/** @var int[] Dateien, deren Speicher nicht antwortet */
+	private array $unavailable = [];
 	/** @var int[] Kennungen, nach denen getById gefragt wurde */
 	private array $getByIdCalls = [];
 	/** @var array<int, int> */
@@ -110,6 +113,9 @@ class FeedServiceTest extends \Test\TestCase {
 		});
 		$userFolder->method('getById')->willReturnCallback(function (int $id): array {
 			$this->getByIdCalls[] = $id;
+			if (\in_array($id, $this->unavailable, true)) {
+				throw new StorageNotAvailableException();
+			}
 			return $this->resolve($id);
 		});
 
@@ -400,5 +406,20 @@ class FeedServiceTest extends \Test\TestCase {
 
 		$this->assertSame([$a, $b], \array_column($this->service()->getPinned(self::USER, 2), 'id'));
 		$this->assertSame([], $this->getByIdCalls);
+	}
+
+	/**
+	 * Ein Favorit auf einem Speicher, der gerade nicht antwortet, fehlt so lange.
+	 * Ohne ihn gibt es die Startseite, mit ihm gab es nur eine Fehlerseite.
+	 */
+	public function testPinnedSkipsAFavoriteWhoseStorageDoesNotRespond(): void {
+		$home = $this->put($this->home, 'files/a.txt', 1);
+		$down = $this->put($this->other, 'b.txt', 2);
+		$shared = $this->put($this->other, 'c.txt', 3);
+		$this->visibleElsewhere[$shared] = 'Shared/c.txt';
+		$this->unavailable = [$down];
+		$this->favorites = [$down, $home, $shared];
+
+		$this->assertSame([$home, $shared], \array_column($this->service()->getPinned(self::USER, 8), 'id'));
 	}
 }

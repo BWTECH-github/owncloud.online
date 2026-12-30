@@ -23,6 +23,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - OCS answers 503 without the reason if a storage does not respond
+ *   - answer 429 if there were too many failed attempts
  */
 
 namespace OC\AppFramework\Middleware\Security;
@@ -37,6 +43,7 @@ use OC\OCS\Result;
 use OC\Security\CSP\ContentSecurityPolicyManager;
 use OC\User\LoginException;
 use OCP\API;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -44,6 +51,8 @@ use OCP\AppFramework\Middleware;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\OCSController;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IRequest;
@@ -216,6 +225,17 @@ class SecurityMiddleware extends Middleware {
 			}
 			if ($exception instanceof NotAdminException) {
 				return $controller->buildResponse(new Result(null, $exception->getCode(), $exception->getMessage(), $headers));
+			}
+			if ($exception instanceof StorageNotAvailableException || $exception instanceof StorageInvalidException) {
+				// Ein einzelner Speicher antwortet nicht oder weist die hinterlegte Anmeldung ab. Der Grund kann
+				// Namen und Adressen im eigenen Netz nennen und steht deshalb nur im Protokoll. In der Pause
+				// danach haben die Ausnahmen keinen Text mehr (Availability).
+				$this->logger->logException($exception, [
+					'app' => 'core',
+					'level' => $exception->getMessage() === '' ? Util::DEBUG : Util::WARN,
+				]);
+				$message = \OC::$server->getL10N('lib')->t('Storage is temporarily not available');
+				return $controller->buildResponse(new Result(null, Http::STATUS_SERVICE_UNAVAILABLE, $message, $headers));
 			}
 			return $controller->buildResponse(new Result(null, API::RESPOND_SERVER_ERROR, $exception->getMessage(), $headers));
 		}

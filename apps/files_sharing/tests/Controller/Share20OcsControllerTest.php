@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - test that a storage which refuses the login does not hide the other shares
  *   - test the accept setting of a recipient written in another case
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
@@ -40,6 +41,8 @@ use OCA\Files_Sharing\SharingBlacklist;
 use OCA\Files_Sharing\SharingAllowlist;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -3328,6 +3331,60 @@ class Share20OcsControllerTest extends TestCase {
 			$this->assertContains($groupShare, $result->getData(), 'result contains group share');
 			$this->assertNotContains($groupShareNonOwner, $result->getData(), 'result does not contain share from same owner');
 		}
+	}
+
+	public function providesSharesOnUnavailableStorages(): array {
+		$unavailable = [
+			'does not respond' => new StorageNotAvailableException('gone'),
+			'refuses the login' => new StorageInvalidException('refused'),
+		];
+		$data = [];
+		foreach ($unavailable as $name => $exception) {
+			$data["shared with me, storage $name"] = [$exception, 'true'];
+			$data["shared by me, storage $name"] = [$exception, null];
+		}
+		return $data;
+	}
+
+	/**
+	 * Ein Speicher, der gerade nicht antwortet oder die hinterlegte Anmeldung nicht mehr annimmt, darf nicht die
+	 * Liste aller anderen Freigaben verhindern.
+	 *
+	 * @dataProvider providesSharesOnUnavailableStorages
+	 */
+	public function testGetSharesWithoutThoseOnUnavailableStorages(\Exception $exception, ?string $sharedWithMe) {
+		$shares = [];
+		foreach (['5', '6'] as $id) {
+			$share = $this->newShare();
+			$share->setId($id);
+			$share->setShareOwner($sharedWithMe ? 'shareOwner' : 'currentUser');
+			$share->setSharedWith($sharedWithMe ? 'currentUser' : 'recipient');
+			$share->setShareType(\OCP\Share::SHARE_TYPE_USER);
+			$share->setState(\OCP\Share::STATE_ACCEPTED);
+			$share->setPermissions(\OCP\Constants::PERMISSION_ALL);
+			$shares[] = $share;
+		}
+		$this->shareManager->method($sharedWithMe ? 'getSharedWith' : 'getSharesBy')
+			->willReturnCallback(static function ($user, $type) use ($shares) {
+				return $type === \OCP\Share::SHARE_TYPE_USER ? $shares : [];
+			});
+		$this->request->method('getParam')
+			->willReturnMap([
+				['path', null, null],
+				['state', \OCP\Share::STATE_ACCEPTED, \OCP\Share::STATE_ACCEPTED],
+				['shared_with_me', null, $sharedWithMe],
+				['share_types', '', ''],
+			]);
+
+		$ocs = $this->mockFormatShare();
+		$ocs->expects($this->any())->method('formatShare')->willReturnCallback(static function (IShare $share) use ($exception) {
+			if ($share->getId() === '5') {
+				throw $exception;
+			}
+			return $share;
+		});
+
+		$this->assertSame([$shares[1]], $ocs->getShares()->getData());
 	}
 
 	public function testGetSharesSharedWithMeAndBlockGroup() {

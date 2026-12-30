@@ -24,7 +24,15 @@
 
 namespace OCA\FederatedFileSharing\Tests;
 
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use OCA\FederatedFileSharing\DiscoveryManager;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\ICache;
@@ -308,5 +316,93 @@ class DiscoveryManagerTest extends \Test\TestCase {
 
 		$this->assertSame('/public.php/webdav', $this->discoveryManager->getWebDavEndpoint('https://myhost.com'));
 		$this->assertSame('/ocs/v1.php/cloud/shares', $this->discoveryManager->getShareEndpoint('https://myhost.com'));
+	}
+
+	/**
+	 * Die Anfrage nach den Adressen scheitert, ohne dass der Server etwas über
+	 * sich sagt.
+	 */
+	public function providesOutages(): array {
+		$request = new Request('GET', 'https://remote.example/ocm-provider/');
+		return [
+			'refused' => [new ConnectException('cURL error 7', $request, null, ['errno' => \CURLE_COULDNT_CONNECT])],
+			'silent' => [new ConnectException('cURL error 28', $request, null, ['errno' => \CURLE_OPERATION_TIMEDOUT])],
+			'reset' => [new RequestException('cURL error 56', $request, null, null, ['errno' => \CURLE_RECV_ERROR])],
+			'server error' => [new ServerException('Service unavailable', $request, new Response(503))],
+		];
+	}
+
+	/**
+	 * Wer nicht antwortet, hat nicht die üblichen Adressen: Sie wären für immer
+	 * gemerkt worden, und unter einer falschen Adresse gibt es die Freigabe nicht
+	 * mehr.
+	 *
+	 * @dataProvider providesOutages
+	 */
+	public function testOutageIsNotTakenForTheDefaultEndpoints(GuzzleException $exception) {
+		$host = 'https://' . \uniqid('outage') . '.example';
+		$this->client->expects($this->atLeastOnce())->method('get')->willThrowException($exception);
+		$this->cache->expects($this->never())->method('set');
+
+		foreach (['getShareEndpoint', 'getOcmShareEndPoint'] as $method) {
+			try {
+				$this->discoveryManager->$method($host);
+				$this->fail("$method hides the outage");
+			} catch (GuzzleException $e) {
+				$this->assertInstanceOf(\get_class($exception), $e);
+			}
+		}
+		$this->expectException(StorageNotAvailableException::class);
+		$this->expectExceptionCode(StorageNotAvailableException::STATUS_NETWORK_ERROR);
+		$this->discoveryManager->getWebDavEndpoint($host);
+	}
+
+	public function testRefusedRequestMeansTheDefaultEndpoints() {
+		$host = 'https://' . \uniqid('refused') . '.example';
+		$this->client->method('get')->willThrowException(
+			new ClientException('Not found', new Request('GET', $host), new Response(404))
+		);
+		$this->cache->expects($this->exactly(2))->method('set')->with($host);
+
+		$this->assertSame('/public.php/webdav', $this->discoveryManager->getWebDavEndpoint($host));
+		$this->assertSame('/ocs/v1.php/cloud/shares', $this->discoveryManager->getShareEndpoint($host));
+		$this->assertFalse($this->discoveryManager->getOcmShareEndPoint($host));
+	}
+
+	/**
+	 * Eine einzige Annahme fragt mehrmals nach den Adressen. Ein stummer Server
+	 * darf sie nur einmal warten lassen - andere Server bleiben davon unberührt,
+	 * und nach einer Weile wird er wieder gefragt.
+	 */
+	public function testSilentServerIsAskedOnce() {
+		$silent = 'https://' . \uniqid('silent') . '.example';
+		$refusing = 'https://' . \uniqid('refusing') . '.example';
+		$asked = [];
+		$this->client->method('get')->willReturnCallback(static function ($url) use (&$asked, $silent) {
+			$asked[] = $url;
+			$errno = \strpos($url, $silent) === 0 ? \CURLE_OPERATION_TIMEDOUT : \CURLE_COULDNT_CONNECT;
+			throw new ConnectException("cURL error $errno", new Request('GET', $url), null, ['errno' => $errno]);
+		});
+		$discover = function (string $host): void {
+			try {
+				$this->discoveryManager->getShareEndpoint($host);
+				$this->fail('The outage is hidden');
+			} catch (ConnectException $e) {
+				$this->addToAssertionCount(1);
+			}
+		};
+
+		$discover($silent);
+		$discover("$silent/");
+		$discover($refusing);
+		$discover($refusing);
+		$this->assertSame(["$silent/ocs-provider/", "$refusing/ocs-provider/", "$refusing/ocs-provider/"], $asked);
+
+		$unreachable = new \ReflectionProperty(DiscoveryManager::class, 'unreachable');
+		$unreachable->setAccessible(true);
+		$unreachable->setValue(null, [$silent => \time() - 61]);
+		$asked = [];
+		$discover($silent);
+		$this->assertSame(["$silent/ocs-provider/"], $asked);
 	}
 }

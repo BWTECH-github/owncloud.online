@@ -162,6 +162,70 @@ class NotificationsTest extends \Test\TestCase {
 		);
 	}
 
+	/**
+	 * Antwortet der andere Server mit einem internen Fehler, ist die Nachricht
+	 * nicht angekommen und wird später noch einmal geschickt. Der Vorgang hier
+	 * geht weiter - sonst ließe sich eine Freigabe nicht zurückziehen, solange der
+	 * Server des Empfängers so antwortet.
+	 *
+	 * @dataProvider providesUpdates
+	 */
+	public function testInternalErrorOfTheOtherServerIsAnUndeliveredMessage(string $method, array $arguments) {
+		$instance = $this->getInstance(['tryHttpPostToShareEndpoint', 'getTimestamp']);
+		$instance->method('getTimestamp')->willReturn(63576);
+		$instance->expects($this->exactly(2))
+			->method('tryHttpPostToShareEndpoint')
+			->willThrowException(new \Exception('Internal Server Error', 500));
+		$this->addressHandler->method('removeProtocolFromUrl')->willReturnArgument(0);
+		$this->jobList->expects($this->once())->method('add')->with(RetryJob::class);
+
+		$this->assertNotTrue($instance->$method('remote', 42, 'token', ...$arguments));
+	}
+
+	public function providesUpdates(): array {
+		return [
+			['sendAcceptShare', []],
+			['sendDeclineShare', []],
+			['sendRemoteUnShare', []],
+			['sendRevokeShare', []],
+			['sendPermissionChange', [1]],
+		];
+	}
+
+	/**
+	 * Beim Anlegen ist es eine Absage ohne Grund: Der Text der Ausnahme nennt die
+	 * ganze Anfrage und gehört nicht vor den Benutzer.
+	 */
+	public function testInternalErrorOfTheOtherServerRefusesTheShare() {
+		$instance = $this->getInstance(['tryHttpPostToShareEndpoint']);
+		$instance->expects($this->exactly(2))
+			->method('tryHttpPostToShareEndpoint')
+			->willThrowException(new \Exception('Internal Server Error', 500));
+
+		$this->assertNotTrue($instance->sendRemoteShare(
+			new Address('alice@remote.example'),
+			new Address('bob@here.example'),
+			new Address('bob@here.example'),
+			'token',
+			'file.txt',
+			'7'
+		));
+	}
+
+	/**
+	 * Nur wer den Eigentümer bittet, eine Freigabe weiterzugeben, muss den
+	 * internen Fehler sehen: Dann gibt er sie selbst weiter.
+	 */
+	public function testReShareRequestPassesTheInternalErrorOn() {
+		$instance = $this->getInstance(['tryHttpPostToShareEndpoint']);
+		$instance->method('tryHttpPostToShareEndpoint')
+			->willThrowException(new \Exception('Internal Server Error', 500));
+		$this->addressHandler->method('removeProtocolFromUrl')->willReturnArgument(0);
+
+		$this->expectExceptionCode(500);
+		$instance->requestReShare('token', 1, 2, 'remote', 'alice@remote.example', 1);
+	}
+
 	public function dataTestSendUpdateToRemote() {
 		return [
 			// test if background job is added correctly

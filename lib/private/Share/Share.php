@@ -39,8 +39,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-05-13.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a server that does not answer the discovery request gets no message
  *   - Apply selected ownCloud core PHP 8 fixes
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - PHP Deprecations (#41496)
@@ -50,6 +51,7 @@
 namespace OC\Share;
 
 use Doctrine\DBAL\Connection;
+use GuzzleHttp\Exception\GuzzleException;
 use OC\Files\Filesystem;
 use OC\Group\Group;
 use OCA\FederatedFileSharing\DiscoveryManager;
@@ -2896,7 +2898,11 @@ class Share extends Constants {
 			\OC::$server->getHTTPClientService()
 		);
 
-		$endpoint = $discoveryManager->getShareEndpoint($protocol . $remoteDomain);
+		try {
+			$endpoint = $discoveryManager->getShareEndpoint($protocol . $remoteDomain);
+		} catch (GuzzleException $e) {
+			return ['success' => false, 'result' => ''];
+		}
 		// Try HTTPS
 		$result = \OC::$server->getHTTPHelper()->post(
 			$protocol . $remoteDomain . $endpoint . $urlSuffix . '?format=' . self::RESPONSE_FORMAT,

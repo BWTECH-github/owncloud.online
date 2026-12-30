@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - list the other shares if a storage refuses the stored login
  *   - read the accept setting of the real user id of a share recipient
  *   - back out the getShares getAllSharesBy batching (broke 13 tests)
  *   - kill two N+1 query patterns on the file-list and share paths
@@ -41,6 +42,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IGroupManager;
@@ -319,7 +321,7 @@ class Share20OcsController extends OCSController {
 				return new Result([$share]);
 			} catch (NotFoundException $e) {
 				//Fall through
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
 				// could happen if the share node points to a storage which isn't available
 				// TODO: This should go through an injected logger instance
 				\OCP\Util::logException('core', $e, \OCP\Util::ERROR);
@@ -671,7 +673,7 @@ class Share20OcsController extends OCSController {
 					$formatted[] = $this->formatShare($share, true);
 				} catch (NotFoundException $e) {
 					// Ignore this share
-				} catch (StorageNotAvailableException $e) {
+				} catch (StorageNotAvailableException | StorageInvalidException $e) {
 					// could happen if the share node points to a storage which isn't available
 					// TODO: This should go through an injected logger instance
 					\OCP\Util::logException('core', $e, \OCP\Util::ERROR);
@@ -808,7 +810,7 @@ class Share20OcsController extends OCSController {
 				$formatted[] = $this->formatShare($share);
 			} catch (NotFoundException $e) {
 				//Ignore share
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
 				// could happen if the share node points to a storage which isn't available
 				// TODO: This should go through an injected logger instance
 				\OCP\Util::logException('core', $e, \OCP\Util::ERROR);

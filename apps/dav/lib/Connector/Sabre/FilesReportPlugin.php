@@ -19,6 +19,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - list the other files if the storage of one of them does not respond
  */
 
 namespace OCA\DAV\Connector\Sabre;
@@ -26,6 +31,8 @@ namespace OCA\DAV\Connector\Sabre;
 use OC\Files\View;
 use OCA\DAV\Files\Xml\FilterRequest;
 use OCP\Files\Folder;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IGroupManager;
 use OCP\ITagManager;
 use OCP\IUserSession;
@@ -360,7 +367,13 @@ class FilesReportPlugin extends ServerPlugin {
 
 		$results = [];
 		foreach ($fileIds as $fileId) {
-			$entries = $folder->getById($fileId, true);
+			try {
+				$entries = $folder->getById($fileId, true);
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
+				// Eine Datei, deren Speicher gerade nicht antwortet, fehlt so lange. Bisher
+				// gab es ihretwegen gar keine Liste.
+				continue;
+			}
 			$entry = $entries[0] ?? null;
 			if ($entry) {
 				$entry = $entries[0];

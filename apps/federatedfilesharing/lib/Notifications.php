@@ -25,6 +25,8 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a share can be accepted and withdrawn even if the other server answers
+ *     with an internal error
  *   - pass on that the other server limits the number of new shares
  *   - check the target of every message to another server
  *   - do not send a refused message twice, keep the reason of a refused share
@@ -303,7 +305,7 @@ class Notifications {
 			$this->addressHandler->removeProtocolFromUrl($remote),
 			'/'
 		);
-		$result = $this->tryHttpPostToShareEndpoint($url, '/notifications', $ocmFields, true);
+		$result = $this->tryToDeliver($url, '/notifications', $ocmFields, true);
 		if (isset($result['statusCode']) && $result['statusCode'] === Http::STATUS_CREATED) {
 			return true;
 		}
@@ -317,7 +319,7 @@ class Notifications {
 			$this->addressHandler->removeProtocolFromUrl($remote),
 			'/'
 		);
-		$result = $this->tryHttpPostToShareEndpoint($url, '/' . $remoteId . '/' . $action, $fields);
+		$result = $this->tryToDeliver($url, '/' . $remoteId . '/' . $action, $fields);
 		$status = \json_decode($result['result'], true);
 
 		if ($result['success'] && $this->isOcsStatusOk($status)) {
@@ -348,6 +350,25 @@ class Notifications {
 	 */
 	protected function getTimestamp() {
 		return \time();
+	}
+
+	/**
+	 * Wie tryHttpPostToShareEndpoint(), nur dass ein interner Fehler des anderen Servers nichts weiter heißt, als
+	 * dass die Nachricht nicht angekommen ist. Als Ausnahme brach er den Vorgang hier ab: Der Eigentümer konnte eine
+	 * Freigabe nicht zurückziehen, solange der Server des Empfängers mit 500 antwortete.
+	 *
+	 * @param string $remoteDomain
+	 * @param string $urlSuffix
+	 * @param array $fields
+	 * @param bool $useOcm
+	 * @return array
+	 */
+	private function tryToDeliver($remoteDomain, $urlSuffix, array $fields, $useOcm = false) {
+		try {
+			return $this->tryHttpPostToShareEndpoint($remoteDomain, $urlSuffix, $fields, $useOcm);
+		} catch (\Exception $e) {
+			return ['success' => false, 'result' => ''];
+		}
 	}
 
 	/**
@@ -462,7 +483,7 @@ class Notifications {
 		];
 
 		$url = $shareWithAddress->getHostName();
-		$result = $this->tryHttpPostToShareEndpoint($url, '/shares', $fields, true);
+		$result = $this->tryToDeliver($url, '/shares', $fields, true);
 
 		if (isset($result['statusCode']) && $result['statusCode'] === Http::STATUS_CREATED) {
 			return true;
@@ -495,7 +516,7 @@ class Notifications {
 			'remote' => $this->addressHandler->generateRemoteURL(),
 		];
 		$url = $shareWithAddress->getHostName();
-		$result = $this->tryHttpPostToShareEndpoint($url, '', $fields);
+		$result = $this->tryToDeliver($url, '', $fields);
 		$status = \json_decode($result['result'], true);
 		if ($result['success'] && $this->isOcsStatusOk($status)) {
 			return true;

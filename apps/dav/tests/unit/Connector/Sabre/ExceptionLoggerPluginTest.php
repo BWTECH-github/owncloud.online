@@ -33,6 +33,7 @@ use OCA\DAV\Connector\Sabre\ExceptionLoggerPlugin as PluginToTest;
 use OCA\DAV\Connector\Sabre\StorageUnavailable;
 use OCP\Files\ExcludeForbiddenException;
 use OCP\Files\FileContentNotAllowedException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Conflict;
@@ -117,6 +118,8 @@ class ExceptionLoggerPluginTest extends TestCase {
 			// Ein Speicher antwortet nicht: einmal mit Grund, danach ist er gesperrt und die Ausnahme ohne Text
 			[2, 'HTTP/1.1 503 Storage is temporarily not available', StorageUnavailable::convert(new StorageNotAvailableException('10.0.0.1: connection refused'))],
 			[0, 'HTTP/1.1 503 Storage is temporarily not available', StorageUnavailable::convert(new StorageNotAvailableException())],
+			// Ein Speicher weist die hinterlegte Anmeldung ab
+			[2, 'HTTP/1.1 503 Storage is temporarily not available', StorageUnavailable::convert(new StorageInvalidException('Unauthorized'))],
 		];
 	}
 }

@@ -24,14 +24,16 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - log the reason if a storage refuses the stored login
  *   - log the reason of an outage of a storage once, not every request
  */
 
 namespace OCA\DAV\Connector\Sabre;
 
 use OCP\Files\FileContentNotAllowedException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\ILogger;
 use Sabre\DAV\Exception;
@@ -137,7 +139,7 @@ class ExceptionLoggerPlugin extends \Sabre\DAV\ServerPlugin {
 				$level = \OCP\Util::DEBUG;
 			}
 		}
-		if ($previous instanceof StorageNotAvailableException) {
+		if ($previous instanceof StorageNotAvailableException || $previous instanceof StorageInvalidException) {
 			// Ein Speicher antwortet nicht. Die erste Ausnahme nennt den Grund, danach ist der Speicher
 			// für einige Minuten gesperrt, und die Ausnahmen haben keinen Text mehr (Availability)
 			$level = $previous->getMessage() === '' ? \OCP\Util::DEBUG : \OCP\Util::WARN;

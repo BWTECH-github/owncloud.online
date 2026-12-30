@@ -25,6 +25,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - do not show the reason if a storage does not respond, log it instead
  */
 
 try {
@@ -37,6 +42,15 @@ try {
 	//show the user a detailed error page
 	OC_Response::setStatus(OC_Response::STATUS_SERVICE_UNAVAILABLE);
 	OC_Template::printExceptionErrorPage($ex);
+} catch (\OCP\Files\StorageNotAvailableException | \OCP\Files\StorageInvalidException $ex) {
+	// Auch Besucher eines Links sehen diese Seite. Der Grund kann Namen und Adressen im eigenen Netz nennen und steht
+	// deshalb nur im Protokoll. In der Pause danach haben die Ausnahmen keinen Text mehr (Availability).
+	\OC::$server->getLogger()->logException($ex, [
+		'app' => 'index',
+		'level' => $ex->getMessage() === '' ? \OCP\Util::DEBUG : \OCP\Util::WARN,
+	]);
+	OC_Response::setStatus(OC_Response::STATUS_SERVICE_UNAVAILABLE);
+	OC_Template::printErrorPage(\OC::$server->getL10N('lib')->t('Storage is temporarily not available'));
 } catch (\OC\HintException $ex) {
 	OC_Response::setStatus(OC_Response::STATUS_SERVICE_UNAVAILABLE);
 	OC_Template::printErrorPage($ex->getMessage(), $ex->getHint());

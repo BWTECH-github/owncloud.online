@@ -504,7 +504,13 @@ class FeedService {
 				// $first=true: ohne den Parameter durchlaeuft getById
 				// saemtliche Mounts des Benutzers und bricht beim Treffer
 				// nicht ab.
-				$knoten = $userFolder->getById($id, true);
+				try {
+					$knoten = $userFolder->getById($id, true);
+				} catch (\Throwable) {
+					// Der Speicher antwortet gerade nicht. Der Favorit fehlt so
+					// lange - ohne ihn gäbe es gar keine Startseite.
+					continue;
+				}
 				if (!$knoten) {
 					continue;
 				}

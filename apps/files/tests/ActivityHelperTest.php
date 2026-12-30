@@ -19,7 +19,10 @@
  *
  */
 
+use OC\Files\Filesystem;
+use OC\Files\Storage\Temporary;
 use OCA\Files\ActivityHelper;
+use OCP\Files\StorageNotAvailableException;
 use OCP\ITagManager;
 use OCP\ITags;
 use Test\Traits\UserTrait;
@@ -136,5 +139,37 @@ class ActivityHelperTest extends \Test\TestCase {
 		$this->tags->method('getFavorites')->willReturn($favorites);
 
 		$result = $this->helper->getFavoriteFilePaths($this->user);
+	}
+
+	/**
+	 * Der Speicher eines Favoriten antwortet nicht mehr: Die übrigen gibt es
+	 * trotzdem.
+	 */
+	public function testGetFavoriteFilePathsWithoutTheUnavailableOnes() {
+		$external = new class([]) extends Temporary {
+			/** @var bool */
+			public $down = false;
+
+			public function file_exists($path) {
+				if ($this->down) {
+					throw new StorageNotAvailableException();
+				}
+				return parent::file_exists($path);
+			}
+		};
+		$external->mkdir('folder');
+		$external->getScanner()->scan('');
+		Filesystem::mount($external, [], "/{$this->user}/files/external");
+		$userFolder = \OC::$server->getUserFolder();
+		$local = $userFolder->newFile('local.txt');
+		$this->tags->method('getFavorites')->willReturn([
+			$userFolder->get('external/folder')->getId(),
+			$local->getId(),
+		]);
+		$external->down = true;
+
+		$result = $this->helper->getFavoriteFilePaths($this->user);
+
+		$this->assertSame(['/local.txt'], $result['items']);
 	}
 }

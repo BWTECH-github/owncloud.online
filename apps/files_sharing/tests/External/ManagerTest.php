@@ -22,11 +22,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-09.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - support federation between systems in subdirectories (#41599)
  *   - Undefined array key "password" (#41499)
  *   - doctrine/dbal:3 (#41450)
+ *   - accepting a share while its server does not answer
  */
 
 namespace OCA\Files_Sharing\Tests\External;
@@ -37,6 +38,10 @@ use OC\Http\Client\PublicAddressCheck;
 use OCA\Files_Sharing\External\Manager;
 use OCA\Files_Sharing\External\MountProvider;
 use OCA\Files_Sharing\Tests\TestCase;
+use OCP\Files\Cache\IScanner;
+use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -294,6 +299,56 @@ class ManagerTest extends TestCase {
 		$this->assertNotMount($shareData1['name']);
 		$this->assertNotMount('{{TemporaryMountPointName#' . $shareData1['name'] . '}}');
 		$this->assertNotMount('{{TemporaryMountPointName#' . $shareData1['name'] . '}}-1');
+	}
+
+	public function providesOutages(): array {
+		return [
+			'server does not answer' => [new StorageNotAvailableException('gone')],
+			'server refuses the token' => [new StorageInvalidException('refused')],
+		];
+	}
+
+	/**
+	 * Ohne die Nummer der Datei muss sich eine Freigabe trotzdem annehmen lassen,
+	 * samt Meldung an den anderen Server.
+	 *
+	 * @dataProvider providesOutages
+	 */
+	public function testShareIsAcceptedDuringAnOutage(\Exception $outage): void {
+		$scanner = $this->createMock(IScanner::class);
+		$scanner->expects($this->once())->method('scanFile')->with('')->willThrowException($outage);
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('getScanner')->willReturn($scanner);
+		$mount = $this->createMock(Mount::class);
+		$mount->method('getStorage')->willReturn($storage);
+
+		$events = [];
+		$this->eventDispatcher->method('dispatch')->willReturnCallback(static function ($event, $name) use (&$events) {
+			$events[$name] = $event;
+			return $event;
+		});
+		$manager = $this->getMockBuilder(Manager::class)
+			->setConstructorArgs([
+				\OC::$server->getDatabaseConnection(),
+				$this->mountManager,
+				new StorageFactory(),
+				\OC::$server->getNotificationManager(),
+				$this->eventDispatcher,
+				$this->uid
+			])
+			->onlyMethods(['getMount'])
+			->getMock();
+		$manager->method('getMount')->willReturn($mount);
+		$manager->addShare('http://localhost', 'token1', '', '/SharedFolder', 'foobar', false, $this->uid);
+
+		try {
+			$this->assertTrue($manager->acceptShare($manager->getOpenShares()[0]['id']));
+			$this->assertCount(1, self::invokePrivate($manager, 'getShares', [true]));
+			$this->assertSame([AcceptShare::class, 'remoteshare.accepted'], \array_keys($events));
+			$this->assertNull($events['remoteshare.accepted']->getArgument('fileId'));
+		} finally {
+			$manager->removeUserShares($this->uid);
+		}
 	}
 
 	public function testAddShareAccepted(): void {

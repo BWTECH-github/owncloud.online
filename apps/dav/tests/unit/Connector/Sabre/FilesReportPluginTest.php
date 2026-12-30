@@ -34,6 +34,8 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\FilesReportPlugin as FilesReportPluginImplementation;
 use OCA\DAV\Files\Xml\FilterRequest;
 use OCP\Files\Folder;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IRequest;
@@ -397,6 +399,37 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$this->assertEquals('first node', $result[0]->getName());
 		$this->assertInstanceOf('\OCA\DAV\Connector\Sabre\File', $result[1]);
 		$this->assertEquals('second node', $result[1]->getName());
+	}
+
+	public function providesUnavailableStorages(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException()],
+			'refuses the login' => [new StorageInvalidException()],
+		];
+	}
+
+	/**
+	 * Antwortet der Speicher einer Datei nicht, bleiben die anderen Favoriten in
+	 * der Liste.
+	 *
+	 * @dataProvider providesUnavailableStorages
+	 */
+	public function testFindNodesByFileIdsWithoutTheUnavailableOnes(\Exception $exception) {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('getName')->willReturn('second node');
+		$reportTargetNode = $this->createMock(\OCA\DAV\Connector\Sabre\Directory::class);
+		$reportTargetNode->method('getPath')->willReturn('/');
+		$this->userFolder->method('getById')->willReturnCallback(static function ($id) use ($exception, $file) {
+			if ($id === '111') {
+				throw $exception;
+			}
+			return [$file];
+		});
+
+		$result = $this->plugin->findNodesByFileIds($reportTargetNode, ['111', '222']);
+
+		$this->assertCount(1, $result);
+		$this->assertSame('second node', $result[0]->getName());
 	}
 
 	public function testFindNodesByFileIdsSubDir() {

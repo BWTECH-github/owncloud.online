@@ -20,6 +20,8 @@
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OCA\DAV\Connector\Sabre\Server;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\IFile;
 use Sabre\HTTP\Request;
 use Sabre\HTTP\ResponseInterface;
@@ -77,5 +79,39 @@ class ServerTest extends TestCase {
 		$this->download(true);
 
 		$this->assertCount(1, self::$answers);
+	}
+
+	public function providesUnavailableStorages(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('cURL error 7: Failed to connect to 10.1.2.3 port 80')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized from 10.1.2.3')],
+		];
+	}
+
+	/**
+	 * Kommentare, Schlagworte, Versionen und Links suchen die Datei selbst. Antwortet ihr Speicher nicht, ist das
+	 * kein Fehler des Servers, und der Grund steht nicht in der Antwort.
+	 *
+	 * @dataProvider providesUnavailableStorages
+	 */
+	public function testUnavailableStorageIsNoServerError(\Exception $exception) {
+		$server = new Server([]);
+		$server->on('beforeMethod:GET', static function () use ($exception) {
+			throw $exception;
+		});
+		$server->sapi = new class() extends Sapi {
+			public static function sendResponse(ResponseInterface $response) {
+				ServerTest::$answers[] = [$response->getStatus(), $response->getBodyAsString()];
+			}
+		};
+		$server->httpRequest = new Request('GET', '/plan.txt');
+		self::$answers = [];
+		$server->start();
+
+		$this->assertCount(1, self::$answers);
+		[$status, $content] = self::$answers[0];
+		$this->assertSame(503, $status);
+		$this->assertStringContainsString('<s:message>Storage is temporarily not available</s:message>', $content);
+		$this->assertStringNotContainsString('10.1.2.3', $content);
 	}
 }

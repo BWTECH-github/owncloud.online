@@ -27,7 +27,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - support federation between systems in subdirectories (#41599)
  *   - doctrine/dbal:3 (#41450)
@@ -38,6 +38,7 @@
  *     IPv6 addresses; the probe of a new remote is bound to the checked address
  *   - address check: this machine only as a federation partner, the own
  *     instance also behind an internal address; refused targets are logged
+ *   - getShareFileId(): a share can be accepted while its server does not answer
  */
 
 namespace OCA\Files_Sharing\External;
@@ -50,6 +51,8 @@ use OC\Http\Client\PublicAddressCheck;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\Helper;
 use OCP\Files;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClientService;
 use OCP\Notification\IManager;
 use OCP\Share\Events\AcceptShare;
@@ -245,7 +248,13 @@ class Manager {
 			$scanner = $storage->getScanner('');
 
 			// No need to scan all the folder contents as we only care about the root share
-			$file = $scanner->scanFile('');
+			try {
+				$file = $scanner->scanFile('');
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
+				// Annehmen geht auch, während der andere Server nicht antwortet. Eingelesen
+				// wird die Freigabe dann beim ersten Öffnen.
+				return null;
+			}
 
 			if (isset($file['fileid'])) {
 				return $file['fileid'];
