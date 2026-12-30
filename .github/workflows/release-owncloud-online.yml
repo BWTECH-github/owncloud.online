@@ -52,6 +52,20 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      # icewind/streams und icewind/smb holt Composer per git von codeberg.org.
+      # Antwortet der Dienst nicht, scheitert der Bau auch nach fünf Anläufen, so
+      # am 30.12.2026. Aufgehoben wird nur der Git-Spiegel: Composer nimmt daraus
+      # den Commit aus composer.lock, und ein veränderter Inhalt hätte einen
+      # anderen Hash. Die Archive von GitHub tragen im Lock keine Prüfsumme; sie
+      # kommen deshalb bei jedem Bau frisch.
+      - name: Keep the git mirrors of Composer
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/composer/vcs
+          key: release-composer-vcs-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            release-composer-vcs-
+
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
