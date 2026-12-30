@@ -152,6 +152,7 @@ their session.
 * Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
 * Bugfix - Keep shares and links if a storage fails while it is scanned: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
+* Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c)
 * Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
 * Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
@@ -175,7 +176,9 @@ their session.
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
 * Bugfix - Use real transactions again after a change of the database schema: [#b287e40](https://github.com/BWTECH-github/owncloud.online/commit/b287e40)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
+* Bugfix - Connect to trusted servers with an own certificate authority: [#5b8b1b9](https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9)
 * Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
+* Bugfix - Smooth out federated shares with Nextcloud: [#9f29913](https://github.com/BWTECH-github/owncloud.online/commit/9f29913)
 * Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
 * Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
 * Bugfix - Keep MCP sessions while several requests use them: [#b04be66](https://github.com/BWTECH-github/owncloud.online/commit/b04be66)
@@ -1012,14 +1015,30 @@ their session.
    that happened during a scan, by the background job or with occ files:scan, the
    entries were removed. After the outage the files came back with new ids, without
    their shares, public links, favorites, tags and comments. An SFTP storage that
-   does not answer is unavailable now, as with all other types. If the server
-   refuses connections because too many arrive at once, the connection is tried
-   again for a few seconds.
+   does not answer is unavailable now. If the server refuses connections because
+   too many arrive at once, the connection is tried again for a few seconds.
 
    For every type of storage, a folder that cannot be listed keeps its known
    contents, and nothing is removed if the root of a storage is missing.
 
    https://github.com/BWTECH-github/owncloud.online/commit/a2740fc
+
+* Bugfix - Keep shares and files if a WebDAV or federated server fails
+
+   A single broken connection, or a login page instead of the expected answer,
+   counted as "not found" when the server of a federated share or of an external
+   WebDAV storage was asked. The federated share was then removed for good on both
+   servers. On a WebDAV storage, files disappeared from the file list with their
+   shares, public links and favorites if the server failed while a folder was
+   scanned. Now a file or share is only missing if the server says so.
+
+   A server that accepts connections but never answers held every request of the
+   account and with it one PHP process each, until nobody could work on the
+   instance any more. A request now gives up after about 20 seconds. After that the
+   storage is left out for up to ten minutes, and other shares of the same server
+   do not make the request wait again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/abf776c
 
 * Bugfix - Keep syncing if a single storage does not answer
 
@@ -1288,6 +1307,16 @@ their session.
 
    https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9
 
+* Bugfix - Connect to trusted servers with an own certificate authority
+
+   The synchronization of the address books used neither the certificates that the
+   administrator had imported nor the configured proxy. Such a trusted server never
+   became "Connected", and its accounts were missing in the search for recipients.
+   The other way round, a server was shown as connected although it had refused the
+   synchronization.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9
+
 * Bugfix - Report a federated share that the other server refused
 
    When the server of the recipient refused a federated share - because the user
@@ -1301,6 +1330,26 @@ their session.
    was told that the file is already shared.
 
    https://github.com/BWTECH-github/owncloud.online/commit/122d38d
+
+* Bugfix - Smooth out federated shares with Nextcloud
+
+   Sharing in both directions was tested with Nextcloud 33. These points were
+   corrected:
+
+   - A Nextcloud server accepts only a few new shares from another server within 20
+     minutes. The message now says that the other server does not accept any more
+     shares at the moment, instead of claiming that the account or the server was
+     not found.
+   - Creating or copying a file in a share from a Nextcloud server took up to 24
+     requests to that server and wrote up to 26 errors to the log.
+   - Accepting a share from a Nextcloud server wrote errors to the log.
+   - Unknown addresses of the OCS interface are answered with 404 instead of 500. A
+     Nextcloud server asks for such an address whenever one of its users changes a
+     file in a received share.
+   - If a received share is withdrawn, accounts with whom it had been shared again
+     get "not found" instead of a server error.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9f29913
 
 * Bugfix - Allow links to files in shares received from other servers
 
