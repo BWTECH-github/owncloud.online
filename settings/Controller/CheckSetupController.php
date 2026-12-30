@@ -24,9 +24,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
- *   - reverse proxy check: warn if X-Forwarded-For is not evaluated or a proxy is missing in the list
+ *   - reverse proxy check: warn if X-Forwarded-For is not evaluated or a proxy is missing in the list, and name its address
  *   - Apply selected ownCloud core PHP 8 fixes
  */
 
@@ -261,6 +261,16 @@ class CheckSetupController extends Controller {
 		return true;
 	}
 
+	/**
+	 * Welche Adresse fehlt in trusted_proxies? Leer, wenn der Proxy eingetragen
+	 * ist und nur die Kopfzeile nicht mitschickt.
+	 */
+	private function missingTrustedProxy(): string {
+		$trustedProxies = $this->config->getSystemValue('trusted_proxies', []);
+		$remoteAddress = $this->request->getRemoteAddress();
+		return \is_array($trustedProxies) && \in_array($remoteAddress, $trustedProxies, true) ? '' : $remoteAddress;
+	}
+
 	private function isPublicAddress(string $address): bool {
 		return \filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) !== false;
 	}
@@ -349,6 +359,7 @@ Raw output
 	 * @throws \Exception
 	 */
 	public function check(): DataResponse {
+		$forwardedForWorking = $this->forwardedForHeadersWorking();
 		return new DataResponse(
 			[
 				'serverHasInternetConnection' => $this->isInternetConnectionWorking(),
@@ -359,7 +370,8 @@ Raw output
 				'isUsedTlsLibOutdated' => $this->isUsedTlsLibOutdated(),
 				'phpSupported' => $this->isPhpSupported(),
 				'phpSecurity' => $this->getPhpSecurityStatus(),
-				'forwardedForHeadersWorking' => $this->forwardedForHeadersWorking(),
+				'forwardedForHeadersWorking' => $forwardedForWorking,
+				'missingTrustedProxy' => $forwardedForWorking ? '' : $this->missingTrustedProxy(),
 				'reverseProxyDocs' => $this->urlGenerator->linkToDocs('admin-reverse-proxy'),
 				'isCorrectMemcachedPHPModuleInstalled' => $this->isCorrectMemcachedPHPModuleInstalled(),
 				'hasPassedCodeIntegrityCheck' => $this->checker->hasPassedCheck(),

@@ -200,6 +200,27 @@ class CheckSetupControllerTest extends TestCase {
 		);
 	}
 
+	public function missingProxies(): array {
+		return [
+			'nichts eingetragen' => [[], '10.0.0.2', '10.0.0.2'],
+			'anderer Proxy eingetragen' => [['10.0.0.9'], '10.0.0.2', '10.0.0.2'],
+			'eingetragen, schickt nur die Kopfzeile nicht' => [['10.0.0.2'], '10.0.0.2', ''],
+			'Eintrag ist keine Liste' => ['10.0.0.2', '10.0.0.2', '10.0.0.2'],
+		];
+	}
+
+	/**
+	 * @dataProvider missingProxies
+	 */
+	public function testMissingTrustedProxyIsNamed($trustedProxies, string $remoteAddress, string $expected): void {
+		$this->config->method('getSystemValue')
+			->with('trusted_proxies', [])
+			->willReturn($trustedProxies);
+		$this->request->method('getRemoteAddress')->willReturn($remoteAddress);
+
+		$this->assertSame($expected, self::invokePrivate($this->checkSetupController, 'missingTrustedProxy'));
+	}
+
 	public function forwardedForHeaders(): array {
 		return [
 			// Ohne Auswertung teilen sich alle Nutzer die Adresse des Proxys
@@ -239,20 +260,20 @@ class CheckSetupControllerTest extends TestCase {
 		$this->config
 			->method('getSystemValue')
 			->withConsecutive(
+				['trusted_proxies', []],
 				['has_internet_connection', true],
 				['internet_connectivity_detect_url', 'https://detectportal.firefox.com/success.txt'],
 				['memcache.local', null],
 				['has_internet_connection', true],
 				['php_security_check', true],
-				['trusted_proxies', []],
 			)
 			->willReturnOnConsecutiveCalls(
+				['1.2.3.4'],
 				true,
 				'https://detectportal.firefox.com/success.txt',
 				'SomeProvider',
 				false,
 				true,
-				['1.2.3.4'],
 			);
 		$this->checkSetupController->expects($this->any())->method('getPhpVersion')->willReturn('8.4.23');
 		$this->checkSetupController->expects($this->any())->method('getPhpExtraVersion')->willReturn('');
@@ -315,6 +336,7 @@ class CheckSetupControllerTest extends TestCase {
 					'distributionBuild' => false,
 				],
 				'forwardedForHeadersWorking' => true,
+				'missingTrustedProxy' => '',
 				'reverseProxyDocs' => 'reverse-proxy-doc-link',
 				'isCorrectMemcachedPHPModuleInstalled' => true,
 				'hasPassedCodeIntegrityCheck' => null,

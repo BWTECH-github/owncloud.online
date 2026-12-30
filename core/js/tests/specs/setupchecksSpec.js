@@ -328,6 +328,36 @@ describe('OC.SetupChecks tests', function() {
 			});
 		});
 
+		it('names the proxy that is missing in trusted_proxies', function(done) {
+			var async = OC.SetupChecks.checkSetup();
+
+			suite.server.requests[0].respond(
+				200,
+				{
+					'Content-Type': 'application/json',
+				},
+				JSON.stringify({
+					isUrandomAvailable: true,
+					serverHasInternetConnection: true,
+					isMemcacheConfigured: true,
+					forwardedForHeadersWorking: false,
+					missingTrustedProxy: '10.0.0.2',
+					reverseProxyDocs: 'https://docs.example.org/proxy',
+					isCorrectMemcachedPHPModuleInstalled: true,
+					hasPassedCodeIntegrityCheck: true,
+				})
+			);
+
+			async.done(function(data) {
+				expect(data.length).toEqual(1);
+				expect(data[0].type).toEqual(OC.SetupChecks.MESSAGE_TYPE_WARNING);
+				expect(data[0].msg).toContain('a proxy with the address 10.0.0.2, which is missing in trusted_proxies');
+				expect(data[0].msg).toContain('add 10.0.0.2 to trusted_proxies');
+				expect(data[0].msg).toContain('href="https://docs.example.org/proxy"');
+				done();
+			});
+		});
+
 		it('should return an error if the response has no statuscode 200', function(done) {
 			var async = OC.SetupChecks.checkSetup();
 

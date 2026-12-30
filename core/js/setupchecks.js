@@ -172,7 +172,9 @@
 					}
 					if(!data.forwardedForHeadersWorking) {
 						messages.push({
-							msg: t('core', 'The reverse proxy headers configuration is incorrect, or you are accessing the server from a trusted proxy. If you are not accessing the server from a trusted proxy, this is a security issue and can allow an attacker to spoof their IP address as visible to the server. Further information can be found in our <a target="_blank" rel="noreferrer" href="{docLink}">documentation</a>.', {docLink: data.reverseProxyDocs}),
+							msg: data.missingTrustedProxy ?
+								t('core', 'Requests reach this server through a proxy with the address {address}, which is missing in trusted_proxies. The server therefore sees the address of the proxy for every visitor, and locks after wrong passwords, firewall rules and logs work with the wrong address. If this is your own proxy or load balancer, add {address} to trusted_proxies in config.php. Further information can be found in our <a target="_blank" rel="noreferrer" href="{docLink}">documentation</a>.', {address: data.missingTrustedProxy, docLink: data.reverseProxyDocs}) :
+								t('core', 'The reverse proxy headers configuration is incorrect, or you are accessing the server from a trusted proxy. If you are not accessing the server from a trusted proxy, this is a security issue and can allow an attacker to spoof their IP address as visible to the server. Further information can be found in our <a target="_blank" rel="noreferrer" href="{docLink}">documentation</a>.', {docLink: data.reverseProxyDocs}),
 							type: OC.SetupChecks.MESSAGE_TYPE_WARNING
 						});
 					}
