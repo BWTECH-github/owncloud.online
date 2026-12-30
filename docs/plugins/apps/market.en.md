@@ -8,7 +8,7 @@ can set up a catalog in the file system instead. The app also provides the
 
 !!! note "Availability"
     Included in the core. The server archive ships the app and enables it during
-    installation. App ID `market`, version 1.2.6 in owncloud.online 11.1.5.
+    installation. App ID `market`, version 1.2.7 in owncloud.online 11.1.5.
     The Marketplace also lists it as a public app.
 
 ## Requirements
@@ -231,6 +231,10 @@ that directory. It contains a single sample entry and serves as a template.
 - Only admins see the Market.
 - The app cannot remove itself ("Market app can not uninstall itself.").
   Shipped apps can only be disabled.
+- Apps that are part of the server, for example "Files", only come with the
+  server. Since 1.2.7, the Market ignores them even if a catalog lists them.
+  Encryption (`encryption`) and the configuration report (`configreport`) are
+  packages of their own and not affected.
 - Before every request, the Market asks the Marketplace whether the catalog has
   changed and fetches it only then. New apps and versions therefore appear right
   away; the open page checks every 30 seconds. With a catalog server that does

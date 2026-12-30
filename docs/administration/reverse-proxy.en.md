@@ -71,6 +71,7 @@ wrong address source therefore affects all three dimensions.
 | The proxy passes `X-Forwarded-For` on unchanged | The whole header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies |
 | Several proxies in a row, but not all of them in `trusted_proxies` | The first proxy that is not listed, seen from the server, counts as the client. All users share its address and slow each other down |
 | Users behind a company proxy that sends `X-Forwarded-For` itself | Not a problem. The public address of the company counts, as with every connection that many people share |
+| A firewall in front replaces the source address (source NAT) | All requests from the internet count against the address of the firewall, with the same results as without `trusted_proxies`. The setting does not help here, and the setup warnings do not report it |
 | `trusted_proxies` contains an address that is not used exclusively by the proxy | Anyone sending requests from there sets their own address through the header, with the same result |
 | Application server reachable directly from the network | Requests bypass the proxy. The client address stays real, because `REMOTE_ADDR` is then not in `trusted_proxies`. The server, however, evaluates `X-Forwarded-Proto` and `X-Forwarded-Host` without this check: the protocol of generated links can be set from outside, and the host name can be set to any name in `trusted_domains` |
 
@@ -425,6 +426,7 @@ report it; then only the log helps.
 | --- | --- | --- |
 | All log lines show the same address in `remoteAddr` | `trusted_proxies` is missing or does not contain the address the proxy uses to reach the server | Find the address in `REMOTE_ADDR` and enter it exactly |
 | All log lines show the address of a proxy further out, such as the load balancer | This proxy is missing from `trusted_proxies`; the server reads the list from the right and stops there | List all proxies of the chain, see [Several proxies in a row](#mehrere-proxys) |
+| All log lines show the address of the firewall although all proxies are listed | The firewall replaces the source address when it forwards requests (source NAT). The real address does not arrive anywhere | Turn this off for incoming forwarded connections. The answers must then still leave through the firewall (default gateway), otherwise no connection is established |
 | `trusted_proxies` is set but has no effect | Entry in CIDR notation; the server does not expand network ranges | List every proxy address on its own |
 | Setup warning "The reverse proxy headers configuration is incorrect, or you are accessing the server from a trusted proxy." | The detected client address is itself in `trusted_proxies`: the proxy does not set `X-Forwarded-For`, `forwarded_for_headers` names a variable that never arrives, or you are opening the page from the proxy itself | Set the header in the proxy, check `forwarded_for_headers` |
 | Regular users slow each other down | The throttle counts the proxy address instead of the client | Fix `trusted_proxies` |

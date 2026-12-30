@@ -8,7 +8,7 @@ stattdessen ein Katalog im Dateisystem einrichten. Die App bringt außerdem die
 
 !!! note "Verfügbarkeit"
     Im Kern enthalten. Das Serverarchiv bringt die App mit und schaltet sie bei
-    der Installation ein. App-ID `market`, Version 1.2.6 in owncloud.online
+    der Installation ein. App-ID `market`, Version 1.2.7 in owncloud.online
     11.1.5. Der Marktplatz führt sie zusätzlich als öffentliche App.
 
 ## Voraussetzungen
@@ -238,6 +238,10 @@ als Vorlage.
 - Den Markt sehen nur Administratoren.
 - Die App kann sich nicht selbst entfernen („Market app can not uninstall
   itself.“). Mitgelieferte Apps lassen sich nur abschalten.
+- Apps, die zum Server gehören, zum Beispiel „Dateien“, kommen nur mit dem
+  Server. Seit 1.2.7 übergeht der Markt sie auch dann, wenn sie in einem Katalog
+  stehen. Verschlüsselung (`encryption`) und Konfigurationsbericht
+  (`configreport`) sind eigene Pakete und davon ausgenommen.
 - Vor jedem Abruf fragt der Markt beim Marktplatz nach, ob sich der Katalog
   geändert hat, und holt ihn nur dann neu. Neue Apps und Versionen erscheinen
   deshalb sofort; die geöffnete Seite prüft alle 30 Sekunden. Bei einem

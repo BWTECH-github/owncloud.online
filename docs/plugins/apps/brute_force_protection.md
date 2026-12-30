@@ -7,7 +7,7 @@ läuft damit nach wenigen Versuchen ins Leere. Dasselbe gilt für Passwörter
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID
-    `brute_force_protection`, Version 2.0.0. Name im Markt:
+    `brute_force_protection`, Version 2.0.1. Name im Markt:
     „Brute-Force Protection“.
 
 ## Voraussetzungen
@@ -46,6 +46,8 @@ IP-Adresse. Groß- und Kleinschreibung des Anmeldenamens spielen dabei keine
 Rolle. Erreicht die Zahl der Fehlversuche innerhalb des Zeitfensters den
 eingestellten Wert, lehnt owncloud.online weitere Anmeldungen dieser Kombination
 ab. Die Anmeldeseite meldet die Sperre und nennt die verbleibende Wartezeit.
+Über WebDAV antwortet der Server ab owncloud.online 11.1.5 mit HTTP 429 und der
+Kopfzeile `Retry-After`.
 
 - Die Sperre endet nach der Sperrdauer, gerechnet ab dem letzten Fehlversuch.
   Versuche während der Sperre zählen nicht und verlängern sie nicht.
@@ -83,12 +85,25 @@ sudo -u www-data php8.4 occ config:app:set brute_force_protection brute_force_pr
 
 Eigene `occ`-Befehle hat die App nicht.
 
+Die Karte nennt außerdem die Adresse, von der der Server Ihre Anfrage kommen
+sieht. Ist das nicht Ihre eigene, ersetzt sie ein Proxy oder eine Firewall. Was
+dann zu tun ist, steht im nächsten Abschnitt.
+
 ## Grenzen und Hinweise
 
 - **Hinter einem Reverse-Proxy** sieht owncloud.online ohne korrektes
-  `trusted_proxies` jede Anfrage mit der Adresse des Proxys. Dann sperrt die App
-  alle Personen gemeinsam, sobald eine einzige sich mehrmals vertippt. Das ist
-  die häufigste Fehlkonfiguration.
+  `trusted_proxies` jede Anfrage mit der Adresse des Proxys. Eine Sperre trifft
+  dann alle, die dasselbe Konto oder denselben Link benutzen: Drei falsche
+  Kennwörter eines Fremden sperren auch den Inhaber des Kontos aus. Das ist die
+  häufigste Fehlkonfiguration.
+- **Hinter einer Firewall, die Absenderadressen ersetzt** (Quell-NAT), passiert
+  dasselbe, und `trusted_proxies` hilft nicht: Die echte Adresse kommt gar nicht
+  erst an. Das lässt sich nur in der Firewall beheben, siehe
+  [Reverse-Proxy und TLS](../../administration/reverse-proxy.md).
+- **Anmeldung mit der E-Mail-Adresse:** Bis owncloud.online 11.1.4 zählt sie als
+  Fehlversuch, auch wenn das Kennwort stimmt. Ein Programm, das sich mit jeder
+  Anfrage neu anmeldet, sperrt sich damit selbst aus. Bis zum Update auf 11.1.5
+  hilft der Benutzername.
 - **Gezählt wird nur je Konto und Adresse:** Wer von einer Adresse aus viele
   Konten mit je wenigen Passwörtern durchprobiert, bleibt unter der Grenze. Die
   Bremse im Kern zählt zusätzlich je Adresse über alle Konten und je Subnetz.
@@ -113,7 +128,9 @@ Eigene `occ`-Befehle hat die App nicht.
 
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
-| Alle Personen sind gleichzeitig gesperrt | `trusted_proxies` fehlt, alle Anfragen tragen die Adresse des Proxys. | `trusted_proxies` auf die Adresse des Proxys setzen |
-| Ein Angriff wird nicht gesperrt, die Adresse wechselt bei jedem Versuch | Der Proxy hängt seine Adresse an eine vom Client mitgeschickte `X-Forwarded-For`-Kopfzeile an. owncloud.online übernimmt die erste Adresse der Liste, also den Wert des Angreifers. | Im Proxy die Kopfzeile setzen statt ergänzen (nginx: `$remote_addr` statt `$proxy_add_x_forwarded_for`), siehe [Reverse-Proxy und TLS](../../administration/reverse-proxy.md) |
+| Ein Konto oder Link ist auch für Personen gesperrt, die sich nicht vertippt haben | Alle Anfragen kommen mit derselben Adresse an; die Karte in den Einstellungen zeigt sie. | `trusted_proxies` auf die Adresse des Proxys setzen; bei einer Firewall siehe oben |
+| Ein Konto wird immer wieder gesperrt | Ein Gerät oder Programm meldet sich weiter mit dem alten Kennwort an. | Kennwort dort ändern; das Serverprotokoll nennt Zeit und Adresse |
+| Ein Konto wird trotz richtigen Kennworts gesperrt | Anmeldung mit der E-Mail-Adresse bis owncloud.online 11.1.4 | mit dem Benutzernamen anmelden oder auf 11.1.5 aktualisieren |
+| Ein Angriff wird nicht gesperrt, die Adresse wechselt bei jedem Versuch | Der Proxy reicht eine vom Client mitgeschickte `X-Forwarded-For`-Kopfzeile unverändert durch. Bis owncloud.online 11.1.4 reicht es auch, wenn er seine Adresse nur anhängt. | Im Proxy die Kopfzeile setzen (nginx: `$remote_addr` statt `$proxy_add_x_forwarded_for`), siehe [Reverse-Proxy und TLS](../../administration/reverse-proxy.md) |
 | Tabellen `oc_bfp_failed_logins` und `oc_bfp_link_accesses` werden immer größer | Der tägliche Aufräum-Job läuft nicht. | Cron prüfen, siehe [Hintergrund-Jobs (Cron)](../../administration/background-jobs.md) |
 | Speichern meldet „Eingaben müssen positive ganzzahlige Werte sein“ | Ein Feld ist leer oder enthält keine Zahl größer als 0. | ganze Zahlen größer als 0 eintragen |

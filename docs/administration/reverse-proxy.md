@@ -75,6 +75,7 @@ drei Dimensionen aus.
 | Der Proxy reicht `X-Forwarded-For` unverändert durch | Die ganze Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
 | Mehrere Proxys hintereinander, aber nicht alle in `trusted_proxies` | Als Client gilt der erste Proxy, der nicht eingetragen ist, vom Server aus gesehen. Alle Benutzer teilen sich dessen Adresse und bremsen sich gegenseitig aus |
 | Benutzer hinter dem Proxy einer Firma, der `X-Forwarded-For` selbst mitschickt | Unkritisch. Es zählt die öffentliche Adresse der Firma, wie bei jedem Anschluss, den sich viele teilen |
+| Eine Firewall davor ersetzt die Absenderadresse (Quell-NAT) | Alle Anfragen aus dem Internet zählen auf die Adresse der Firewall, mit denselben Folgen wie ohne `trusted_proxies`. Die Einstellung hilft hier nicht, und die Setup-Warnungen melden es nicht |
 | In `trusted_proxies` steht eine Adresse, die nicht ausschließlich der Proxy belegt | Wer von dort aus Anfragen stellt, bestimmt seine Adresse über die Kopfzeile selbst, mit derselben Folge |
 | Anwendungsserver direkt aus dem Netz erreichbar | Anfragen umgehen den Proxy. Die Client-Adresse bleibt echt, weil `REMOTE_ADDR` dann nicht in `trusted_proxies` steht. `X-Forwarded-Proto` und `X-Forwarded-Host` wertet der Server aber ohne diesen Abgleich aus: Das Protokoll erzeugter Links ist von außen setzbar, der Hostname auf jeden Namen aus `trusted_domains` |
 
@@ -438,6 +439,7 @@ Blick ins Protokoll.
 | --- | --- | --- |
 | Alle Protokollzeilen zeigen dieselbe Adresse in `remoteAddr` | `trusted_proxies` fehlt oder enthält nicht die Adresse, mit der der Proxy den Server anspricht | Adresse aus `REMOTE_ADDR` ermitteln und exakt eintragen |
 | Alle Protokollzeilen zeigen die Adresse eines vorgelagerten Proxys, etwa des Loadbalancers | Dieser Proxy fehlt in `trusted_proxies`; der Server liest die Liste von rechts und hört bei ihm auf | Alle Proxys der Kette eintragen, siehe [Mehrere Proxys hintereinander](#mehrere-proxys) |
+| Alle Protokollzeilen zeigen die Adresse der Firewall, obwohl alle Proxys eingetragen sind | Die Firewall ersetzt beim Weiterleiten die Absenderadresse (Quell-NAT). Die echte Adresse kommt nirgends an | Das für die eingehende Weiterleitung abschalten. Die Antworten müssen dann weiter über die Firewall laufen (Standard-Gateway), sonst kommen keine Verbindungen zustande |
 | `trusted_proxies` ist gesetzt, wirkt aber nicht | Eintrag in CIDR-Notation; Netzbereiche löst der Server nicht auf | Jede Proxy-Adresse einzeln eintragen |
 | Setup-Warnung „Die Einstellung der Reverse Proxy Kopfzeile …“ | Die ermittelte Client-Adresse steht selbst in `trusted_proxies`: Der Proxy setzt kein `X-Forwarded-For`, `forwarded_for_headers` nennt eine Variable, die nicht ankommt, oder Sie rufen die Seite vom Proxy aus auf | Kopfzeile im Proxy setzen, `forwarded_for_headers` prüfen |
 | Normale Benutzer bremsen sich gegenseitig aus | Die Bremse zählt auf die Proxy-Adresse statt auf den Client | `trusted_proxies` korrigieren |
