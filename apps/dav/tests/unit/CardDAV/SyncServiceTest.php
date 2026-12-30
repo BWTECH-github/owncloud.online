@@ -216,6 +216,76 @@ class SyncServiceTest extends TestCase {
 		$this->assertEquals('sync-token-1', $return);
 	}
 
+	public function refusedSyncProvider(): array {
+		return [
+			// nur dann hat der andere Server den Zugang zurückgenommen
+			'Zugang entzogen' => [401, 1],
+			'Wartung' => [503, 0],
+			'Fehler' => [500, 0],
+			'nicht gefunden' => [404, 0],
+		];
+	}
+
+	/**
+	 * Jeder Fehler muss beim Aufrufer ankommen. Früher ging es nach allen außer 401
+	 * weiter, und der andere Server galt als verbunden.
+	 *
+	 * @dataProvider refusedSyncProvider
+	 */
+	public function testRefusedSyncIsReported(int $status, int $removedBooks): void {
+		$backend = $this->getBackendMock(0, 0, 0);
+		$backend->expects($this->exactly($removedBooks))->method('deleteAddressBook');
+		$ss = $this->getMockBuilder(SyncService::class)
+			->setMethods(['ensureSystemAddressBookExists', 'requestSyncReport'])
+			->setConstructorArgs([$backend, $this->createMock(IUserManager::class), $this->createMock(\OCP\ILogger::class)])
+			->getMock();
+		$ss->method('ensureSystemAddressBookExists')->willReturn(['id' => 1]);
+		$ss->method('requestSyncReport')->willThrowException(new \Sabre\HTTP\ClientHttpException(new \Sabre\HTTP\Response($status)));
+
+		$this->expectException(\Sabre\HTTP\ClientHttpException::class);
+		$this->expectExceptionCode($status);
+		$ss->syncRemoteAddressBook('https://peer.example.com', 'system', '1234567890', null, '1', 'principals/system/system', []);
+	}
+
+	/**
+	 * Die Verbindung kommt vom gemeinsamen Dienst, damit Proxy und importierte
+	 * Zertifikate gelten, und bleibt trotzdem auf den vertrauten Server beschränkt.
+	 */
+	public function testConnectionToATrustedServer(): void {
+		$answer = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:sync-token>http://sabre.io/ns/sync/7</d:sync-token></d:multistatus>';
+		$requests = [];
+		$built = [];
+		$service = $this->createMock(\OCP\Http\Client\IWebDavClientService::class);
+		$service->method('newClient')->willReturnCallback(function (array $settings) use (&$requests, &$built, $answer) {
+			$factory = $settings['factory'];
+			unset($settings['factory']);
+			$built[] = $factory($settings);
+			$client = $this->createMock(\Sabre\DAV\Client::class);
+			$client->method('request')->willReturnCallback(function (...$request) use (&$requests, $settings, $answer) {
+				$requests[] = [$settings['baseUri'], $settings['userName'], $settings['password'], $request[0], $request[1]];
+				return ['body' => $answer, 'statusCode' => 207, 'headers' => []];
+			});
+			return $client;
+		});
+		$ss = new SyncService($this->getBackendMock(0, 0, 0), $this->createMock(IUserManager::class), $this->createMock(\OCP\ILogger::class));
+
+		$this->overwriteService('WebDavClientService', $service);
+		try {
+			$report = self::invokePrivate($ss, 'requestSyncReport', ['https://peer.example.com', 'system', 'geheim', null]);
+			self::invokePrivate($ss, 'download', ['https://peer.example.com', 'geheim', '/remote.php/dav/x.vcf']);
+		} finally {
+			$this->restoreService('WebDavClientService');
+		}
+
+		$this->assertSame('http://sabre.io/ns/sync/7', $report['token']);
+		$this->assertSame([
+			['https://peer.example.com/', 'system', 'geheim', 'REPORT', 'remote.php/dav/addressbooks/system/system/system'],
+			['https://peer.example.com', 'system', 'geheim', 'GET', '/remote.php/dav/x.vcf'],
+		], $requests);
+		$this->assertCount(2, $built);
+		$this->assertContainsOnlyInstancesOf(\OCA\DAV\CardDAV\TrustedServerClient::class, $built);
+	}
+
 	public function testEnsureSystemAddressBookExists() {
 		/** @var CardDavBackend | \PHPUnit\Framework\MockObject\MockObject $backend */
 		$backend = $this->getMockBuilder(CardDavBackend::class)->disableOriginalConstructor()->getMock();

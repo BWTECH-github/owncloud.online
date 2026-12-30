@@ -21,9 +21,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - PHP 8.4 compatibility and owncloud.online design integration
+ *   - use the proxy and the imported certificates for trusted servers
+ *   - report every failed sync instead of treating it as a success
  */
 
 namespace OCA\DAV\CardDAV;
@@ -80,8 +82,10 @@ class SyncService {
 				// remote server revoked access to the address book, remove it
 				$this->backend->deleteAddressBook($addressBookId);
 				$this->logger->info('Authorization failed, remove address book: ' . $url, ['app' => 'dav']);
-				throw $ex;
 			}
+			// Ohne Antwort gibt es nichts abzugleichen. Früher ging es nach jedem
+			// anderen Fehler weiter, und der Server galt danach als verbunden.
+			throw $ex;
 		}
 
 		// 3. apply changes
@@ -172,8 +176,7 @@ class SyncService {
 			'userName' => $userName,
 			'password' => $sharedSecret,
 		];
-		$client = new TrustedServerClient($settings, $url);
-		$client->setThrowExceptions(true);
+		$client = $this->newClient($url, $settings);
 
 		$addressBookUrl = "remote.php/dav/addressbooks/system/system/system";
 		$body = $this->buildSyncCollectionRequestBody($syncToken);
@@ -199,11 +202,31 @@ class SyncService {
 			'userName' => 'system',
 			'password' => $sharedSecret,
 		];
-		$client = new TrustedServerClient($settings, $url);
-		$client->setThrowExceptions(true);
+		$client = $this->newClient($url, $settings);
 
 		$response = $client->request('GET', $resourcePath);
 		return $response;
+	}
+
+	/**
+	 * Verbindung zu einem vertrauten Server. Der eingestellte Proxy und die
+	 * importierten Zertifikate gelten hier wie für jede andere Verbindung; ohne sie
+	 * scheiterte der Abgleich mit Servern, deren Zertifikat von einer eigenen
+	 * Zertifizierungsstelle kommt, an jedem Tag aufs Neue.
+	 *
+	 * @param string $url
+	 * @param array $settings
+	 * @return \Sabre\DAV\Client
+	 */
+	private function newClient($url, array $settings) {
+		$settings['factory'] = static function (array $settings) use ($url) {
+			return new TrustedServerClient($settings, $url);
+		};
+		$client = \OC::$server->getWebDavClientService()->newClient($settings);
+		// Ein Server, der nie antwortet, hielte sonst den Hintergrundjob für immer fest.
+		$client->addCurlSetting(\CURLOPT_LOW_SPEED_LIMIT, 1);
+		$client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, 60);
+		return $client;
 	}
 
 	/**
@@ -214,7 +237,7 @@ class SyncService {
 		$dom = new \DOMDocument('1.0', 'UTF-8');
 		$dom->formatOutput = true;
 		$root = $dom->createElementNS('DAV:', 'd:sync-collection');
-		$sync = $dom->createElement('d:sync-token', $syncToken);
+		$sync = $dom->createElement('d:sync-token', (string)$syncToken);
 		$prop = $dom->createElement('d:prop');
 		$cont = $dom->createElement('d:getcontenttype');
 		$etag = $dom->createElement('d:getetag');
