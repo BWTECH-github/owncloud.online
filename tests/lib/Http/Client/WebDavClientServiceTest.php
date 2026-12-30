@@ -87,6 +87,37 @@ class WebDavClientServiceTest extends \Test\TestCase {
 	}
 
 	/**
+	 * Wer eine eigene Unterklasse braucht, bekommt Proxy, Zertifikate und
+	 * Wartezeit trotzdem.
+	 */
+	public function testNewClientFromFactory(): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')->willReturnMap([['proxy', null, 'proxyhost'], ['proxyuserpwd', null, null]]);
+		$bundle = $this->tempManager->getTemporaryFile();
+		$certificateManager = $this->createMock(ICertificateManager::class);
+		$certificateManager->method('getAbsoluteBundlePath')->willReturn($bundle);
+		$clientService = new WebDavClientService($config, $certificateManager);
+
+		$given = null;
+		$own = null;
+		$client = $clientService->newClient([
+			'baseUri' => 'https://davhost/davroot/',
+			'factory' => function (array $settings) use (&$given, &$own) {
+				$given = $settings;
+				return $own = new class($settings) extends Client {
+				};
+			},
+		]);
+
+		$this->assertSame($own, $client);
+		$this->assertSame(['baseUri' => 'https://davhost/davroot/', 'proxy' => 'proxyhost'], $given);
+		$curl = ((array)$client)["\0*\0curlSettings"];
+		$this->assertSame($bundle, $curl[CURLOPT_CAINFO]);
+		$this->assertSame('proxyhost', $curl[CURLOPT_PROXY]);
+		$this->assertSame(10, $curl[CURLOPT_CONNECTTIMEOUT]);
+	}
+
+	/**
 	 * Test Client with a proxy server
 	 *
 	 * @return void

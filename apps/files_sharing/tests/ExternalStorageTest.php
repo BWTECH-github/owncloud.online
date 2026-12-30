@@ -102,6 +102,107 @@ class ExternalStorageTest extends \Test\TestCase {
 		$this->assertFalse($this->getTestStorage('https://remoteserver/')->usePartFile());
 	}
 
+	public function unreachableProvider(): array {
+		return [
+			'abgebrochene Verbindung' => [new \Sabre\HTTP\ClientException('Recv failure', \CURLE_RECV_ERROR), 1],
+			'Zertifikat abgelaufen' => [new \Sabre\HTTP\ClientException('certificate has expired', \CURLE_SSL_CACERT), 1],
+			// zweite Abfrage: Der Server hat geantwortet, nur nicht lesbar
+			'Anmeldeseite statt Antwort' => [new \Sabre\Xml\LibXMLException([]), 2],
+		];
+	}
+
+	/**
+	 * Ein Ausfall des anderen Servers entfernt die Freigabe nicht, auch wenn er auf
+	 * andere Fragen gerade antwortet. Ohne Verbindung wird nur einmal gefragt.
+	 *
+	 * @dataProvider unreachableProvider
+	 */
+	public function testAShareSurvivesAnOutage(\Exception $outage, int $queries): void {
+		$manager = $this->createMock(\OCA\Files_Sharing\External\Manager::class);
+		$manager->expects($this->never())->method('removeShare');
+		$response = $this->createMock(\OCP\Http\Client\IResponse::class);
+		$response->method('getBody')->willReturn('{"version":"11.1.5"}');
+		$httpClient = $this->createMock(\OCP\Http\Client\IClient::class);
+		$httpClient->method('get')->willReturn($response);
+		$httpClientService = $this->createMock(\OCP\Http\Client\IClientService::class);
+		$httpClientService->method('newClient')->willReturn($httpClient);
+		$davClient = $this->createMock(\Sabre\DAV\Client::class);
+		$davClient->expects($this->exactly($queries))->method('propFind')->willThrowException($outage);
+		$webDavClientService = $this->createMock(\OCP\Http\Client\IWebDavClientService::class);
+		$webDavClientService->method('newClient')->willReturn($davClient);
+
+		$this->overwriteService('HttpClientService', $httpClientService);
+		$this->overwriteService('WebDavClientService', $webDavClientService);
+		$this->expectException(\OCP\Files\StorageNotAvailableException::class);
+		try {
+			$storage = new TestSharingExternalStorage([
+				'remote' => 'https://remote.example', 'owner' => 'testOwner', 'mountpoint' => 'remoteshare', 'token' => 'abcdef',
+				'password' => '', 'manager' => $manager, 'certificateManager' => \OC::$server->getCertificateManager(),
+			]);
+			$storage->hasUpdated('', 0);
+		} finally {
+			$this->restoreService('HttpClientService');
+			$this->restoreService('WebDavClientService');
+		}
+	}
+
+	/**
+	 * Kam zu dem Rechner gerade keine Verbindung zustande, wird er in derselben
+	 * Anfrage nicht für die nächste Freigabe noch einmal gefragt - auch nicht nach
+	 * seinen Adressen.
+	 */
+	public function testAnUnreachableServerIsNotAskedAgain(): void {
+		$unreachable = new \ReflectionProperty(\OC\Files\Storage\DAV::class, 'unreachable');
+		$unreachable->setValue(null, ['remote.example' => \time()]);
+		$httpClientService = $this->createMock(\OCP\Http\Client\IClientService::class);
+		$httpClientService->expects($this->never())->method('newClient');
+
+		$this->overwriteService('HttpClientService', $httpClientService);
+		$this->expectException(\OCP\Files\StorageNotAvailableException::class);
+		try {
+			$storage = new TestSharingExternalStorage([
+				'remote' => 'https://remote.example', 'owner' => 'testOwner', 'mountpoint' => 'remoteshare', 'token' => 'abcdef',
+				'password' => '', 'manager' => null, 'certificateManager' => \OC::$server->getCertificateManager(),
+			]);
+			$storage->createBaseUri();
+		} finally {
+			$this->restoreService('HttpClientService');
+			$unreachable->setValue(null, []);
+		}
+	}
+
+	/**
+	 * Danach richtet sich, ob eine Freigabe entfernt wird: Die Antwort "erreichbar"
+	 * darf nicht von gestern sein.
+	 */
+	public function testReachableIsOnlyRememberedForAMoment(): void {
+		$response = $this->createMock(\OCP\Http\Client\IResponse::class);
+		$response->method('getBody')->willReturn('{"version":"11.1.5"}');
+		$httpClient = $this->createMock(\OCP\Http\Client\IClient::class);
+		$httpClient->method('get')->willReturn($response);
+		$httpClientService = $this->createMock(\OCP\Http\Client\IClientService::class);
+		$httpClientService->method('newClient')->willReturn($httpClient);
+		$cache = $this->createMock(\OCP\ICache::class);
+		$cache->expects($this->once())
+			->method('set')
+			->with($this->stringStartsWith('https://remote.example/'), true, $this->logicalAnd($this->greaterThan(0), $this->lessThanOrEqual(60)));
+		$cacheFactory = $this->createMock(\OCP\ICacheFactory::class);
+		$cacheFactory->method('create')->willReturn($cache);
+
+		$this->overwriteService('HttpClientService', $httpClientService);
+		$this->overwriteService('MemCacheFactory', $cacheFactory);
+		try {
+			$storage = new TestSharingExternalStorage([
+				'remote' => 'https://remote.example', 'owner' => 'testOwner', 'mountpoint' => 'remoteshare', 'token' => 'abcdef',
+				'password' => '', 'manager' => null, 'certificateManager' => \OC::$server->getCertificateManager(),
+			]);
+			$this->assertTrue(self::invokePrivate($storage, 'testRemote'));
+		} finally {
+			$this->restoreService('HttpClientService');
+			$this->restoreService('MemCacheFactory');
+		}
+	}
+
 	/**
 	 * Ohne Verwaltung der Freigaben kann niemand ein Ziel prüfen - dann ist
 	 * keines erlaubt. Vorher lief der Speicher in diesem Fall ungeprüft.

@@ -28,6 +28,7 @@
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - accept an address without a scheme, as Nextcloud sends it
+ *   - remove a share only after a fresh check that the other server is working
  *   - Undefined array key "password" (#41499)
  *   - check the target of every request to the remote and of every redirect
  *   - no check without a share manager means no access; redirects only to the
@@ -121,6 +122,7 @@ class Storage extends DAV implements ISharedStorage {
 		if ($this->ready) {
 			return;
 		}
+		$this->checkReachable();
 		$discoveryManager = new DiscoveryManager(
 			$this->memcacheFactory,
 			\OC::$server->getHTTPClientService(),
@@ -237,8 +239,7 @@ class Storage extends DAV implements ISharedStorage {
 			$this->checkStorageAvailability();
 			throw $e;
 		} catch (StorageNotAvailableException $e) {
-			// check if it needs to be removed or just temp unavailable
-			$this->checkStorageAvailability();
+			$this->checkUnlessUnreachable($e);
 			throw $e;
 		}
 	}
@@ -251,9 +252,20 @@ class Storage extends DAV implements ISharedStorage {
 			$this->checkStorageAvailability();
 			throw $e;
 		} catch (StorageNotAvailableException $e) {
-			// check if it needs to be removed or just temp unavailable
-			$this->checkStorageAvailability();
+			$this->checkUnlessUnreachable($e);
 			throw $e;
+		}
+	}
+
+	/**
+	 * check if it needs to be removed or just temp unavailable
+	 *
+	 * Ohne Verbindung steht die Antwort schon fest, und ein zweiter Versuch ließe die
+	 * Anfrage nur doppelt so lange auf einen stummen Server warten.
+	 */
+	private function checkUnlessUnreachable(StorageNotAvailableException $e): void {
+		if ($e->getCode() !== StorageNotAvailableException::STATUS_NETWORK_ERROR) {
+			$this->checkStorageAvailability();
 		}
 	}
 
@@ -274,8 +286,7 @@ class Storage extends DAV implements ISharedStorage {
 
 		// see if we can find out why the share is unavailable
 		try {
-			// do propfind with strictNotFoundCheck=true
-			$checkShareStorage = $this->propfind('', true);
+			$checkShareStorage = $this->propfind('');
 		} catch (StorageInvalidException $e) {
 			// DAV Propfind returns StorageInvalidException on e.g. auth error (401 Unauthorized),
 			// share likely has been removed on remote with failure on removal hook to receiving federated server
@@ -403,7 +414,10 @@ class Storage extends DAV implements ISharedStorage {
 			$returnValue = false;
 		}
 
-		$cache->set($url, $returnValue);
+		// Nur kurz merken: Danach richtet sich, ob eine Freigabe entfernt wird. Mit
+		// einem alten "erreichbar" verschwände sie, während der andere Server gerade
+		// umzieht und für alles 404 meldet.
+		$cache->set($url, $returnValue, 60);
 		return $returnValue;
 	}
 

@@ -19,9 +19,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-23.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - setting 'remoteCheck': client that checks the target of every request
+ *   - setting 'factory': own subclass of the client with the same connection
+ *     settings
+ *   - limited time to establish a connection
  */
 
 namespace OC\Http\Client;
@@ -36,6 +39,9 @@ use OCP\ICertificateManager;
  * @package OC\Http
  */
 class WebDavClientService implements IWebDavClientService {
+	/** Sekunden bis zur fertigen Verbindung samt TLS. Voreingestellt wären bei curl 300. */
+	private const CONNECT_TIMEOUT = 10;
+
 	/** @var IConfig */
 	private $config;
 	/** @var ICertificateManager */
@@ -68,6 +74,9 @@ class WebDavClientService implements IWebDavClientService {
 	 *   * remoteCheck (optional): Prüfung, die jedes Ziel vor der Verbindung
 	 *     bestehen muss, auch das einer Weiterleitung; Signatur siehe
 	 *     Client::REMOTE_CHECK. Für Adressen, die von außen bestimmt werden.
+	 *   * factory (optional): bekommt die übrigen Einstellungen und gibt den Client
+	 *     zurück, für eine eigene Unterklasse von \Sabre\DAV\Client. Proxy,
+	 *     Zertifikate und Wartezeit setzt auch dann dieser Dienst.
 	 *
 	 *  authType must be a bitmap, using self::AUTH_BASIC, self::AUTH_DIGEST
 	 *  and self::AUTH_NTLM. If you know which authentication method will be
@@ -95,14 +104,18 @@ class WebDavClientService implements IWebDavClientService {
 			}
 		}
 
+		$factory = $settings['factory'] ?? null;
 		$remoteCheck = $settings['remoteCheck'] ?? null;
-		unset($settings['remoteCheck']);
-		if (\is_callable($remoteCheck)) {
+		unset($settings['factory'], $settings['remoteCheck']);
+		if (\is_callable($factory)) {
+			$client = $factory($settings);
+		} elseif (\is_callable($remoteCheck)) {
 			$client = new GuardedDavClient($settings, $remoteCheck);
 		} else {
 			$client = new \Sabre\DAV\Client($settings);
 		}
 		$client->setThrowExceptions(true);
+		$client->addCurlSetting(CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);
 
 		if ($certPath !== null) {
 			$client->addCurlSetting(CURLOPT_CAINFO, $certPath);

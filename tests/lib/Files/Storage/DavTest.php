@@ -38,6 +38,7 @@ use OCP\Lock\LockedException;
 use Sabre\DAV\Client;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\InsufficientStorage;
+use Sabre\HTTP\ClientException as DavClientException;
 use Sabre\HTTP\ClientHttpException;
 use Test\TestCase;
 
@@ -121,6 +122,8 @@ class DavTest extends TestCase {
 		$this->restoreService('HttpClientService');
 		$this->restoreService('WebDavClientService');
 		$this->restoreService('TimeFactory');
+		// gilt sonst für alle folgenden Tests mit demselben Rechnernamen
+		(new \ReflectionProperty(DAV::class, 'unreachable'))->setValue(null, []);
 		parent::tearDown();
 	}
 
@@ -628,7 +631,7 @@ class DavTest extends TestCase {
 	/**
 	 */
 	public function testFopenReadLockedException() {
-		$this->expectException(\OCP\Lock\LockedException::class);
+		$this->expectException(LockedException::class);
 
 		$response = $this->createMock(\Psr\Http\Message\ResponseInterface::class);
 		$response->method('getStatusCode')->willReturn(Http::STATUS_LOCKED);
@@ -1491,24 +1494,172 @@ class DavTest extends TestCase {
 		$this->instance->hasUpdated('some%dir', 1508496363);
 	}
 
-	public function testPropfindNotFoundOnCurlException() {
-		$exception = new \Exception("", \CURLE_COULDNT_CONNECT);
-		$this->davClient->expects($this->once())
-			->method('propfind')
-			->willThrowException($exception);
+	/**
+	 * Ausfälle, wie sie der WebDAV-Client meldet: Fehler von curl oder eine
+	 * Antwort, die kein XML ist.
+	 */
+	public function outageProvider(): array {
+		return [
+			'Verbindung abgewiesen' => [new DavClientException('Connection refused', \CURLE_COULDNT_CONNECT)],
+			'keine Antwort' => [new DavClientException('Operation too slow', \CURLE_OPERATION_TIMEDOUT)],
+			'Name unbekannt' => [new DavClientException('Could not resolve host', \CURLE_COULDNT_RESOLVE_HOST)],
+			'Verbindung abgebrochen' => [new DavClientException('Recv failure', \CURLE_RECV_ERROR)],
+			'ohne Antwort getrennt' => [new DavClientException('Empty reply from server', \CURLE_GOT_NOTHING)],
+			'Zertifikat abgelaufen' => [new DavClientException('certificate has expired', \CURLE_SSL_CACERT)],
+			'HTML statt XML' => [new \Sabre\Xml\LibXMLException([])],
+		];
+	}
 
-		$response = self::invokePrivate($this->instance, 'propfind', ['']);
-		$this->assertEquals(false, $response);
+	/**
+	 * Ein Ausfall ist kein "nicht vorhanden". Mit false nahm der Scanner die Datei
+	 * samt Freigaben und Links heraus, und föderierte Freigaben wurden entfernt.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testAnOutageIsNeverReportedAsNotFound(\Exception $outage): void {
+		$this->davClient->method('propfind')->willThrowException($outage);
+
+		$calls = [
+			'stat' => ['f.txt'], 'file_exists' => ['f.txt'], 'filetype' => ['f.txt'], 'getMimeType' => ['f.txt'], 'getPermissions' => ['f.txt'],
+			'getETag' => ['f.txt'], 'hasUpdated' => ['f.txt', 0], 'opendir' => ['f'], 'getMetaData' => ['f.txt'], 'test' => [],
+		];
+		$answers = [];
+		foreach ($calls as $method => $arguments) {
+			try {
+				$answers[$method] = $this->instance->$method(...$arguments);
+			} catch (StorageNotAvailableException $e) {
+				// so ist es richtig
+			}
+		}
+		$this->assertSame([], $answers);
+	}
+
+	/**
+	 * Gesperrt heißt nicht verschwunden.
+	 */
+	public function testLockedIsNeverReportedAsNotFound(): void {
+		$this->davClient->method('propfind')->willThrowException($this->createClientHttpException(Http::STATUS_LOCKED));
+
+		$this->expectException(LockedException::class);
+		$this->instance->stat('f.txt');
+	}
+
+	/**
+	 * Zehn Freigaben desselben ausgeschalteten Servers kosten die Anfrage eine
+	 * Wartezeit, nicht zehn. Antwortet der Server und lehnt nur ab, bleibt es beim
+	 * Ausfall dieses einen Speichers.
+	 *
+	 * @dataProvider secondStorageProvider
+	 */
+	public function testSecondStorageOnTheSameHost(int $curlCode, string $host, int $queries): void {
+		$this->davClient->expects($this->exactly($queries))
+			->method('propfind')
+			->willThrowException(new DavClientException('Ausfall', $curlCode));
+		$second = new DAV(['user' => 'x', 'password' => 'y', 'host' => $host, 'root' => 'other', 'secure' => true]);
+
+		$outages = 0;
+		foreach ([$this->instance, $second] as $storage) {
+			try {
+				$storage->stat('f.txt');
+			} catch (StorageNotAvailableException $e) {
+				$outages++;
+			}
+		}
+		$this->assertSame(2, $outages);
+	}
+
+	public function secondStorageProvider(): array {
+		return [
+			'keine Verbindung, derselbe Rechner' => [\CURLE_OPERATION_TIMEDOUT, 'davhost', 1],
+			'keine Verbindung, anderer Rechner' => [\CURLE_OPERATION_TIMEDOUT, 'otherhost', 2],
+			'Verbindung abgebrochen' => [\CURLE_RECV_ERROR, 'davhost', 2],
+		];
+	}
+
+	/**
+	 * Eine Ordnerliste fragt für jeden eingehängten Speicher auch nach dem freien
+	 * Platz. Verschwiege der Speicher dabei den Ausfall, würde er nicht für eine
+	 * Weile übersprungen, und jede Anfrage wartete wieder auf denselben Server.
+	 */
+	public function testFreeSpaceReportsAnOutage(): void {
+		$this->davClient->method('propfind')->willThrowException(new DavClientException('Operation too slow', \CURLE_OPERATION_TIMEDOUT));
+
+		$this->expectException(StorageNotAvailableException::class);
+		$this->instance->free_space('d');
+	}
+
+	/**
+	 * Auch beim Ändern bleibt der Ausfall ein Ausfall.
+	 */
+	public function testChangesWithoutConnection(): void {
+		$this->davClient->method('propfind')->willReturn(['{DAV:}resourcetype' => $this->getResourceTypeResponse(false)]);
+		$lost = new DavClientException('Recv failure', \CURLE_RECV_ERROR);
+		$this->davClient->method('request')->willThrowException($lost);
+		$this->davClient->method('proppatch')->willThrowException($lost);
+
+		$calls = ['mkdir' => ['d'], 'rmdir' => ['d'], 'unlink' => ['f'], 'rename' => ['f', 'g'], 'copy' => ['f', 'g'], 'touch' => ['f', 1508496363]];
+		$answers = [];
+		foreach ($calls as $method => $arguments) {
+			try {
+				$answers[$method] = $this->instance->$method(...$arguments);
+			} catch (StorageNotAvailableException $e) {
+				// so ist es richtig
+			}
+		}
+		$this->assertSame([], $answers);
+	}
+
+	/**
+	 * Manche Server lehnen es ab, den Zeitstempel zu setzen. Der Client meldet das
+	 * mit derselben Ausnahme wie einen Ausfall, nur ohne Fehlercode von curl. Der
+	 * Speicher darf deshalb nicht als ausgefallen gelten.
+	 */
+	public function testTouchRefusedByTheServer(): void {
+		$this->davClient->method('propfind')->willReturn(['{DAV:}resourcetype' => $this->getResourceTypeResponse(false)]);
+		$this->davClient->expects($this->once())
+			->method('proppatch')
+			->willThrowException(new DavClientException('PROPPATCH failed. The following properties errored: {DAV:}lastmodified (403)'));
+
+		$this->assertFalse($this->instance->touch('f.txt', 1508496363));
+	}
+
+	/**
+	 * Abfragen warten nur begrenzt auf ein erstes Lebenszeichen, und die Grenze gilt
+	 * danach nicht weiter: Verschieben darf dauern.
+	 */
+	public function testQueriesDoNotWaitForever(): void {
+		$limit = null;
+		$seen = [];
+		$this->davClient->method('addCurlSetting')->willReturnCallback(function ($name, $value) use (&$limit) {
+			if ($name === \CURLOPT_LOW_SPEED_TIME) {
+				$limit = $value;
+			}
+		});
+		$this->davClient->method('propfind')->willReturnCallback(function ($url, $properties, $depth = 0) use (&$limit, &$seen) {
+			$seen[] = [$depth === 0 ? 'Eintrag' : 'Liste', $limit];
+			return $depth === 0 ? ['{DAV:}resourcetype' => $this->getResourceTypeResponse(false)] : [];
+		});
+		$this->davClient->method('request')->willReturnCallback(function ($method) use (&$limit, &$seen) {
+			$seen[] = [$method, $limit];
+			return ['statusCode' => 201];
+		});
+
+		$this->instance->stat('f.txt');
+		$this->instance->opendir('d');
+		$this->instance->free_space('d');
+		$this->instance->rename('a.txt', 'b.txt');
+
+		$this->assertSame([['Eintrag', 15], ['Liste', 60], ['Eintrag', 15], ['Eintrag', 15], ['MOVE', 0]], $seen);
 	}
 
 	/**
 	 * Ein gesperrtes Ziel sieht für die Aufrufer aus wie ein ausgefallener
-	 * Rechner. Im Protokoll muss der Unterschied stehen.
+	 * Rechner. Im Protokoll muss der Unterschied stehen, und zwar in einer Zeile.
 	 */
 	public function testPropfindLogsWhyTheHostIsNotReachable(): void {
 		$this->davClient->expects($this->once())
 			->method('propfind')
-			->willThrowException(new \Exception('Target of the request is not an allowed remote', \CURLE_COULDNT_CONNECT));
+			->willThrowException(new DavClientException('Target of the request is not an allowed remote', \CURLE_COULDNT_CONNECT));
 		$logger = $this->createMock(\OCP\ILogger::class);
 		$logger->expects($this->once())
 			->method('warning')
@@ -1516,24 +1667,18 @@ class DavTest extends TestCase {
 				$this->stringContains('{hostName} ({reason})'),
 				['hostName' => 'davhost', 'reason' => 'Target of the request is not an allowed remote']
 			);
+		$logger->expects($this->never())->method('logException');
 		// Der Server hält den Dienst fest, ihn neu zu registrieren hilft nicht.
 		$original = \OC::$server->getLogger();
 		self::invokePrivate(\OC::$server, 'logger', [$logger]);
+		$code = null;
 		try {
-			self::invokePrivate($this->instance, 'propfind', ['']);
+			$this->instance->hasUpdated('', 0);
+		} catch (StorageNotAvailableException $e) {
+			$code = $e->getCode();
 		} finally {
 			self::invokePrivate(\OC::$server, 'logger', [$original]);
 		}
-	}
-
-	public function testPropfindStorageNotAvailableExceptionOnCurlExceptionWithStrictCheck() {
-		$this->expectException(\OCP\Files\StorageNotAvailableException::class);
-
-		$exception = new \Exception("", \CURLE_COULDNT_CONNECT);
-		$this->davClient->expects($this->once())
-			->method('propfind')
-			->willThrowException($exception);
-
-		self::invokePrivate($this->instance, 'propfind', ['', true]);
+		$this->assertSame(StorageNotAvailableException::STATUS_NETWORK_ERROR, $code);
 	}
 }

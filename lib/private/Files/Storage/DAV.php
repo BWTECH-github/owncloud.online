@@ -30,13 +30,17 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-24.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - restore PHP 8.4 preview generation, app-info freshness and DAV stat
  *   - hook for a check of every request target (getRemoteCheck)
  *   - no targets in the own network with 'files_external_allow_local_hosts' => false
  *   - an upload answered with a redirect or left without a connection is a
  *     failed upload
+ *   - no connection, no answer or an unreadable one means "not available",
+ *     never "not found"
+ *   - limited waiting time for a server that accepts connections but does not
+ *     answer
  */
 
 namespace OC\Files\Storage;
@@ -57,12 +61,15 @@ use OCP\Files\FileInfo;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IResponse;
+use OCP\Lock\LockedException;
 use OCP\Util;
 use Sabre\DAV\Exception as SabreException;
 use Sabre\DAV\Xml\Property\ResourceType;
 use Sabre\HTTP\Client;
+use Sabre\HTTP\ClientException;
 use Sabre\HTTP\ClientHttpException;
 use Sabre\DAV\Exception\InsufficientStorage;
+use Sabre\Xml\ParseException;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 
 /**
@@ -71,6 +78,20 @@ use OCA\DAV\Connector\Sabre\Exception\Forbidden;
  * @package OC\Files\Storage
  */
 class DAV extends Common {
+	/**
+	 * So viele Sekunden darf der Server bei der Frage nach einem Eintrag schweigen.
+	 * curl zählt erst, wenn die eigene Anfrage fünf Sekunden zurückliegt; bis zum
+	 * Abbruch vergehen also gut 20.
+	 */
+	private const QUERY_TIMEOUT = 15;
+	/** Dasselbe für eine Ordnerliste, die der Server erst zusammenstellen muss */
+	private const LIST_TIMEOUT = 60;
+	/** So viele Sekunden gilt ein Rechner als nicht erreichbar, siehe checkReachable() */
+	private const UNREACHABLE_TTL = 60;
+
+	/** @var array<string, int> Rechner, zu denen keine Verbindung zustande kam, und wann */
+	private static $unreachable = [];
+
 	/** @var string */
 	protected $password;
 	/** @var string */
@@ -147,6 +168,7 @@ class DAV extends Common {
 		if ($this->ready) {
 			return;
 		}
+		$this->checkReachable();
 		$this->ready = true;
 
 		$settings = [
@@ -245,13 +267,7 @@ class DAV extends Common {
 		$this->init();
 		$path = $this->cleanPath($path);
 		try {
-			// client propfind is in \OC\HTTP\Client
-			/* @phan-suppress-next-line PhanUndeclaredMethod */
-			$response = $this->client->propfind(
-				$this->encodePath($path),
-				[],
-				1
-			);
+			$response = $this->query($path, [], 1);
 			if ($response === false) {
 				return false;
 			}
@@ -291,15 +307,20 @@ class DAV extends Common {
 	 * First checks if information is cached.
 	 * If not, request it from the server then store to cache.
 	 *
+	 * "false" heißt: Der Server hat geantwortet, dass es den Eintrag nicht gibt.
+	 * Alles andere ist ein Ausfall und kommt als Ausnahme zurück. Früher galt auch
+	 * eine abgebrochene Verbindung als "nicht gefunden": Der Scanner nahm dann
+	 * vorhandene Dateien samt Freigaben und Links aus der Dateiliste, und eine
+	 * föderierte Freigabe wurde auf beiden Servern entfernt.
+	 *
 	 * @param string $path path to propfind
-	 * @param bool $strictNotFoundCheck
 	 * @return array|boolean propfind response or false if the entry was not found
 	 *
 	 * @throws StorageInvalidException
 	 * @throws StorageNotAvailableException
 	 * @throws SabreException
 	 */
-	protected function propfind($path, $strictNotFoundCheck=false) {
+	protected function propfind($path) {
 		$path = $this->cleanPath($path);
 		$cachedResponse = $this->statCache->get($path);
 		// we either don't know it, or we know it exists but need more details
@@ -307,10 +328,8 @@ class DAV extends Common {
 			$this->init();
 			$response = false;
 			try {
-				// client propfind is in \OC\HTTP\Client
-				/* @phan-suppress-next-line PhanUndeclaredMethod */
-				$response = $this->client->propfind(
-					$this->encodePath($path),
+				$response = $this->query(
+					$path,
 					[
 						'{DAV:}getlastmodified',
 						'{DAV:}getcontentlength',
@@ -330,22 +349,77 @@ class DAV extends Common {
 					$this->convertException($e, $path);
 				}
 			} catch (\Exception $e) {
-				if ($e->getCode() === \CURLE_COULDNT_CONNECT || $e->getCode() === \CURLE_OPERATION_TIMEDOUT) {
-					\OC::$server->getLogger()->warning(
-						'Storage is not available due to the connection timeout to {hostName} ({reason})',
-						['hostName' => $this->host, 'reason' => $e->getMessage()]
-					);
-					if ($strictNotFoundCheck) {
-						throw new StorageNotAvailableException('Storage is not available due to the connection timeout');
-					}
-				} else {
-					$this->convertException($e, $path);
-				}
+				$this->convertException($e, $path);
+				throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 			}
 			return $response;
 		}
 
 		return $cachedResponse;
+	}
+
+	/**
+	 * Mehrere Speicher liegen oft auf demselben Rechner, föderierte Freigaben eines
+	 * Partners immer. Ist er nicht erreichbar, wartet eine Anfrage darauf einmal und
+	 * nicht noch einmal für jeden Speicher.
+	 *
+	 * @throws StorageNotAvailableException
+	 */
+	protected function checkReachable(): void {
+		if (\time() - (self::$unreachable[$this->host] ?? 0) < self::UNREACHABLE_TTL) {
+			throw new StorageNotAvailableException(
+				"No connection to {$this->host} a moment ago",
+				StorageNotAvailableException::STATUS_NETWORK_ERROR
+			);
+		}
+	}
+
+	/**
+	 * PROPFIND mit begrenzter Wartezeit. Ein Server, der Verbindungen annimmt und nie
+	 * antwortet, hielt sonst jede Anfrage fest und mit ihr einen PHP-Prozess, bis für
+	 * niemanden mehr einer frei war.
+	 *
+	 * Begrenzt ist nur, wie lange nichts ankommt, nicht die Dauer der Übertragung.
+	 * Verschieben, Kopieren und Löschen bleiben ohne Grenze: Dort arbeitet der
+	 * Server unter Umständen lange, bevor er antwortet.
+	 *
+	 * @param string $path bereits bereinigter Pfad
+	 * @param string[] $properties
+	 * @param int $depth
+	 * @return array
+	 *
+	 * @throws StorageNotAvailableException keine Verbindung, abgebrochen oder keine Antwort
+	 */
+	private function query($path, array $properties, $depth = 0) {
+		/* @phan-suppress-next-line PhanUndeclaredMethod */
+		$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_LIMIT, 1);
+		/* @phan-suppress-next-line PhanUndeclaredMethod */
+		$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, $depth === 0 ? self::QUERY_TIMEOUT : self::LIST_TIMEOUT);
+		$start = \hrtime(true);
+		try {
+			// client propfind is in \OC\HTTP\Client
+			/* @phan-suppress-next-line PhanUndeclaredMethod */
+			return $this->client->propfind($this->encodePath($path), $properties, $depth);
+		} catch (ClientException $e) {
+			// Nur wenn schon die Verbindung nicht zustande kam: Schweigt der Server bei
+			// einer bestehenden, ist womöglich nur dieser eine Ordner betroffen. Das
+			// meldet curl frühestens nach QUERY_TIMEOUT.
+			if ($e->getCode() === \CURLE_OPERATION_TIMEDOUT && \hrtime(true) - $start < self::QUERY_TIMEOUT * 1e9) {
+				self::$unreachable[$this->host] = \time();
+			}
+			\OC::$server->getLogger()->warning(
+				'Storage is not available due to the connection timeout to {hostName} ({reason})',
+				['hostName' => $this->host, 'reason' => $e->getMessage()]
+			);
+			throw new StorageNotAvailableException(
+				'Storage is not available due to the connection timeout',
+				StorageNotAvailableException::STATUS_NETWORK_ERROR,
+				$e
+			);
+		} finally {
+			/* @phan-suppress-next-line PhanUndeclaredMethod */
+			$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, 0);
+		}
 	}
 
 	/** {@inheritdoc} */
@@ -493,9 +567,7 @@ class DAV extends Common {
 		$path = $this->cleanPath($path);
 		try {
 			// TODO: cacheable ?
-			// client propfind is in \OC\HTTP\Client
-			/* @phan-suppress-next-line PhanUndeclaredMethod */
-			$response = $this->client->propfind($this->encodePath($path), ['{DAV:}quota-available-bytes']);
+			$response = $this->query($path, ['{DAV:}quota-available-bytes']);
 			if ($response === false) {
 				return FileInfo::SPACE_UNKNOWN;
 			}
@@ -504,6 +576,10 @@ class DAV extends Common {
 			} else {
 				return FileInfo::SPACE_UNKNOWN;
 			}
+		} catch (StorageNotAvailableException $e) {
+			// Der Ausfall muss nach außen: Nur dann wird der Speicher für eine Weile
+			// übersprungen. Sonst wartet jede Anfrage wieder auf denselben Server.
+			throw $e;
 		} catch (\Exception $e) {
 			return FileInfo::SPACE_UNKNOWN;
 		}
@@ -525,9 +601,7 @@ class DAV extends Common {
 				/* @phan-suppress-next-line PhanUndeclaredMethod */
 				$this->client->proppatch($this->encodePath($path), ['{DAV:}lastmodified' => $mtime]);
 				// non-owncloud clients might not have accepted the property, need to recheck it
-				// client propfind is in \OC\HTTP\Client
-				/* @phan-suppress-next-line PhanUndeclaredMethod */
-				$response = $this->client->propfind($this->encodePath($path), ['{DAV:}getlastmodified'], 0);
+				$response = $this->query($path, ['{DAV:}getlastmodified']);
 				if ($response === false) {
 					// file disappeared since ?
 					return false;
@@ -588,7 +662,8 @@ class DAV extends Common {
 				->newClient()
 				->put($this->createBaseUri() . $this->encodePath($target), $this->withRemoteCheck([
 					'body' => $source,
-					'auth' => [$this->user, $this->password]
+					'auth' => [$this->user, $this->password],
+					'connect_timeout' => 10
 				]));
 			// Eine Weiterleitung, der der Client nicht gefolgt ist (siehe
 			// HttpClient::REMOTE_CHECK): Die Datei ist nicht angekommen. Ohne
@@ -936,6 +1011,11 @@ class DAV extends Common {
 	 * which might be temporary
 	 */
 	private function convertException(Exception $e, $path = '') {
+		if ($e instanceof StorageNotAvailableException
+			&& $e->getCode() === StorageNotAvailableException::STATUS_NETWORK_ERROR) {
+			// steht schon im Protokoll, siehe query()
+			throw $e;
+		}
 		\OC::$server->getLogger()->logException($e);
 		Util::writeLog('files_external', $e->getMessage(), Util::ERROR);
 		if ($e instanceof ClientHttpException) {
@@ -953,12 +1033,21 @@ class DAV extends Common {
 			// gespeichert. Ein gesperrtes Ziel (RemoteNotAllowedException) gehört
 			// dazu: wie ein nicht erreichbarer Rechner.
 			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
-		} elseif ($e instanceof \InvalidArgumentException) {
+		} elseif ($e instanceof ClientException && $e->getCode() !== 0) {
+			// Dasselbe vom WebDAV-Client; der Code ist der Fehler von curl. Ohne Code
+			// hat der Server geantwortet und nur eine Eigenschaft abgelehnt (touch()).
+			throw new StorageNotAvailableException(
+				\get_class($e) . ': ' . $e->getMessage(),
+				StorageNotAvailableException::STATUS_NETWORK_ERROR,
+				$e
+			);
+		} elseif ($e instanceof \InvalidArgumentException || $e instanceof ParseException) {
 			// parse error because the server returned HTML instead of XML,
 			// possibly temporarily down
 			throw new StorageNotAvailableException(\get_class($e) . ': ' . $e->getMessage());
 		} elseif (($e instanceof StorageNotAvailableException)
 			|| ($e instanceof StorageInvalidException)
+			|| ($e instanceof LockedException)
 			|| (
 				$e instanceof SabreException
 			)) {
