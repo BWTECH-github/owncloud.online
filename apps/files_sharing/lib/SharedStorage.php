@@ -28,6 +28,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - a share whose source is gone is invalid ("not found"), not a server error
  */
 
 namespace OCA\Files_Sharing;
@@ -40,6 +45,7 @@ use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageInvalidException;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\Persistent\ILock;
 
@@ -69,6 +75,9 @@ class SharedStorage extends \OC\Files\Storage\Wrapper\Jail implements ISharedSto
 	 * @var IStorage
 	 */
 	private $sourceStorage;
+
+	/** @var bool Die Quelle der Freigabe gibt es nicht mehr */
+	private $sourceGone = false;
 
 	/** @var string */
 	private $user;
@@ -108,9 +117,11 @@ class SharedStorage extends \OC\Files\Storage\Wrapper\Jail implements ISharedSto
 		} catch (NotFoundException $e) {
 			// original file not accessible or deleted, set FailedStorage
 			$this->sourceStorage = new FailedStorage(['exception' => $e]);
+			$this->sourceGone = true;
 		} catch (NoUserException $e) {
 			// sharer user deleted, set FailedStorage
 			$this->sourceStorage = new FailedStorage(['exception' => $e]);
+			$this->sourceGone = true;
 		} catch (\Exception $e) {
 			// something unexpected happened, log exception and set failed storage
 			$this->sourceStorage = new FailedStorage(['exception' => $e]);
@@ -134,6 +145,23 @@ class SharedStorage extends \OC\Files\Storage\Wrapper\Jail implements ISharedSto
 	 */
 	public function getShareId() {
 		return $this->superShare->getId();
+	}
+
+	/**
+	 * Ohne Quelle gibt es keinen Pfad. Das passiert etwa, wenn eine andere Cloud
+	 * ihre Freigabe zurücknimmt, die hier jemand weitergeteilt hat: Bis der
+	 * Aufräumauftrag läuft, steht der Ordner beim Kollegen noch in der Datenbank.
+	 * Er fehlt in dessen Liste; auch der direkte Aufruf heißt "nicht gefunden".
+	 *
+	 * @param string $path
+	 * @return string
+	 * @throws StorageInvalidException
+	 */
+	public function getSourcePath($path) {
+		if ($this->sourceGone) {
+			throw new StorageInvalidException('The source of the share is gone');
+		}
+		return parent::getSourcePath($path);
 	}
 
 	private function isValid() {

@@ -533,6 +533,10 @@ class FederatedShareProviderTest extends \Test\TestCase {
 				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 429, 'message' => 'Too many requests, try again in 5 seconds']]],
 				'Federated Sharing failed: Too many requests, try again in 5 seconds',
 			],
+			'too many requests, no reason given' => [
+				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 429]]],
+				'Sharing myFile failed, the server of user@server.com does not accept any more new shares at the moment. Please try again later.',
+			],
 			'no reason given' => [
 				['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => 400, 'message' => '']]],
 				'Sharing myFile failed, could not find user@server.com, maybe the server is currently unreachable.',

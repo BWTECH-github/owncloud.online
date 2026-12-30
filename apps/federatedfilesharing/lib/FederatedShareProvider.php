@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - createFederatedShare: say so if the other server limits the number of new shares
  *   - createFederatedShare: a share the remote refused is a failure, not a share
  *   - create: return the share that was sent directly because the owner's server failed
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -35,6 +36,7 @@ namespace OCA\FederatedFileSharing;
 
 use OC\Share20\Exception\InvalidShare;
 use OC\Share20\Share;
+use OCP\AppFramework\Http;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
@@ -299,13 +301,18 @@ class FederatedShareProvider implements IShareProvider {
 
 			if ($status === false) {
 				$msg = $this->getRemoteMessage($result);
-				if (!$msg) {
+				if ($msg) {
+					$message_t = $this->l->t("Federated Sharing failed: %s", [$msg]);
+				} elseif (($result['ocs']['meta']['statuscode'] ?? null) === Http::STATUS_TOO_MANY_REQUESTS) {
+					$message_t = $this->l->t(
+						'Sharing %s failed, the server of %s does not accept any more new shares at the moment. Please try again later.',
+						[$share->getNode()->getName(), $share->getSharedWith()]
+					);
+				} else {
 					$message_t = $this->l->t(
 						'Sharing %s failed, could not find %s, maybe the server is currently unreachable.',
 						[$share->getNode()->getName(), $share->getSharedWith()]
 					);
-				} else {
-					$message_t = $this->l->t("Federated Sharing failed: %s", [$msg]);
 				}
 				throw new \Exception($message_t);
 			}

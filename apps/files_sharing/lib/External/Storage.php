@@ -25,8 +25,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - accept an address without a scheme, as Nextcloud sends it
  *   - Undefined array key "password" (#41499)
  *   - check the target of every request to the remote and of every redirect
  *   - no check without a share manager means no access; redirects only to the
@@ -80,7 +81,12 @@ class Storage extends DAV implements ISharedStorage {
 		$this->config = \OC::$server->getConfig();
 		$this->manager = $options['manager'];
 		$this->certificateManager = $options['certificateManager'];
-		$this->remote = $options['remote'];
+		// Nextcloud nennt seine Adresse ohne https://. MountProvider ergänzt es
+		// beim Einhängen; beim Annehmen einer Freigabe fehlte es, und der Speicher
+		// ließ sich nicht anlegen.
+		$this->remote = \strpos($options['remote'], '://') === false
+			? 'https://' . $options['remote']
+			: $options['remote'];
 		$this->remoteUser = $options['owner'];
 		list($protocol, $remote) = \explode('://', $this->remote);
 		if (\strpos($remote, '/')) {

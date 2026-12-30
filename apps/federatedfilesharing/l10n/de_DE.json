@@ -9,6 +9,7 @@
     "Not allowed to create a federated share with the same user" : "Das Erstellen einer Federated-Cloud-Freigabe mit dem gleichen Benutzer ist nicht erlaubt",
     "File is already shared with %s" : "Datei wird bereits geteilt mit %s",
     "Sharing %s failed, could not find %s, maybe the server is currently unreachable." : "Die Freigabe von %s ist fehlgeschlagen, da %s nicht gefunden wurde. Möglicherweise ist der Server nicht erreichbar.",
+    "Sharing %s failed, the server of %s does not accept any more new shares at the moment. Please try again later." : "Die Freigabe von %s ist fehlgeschlagen. Der Server von %s nimmt im Moment keine weiteren neuen Freigaben an. Bitte versuchen Sie es später erneut.",
     "Federated Sharing failed: %s" : "Federated-Sharing fehlgeschlagen: %s",
     "\"%1$s\" shared \"%3$s\" with you (on behalf of \"%2$s\")" : "\"%1$s\" hat \"%3$s\" mit Ihnen geteilt (im Auftrag von \"%2$s\")",
     "\"%1$s\" shared \"%3$s\" with you" : "\"%1$s\" hat \"%3$s\" mit Ihnen geteilt",

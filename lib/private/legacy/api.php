@@ -32,8 +32,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-02.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - an unknown OCS address is "not found" (404 in v2), not a server error
  *   - compiled route cache — stop rebuilding 400+ routes on every request
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
@@ -606,6 +607,9 @@ class OC_API {
 		$format = \OC::$server->getRequest()->getParam('format', 'xml');
 		$txt='Invalid query, please check the syntax. API specifications are here:'
 			.' http://www.freedesktop.org/wiki/Specifications/open-collaboration-services. DEBUG OUTPUT:'."\n";
-		OC_API::respond(new \OC\OCS\Result(null, API::RESPOND_UNKNOWN_ERROR, $txt), $format);
+		// Nextcloud meldet zum Beispiel jede Aktion in einer empfangenen Freigabe an
+		// eine Adresse, die es hier nicht gibt. Einen Serverfehler schreibt es jedes
+		// Mal in sein Protokoll, "nicht gefunden" nimmt es hin.
+		OC_API::respond(new \OC\OCS\Result(null, API::RESPOND_NOT_FOUND, $txt), $format);
 	}
 }

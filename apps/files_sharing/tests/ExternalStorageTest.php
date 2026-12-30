@@ -62,6 +62,11 @@ class ExternalStorageTest extends \Test\TestCase {
 				'https://remoteserver/',
 				'https://remoteserver/public.php/webdav/',
 			],
+			// so nennt Nextcloud seine Adresse
+			'without a scheme' => [
+				'remoteserver/nextcloud',
+				'https://remoteserver/nextcloud/public.php/webdav/',
+			],
 		];
 	}
 

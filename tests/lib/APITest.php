@@ -201,4 +201,34 @@ class APITest extends \Test\TestCase {
 			$this->assertNull($resultMeta['message']);
 		}
 	}
+
+	public function unknownAddressProvider(): array {
+		return [
+			'v1' => ['/ocs/v1.php', 998],
+			'v2' => ['/ocs/v2.php', 404],
+		];
+	}
+
+	/**
+	 * Eine Adresse, die es nicht gibt, ist kein Fehler des Servers. Andere Server
+	 * (Nextcloud) behandeln beides verschieden.
+	 *
+	 * @dataProvider unknownAddressProvider
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testUnknownAddressIsNotFound(string $scriptName, int $expected): void {
+		$request = $this->createMock(\OCP\IRequest::class);
+		$request->method('getScriptName')->willReturn($scriptName);
+		$request->method('getParam')->willReturn('json');
+		$this->overwriteService('Request', $request);
+		\ob_start();
+		try {
+			\OC_API::notFound();
+		} finally {
+			$answer = \json_decode((string)\ob_get_clean(), true);
+			$this->restoreService('Request');
+		}
+		$this->assertSame($expected, $answer['ocs']['meta']['statuscode']);
+	}
 }

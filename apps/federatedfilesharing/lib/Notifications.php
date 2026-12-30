@@ -23,8 +23,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - pass on that the other server limits the number of new shares
  *   - check the target of every message to another server
  *   - do not send a refused message twice, keep the reason of a refused share
  *   - PHP Deprecations (#41496)
@@ -406,6 +407,7 @@ class Notifications {
 				// In that case we want to retrieve an error message.
 				$response = $e->getResponse();
 				$result['result'] = $response->getBody();
+				$result['statusCode'] = $response->getStatusCode();
 				// Dieselbe Anfrage noch einmal bekäme dieselbe Antwort und zählte
 				// bei der Gegenstelle ein zweites Mal als abgewiesen.
 				break;
@@ -497,6 +499,12 @@ class Notifications {
 		$status = \json_decode($result['result'], true);
 		if ($result['success'] && $this->isOcsStatusOk($status)) {
 			return true;
+		}
+		// Nextcloud nimmt von einem anderen Server nur wenige neue Freigaben je
+		// Zeitraum an und antwortet danach mit 429 ohne Inhalt. Ohne diesen
+		// Vermerk hieße es beim Absender, der Empfänger sei nicht zu finden.
+		if (($result['statusCode'] ?? null) === Http::STATUS_TOO_MANY_REQUESTS && !isset($status['ocs']['meta'])) {
+			return ['ocs' => ['meta' => ['status' => 'failure', 'statuscode' => Http::STATUS_TOO_MANY_REQUESTS]]];
 		}
 		return $status;
 	}

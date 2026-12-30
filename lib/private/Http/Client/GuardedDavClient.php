@@ -19,8 +19,11 @@
 
 namespace OC\Http\Client;
 
+use OCP\AppFramework\Http;
 use Sabre\HTTP\ClientException;
+use Sabre\HTTP\ClientHttpException;
 use Sabre\HTTP\RequestInterface;
+use Sabre\HTTP\Response;
 
 /**
  * WebDAV-Client, der vor jeder einzelnen Verbindung das Ziel prüfen lässt.
@@ -71,5 +74,27 @@ class GuardedDavClient extends \Sabre\DAV\Client {
 			$settings[\CURLOPT_RESOLVE] = [$entry];
 		}
 		return $settings;
+	}
+
+	/**
+	 * Nextcloud beantwortet die Frage nach einer fehlenden Datei in einer Freigabe
+	 * mit 207 statt 404 und hängt die Fehlermeldung an den begonnenen Multistatus
+	 * (gemessen mit 33.0.12). Lesbar ist das nicht, gemeint ist "nicht gefunden".
+	 * Ohne diese Übersetzung fragt der Speicher für jede neue Datei über zehnmal
+	 * nach und schreibt jedes Mal zwei Fehler ins Protokoll.
+	 *
+	 * Bricht die Antwort erst nach dem ersten Eintrag ab, fehlt nicht das
+	 * Gefragte: Das bleibt ein Lesefehler.
+	 *
+	 * @param string $body
+	 * @return array
+	 * @throws ClientHttpException wenn es das Gefragte nicht gibt
+	 */
+	public function parseMultiStatus($body) {
+		if (\strpos($body, '<s:exception>Sabre\DAV\Exception\NotFound</s:exception>') !== false
+			&& \strpos($body, '<d:response') === false) {
+			throw new ClientHttpException(new Response(Http::STATUS_NOT_FOUND));
+		}
+		return parent::parseMultiStatus($body);
 	}
 }

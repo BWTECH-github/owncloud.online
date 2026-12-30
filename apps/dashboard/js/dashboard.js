@@ -256,7 +256,7 @@
 
 		// Die Activity-App meldet ihre v2-Schnittstelle als gewoehnliche
 		// App-Route an, nicht als OCS-Route (apps-external/activity/appinfo/
-		// routes.php). Ueber /ocs/v2.php antwortet sie mit 500 "Invalid query".
+		// routes.php). Über /ocs/v2.php antwortet sie mit 404 "Invalid query".
 		$.ajax({
 			url: OC.generateUrl('/apps/activity/api/v2/activity'),
 			data: { format: 'json', limit: 8 }

@@ -313,6 +313,39 @@ class NotificationsTest extends \Test\TestCase {
 		$this->assertSame('failure', $result['ocs']['meta']['status']);
 	}
 
+	public function throttledAnswers(): array {
+		$empty = ['success' => false, 'result' => '', 'statusCode' => 429];
+		return [
+			// So antwortet Nextcloud, wenn schon genug neue Freigaben kamen.
+			'beide ohne Inhalt' => [$empty, $empty, null],
+			'Seite statt OCS' => [$empty, ['success' => false, 'result' => '<html>429</html>', 'statusCode' => 429], null],
+			// Der Grund der ersten Absage hilft mehr als die Bremse danach.
+			'erste Absage mit Grund' => [
+				['success' => false, 'result' => '{"message":"User does not exist"}', 'statusCode' => 400], $empty, 'User does not exist'
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider throttledAnswers
+	 */
+	public function testAThrottledShareIsReportedAsThrottled(array $ocmAnswer, array $ocsAnswer, ?string $expectedReason): void {
+		$notifications = $this->getInstance(['tryHttpPostToShareEndpoint']);
+		$notifications->method('tryHttpPostToShareEndpoint')->willReturnOnConsecutiveCalls($ocmAnswer, $ocsAnswer);
+
+		$result = $notifications->sendRemoteShare(
+			new Address('bob@remote.example'),
+			new Address('alice@this.example'),
+			new Address('alice@this.example'),
+			'token',
+			'file.txt',
+			'7'
+		);
+		$this->assertSame('failure', $result['ocs']['meta']['status']);
+		$this->assertSame(429, $result['ocs']['meta']['statuscode']);
+		$this->assertSame($expectedReason, $result['ocs']['meta']['message'] ?? null);
+	}
+
 	public function acceptedShares(): array {
 		$accepted = ['success' => true, 'statusCode' => 200, 'result' => '{"ocs":{"meta":{"status":"ok","statuscode":200}}}'];
 		return [
@@ -393,6 +426,7 @@ class NotificationsTest extends \Test\TestCase {
 		$responseMock = $this->createMock(ResponseInterface::class);
 		$responseMock->method('getBody')
 			->willReturn(new Stream(fopen('data://text/plain,' . 'User does not exist', 'r')));
+		$responseMock->method('getStatusCode')->willReturn(400);
 
 		$discExceptionMock = $this->createMock(ClientException::class);
 		$discExceptionMock->method('getResponse')->willReturn($responseMock);
@@ -414,6 +448,7 @@ class NotificationsTest extends \Test\TestCase {
 				[
 					'success' => false,
 					'result' => 'User does not exist',
+					'statusCode' => 400,
 				]
 			],
 			// the same goes for a refusal during the discovery
@@ -425,6 +460,7 @@ class NotificationsTest extends \Test\TestCase {
 				[
 					'success' => false,
 					'result' => 'User does not exist',
+					'statusCode' => 400,
 				]
 			],
 			// expect http exception in post with 1 try as http fallback not allowed
