@@ -187,6 +187,8 @@ their session.
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
 * Bugfix - Name the proxy that is missing in trusted_proxies: [#f6c23d8](https://github.com/BWTECH-github/owncloud.online/commit/f6c23d8)
 * Bugfix - Keep long account names readable in the user list: [#8799162](https://github.com/BWTECH-github/owncloud.online/commit/8799162)
+* Bugfix - Show the close button of error messages and dismiss many at once: [#b482fd0](https://github.com/BWTECH-github/owncloud.online/commit/b482fd0)
+* Bugfix - Say why an upload failed when a proxy answers instead of the server: [#dfc0b87](https://github.com/BWTECH-github/owncloud.online/commit/dfc0b87)
 * Bugfix - Show a hint instead of an empty entry when sending a link by email: [#b33cb71](https://github.com/BWTECH-github/owncloud.online/commit/b33cb71)
 * Bugfix - Accept values pasted into the settings of an external storage: [#770a3c4](https://github.com/BWTECH-github/owncloud.online/commit/770a3c4)
 * Bugfix - Sort the list of external storages by storage type and scope: [#e6631c6](https://github.com/BWTECH-github/owncloud.online/commit/e6631c6)
@@ -1452,6 +1454,25 @@ their session.
    of the menu no longer looks disabled.
 
    https://github.com/BWTECH-github/owncloud.online/commit/8799162
+
+* Bugfix - Show the close button of error messages and dismiss many at once
+
+   The button that closes an error message was there and worked, but its cross was
+   not visible on pages of signed-in users. It is visible again. From the fourth
+   error message on, for example when many files of an upload fail, one button now
+   dismisses all of them. On public link pages messages use the same neutral card
+   as everywhere else instead of a yellow one, and more than two of them fit in.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b482fd0
+
+* Bugfix - Say why an upload failed when a proxy answers instead of the server
+
+   If a reverse proxy or gateway in front of the server answered an upload with
+   an error page, the web interface named the file twice and called the reason an
+   unknown error. The message now names the file once, together with the HTTP
+   status, for example "HTTP 502 Bad Gateway".
+
+   https://github.com/BWTECH-github/owncloud.online/commit/dfc0b87
 
 * Bugfix - Show a hint instead of an empty entry when sending a link by email
 
