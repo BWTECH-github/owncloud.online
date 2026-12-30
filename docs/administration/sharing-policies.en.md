@@ -330,6 +330,18 @@ instead (`apps/federation/lib/TrustedServers.php`):
 | --- | --- | --- | --- |
 | Add server automatically once a federated share was created successfully | `autoAddServers` | `federation` | `0` |
 
+Two servers are connected once each of them has added the other one and the
+background jobs have then run a few times on both. The list shows **Connected**
+only after the first synchronization of the address books, which can take up to
+one day. This command runs it immediately:
+
+```bash
+sudo -u www-data php8.4 occ federation:sync-addressbooks
+```
+
+If the list still shows **Connection pending** after that, remove the other
+server from the list and add it again.
+
 ### Shares with Nextcloud {#freigaben-mit-nextcloud}
 
 Shares between owncloud.online and Nextcloud work in both directions, tested with
