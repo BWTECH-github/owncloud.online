@@ -100,6 +100,58 @@ describe('OC.Share.ShareDialogMailView', function() {
 		});
 	});
 
+	describe('password of the link', function() {
+		var $row, $box;
+
+		beforeEach(function() {
+			view._addAddress('ernie@example.com');
+			$row = view.$('.emailPrivateLinkForm--passwordRow');
+			$box = view.$('.emailPrivateLinkForm--withPassword');
+		});
+
+		function sentPassword() {
+			expect(fakeServer.requests.length).toEqual(1);
+			return OC.parseQueryString(fakeServer.requests[0].requestBody).password;
+		}
+
+		it('offers to include it only if a password is entered, and does not suggest it', function() {
+			expect($row.hasClass('hidden')).toEqual(true);
+
+			view.setPassword('s3cret');
+			expect($row.hasClass('hidden')).toEqual(false);
+			expect($box.is(':checked')).toEqual(false);
+
+			view.setPassword('');
+			expect($row.hasClass('hidden')).toEqual(true);
+		});
+		it('explains why it is safer to share it separately', function() {
+			var $hint = view.$('#' + $box.attr('aria-describedby'));
+
+			expect($hint.closest($row).length).toEqual(1);
+			expect($hint.text()).toEqual(t('core', 'It is safer to share the password separately, for example by phone.'));
+		});
+		it('does not send it if the box stays empty', function() {
+			view.setPassword('s3cret');
+			view.sendEmails('s3cret');
+
+			expect(sentPassword()).not.toBeDefined();
+			expect(fakeServer.requests[0].requestBody).not.toContain('s3cret');
+		});
+		it('sends it if the box is ticked', function() {
+			view.setPassword('s3cret');
+			$box.prop('checked', true);
+			view.sendEmails('s3cret');
+
+			expect(sentPassword()).toEqual('s3cret');
+		});
+		it('does not send anything for a ticked box without a password', function() {
+			$box.prop('checked', true);
+			view.sendEmails('');
+
+			expect(sentPassword()).not.toBeDefined();
+		});
+	});
+
 	describe('validating addresses', function() {
 		it('works as expected', function() {
 			expect(view.validateEmail('Ada.Wong@umbrella.com')).toEqual(true);

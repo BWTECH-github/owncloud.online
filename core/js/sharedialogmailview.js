@@ -26,12 +26,15 @@
 		'    </label>' +
 		'    {{/if}}' +
 		// Nur sichtbar, wenn im Dialog ein Passwort eingegeben wurde
-		// (setPassword). Vorbelegt an: wer Link UND Passwort verschickt,
-		// spart sich die zweite Mail - und kann es hier abwaehlen, wenn das
-		// Passwort auf einem anderen Weg gehen soll.
-		'    <label class="public-link-modal--toSelf emailPrivateLinkForm--passwordRow hidden">' +
-		'      <input class="emailPrivateLinkForm--withPassword" type="checkbox" checked> {{withPassword}}' +
-		'    </label>' +
+		// (setPassword). Bewusst nicht vorbelegt: Stehen Link und Passwort
+		// in derselben Mail, schützt das Passwort vor niemandem, der sie
+		// lesen kann. Wer es trotzdem so will, entscheidet das hier selbst.
+		'    <div class="emailPrivateLinkForm--passwordRow hidden">' +
+		'      <label class="public-link-modal--toSelf">' +
+		'        <input class="emailPrivateLinkForm--withPassword" type="checkbox" aria-describedby="withPasswordHint-{{cid}}"> {{withPassword}}' +
+		'      </label>' +
+		'      <p class="emailPrivateLinkForm--passwordHint" id="withPasswordHint-{{cid}}">{{withPasswordHint}}</p>' +
+		'    </div>' +
 		'    <label class="public-link-modal--label" for="emailBodyPrivateLinkField-{{cid}}">{{mailMessageLabel}}</label>' +
 		'    <textarea class="public-link-modal--input emailPrivateLinkForm--emailBodyField" id="emailBodyPrivateLinkField-{{cid}}" rows="3" placeholder="{{mailBodyPlaceholder}}"></textarea>' +
 		'  </div>' +
@@ -205,6 +208,7 @@
 				toSelf             : t('core', 'Send copy to self'),
 				mailLabel           : t('core', 'Send link via email'),
 				withPassword        : t('core', 'Include the password in the email'),
+				withPasswordHint    : t('core', 'It is safer to share the password separately, for example by phone.'),
 				mailMessageLabel    : t('core', 'Personal message'),
 				mailBodyPlaceholder : t('core', 'Add personal message'),
 				sending             : t('core', 'Sending') + ' ...',

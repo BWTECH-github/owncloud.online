@@ -178,7 +178,8 @@ async function dav(seite, methode, pfad, body) {
 	await seite.keyboard.press('Enter');
 	await seite.waitForTimeout(700);
 	const mailZustand = await seite.evaluate(() => ({ chips: document.querySelectorAll('.oco-shell .oc-dialog .emailPrivateLinkForm--dropDown .select2-search-choice, .oc-dialog .emailPrivateLinkForm--dropDown .select2-search-choice').length, pwZeile: !document.querySelector('.oc-dialog .emailPrivateLinkForm--passwordRow').classList.contains('hidden'), pwAn: document.querySelector('.oc-dialog .emailPrivateLinkForm--withPassword').checked, knopf: document.querySelector('.oc-dialog .oc-dialog-buttonrow button.primary').textContent.trim() }));
-	pruefe('(5) Adresse als Chip, Passwort-Kästchen sichtbar+an, Knopf "Teilen & senden"', mailZustand.chips === 1 && mailZustand.pwZeile && mailZustand.pwAn && /Teilen & senden|Share & send/.test(mailZustand.knopf), mailZustand);
+	pruefe('(5) Adresse als Chip, Passwort-Kästchen sichtbar und nicht vorbelegt, Knopf "Teilen & senden"', mailZustand.chips === 1 && mailZustand.pwZeile && !mailZustand.pwAn && /Teilen & senden|Share & send/.test(mailZustand.knopf), mailZustand);
+	await seite.click('.oc-dialog .emailPrivateLinkForm--withPassword');
 	await seite.screenshot({ path: AUS + '/f5-mail.png' });
 	await seite.click('.oc-dialog .oc-dialog-buttonrow button.primary');
 	await seite.waitForTimeout(4000);

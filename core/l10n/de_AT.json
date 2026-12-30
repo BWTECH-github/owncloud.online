@@ -369,6 +369,7 @@
     "Password generated" : "Passwort erzeugt",
     "Enter or generate a password first" : "Erst ein Passwort eingeben oder erzeugen",
     "Include the password in the email" : "Passwort in der E-Mail mitschicken",
+    "It is safer to share the password separately, for example by phone." : "Getrennt mitteilen ist sicherer, zum Beispiel am Telefon.",
     "Share & send" : "Teilen & senden",
     "Save & send" : "Speichern & senden",
     "Password: %s" : "Passwort: %s",

@@ -3063,6 +3063,16 @@ body.oco-shell .oc-dialog .linkPass--row .linkPassText {
 	min-width: 0;
 }
 
+/* Der Dialog wird so breit wie sein längster Text. Beim Link auf eine einzelne
+   Datei reichte das nicht für die Passwortzeile: „Erzeugen“ stand allein
+   darunter, und auf Englisch war der Platzhalter abgeschnitten. Unter 993
+   Pixeln begrenzt der Kern den Dialog auf die halbe Fensterbreite. */
+@media (min-width: 993px) {
+	body.oco-shell .oc-dialog .public-link-modal {
+		min-width: 454px;
+	}
+}
+
 /* Bis 512 Pixel ist der Dialog nur 300 breit (left/right 10px,
    jquery.ocdialog.css): die Reihe nimmt die volle Breite, das Feld etwas
    weniger Polster und der Platzhalter 12 statt 13 Pixel - sonst fehlten ihm
@@ -10264,10 +10274,17 @@ body.oco-shell .oc-dialog .public-link-modal--toSelf {
 	color: var(--oco-text-secondary);
 }
 
-/* display: flex oben schlägt die .hidden-Regel des Kerns: die Zeile
-   „Passwort in der E-Mail mitschicken“ stand auch ohne Kennwort da. */
-body.oco-shell .oc-dialog .public-link-modal--toSelf.hidden {
-	display: none;
+/* Der Hinweis gehört zum Kästchen „Passwort in der E-Mail mitschicken“ und
+   steht deshalb eng darunter, bündig mit dessen Text. width: 0 und min-width:
+   100% - sonst zöge der Satz den ganzen Dialog in die Breite. */
+body.oco-shell .oc-dialog .emailPrivateLinkForm--passwordHint {
+	box-sizing: border-box;
+	width: 0;
+	min-width: 100%;
+	margin: -4px 0 12px;
+	padding: 0 15px 0 28px;
+	font: 400 12px/1.35 var(--oco-font-text);
+	color: var(--oco-text-secondary);
 }
 
 /* --- Ordnerwahl: die Liste ------------------------------------------------
