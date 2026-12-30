@@ -22,7 +22,7 @@
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - the answer of the other server counts even if the storage of the shared file does
- *     not answer
+ *     not answer or the file is gone
  */
 
 namespace OCA\FederatedFileSharing;
@@ -225,16 +225,7 @@ class FedShareManager {
 	public function acceptShare(IShare $share) {
 		$uid = $this->getCorrectUid($share);
 		$fileId = $share->getNodeId();
-		list($file, $link) = $this->getFile($uid, $fileId);
-		$this->publishActivity(
-			$uid,
-			Activity::SUBJECT_REMOTE_SHARE_ACCEPTED,
-			[$share->getSharedWith(), \basename($file)],
-			'files',
-			$fileId,
-			$file,
-			$link
-		);
+		$this->publishAnswer($share, $uid, $fileId, Activity::SUBJECT_REMOTE_SHARE_ACCEPTED);
 		$this->notifyRemote($share, [$this->notifications, 'sendAcceptShare']);
 	}
 
@@ -251,16 +242,7 @@ class FedShareManager {
 		$uid = $this->getCorrectUid($share);
 		$fileId = $share->getNodeId();
 		$this->federatedShareProvider->removeShareFromTable($share);
-		list($file, $link) = $this->getFile($uid, $fileId);
-		$this->publishActivity(
-			$uid,
-			Activity::SUBJECT_REMOTE_SHARE_DECLINED,
-			[$share->getSharedWith(), \basename($file)],
-			'files',
-			$fileId,
-			$file,
-			$link
-		);
+		$this->publishAnswer($share, $uid, $fileId, Activity::SUBJECT_REMOTE_SHARE_DECLINED);
 	}
 
 	/**
@@ -380,6 +362,33 @@ class FedShareManager {
 	}
 
 	/**
+	 * Zeigt dem Besitzer, dass der andere Server seine Freigabe angenommen oder abgelehnt hat.
+	 *
+	 * Ist die Datei schon gelöscht, entfällt der Eintrag. Ohne Namen hieße es darin, die
+	 * Freigabe von „/“ sei abgelehnt, als wären alle Dateien geteilt gewesen.
+	 *
+	 * @param IShare $share
+	 * @param string $uid
+	 * @param int $fileId
+	 * @param string $subject
+	 */
+	private function publishAnswer(IShare $share, $uid, $fileId, $subject): void {
+		list($file, $link) = $this->getFile($uid, $fileId);
+		if ($file === null) {
+			return;
+		}
+		$this->publishActivity(
+			$uid,
+			$subject,
+			[$share->getSharedWith(), \basename($file)],
+			'files',
+			$fileId,
+			$file,
+			$link
+		);
+	}
+
+	/**
 	 * Publish a new activity
 	 *
 	 * @param string $affectedUser
@@ -440,7 +449,7 @@ class FedShareManager {
 	 * @param string $user
 	 * @param int $fileSource
 	 *
-	 * @return array with internal path of the file and a absolute link to it
+	 * @return array with internal path of the file and a absolute link to it, both null if the file is gone
 	 */
 	protected function getFile($user, $fileSource) {
 		\OC_Util::setupFS($user);
@@ -448,7 +457,7 @@ class FedShareManager {
 		try {
 			$file = \OC\Files\Filesystem::getPath($fileSource);
 		} catch (NotFoundException $e) {
-			$file = null;
+			return [null, null];
 		}
 		try {
 			$isDir = \OC\Files\Filesystem::is_dir($file);

@@ -206,6 +206,46 @@ class FedShareManagerTest extends TestCase {
 		$this->fedShareManager->declineShare($share);
 	}
 
+	public function answerProvider(): array {
+		return [
+			'accepted' => ['acceptShare', 0],
+			'declined' => ['declineShare', 1],
+		];
+	}
+
+	/**
+	 * Hat der Besitzer die Datei schon gelöscht, gilt die Antwort des anderen Servers trotzdem.
+	 * In seinen Aktivitäten stünde sonst, die Freigabe von „/“ sei abgelehnt.
+	 *
+	 * @dataProvider answerProvider
+	 */
+	public function testAnswerForADeletedFile(string $answer, int $removed): void {
+		$uid = self::getUniqueID('owner');
+		$this->createUser($uid, $uid);
+		self::loginAsUser($uid);
+		$share = $this->getMockBuilder(IShare::class)->getMock();
+		$share->method('getNodeId')->willReturn(2147483647);
+		$share->method('getShareOwner')->willReturn($uid);
+		$share->method('getSharedBy')->willReturn($uid);
+		$this->federatedShareProvider->expects($this->exactly($removed))->method('removeShareFromTable')->with($share);
+		$this->activityManager->expects($this->never())->method('publish');
+
+		try {
+			$manager = new FedShareManager(
+				$this->federatedShareProvider,
+				$this->notifications,
+				$this->userManager,
+				$this->activityManager,
+				$this->notificationManager,
+				$this->addressHandler,
+				$this->eventDispatcher
+			);
+			$manager->$answer($share);
+		} finally {
+			self::logout();
+		}
+	}
+
 	public function outageProvider(): array {
 		return [
 			'does not respond' => [new StorageNotAvailableException('connection lost')],
