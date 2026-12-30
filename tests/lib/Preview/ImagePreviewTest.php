@@ -111,6 +111,44 @@ class ImagePreviewTest extends TestCase {
 		self::assertSame('image/png', $result->mimeType());
 	}
 
+	/**
+	 * Ein großes PNG wird direkt verkleinert. Mit thumbnailImage() rechnete
+	 * ImageMagick es zuerst auf das Fünffache der Zielgröße hoch und brauchte dafür
+	 * mehr Speicher als für das Bild selbst: keine Vorschau, sondern „cache
+	 * resources exhausted“. Die Grenzen hier fassen das Bild (rund 104 MB), nicht
+	 * aber die Zwischengröße (rund 258 MB).
+	 */
+	public function testLargePngIsNotEnlargedBeforeShrinking(): void {
+		if (!\extension_loaded('imagick')) {
+			$this->markTestSkipped('imagick fehlt');
+		}
+		$gd = \imagecreatetruecolor(6500, 2000);
+		\imagefill($gd, 0, 0, \imagecolorallocate($gd, 30, 120, 200));
+		\ob_start();
+		\imagepng($gd, null, 1);
+		$file = $this->fileWithContent(\ob_get_clean());
+		unset($gd);
+		$limits = [\Imagick::RESOURCETYPE_MEMORY => 160 * 1024 * 1024, \Imagick::RESOURCETYPE_MAP => 0, \Imagick::RESOURCETYPE_DISK => 0];
+		$before = [];
+		foreach ($limits as $type => $limit) {
+			$before[$type] = \Imagick::getResourceLimit($type);
+			\Imagick::setResourceLimit($type, $limit);
+		}
+
+		try {
+			$result = (new PNG())->getThumbnail($file, 2048, 2048, false);
+		} finally {
+			foreach ($before as $type => $limit) {
+				\Imagick::setResourceLimit($type, $limit);
+			}
+		}
+
+		self::assertInstanceOf(\OC_Image::class, $result);
+		self::assertSame([2048, 630], [$result->width(), $result->height()]);
+		$pixel = \imagecolorsforindex($result->resource(), \imagecolorat($result->resource(), 1000, 300));
+		self::assertSame([30, 120, 200], [$pixel['red'], $pixel['green'], $pixel['blue']]);
+	}
+
 	private function fileWithContent(string $data): File {
 		$stream = \fopen('php://memory', 'r+b');
 		\fwrite($stream, $data);

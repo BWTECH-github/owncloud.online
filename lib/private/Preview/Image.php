@@ -33,6 +33,7 @@
  *   - use Imagick::autoOrientate for EXIF orientation
  *   - keep large JPEG photos as JPEG in the imagick fallback (faster, smaller previews)
  *   - pin the ImageMagick coder in the imagick fallback to the detected raster type
+ *   - shrink large PNG, GIF, BMP and WEBP images without enlarging them first
  */
 namespace OC\Preview;
 
@@ -193,15 +194,26 @@ abstract class Image implements IProvider2 {
 				$imagick->setImageFormat('jpeg');
 				$imagick->setFormat('jpeg');
 				$imagick->setImageCompressionQuality(95);
+				$imagick->thumbnailImage($maxX, $maxY, true);
 			} else {
 				$imagick->setImageFormat('png');
 				$imagick->setFormat('png');
+				// Kein thumbnailImage(): Ab etwa dem Dreifachen der Zielgröße rechnet
+				// ImageMagick das Bild dort erst auf das FÜNFFACHE der Zielgröße um, bei
+				// 2048 also auf bis zu 10240 x 10240 Punkte. Ein PNG mit 6500 x 6500
+				// Punkten sprengte damit die üblichen Speichergrenzen („cache resources
+				// exhausted“) und bekam keine Vorschau, ein A4-Scan mit 600 dpi brauchte
+				// fünf Sekunden. JPEG betrifft das nicht, es kommt schon verkleinert an.
+				// scaleImage() mittelt Zeile für Zeile und bleibt schnell, wenn
+				// ImageMagick auf die Festplatte ausweicht.
+				$imagick->scaleImage($maxX, $maxY, true);
+				$imagick->setImageDepth(8);
+				$imagick->stripImage();
 			}
-			$imagick->thumbnailImage($maxX, $maxY, true);
 			$blob = $imagick->getImageBlob();
 		} catch (\Throwable $e) {
 			// Bilder über den Grenzen der ImageMagick-Policy sind erwartbar: keine Fehlerzeile je Bild
-			$expected = $e instanceof \ImagickException && \strpos($e->getMessage(), 'exceeds limit') !== false;
+			$expected = $e instanceof \ImagickException && \preg_match('/exceeds limit|resources exhausted/', $e->getMessage()) === 1;
 			\OC::$server->getLogger()->logException(
 				$e,
 				['app' => 'core', 'message' => 'imagick large-image preview failed', 'level' => $expected ? \OCP\Util::INFO : \OCP\Util::ERROR]
