@@ -97,6 +97,10 @@ Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
 (1.0.5), ONLYOFFICE (10.0.14), Custom Groups (1.0.15) and Brute-Force Protection
 (2.0.1), with a support contract also File Firewall (3.0.22) and Workflow (2.0.7).
 
+Programs connected to the MCP connector through mcp-remote, such as Claude
+Desktop, have to be restarted once after the update. Later breaks no longer end
+their session.
+
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
 ## Summary
@@ -175,16 +179,20 @@ Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
 * Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
 * Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
 * Bugfix - Keep MCP sessions while several requests use them: [#b04be66](https://github.com/BWTECH-github/owncloud.online/commit/b04be66)
+* Bugfix - Keep MCP sessions valid during longer breaks: [#53d66c5](https://github.com/BWTECH-github/owncloud.online/commit/53d66c5)
+* Bugfix - Name the reason if a change through the MCP connector is refused: [#9060861](https://github.com/BWTECH-github/owncloud.online/commit/9060861)
 * Bugfix - Store the real user id of a share recipient in the MCP connector: [#d5d3134](https://github.com/BWTECH-github/owncloud.online/commit/d5d3134)
 * Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
+* Bugfix - Name the proxy that is missing in trusted_proxies: [#f6c23d8](https://github.com/BWTECH-github/owncloud.online/commit/f6c23d8)
 * Bugfix - Keep long account names readable in the user list: [#8799162](https://github.com/BWTECH-github/owncloud.online/commit/8799162)
 * Bugfix - Accept values pasted into the settings of an external storage: [#770a3c4](https://github.com/BWTECH-github/owncloud.online/commit/770a3c4)
 * Bugfix - Sort the list of external storages by storage type and scope: [#e6631c6](https://github.com/BWTECH-github/owncloud.online/commit/e6631c6)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
 * Bugfix - No error message for group administrators in the user list options: [#13f5b49](https://github.com/BWTECH-github/owncloud.online/commit/13f5b49)
 * Change - Shorter wait for other accounts behind the same address: [#54c84b9](https://github.com/BWTECH-github/owncloud.online/commit/54c84b9)
+* Enhancement - Do not suggest sending the password of a link in the same email: [#bdfbd56](https://github.com/BWTECH-github/owncloud.online/commit/bdfbd56)
 
 ## Details
 
@@ -1329,6 +1337,26 @@ Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
 
    https://github.com/BWTECH-github/owncloud.online/commit/b04be66
 
+* Bugfix - Keep MCP sessions valid during longer breaks
+
+   An MCP session ended after one hour without a request. mcp-remote, the bridge
+   used by Claude Desktop, does not sign in again in that case and left every
+   further request without an answer until it was restarted. A session now lasts
+   for 30 days without a request. Every request still needs the app password, and
+   an account still has at most 50 sessions.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/53d66c5
+
+* Bugfix - Name the reason if a change through the MCP connector is refused
+
+   If the server refused a change, the AI assistant was only told "Error while
+   executing tool". The tools for files now name the reason: a missing permission,
+   too little storage space, a virus or a file in use. If a new file did not fit
+   into the quota or the virus scanner refused its content, an empty file of the
+   same name stayed behind. This no longer happens.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9060861
+
 * Bugfix - Store the real user id of a share recipient in the MCP connector
 
    The tool shares_create_user of the MCP connector (oco_mcp) stored the recipient
@@ -1403,6 +1431,15 @@ Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
 
    https://github.com/BWTECH-github/owncloud.online/commit/87fe63b
 
+* Bugfix - Name the proxy that is missing in trusted_proxies
+
+   If a reverse proxy in front of the server is not listed in trusted_proxies, the
+   warning on the admin page now says so and names the address to add. Before, it
+   spoke of attackers who spoof their address, which does not fit this case. Two
+   broken German texts of the setup checks were corrected, too.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/f6c23d8
+
 * Bugfix - Keep long account names readable in the user list
 
    Since 11.1.1 an account name of more than about 14 characters ran under the
@@ -1460,6 +1497,16 @@ Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
    The account that keeps failing still waits up to two minutes.
 
    https://github.com/BWTECH-github/owncloud.online/commit/54c84b9
+
+* Enhancement - Do not suggest sending the password of a link in the same email
+
+   If a link was sent by email, the box "Include the password in the email" was
+   already ticked. A password does not protect a link if both arrive in the same
+   email. The box is now empty, and a note says that it is safer to share the
+   password separately. The dialog of links to single files is also wide enough
+   for the password field and its three buttons again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/bdfbd56
 
 # Changelog for owncloud.online [11.1.4] (2026-12-16)
 
