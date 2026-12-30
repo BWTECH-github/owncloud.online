@@ -24,8 +24,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - requestSharedSecret: compare the tokens as ownCloud 10 and Nextcloud do, and do not tell the result
  *   - requestSharedSecret: keep the own exchange, ignore an empty own token, slow down callers
  *   - close the open items from the v11.0.0 security delta
  */
@@ -138,24 +139,22 @@ class OCSAuthAPIController extends OCSController {
 		// if both server initiated the exchange of the shared secret the greater
 		// token wins
 		//
-		// SEC-22: Verglichen werden die SHA-256-Hashes, nicht die Tokens selbst.
-		// Ein Vergleich der Klartexte macht die Antwort zu einem Orakel ueber die
-		// lexikographische Ordnung: ein unauthentifizierter Aufrufer kann den
-		// gespeicherten Token damit per Binaersuche in wenigen Dutzend Requests
-		// rekonstruieren. Ueber die Hashes bleibt das Tiebreaking deterministisch,
-		// verraet aber nichts mehr ueber den Klartext.
+		// Verglichen werden die Tokens selbst, wie bei ownCloud 10 und Nextcloud.
+		// Hier waren es früher ihre Hashes: Dann hielt in jedem vierten Fall jede
+		// Seite das Token der anderen für das kleinere, und beide warteten für immer.
 		//
-		// Ein leeres eigenes Token heißt: Hier ist kein Austausch offen. Es darf
-		// nicht mitverglichen werden, denn der Hash der leeren Zeichenkette ist
-		// größer als die meisten anderen. Trugen die Verwalter ihre Server
-		// nacheinander ein, wies der erste den zweiten deshalb fast immer ab.
-		$localToken = $this->dbHandler->getToken($url);
-		if ($localToken !== '' && \strcmp(\hash('sha256', $localToken), \hash('sha256', $token)) > 0) {
+		// SEC-22: Die Antwort verrät das Ergebnis nicht. Sonst könnte jemand ohne
+		// Anmeldung das gespeicherte Token mit einigen Dutzend Anfragen eingrenzen
+		// und das Geheimnis selbst abholen.
+		//
+		// Ein leeres eigenes Token heißt: Hier ist kein Austausch offen.
+		$localToken = (string)$this->dbHandler->getToken($url);
+		if (\strcmp($localToken, $token) > 0) {
 			$this->logger->info(
 				'remote server (' . $url . ') presented lower token. We will initiate the exchange of the shared secret.',
 				['app' => 'federation']
 			);
-			return ['statuscode' => Http::STATUS_FORBIDDEN];
+			return ['statuscode' => Http::STATUS_OK];
 		}
 
 		// Der eigene Austausch bleibt offen, bis das Geheimnis da ist

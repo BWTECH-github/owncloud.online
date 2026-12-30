@@ -103,8 +103,9 @@ class OCSAuthAPITest extends TestCase {
 	 * @param string $localToken
 	 * @param bool $isTrustedServer
 	 * @param int $expected
+	 * @param bool $expectedJob
 	 */
-	public function testRequestSharedSecret($token, $localToken, $isTrustedServer, $expected) {
+	public function testRequestSharedSecret($token, $localToken, $isTrustedServer, $expected, $expectedJob = false) {
 		$url = 'url';
 
 		$this->trustedServers
@@ -113,7 +114,7 @@ class OCSAuthAPITest extends TestCase {
 		$this->dbHandler->expects($this->any())
 			->method('getToken')->with($url)->willReturn($localToken);
 
-		if ($expected === Http::STATUS_OK) {
+		if ($expectedJob) {
 			$this->jobList->expects($this->once())->method('add')
 				->with('OCA\Federation\BackgroundJob\GetSharedSecret', ['url' => $url, 'token' => $token]);
 		} else {
@@ -129,31 +130,22 @@ class OCSAuthAPITest extends TestCase {
 	}
 
 	/**
-	 * SEC-22: Das Tiebreaking vergleicht seit der Absicherung die SHA-256-Hashes
-	 * der Tokens, nicht mehr die Tokens selbst - sonst waere die Antwort ein
-	 * Orakel ueber den gespeicherten Klartext.
+	 * Das größere Token setzt sich durch, und zwar nach derselben Regel wie bei
+	 * ownCloud 10 und Nextcloud: 'token1' < 'token2'. Für die Hashes dieser beiden
+	 * gilt das Gegenteil (df3e6b0b... > d8cc7aed...).
 	 *
-	 * Fuer genau diese beiden Testwerte ist die Hash-Ordnung der Klartext-Ordnung
-	 * ENTGEGENGESETZT:
-	 *   'token1' < 'token2', aber sha256('token1') = df3e6b0b... > sha256('token2') = d8cc7aed...
-	 * Die Paare sind deshalb gegenueber der Klartext-Fassung vertauscht. Die
-	 * geprüfte Fachlogik ist unveraendert: gewinnt der lokale Token, kommt 403;
-	 * gewinnt der entfernte, laeuft der Austausch an.
+	 * SEC-22: Die Antwort ist in beiden Fällen dieselbe, sonst ließe sich das
+	 * gespeicherte Token damit eingrenzen.
 	 *
 	 * @return array
 	 */
 	public function dataTestRequestSharedSecret() {
 		return [
-			// entfernter Token gewinnt (sha256('token2') < sha256('token1')) -> Austausch startet
-			['token1', 'token2', true, Http::STATUS_OK],
-			// nicht vertrauenswuerdiger Server -> bricht schon vorher ab
-			['token1', 'token2', false, Http::STATUS_FORBIDDEN],
-			// lokaler Token gewinnt (sha256('token1') > sha256('token2')) -> 403
-			['token2', 'token1', true, Http::STATUS_FORBIDDEN],
-			// Kein eigener Austausch offen: Die leere Zeichenkette hat einen Hash
-			// (e3b0c442...), der groesser ist als die meisten anderen - sie darf am
-			// Vergleich nicht teilnehmen. sha256('token2') = d8cc7aed... ist kleiner.
-			'no own exchange pending' => ['token2', '', true, Http::STATUS_OK],
+			'token of the other server is greater' => ['token2', 'token1', true, Http::STATUS_OK, true],
+			'own token is greater' => ['token1', 'token2', true, Http::STATUS_OK, false],
+			'server is not trusted' => ['token2', 'token1', false, Http::STATUS_FORBIDDEN],
+			'no own exchange pending' => ['token2', '', true, Http::STATUS_OK, true],
+			'server without a token' => ['token2', null, true, Http::STATUS_OK, true],
 			// ohne Token kann der Austausch nie gelingen
 			'request without a token' => ['', '', true, Http::STATUS_FORBIDDEN],
 			'request with null as token' => [null, '', true, Http::STATUS_FORBIDDEN],

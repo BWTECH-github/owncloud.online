@@ -347,6 +347,18 @@ Schlüssel, der abweichend `0` und `1` speichert
 | --- | --- | --- | --- |
 | Füge einen mit owncloud.online Federation verbundenen Server automatisch hinzu, sobald die Verbindung einmal erfolgreich erstellt wurde | `autoAddServers` | `federation` | `0` |
 
+Zwei Server sind verbunden, sobald jeder den anderen eingetragen hat und danach
+auf beiden einige Male die Hintergrundaufgaben gelaufen sind. Die Liste zeigt
+**Verbunden** aber erst nach dem ersten Abgleich der Adressbücher, also bis zu
+einem Tag später. Dieser Befehl holt ihn sofort nach:
+
+```bash
+sudo -u www-data php8.4 occ federation:sync-addressbooks
+```
+
+Steht dort danach noch **Verbindung ausstehend**, entfernen Sie den anderen
+Server aus der Liste und tragen ihn neu ein.
+
 ### Freigaben mit Nextcloud {#freigaben-mit-nextcloud}
 
 Freigaben zwischen owncloud.online und Nextcloud funktionieren in beide

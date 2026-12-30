@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - tokens that win the exchange with every kind of server
  *   - check the requests to servers that are added automatically
  */
 
@@ -135,7 +136,7 @@ class TrustedServers {
 		$url = $this->updateProtocol($url);
 		$result = $this->dbHandler->addServer($url);
 		if ($result) {
-			$token = $this->secureRandom->generate(16);
+			$token = $this->newToken();
 			$this->dbHandler->addToken($url, $token);
 			$this->jobList->add(
 				'OCA\Federation\BackgroundJob\RequestSharedSecret',
@@ -147,6 +148,30 @@ class TrustedServers {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Haben beide Server den Austausch des Geheimnisses begonnen, setzt sich das
+	 * größere Token durch. ownCloud 10, Nextcloud und dieser Server vergleichen die
+	 * Tokens selbst, owncloud.online bis 11.1.4 deren Hashes. Nextcloud sagt außerdem
+	 * nicht, dass sein eigenes Token das größere war, und fragt nach einigen Versuchen
+	 * nicht mehr nach: Dann wartete dieser Server für immer.
+	 *
+	 * Dieses Token ist deshalb nach beiden Regeln praktisch immer das größere: Es
+	 * beginnt mit dem letzten Zeichen, das in zufälligen Tokens vorkommt, und von
+	 * vielen möglichen Enden wird das mit dem größten Hash genommen.
+	 */
+	private function newToken(): string {
+		$start = 'zzzzzzzz' . $this->secureRandom->generate(16);
+		$token = $highest = '';
+		for ($i = 0; $i < 4096; $i++) {
+			$hash = \hash('sha256', $start . $i);
+			if (\strcmp($hash, $highest) > 0) {
+				$highest = $hash;
+				$token = $start . $i;
+			}
+		}
+		return $token;
 	}
 
 	/**

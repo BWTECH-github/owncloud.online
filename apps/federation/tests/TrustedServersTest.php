@@ -171,13 +171,21 @@ class TrustedServersTest extends TestCase {
 			->willReturn($success);
 
 		if ($success) {
-			$this->secureRandom->expects($this->once())->method('generate')
-				->willReturn('token');
-			$this->dbHandler->expects($this->once())->method('addToken')->with('https://url', 'token');
+			$random = '+Hij/4567890abcd';
+			$this->secureRandom->expects($this->once())->method('generate')->with(16)
+				->willReturn($random);
+			$token = '';
+			$this->dbHandler->expects($this->once())->method('addToken')
+				->with('https://url', $this->callback(static function ($value) use (&$token, $random) {
+					$token = $value;
+					return \str_contains($value, $random);
+				}));
 			$this->jobList->expects($this->once())->method('add')
 				->with(
 					'OCA\Federation\BackgroundJob\RequestSharedSecret',
-					['url' => 'https://url', 'token' => 'token']
+					$this->callback(static function ($argument) use (&$token) {
+						return $argument === ['url' => 'https://url', 'token' => $token];
+					})
 				);
 		} else {
 			$this->jobList->expects($this->never())->method('add');
@@ -187,6 +195,15 @@ class TrustedServersTest extends TestCase {
 			$success,
 			$trustedServers->addServer('url')
 		);
+
+		if ($success) {
+			// größer als jedes zufällige Token, so vergleichen ownCloud 10 und Nextcloud
+			$this->assertGreaterThan(0, \strcmp($token, 'zzzzzzz+Hij/4567'));
+			// und mit einem größeren Hash, so vergleicht owncloud.online bis 11.1.4 - auch
+			// mit dem der leeren Zeichenkette, wenn dort kein Austausch mehr offen ist
+			$this->assertGreaterThan(0, \strcmp(\hash('sha256', $token), 'ff'));
+			$this->assertLessThanOrEqual(128, \strlen($token));
+		}
 	}
 
 	public function dataTrueFalse() {
