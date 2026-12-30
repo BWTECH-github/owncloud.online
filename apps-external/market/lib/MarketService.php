@@ -47,6 +47,15 @@ class MarketService {
 	public const SUPPORT_EMAIL = 'support@owncloudonline.com';
 	public const SUPPORT_URL = 'https://owncloud.online';
 
+	/**
+	 * Apps, deren Code zum Server gehört, die core/shipped.json aber nicht
+	 * überall nennt.
+	 */
+	private const PART_OF_SERVER = ['comments', 'dashboard', 'oco_mcp', 'systemtags'];
+
+	/** Apps aus core/shipped.json, die es trotzdem nur als eigene Pakete gibt. */
+	private const SEPARATE_PACKAGES = ['configreport', 'encryption'];
+
 	/** Ab so vielen Resttagen gilt ein Support-Vertrag als „läuft bald ab“. */
 	private const EXPIRES_SOON_DAYS = 30;
 
@@ -231,7 +240,7 @@ class MarketService {
 			throw new Exception($this->l10n->t('Installing apps is not supported because the app folder is not writable.'));
 		}
 
-		if ($this->appManager->isShipped($appId)) {
+		if ($this->appManager->isShipped($appId) || $this->isPartOfServer($appId)) {
 			throw new AppManagerException($this->l10n->t('Shipped apps cannot be uninstalled'));
 		}
 
@@ -387,7 +396,13 @@ class MarketService {
 	 * @throws AppManagerException
 	 */
 	public function getBundles(): array {
-		return $this->bundles ??= ($this->httpService->getBundles() ?? []);
+		return $this->bundles ??= \array_map(
+			function (array $bundle): array {
+				$bundle['products'] = $this->withoutServerApps($bundle['products'] ?? []);
+				return $bundle;
+			},
+			$this->httpService->getBundles() ?? []
+		);
 	}
 
 	/**
@@ -808,7 +823,31 @@ class MarketService {
 	}
 
 	private function getApps(): array {
-		return $this->apps ??= ($this->httpService->getApps() ?? []);
+		return $this->apps ??= $this->withoutServerApps($this->httpService->getApps() ?? []);
+	}
+
+	/**
+	 * Gehört der Code der App zum Server? Er kommt nur mit dem Server selbst,
+	 * nie aus einem Katalog.
+	 */
+	private function isPartOfServer(string $appId): bool {
+		return \in_array($appId, self::PART_OF_SERVER, true)
+			|| ($this->appManager->isShipped($appId) && !\in_array($appId, self::SEPARATE_PACKAGES, true));
+	}
+
+	/**
+	 * Übergeht Katalogeinträge für Apps des Servers: Sonst genügt ein Eintrag
+	 * „files“ mit höherer Version, und das Upgrade des Servers ersetzt dessen
+	 * Code ohne Klick (upgrade.automatic-app-update ist ab Werk an).
+	 *
+	 * @param array<int|string, array<string, mixed>> $apps
+	 * @return list<array<string, mixed>>
+	 */
+	private function withoutServerApps(array $apps): array {
+		return \array_values(\array_filter(
+			$apps,
+			fn (array $app): bool => !$this->isPartOfServer((string) ($app['id'] ?? ''))
+		));
 	}
 
 	/**

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [1.2.7] - 2026-12-30
+
+### Security
+
+- Der Markt übergeht Katalogeinträge für Apps, die zum Server gehören, zum Beispiel `files`. Bisher galt ein solcher Eintrag mit höherer Version als Update, und `occ upgrade` hätte damit Code des Servers ersetzt, ohne dass jemand klickt (`upgrade.automatic-app-update` ist ab Werk an). Dafür müsste jemand den Katalog kontrollieren; der Marktplatz führt keine dieser Apps, für ihn ändert sich nichts. `encryption` und `configreport` bleiben installierbar: Sie stehen in `core/shipped.json`, sind aber eigene Pakete.
+
+### Fixed
+
+- `occ market:uninstall` und die Adresse zum Entfernen löschen `comments`, `dashboard`, `oco_mcp` und `systemtags` nicht mehr. Sie gehören zum Server, fehlen aber in `core/shipped.json`; ihr Code war danach weg.
+
 ## [1.2.6] - 2026-12-26
 
 ### Security
