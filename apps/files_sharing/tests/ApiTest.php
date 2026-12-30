@@ -27,16 +27,23 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - list shares while the storage of their files fails
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  *   - drop \OCP\DB (#41458)
  */
 
 namespace OCA\Files_Sharing\Tests;
+use OC\Files\Cache\Watcher;
+use OC\Files\Filesystem;
+use OC\Files\Storage\FailedStorage;
+use OC\Files\Storage\Temporary;
 use OC\Helper\UserTypeHelper;
 use OCP\Constants;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
@@ -1684,5 +1691,98 @@ class ApiTest extends TestCase {
 		$this->assertTrue($result->succeeded());
 
 		$this->assertEmpty($result->getData());
+	}
+
+	public function providesStorageFailures(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('timeout'), true],
+			'refuses the login' => [new StorageInvalidException('refused'), true],
+			'fails when asked for changes' => [new StorageNotAvailableException('timeout'), false],
+		];
+	}
+
+	/**
+	 * Wer eine Freigabe nicht sieht, kann sie nicht zurückziehen. Sie gälte aber wieder, sobald der Speicher
+	 * zurück ist.
+	 *
+	 * @dataProvider providesStorageFailures
+	 */
+	public function testSharesAreListedWhileTheStorageOfTheirFilesFails(\Exception $failure, bool $atOnce) {
+		$storage = new class() extends Temporary {
+			/** @var \Exception|null */
+			public $failure;
+
+			/** @var bool */
+			public $atOnce;
+
+			public function file_exists($path) {
+				if ($this->atOnce) {
+					$this->connect();
+				}
+				return parent::file_exists($path);
+			}
+
+			public function hasUpdated($path, $time) {
+				$this->connect();
+				return false;
+			}
+
+			private function connect() {
+				if ($this->failure !== null) {
+					throw $this->failure;
+				}
+			}
+		};
+		$storage->atOnce = $atOnce;
+		$storage->mkdir('sub');
+		$storage->file_put_contents('sub/a.txt', 'a');
+		$storage->getScanner()->scan('');
+		$storage->getWatcher()->setPolicy(Watcher::CHECK_ALWAYS);
+		Filesystem::mount($storage, [], '/' . self::TEST_FILES_SHARING_API_USER1 . '/files/extern');
+
+		$shares = [];
+		foreach (['/extern/sub/a.txt', '/extern/sub', '/extern', $this->filename] as $path) {
+			$shares[] = $this->shareManager->createShare($this->shareManager->newShare()
+				->setNode($this->userFolder->get($path))
+				->setSharedBy(self::TEST_FILES_SHARING_API_USER1)
+				->setShareType(Share::SHARE_TYPE_LINK)
+				->setPermissions(Constants::PERMISSION_READ));
+		}
+
+		$ask = function (array $params) {
+			return $this->createOCS($this->createRequest($params), self::TEST_FILES_SHARING_API_USER1);
+		};
+		$read = static function () use ($ask, $shares) {
+			return [
+				'all' => $ask([])->getShares()->getData(),
+				'file' => $ask(['path' => '/extern/sub/a.txt'])->getShares()->getData(),
+				'folder' => $ask(['path' => '/extern/sub'])->getShares()->getData(),
+				'root of the storage' => $ask(['path' => '/extern'])->getShares()->getData(),
+				'top level' => $ask(['path' => '/', 'subfiles' => 'true'])->getShares()->getData(),
+				'one share' => $ask([])->getShare($shares[0]->getId())->getData(),
+			];
+		};
+		$expected = $read();
+		$storage->failure = $failure;
+		$result = $read();
+		$storage->failure = null;
+
+		foreach ($shares as $share) {
+			$this->shareManager->deleteShare($share);
+		}
+		$this->assertSame([4, 1, 1, 1, 2, 1], \array_values(\array_map('count', $expected)));
+		$this->assertEquals($expected, $result);
+	}
+
+	/**
+	 * Lässt sich ein Speicher gar nicht erst einbinden, kennt auch die Dateiliste nur eine Wurzel ohne Nummer.
+	 */
+	public function testSharesOfAStorageThatCannotBeMounted() {
+		$outage = new StorageNotAvailableException('wrong settings');
+		Filesystem::mount(new FailedStorage(['exception' => $outage]), [], '/' . self::TEST_FILES_SHARING_API_USER1 . '/files/broken');
+
+		$this->expectException(StorageNotAvailableException::class);
+		$this->expectExceptionMessage('wrong settings');
+		$this->createOCS($this->createRequest(['path' => '/broken']), self::TEST_FILES_SHARING_API_USER1)->getShares();
 	}
 }

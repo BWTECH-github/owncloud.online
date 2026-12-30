@@ -21,7 +21,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
- *   - a share can be removed even if the storage of its file does not answer
+ *   - a share is listed and can be removed even if the storage of its file does not answer
  *   - list the other shares if a storage refuses the stored login
  *   - read the accept setting of the real user id of a share recipient
  *   - back out the getShares getAllSharesBy batching (broke 13 tests)
@@ -33,7 +33,11 @@
 namespace OCA\Files_Sharing\Controller;
 
 use Exception;
+use OC\Files\FileInfo;
 use OC\Files\Filesystem;
+use OC\Files\Node\File as FileNode;
+use OC\Files\Node\Folder as FolderNode;
+use OC\Files\View;
 use OC\Share20\Exception\ProviderException;
 use OCA\Files_Sharing\SharingAllowlist;
 use OCP\Constants;
@@ -42,6 +46,7 @@ use OCP\AppFramework\OCSController;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
@@ -107,6 +112,9 @@ class Share20OcsController extends OCSController {
 
 	/** @var Folder[] */
 	private $currentUserFolder;
+
+	/** @var bool Je Anfrage steht der Ausfall eines Speichers einmal im Protokoll */
+	private $outageLogged = false;
 
 	public function __construct(
 		$appName,
@@ -174,6 +182,54 @@ class Share20OcsController extends OCSController {
 	}
 
 	/**
+	 * @param Folder $userFolder
+	 * @param string $path
+	 * @return Node
+	 * @throws NotFoundException
+	 */
+	private function getNode(Folder $userFolder, $path) {
+		try {
+			$node = $userFolder->get($path);
+			// lädt die Angaben zur Datei, sonst fiele der Ausfall erst später auf
+			$node->getId();
+			return $node;
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
+			return $this->getNodeFromFileList($userFolder->getFullPath($path), $e);
+		}
+	}
+
+	/**
+	 * Der Speicher einer Datei antwortet nicht oder weist die hinterlegte Anmeldung ab. Um zu zeigen, was
+	 * geteilt ist, reicht der Stand der Dateiliste. Sonst fehlte die Freigabe in der Übersicht, der Besitzer
+	 * könnte sie nicht zurückziehen, und sie gälte wieder, sobald der Speicher zurück ist.
+	 *
+	 * @param string $fullPath mit dem Ordner des Kontos am Anfang
+	 * @param StorageNotAvailableException|StorageInvalidException $outage
+	 * @return Node
+	 * @throws StorageNotAvailableException|StorageInvalidException wenn die Datei auch dort fehlt
+	 */
+	private function getNodeFromFileList($fullPath, Exception $outage) {
+		if (!$this->outageLogged) {
+			$this->outageLogged = true;
+			// TODO: This should go through an injected logger instance
+			\OCP\Util::logException('core', $outage, \OCP\Util::ERROR);
+		}
+		$mount = Filesystem::getMountManager()->find($fullPath);
+		$storage = $mount === null ? null : $mount->getStorage();
+		if ($storage !== null) {
+			$internalPath = $mount->getInternalPath($fullPath);
+			$entry = $storage->getCache()->get($internalPath);
+			if ($entry) {
+				$info = new FileInfo($fullPath, $storage, $internalPath, $entry, $mount);
+				return $info->getType() === FileInfo::TYPE_FOLDER
+					? new FolderNode($this->rootFolder, new View(), $fullPath, $info)
+					: new FileNode($this->rootFolder, new View(), $fullPath, $info);
+			}
+		}
+		throw $outage;
+	}
+
+	/**
 	 * Convert an IShare to an array for OCS output
 	 *
 	 * @param IShare $share
@@ -226,10 +282,19 @@ class Share20OcsController extends OCSController {
 		// we cannot use share->getNode() as it retrieves the original node and
 		// not a user folder mount. Share node will be needed to retrieve e.g.
 		// shared storage details
-		$shareNodes = $userFolder->getById($share->getNodeId(), true);
-		$shareNode = $shareNodes[0] ?? null;
-		if ($shareNode === null) {
-			throw new NotFoundException();
+		try {
+			$shareNodes = $userFolder->getById($share->getNodeId(), true);
+			$shareNode = $shareNodes[0] ?? null;
+			if ($shareNode === null) {
+				throw new NotFoundException();
+			}
+			$mimeType = $shareNode->getMimeType();
+			$parentId = $shareNode->getParent()->getId();
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
+			$fullPath = $userFolder->getFullPath((new View($userFolder->getPath()))->getPath($share->getNodeId()));
+			$shareNode = $this->getNodeFromFileList($fullPath, $e);
+			$mimeType = $shareNode->getMimeType();
+			$parentId = $this->getNodeFromFileList(\dirname($fullPath), $e)->getId();
 		}
 
 		// An incoming share that has not been accepted yet would show the
@@ -241,13 +306,13 @@ class Share20OcsController extends OCSController {
 		}
 
 		$result['path'] = $sharePath;
-		$result['mimetype'] = $shareNode->getMimeType();
+		$result['mimetype'] = $mimeType;
 		$result['storage_id'] = $shareNode->getStorage()->getId();
 		$result['storage'] = $shareNode->getStorage()->getCache()->getNumericStorageId();
 		$result['item_type'] = $share->getNodeType();
 		$result['item_source'] = $shareNode->getId();
 		$result['file_source'] = $shareNode->getId();
-		$result['file_parent'] = $shareNode->getParent()->getId();
+		$result['file_parent'] = $parentId;
 		$result['file_target'] = $share->getTarget();
 
 		$expiration = $share->getExpirationDate();
@@ -754,7 +819,7 @@ class Share20OcsController extends OCSController {
 		if ($path !== null) {
 			$userFolder = $this->getCurrentUserFolder();
 			try {
-				$path = $userFolder->get($path);
+				$path = $this->getNode($userFolder, $path);
 				$path->lock(ILockingProvider::LOCK_SHARED);
 			} catch (NotFoundException $e) {
 				return new Result(null, 404, $this->l->t('Wrong path, file/folder doesn\'t exist'));
