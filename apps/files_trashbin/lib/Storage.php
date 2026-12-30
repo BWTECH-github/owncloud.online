@@ -23,10 +23,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-05-13.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - Apply selected ownCloud core PHP 8 fixes
  *   - PHP 8.4 compatibility and owncloud.online design integration
+ *   - a failed move or deletion no longer turns off the trash bin for the rest of
+ *     the request
  */
 
 namespace OCA\Files_Trashbin;
@@ -69,10 +71,6 @@ class Storage extends Wrapper {
 	 * @internal
 	 */
 	public static function preRenameHook($params) {
-		// in cross-storage cases, a rename is a copy + unlink,
-		// that last unlink must not go to trash
-		self::$disableTrash = true;
-
 		$path1 = $params[Filesystem::signal_param_oldpath];
 		$path2 = $params[Filesystem::signal_param_newpath];
 
@@ -100,26 +98,23 @@ class Storage extends Wrapper {
 	}
 
 	/**
-	 * @internal
-	 */
-	public static function postRenameHook($params) {
-		self::$disableTrash = false;
-	}
-
-	/**
-	 * Rename path1 to path2 by calling the wrapped storage.
+	 * in cross-storage cases, a rename is a copy + unlink,
+	 * that last unlink must not go to trash
 	 *
-	 * @param string $path1 first path
-	 * @param string $path2 second path
+	 * Abgeschaltet ist der Papierkorb nur, solange verschoben wird. Nach einem
+	 * gescheiterten Verschieben kann dieselbe Anfrage noch Dateien löschen, ein
+	 * Hintergrundjob erst recht, und die gehören wieder in den Papierkorb.
+	 *
+	 * {@inheritdoc}
 	 */
-	public function rename($path1, $path2) {
-		$result = $this->storage->rename($path1, $path2);
-		if ($result === false) {
-			// when rename failed, the post_rename hook isn't triggered,
-			// but we still want to reenable the trash logic
-			self::$disableTrash = false;
+	public function moveFromStorage(\OCP\Files\Storage $sourceStorage, $sourceInternalPath, $targetInternalPath) {
+		$disabledBefore = self::$disableTrash;
+		self::$disableTrash = true;
+		try {
+			return parent::moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+		} finally {
+			self::$disableTrash = $disabledBefore;
 		}
-		return $result;
 	}
 
 	/**
@@ -203,16 +198,20 @@ class Storage extends Wrapper {
 
 		if (!isset($this->deletedFiles[$normalized]) && $view instanceof View) {
 			$this->deletedFiles[$normalized] = $normalized;
-			if ($filesPath = $view->getRelativePath($normalized)) {
-				$filesPath = \trim($filesPath, '/');
-				$result = \OCA\Files_Trashbin\Trashbin::move2trash($filesPath);
-				if ($result === null) {
-					\call_user_func_array([$this->storage, $method], [$path]);
+			try {
+				if ($filesPath = $view->getRelativePath($normalized)) {
+					$filesPath = \trim($filesPath, '/');
+					$result = \OCA\Files_Trashbin\Trashbin::move2trash($filesPath);
+					if ($result === null) {
+						\call_user_func_array([$this->storage, $method], [$path]);
+					}
+				} else {
+					$result = \call_user_func_array([$this->storage, $method], [$path]);
 				}
-			} else {
-				$result = \call_user_func_array([$this->storage, $method], [$path]);
+			} finally {
+				// sonst ginge der nächste Versuch im selben Lauf am Papierkorb vorbei
+				unset($this->deletedFiles[$normalized]);
 			}
-			unset($this->deletedFiles[$normalized]);
 		} elseif ($this->storage->file_exists($path)) {
 			$result = \call_user_func_array([$this->storage, $method], [$path]);
 		}

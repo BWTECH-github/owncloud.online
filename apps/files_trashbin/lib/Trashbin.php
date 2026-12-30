@@ -35,9 +35,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - keep the original if it cannot be copied to the trash bin completely
+ *   - list the copy in the trash bin if the storage fails while or right after
+ *     the original is deleted
  *   - deleting through a public link: move the versions into the owner's trash bin only
  *   - doctrine/dbal:3 (#41450)
  *   - drop legacy OC_DB class and replace its usages (#41455)
@@ -328,47 +330,47 @@ class Trashbin {
 		list($trashStorage, $trashInternalPath) = $ownerView->resolvePath($trashPath);
 		/** @var \OC\Files\Storage\Storage $sourceStorage */
 		list($sourceStorage, $sourceInternalPath) = $ownerView->resolvePath('/files/' . $ownerPath);
+		$moveSuccessful = true;
 		try {
-			$moveSuccessful = true;
-			if ($trashStorage->file_exists($trashInternalPath)) {
-				$trashStorage->unlink($trashInternalPath);
-			}
-			$trashStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
-		} catch (\OCA\Files_Trashbin\Exceptions\CopyRecursiveException $e) {
-			$moveSuccessful = false;
-			if ($trashStorage->file_exists($trashInternalPath)) {
-				$trashStorage->unlink($trashInternalPath);
-			}
-			\OCP\Util::writeLog('files_trashbin', 'Couldn\'t move ' . $file_path . ' to the trash bin', \OCP\Util::ERROR);
-		} catch (StorageNotAvailableException $e) {
-			// die Verbindung kann auch erst beim Löschen des Originals abgerissen sein
-			if ($trashStorage->file_exists($trashInternalPath)) {
-				self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
-			}
-			throw $e;
-		}
-
-		if ($sourceStorage->file_exists($sourceInternalPath)) {
-			// Halbe Kopien bleiben nicht liegen: Was im Papierkorb ankommt, ist vollständig
-			$inTrash = $trashStorage->file_exists($trashInternalPath);
-			if (!$inTrash && self::shouldKeepOriginal($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath)) {
-				\OCP\Util::writeLog('files_trashbin', 'Couldn\'t copy ' . $file_path . ' to the trash bin completely, it is not deleted', \OCP\Util::ERROR);
-				return false;
+			try {
+				if ($trashStorage->file_exists($trashInternalPath)) {
+					$trashStorage->unlink($trashInternalPath);
+				}
+				$trashStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
+			} catch (\OCA\Files_Trashbin\Exceptions\CopyRecursiveException $e) {
+				$moveSuccessful = false;
+				if ($trashStorage->file_exists($trashInternalPath)) {
+					$trashStorage->unlink($trashInternalPath);
+				}
+				\OCP\Util::writeLog('files_trashbin', 'Couldn\'t move ' . $file_path . ' to the trash bin', \OCP\Util::ERROR);
 			}
 
-			// failed to delete the original file, try again
-			if ($sourceStorage->is_dir($sourceInternalPath)) {
-				$sourceStorage->rmdir($sourceInternalPath);
-			} else {
-				$sourceStorage->unlink($sourceInternalPath);
-			}
-			if (!$inTrash) {
-				return false;
-			}
 			if ($sourceStorage->file_exists($sourceInternalPath)) {
-				self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
-				return false;
+				// Halbe Kopien bleiben nicht liegen: Was im Papierkorb ankommt, ist vollständig
+				$inTrash = $trashStorage->file_exists($trashInternalPath);
+				if (!$inTrash && self::shouldKeepOriginal($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath)) {
+					\OCP\Util::writeLog('files_trashbin', 'Couldn\'t copy ' . $file_path . ' to the trash bin completely, it is not deleted', \OCP\Util::ERROR);
+					return false;
+				}
+
+				// failed to delete the original file, try again
+				if ($sourceStorage->is_dir($sourceInternalPath)) {
+					$sourceStorage->rmdir($sourceInternalPath);
+				} else {
+					$sourceStorage->unlink($sourceInternalPath);
+				}
+				if (!$inTrash) {
+					return false;
+				}
+				if ($sourceStorage->file_exists($sourceInternalPath)) {
+					self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
+					return false;
+				}
 			}
+		} catch (\Exception $e) {
+			// Die Verbindung kann beim Löschen des Originals abreißen und auch gleich danach
+			self::settleCopyInTrash($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
+			throw $e;
 		}
 
 		$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
@@ -431,6 +433,43 @@ class Trashbin {
 		}
 		\fclose($handle);
 		return true;
+	}
+
+	/**
+	 * Das Löschen ist mit einem Fehler abgebrochen, womöglich erst, als die Kopie schon im Papierkorb lag.
+	 * Ohne Eintrag läge sie dort unsichtbar und für immer. Hat der Speicher das Löschen einer Datei nur
+	 * abgelehnt und das Original ist noch da, kommt die Kopie wieder weg. Sonst wird sie eingetragen: Sie ist
+	 * dann vielleicht das Einzige, was übrig ist.
+	 *
+	 * @param \OC\Files\Storage\Storage $sourceStorage
+	 * @param string $sourceInternalPath
+	 * @param \OC\Files\Storage\Storage $trashStorage
+	 * @param string $trashInternalPath
+	 * @param string $owner
+	 * @param string $filename
+	 * @param string $location
+	 * @param int $timestamp
+	 */
+	private static function settleCopyInTrash($sourceStorage, $sourceInternalPath, $trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp) {
+		try {
+			if (!$trashStorage->file_exists($trashInternalPath)) {
+				return;
+			}
+			$isFile = !$trashStorage->is_dir($trashInternalPath);
+		} catch (StorageNotAvailableException $e) {
+			// auch der Papierkorb selbst ist nicht erreichbar, gemeldet wird der erste Fehler
+			return;
+		}
+		try {
+			$originalIsLeft = $isFile && $sourceStorage->file_exists($sourceInternalPath);
+		} catch (\Exception $e) {
+			$originalIsLeft = false;
+		}
+		if ($originalIsLeft) {
+			$trashStorage->unlink($trashInternalPath);
+		} else {
+			self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
+		}
 	}
 
 	/**
@@ -1181,10 +1220,9 @@ class Trashbin {
 		\OCP\Util::connectHook('OC_User', 'pre_deleteUser', 'OCA\Files_Trashbin\Hooks', 'deleteUser_hook');
 		//Listen to post write hook
 		\OCP\Util::connectHook('OC_Filesystem', 'post_write', 'OCA\Files_Trashbin\Hooks', 'post_write_hook');
-		// pre and post-rename, disable trash logic for the copy+unlink case
+		// before a move: keep a copy for the owner of a share
 		\OCP\Util::connectHook('OC_Filesystem', 'delete', 'OCA\Files_Trashbin\Trashbin', 'ensureFileScannedHook');
 		\OCP\Util::connectHook('OC_Filesystem', 'rename', 'OCA\Files_Trashbin\Storage', 'preRenameHook');
-		\OCP\Util::connectHook('OC_Filesystem', 'post_rename', 'OCA\Files_Trashbin\Storage', 'postRenameHook');
 	}
 
 	/**

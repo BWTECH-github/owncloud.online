@@ -11,6 +11,8 @@ namespace Test\Files\Cache;
 use OC\Files\Filesystem;
 use OC\Files\Storage\DAV;
 use OC\Files\Storage\Temporary;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 
 /**
  * Class UpdaterTest
@@ -311,6 +313,44 @@ class UpdaterTest extends \Test\TestCase {
 
 		$this->assertSame(['foo.txt', ''], $storage->paths);
 		$this->assertSame(1700000000, $storage->getCache()->get('')['storage_mtime']);
+	}
+
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('connection lost')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
+	/**
+	 * Die Datei ist gelöscht, gleich danach fällt der Speicher aus. Ohne neue ETags der Ordner darüber
+	 * erführe kein anderer Rechner davon.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testChangeRightBeforeAnOutageIsStillPropagated(\Exception $outage) {
+		$storage = new class([]) extends Temporary {
+			public $outage;
+			public function filemtime($path) {
+				if ($this->outage !== null) {
+					throw $this->outage;
+				}
+				return parent::filemtime($path);
+			}
+		};
+		$storage->mkdir('folder');
+		$storage->file_put_contents('folder/foo.txt', 'bar');
+		$storage->getScanner()->scan('');
+		$cache = $storage->getCache();
+		$etag = $cache->get('')->getEtag();
+
+		$storage->unlink('folder/foo.txt');
+		$storage->outage = $outage;
+		$storage->getUpdater()->remove('folder/foo.txt');
+
+		$this->assertFalse($cache->inCache('folder/foo.txt'));
+		$this->assertSame(0, $cache->get('folder')->getSize());
+		$this->assertNotSame($etag, $cache->get('')->getEtag());
 	}
 
 	public function testNewFileDisabled() {

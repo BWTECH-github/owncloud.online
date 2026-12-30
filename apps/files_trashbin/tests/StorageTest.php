@@ -33,6 +33,7 @@ use OC\Files\Filesystem;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Quota;
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCP\Files\Storage;
 use OCP\Files\StorageNotAvailableException;
 use Test\Files\Storage\RemoteStorage;
@@ -997,6 +998,186 @@ class StorageTest extends TestCase {
 		} catch (StorageNotAvailableException $e) {
 			$this->assertSame('connection lost', $e->getMessage());
 		}
+		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
+	}
+
+	/**
+	 * Das Original ist gelöscht, erst die nächste Frage bleibt ohne Antwort. Die Kopie ist dann das Einzige,
+	 * was von der Datei übrig ist, und muss im Papierkorb zu finden sein.
+	 */
+	public function testConnectionLostRightAfterDeleting() {
+		$storage = new class() extends RemoteStorage {
+			public $isCut = false;
+
+			public function unlink($path) {
+				$this->isCut = parent::unlink($path);
+				return $this->isCut;
+			}
+
+			public function file_exists($path) {
+				if ($this->isCut) {
+					throw new StorageNotAvailableException('connection lost');
+				}
+				return parent::file_exists($path);
+			}
+		};
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		try {
+			$this->userView->unlink('substorage/subfile.txt');
+			$this->fail('The error must be reported');
+		} catch (StorageNotAvailableException $e) {
+			$this->assertSame('connection lost', $e->getMessage());
+		}
+		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
+		$this->assertArrayHasKey('subfile.txt', \OCA\Files_Trashbin\Trashbin::getLocations($this->user));
+	}
+
+	/**
+	 * Der Speicher antwortet, lehnt das Löschen aber ab. Die Datei bleibt, wo sie ist, und steht nicht außerdem
+	 * im Papierkorb.
+	 */
+	public function testRefusedDeletionLeavesNoCopyInTheTrashBin() {
+		$storage = $this->getMockBuilder(RemoteStorage::class)->setMethods(['unlink'])->getMock();
+		$storage->method('unlink')->willThrowException(new Forbidden('Forbidden'));
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		try {
+			$this->userView->unlink('substorage/subfile.txt');
+			$this->fail('The error must be reported');
+		} catch (Forbidden $e) {
+			$this->assertSame('0123456789', $storage->file_get_contents('subfile.txt'));
+		}
+		list($trash, $internalPath) = $this->rootView->resolvePath($this->user . '/files_trashbin/files');
+		$trash->getScanner()->scan($internalPath);
+		$this->assertSame([], $this->getTrashedFiles());
+	}
+
+	/**
+	 * Von einem Ordner kann schon etwas fehlen, wenn der Speicher eine Datei darin nicht löschen lässt.
+	 */
+	public function testFolderWithARefusedDeletionIsListedInTheTrashBin() {
+		$storage = new class() extends RemoteStorage {
+			public function rmdir($path) {
+				$this->unlink($path . '/first.txt');
+				throw new Forbidden('Forbidden');
+			}
+		};
+		$storage->mkdir('subfolder');
+		$storage->file_put_contents('subfolder/first.txt', 'first');
+		$storage->file_put_contents('subfolder/second.txt', 'second');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		try {
+			$this->userView->rmdir('substorage/subfolder');
+			$this->fail('The error must be reported');
+		} catch (Forbidden $e) {
+			$this->assertFalse($storage->file_exists('subfolder/first.txt'));
+		}
+		$trashed = $this->getTrashedFiles();
+		$this->assertSame(['subfolder'], \array_values($trashed));
+		$this->assertSame(['first.txt', 'second.txt'], \array_values($this->getTrashedFiles(\key($trashed))));
+	}
+
+	public function dataMovesAcrossStorages() {
+		return [
+			'file into another storage' => ['test.txt', 'substorage/moved.txt'],
+			'folder into another storage' => ['folder', 'substorage/moved'],
+			'file from another storage' => ['substorage/subfile.txt', 'moved.txt'],
+			'folder from another storage' => ['substorage/subfolder', 'moved'],
+		];
+	}
+
+	/**
+	 * Zwischen zwei Speichern heißt Verschieben Kopieren und Löschen. Das Original ist damit umgezogen und
+	 * steht nicht auch noch im Papierkorb.
+	 *
+	 * @dataProvider dataMovesAcrossStorages
+	 */
+	public function testMoveAcrossStoragesLeavesNothingInTheTrashBin($source, $target) {
+		$storage = new RemoteStorage();
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->mkdir('subfolder');
+		$storage->file_put_contents('subfolder/inside.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+
+		$this->assertTrue((bool)$this->userView->rename($source, $target));
+
+		$this->assertFalse($this->userView->file_exists($source));
+		$this->assertTrue($this->userView->file_exists($target));
+		$this->assertSame([], $this->getTrashedFiles());
+	}
+
+	public function dataFailedMoves() {
+		return [
+			'connection lost' => ['substorage/subfile.txt', 'moved.txt', new StorageNotAvailableException('connection lost')],
+			'file cannot be read' => ['substorage/subfile.txt', 'moved.txt', null],
+			'name is too long' => ['folder/inside.txt', \str_repeat('x', 300), null],
+		];
+	}
+
+	/**
+	 * Verschieben und danach löschen, beides in einer Anfrage oder in einem Hintergrundjob: Auch nach einem
+	 * gescheiterten Verschieben landet Gelöschtes im Papierkorb.
+	 *
+	 * @dataProvider dataFailedMoves
+	 */
+	public function testFailedMoveDoesNotTurnOffTheTrashBin($source, $target, ?\Exception $error) {
+		$storage = new class() extends RemoteStorage {
+			public $error;
+
+			public function fopen($path, $mode) {
+				if ($this->error !== null) {
+					throw $this->error;
+				}
+				return parent::fopen($path, $mode);
+			}
+		};
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		$storage->unreadable = ['subfile.txt'];
+		$storage->error = $error;
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+
+		$moved = false;
+		try {
+			$moved = $this->userView->rename($source, $target);
+		} catch (\Exception $e) {
+			// so oder so ist nichts verschoben
+		}
+		$this->assertFalse($moved);
+
+		$this->assertTrue($this->userView->unlink('test.txt'));
+		$this->assertSame(['test.txt'], \array_values($this->getTrashedFiles()));
+	}
+
+	/**
+	 * Der erste Versuch scheitert, der zweite in derselben Anfrage nicht mehr.
+	 */
+	public function testSecondAttemptToDeleteUsesTheTrashBin() {
+		$storage = new class() extends RemoteStorage {
+			public $isRefusing = true;
+
+			public function unlink($path) {
+				if ($this->isRefusing) {
+					throw new Forbidden('Forbidden');
+				}
+				return parent::unlink($path);
+			}
+		};
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		try {
+			$this->userView->unlink('substorage/subfile.txt');
+			$this->fail('The error must be reported');
+		} catch (Forbidden $e) {
+			$storage->isRefusing = false;
+		}
+		$this->assertTrue($this->userView->unlink('substorage/subfile.txt'));
 		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
 	}
 

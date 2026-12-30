@@ -25,10 +25,11 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - new content always gets a new etag, even if the modification time stays the same
  *   - do not ask the storage for a folder named "."
+ *   - complete the file list if the storage fails right after a change
  */
 
 namespace OC\Files\Cache;
@@ -37,6 +38,8 @@ use OC\Files\Storage\DAV;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IUpdater;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 
 /**
  * Update the cache and propagate changes
@@ -274,7 +277,14 @@ class Updater implements IUpdater {
 			$parent = '';
 		}
 		if ($parentId != -1) {
-			$mtime = $this->storage->filemtime($parent);
+			try {
+				$mtime = $this->storage->filemtime($parent);
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
+				// Die Änderung selbst ist geschehen, erst danach ist der Speicher ausgefallen.
+				// Bräche es hier ab, bekämen die übergeordneten Ordner kein neues ETag, und
+				// andere Rechner erführen nichts davon.
+				$mtime = false;
+			}
 			if ($mtime !== false) {
 				$this->cache->update($parentId, ['storage_mtime' => $mtime]);
 			}
