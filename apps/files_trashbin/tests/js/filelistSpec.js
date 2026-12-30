@@ -217,6 +217,18 @@ describe('OCA.Trashbin.FileList tests', function() {
 
 			expect(fileList.findFileEl('One.txt')[0]).toEqual($tr[0]);
 		});
+		it('does not show a deletion time that lies ahead', function() {
+			var later = new Date().getTime() + 3600 * 1000;
+			testFiles[0].mtime = later;
+			fileList.setFiles(testFiles);
+			var $rows = fileList.$el.find('tbody tr');
+
+			expect($rows.eq(0).find('.modified').text()).toEqual(OC.Util.relativeModifiedDate(new Date().getTime()));
+			// Wiederherstellen und Löschen brauchen die echte Zeit
+			expect($rows.eq(0).attr('data-mtime')).toEqual(String(later));
+			expect($rows.eq(0).attr('data-file')).toEqual('One.txt.d' + Math.floor(later / 1000));
+			expect($rows.eq(1).find('.modified').text()).toEqual(OC.Util.relativeModifiedDate(22222000));
+		});
 		it('does not render a size column', function() {
 			expect(fileList.$el.find('tbody tr .filesize').length).toEqual(0);
 		});

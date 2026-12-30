@@ -134,8 +134,15 @@
 			// ihren Knopf an context.$file.find('td:last') (js/app.js).
 			var $date = $tr.children('td.date');
 			$date.before(this._createOriginCell(fileData));
+			var mtime = parseInt($tr.attr('data-mtime'), 10);
 			if (this._retentionDays > 0) {
-				$date.before(this._createExpiryCell(parseInt($tr.attr('data-mtime'), 10)));
+				$date.before(this._createExpiryCell(mtime));
+			}
+			// Gleichnamige Dateien bekommen jede ihre eigene Löschsekunde, auch
+			// eine, die erst noch kommt. „In einer Stunde“ gelöscht ist keine.
+			var now = new Date().getTime();
+			if (mtime > now) {
+				$date.find('.modified').text(OC.Util.relativeModifiedDate(now));
 			}
 			return $tr;
 		},
