@@ -95,6 +95,17 @@ describe('OCA.Files.TagsPlugin tests', function() {
 		});
 	});
 	describe('Applying tags', function() {
+		it('releases the row when the server refuses', function() {
+			var showStub = sinon.stub(OC.Notification, 'show');
+			fileList.setFiles(testFiles);
+			fileList.findFileEl('One.txt').find('.action-favorite').click();
+			expect(fileList.findFileEl('One.txt').hasClass('busy')).toEqual(true);
+
+			fakeServer.requests[0].respond(502, {'Content-Type': 'text/html'}, '<html></html>');
+
+			expect(fileList.findFileEl('One.txt').hasClass('busy')).toEqual(false);
+			showStub.restore();
+		});
 		it('sends request to server and updates icon', function() {
 			var request;
 			fileList.setFiles(testFiles);

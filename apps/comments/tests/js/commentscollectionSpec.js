@@ -52,6 +52,15 @@ describe('OCA.Comments.CommentCollection', function() {
 		syncStub.restore(); 
 	});
 
+	it('reports when the next page cannot be fetched', function() {
+		var failed = sinon.stub();
+		collection.on('error', failed);
+		collection.fetchNext();
+		syncStub.lastCall.args[2].error({status: 502});
+
+		expect(failed.calledOnce).toEqual(true);
+		expect(failed.getCall(0).args[0]).toEqual(collection);
+	});
 	it('fetches the next page', function() {
 		collection._limit = 2;
 		collection.fetchNext();

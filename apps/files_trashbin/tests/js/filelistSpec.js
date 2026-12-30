@@ -112,6 +112,13 @@ describe('OCA.Trashbin.FileList tests', function() {
 			expect(fileList.getDirectoryPermissions()).toEqual(OC.PERMISSION_READ | OC.PERMISSION_DELETE);
 		});
 	});
+	it('says so when the list cannot be loaded', function() {
+		fileList.reload();
+		_.last(fakeServer.requests).respond(502, {'Content-Type': 'text/html'}, '<html></html>');
+
+		expect(fileList.$el.find('.oco-load-failed').text()).toContain('server response 502');
+		expect(fileList.$el.find('.mask').length).toEqual(0);
+	});
 	describe('Breadcrumbs', function() {
 		beforeEach(function() {
 			var data = {

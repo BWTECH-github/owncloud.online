@@ -72,6 +72,18 @@ describe('OCA.Versions.VersionsTabView', function() {
 			expect(tabView.$el.find('.versions li').length).toEqual(0);
 		});
 
+		it('stops loading and says so when the versions cannot be fetched', function() {
+			var showStub = sinon.stub(OC.Notification, 'show');
+			tabView.setFileInfo(fileInfoModel);
+			tabView.collection.trigger('request');
+			expect(tabView.$el.find('.loading').hasClass('hidden')).toEqual(false);
+			tabView.collection.trigger('error', tabView.collection, {status: 502});
+
+			expect(tabView.$el.find('.loading').hasClass('hidden')).toEqual(true);
+			expect(showStub.calledOnce).toEqual(true);
+			showStub.restore();
+		});
+
 		it('renders versions', function() {
 
 			tabView.setFileInfo(fileInfoModel);

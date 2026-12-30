@@ -126,6 +126,9 @@
 						success.apply(null, arguments);
 					}
 					self.trigger('sync', 'REPORT', self, options);
+				},
+				error: function(resp) {
+					self.trigger('error', self, resp, options);
 				}
 			}, options);
 

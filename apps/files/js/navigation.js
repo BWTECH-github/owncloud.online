@@ -158,7 +158,7 @@
 				return $.Deferred().resolve(null).promise();
 			}
 			if (!this._markup[itemId]) {
-				this._markup[itemId] = $.get(OC.generateUrl('/apps/files/views/{view}', {view: itemId}))
+				this._markup[itemId] = $.getJSON(OC.generateUrl('/apps/files/views/{view}', {view: itemId}))
 					.then(function(daten) {
 						return (daten && daten.markup) || '';
 					});

@@ -264,6 +264,15 @@
 			this.$el.find('.empty').toggleClass('hidden', !!this.collection.length);
 		},
 
+		_onError: function(source) {
+			// Fehler einzelner Fassungen melden die Schritte, die sie auslösen
+			if (source !== this.collection) {
+				return;
+			}
+			this._toggleLoading(false);
+			OC.Notification.show(t('files_versions', 'Could not load the versions'), {type: 'error'});
+		},
+
 		_onAddVersionModel: function(model) {
 			// add version to the list (collection child)
 			var $el = $(this.versionTemplate(this._formatVersion(model)));

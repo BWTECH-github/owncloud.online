@@ -44,6 +44,42 @@ describe('OC.Files.Client tests', function() {
 		requestStub.restore();
 	});
 
+	describe('answers that are not from the server', function() {
+		// OC._processAjaxError ist in specHelper.js für alle Tests ersetzt
+		var page = '<html><body>Sign in</body></html>';
+
+		it('reports the error page of a proxy as failure', function() {
+			var fail = sinon.stub();
+			client.remove('test.txt').fail(fail);
+			requestDeferred.resolve({status: 502, body: page, xhr: {responseXML: null}});
+
+			expect(fail.calledOnce).toEqual(true);
+			expect(fail.getCall(0).args[0]).toEqual(502);
+		});
+		it('does not take a sign-in page for success', function(done) {
+			requestStub.restore();
+			client.move('test.txt', 'renamed.txt').then(function() {
+				done.fail('reported as moved');
+			}, function(status) {
+				expect(status).toEqual(0);
+				expect(OC._processAjaxError.calledOnce).toEqual(true);
+				done();
+			});
+			fakeServer.requests[0].respond(200, {'Content-Type': 'text/html; charset=UTF-8'}, page);
+		});
+		it('still reads files that are web pages', function(done) {
+			requestStub.restore();
+			client.getFileContents('page.html').then(function(status) {
+				expect(status).toEqual(200);
+				expect(OC._processAjaxError.notCalled).toEqual(true);
+				done();
+			}, function() {
+				done.fail('refused');
+			});
+			fakeServer.requests[0].respond(200, {'Content-Type': 'text/html'}, page);
+		});
+	});
+
 	/**
 	 * Send an status response and check that the given
 	 * promise gets its success handler called with the error

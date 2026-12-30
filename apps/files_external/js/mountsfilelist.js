@@ -132,6 +132,7 @@
 				this.setFiles(this._makeFiles(result.ocs.data));
 				return true;
 			}
+			this._showLoadFailed(result.status);
 			return false;
 		},
 

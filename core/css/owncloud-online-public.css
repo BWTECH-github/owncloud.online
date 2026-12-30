@@ -1105,7 +1105,7 @@
    ergibt 100 % PLUS Rand: die gestrichelte Fläche stand gemessen 23 Pixel
    über der rechten Kartenkante. width: auto lässt sie den Platz nehmen, der
    nach den Rändern übrig ist. */
-#body-public #emptycontent {
+#body-public :is(#emptycontent, .oco-load-failed) {
     box-sizing: border-box;
     width: auto;
     margin: 0;
@@ -1126,7 +1126,7 @@
 }
 
 #body-public #emptycontent .icon-folder,
-#body-public #emptycontent [class^="icon-"] {
+#body-public :is(#emptycontent, .oco-load-failed) [class^="icon-"] {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1143,19 +1143,37 @@
     box-shadow: var(--oco-shadow-teal-lg);
 }
 
-#body-public #emptycontent h2 {
+#body-public :is(#emptycontent, .oco-load-failed) h2 {
     margin: 0 0 var(--oco-space-2);
     color: var(--oco-text-heading);
     font: 700 22px/1.2 var(--oco-font-ui);
 }
 
-#body-public #emptycontent p {
+#body-public :is(#emptycontent, .oco-load-failed) p {
     max-width: 46ch;
     margin: 0 auto;
     color: var(--oco-text-secondary);
     font: 400 14px/1.5 var(--oco-font-text);
     text-align: center;
     text-wrap: pretty;
+}
+
+/* „Erneut versuchen“, wenn sich der Inhalt nicht laden ließ (filelist.js,
+   _showLoadFailed): wie der Hauptknopf der Datei-Karte. */
+#body-public .oco-load-failed button {
+    min-height: var(--oco-btn-primary);
+    margin: var(--oco-space-5) 0 0;
+    padding: 0 var(--oco-space-6);
+    border: 1px solid var(--oco-teal-deep);
+    border-radius: var(--oco-radius-button);
+    background: var(--oco-teal);
+    box-shadow: none;
+    color: var(--oco-ink);
+    font: 700 14px/1.25 var(--oco-font-ui);
+}
+
+#body-public .oco-load-failed button:hover {
+    background: var(--oco-teal-strong);
 }
 
 /* Ziehzustand der Liste. */
@@ -1444,12 +1462,12 @@
     }
 
     #body-public #emptycontent .icon-folder,
-    #body-public #emptycontent [class^="icon-"] {
+    #body-public :is(#emptycontent, .oco-load-failed) [class^="icon-"] {
         width: 72px;
         height: 72px;
     }
 
-    #body-public #emptycontent h2 {
+    #body-public :is(#emptycontent, .oco-load-failed) h2 {
         font-size: 18px;
     }
 

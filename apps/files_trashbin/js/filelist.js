@@ -497,16 +497,14 @@
 
 			// Firewall Blocked request?
 			if (result.status === 403) {
-				// Go home
-				this.changeDirectory('/');
+				this._goHomeAfterFailure(result.status);
 				OC.Notification.show(t('files_trashbin', 'This operation is forbidden'));
 				return false;
 			}
 
 			// Did share service die or something else fail?
 			if (result.status === 500) {
-				// Go home
-				this.changeDirectory('/');
+				this._goHomeAfterFailure(result.status);
 				OC.Notification.show(t('files_trashbin', 'This directory is unavailable, please check the logs or contact the administrator'));
 				return false;
 			}
@@ -521,14 +519,15 @@
 				var fehlend = this.getCurrentDirectory();
 				this.changeDirectory('/');
 				OC.Notification.show(
-					t('files_trashbin', 'Directory "{dir}" not found', {dir: fehlend}),
+					t('files_trashbin', 'Directory "{dir}" not found', {dir: fehlend}, undefined, {escape: false}),
 					{type: 'error'}
 				);
 				return false;
 			}
-			// aborted ?
-			if (result.status === 0){
-				return true;
+			// Keine Verbindung oder eine Antwort, die nicht vom Papierkorb kommt
+			if (!result.data) {
+				this._showLoadFailed(result.status);
+				return false;
 			}
 
 			this.setFiles(result.data.files);

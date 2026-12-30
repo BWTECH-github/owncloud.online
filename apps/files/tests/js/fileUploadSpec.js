@@ -124,6 +124,14 @@ describe('OC.Upload tests', function() {
 				'Not enough free space, you are uploading 5 KB but only 1000 B is left'
 			);
 		});
+		it('checks the free space although the selection contains an empty folder', function() {
+			$('#free_space').val(1000);
+
+			var result = addFiles(uploader, [{name: 'empty', fullPath: '/folder/empty', isDirectory: true}, testFile]);
+
+			expect(result[1]).toEqual(null);
+			expect(failStub.getCall(0).args[1].textStatus).toEqual('notenoughspace');
+		});
 		it('triggers event before adding', function() {
 			var handler = sinon.stub();
 			uploader.on('beforeadd', handler);
@@ -145,6 +153,249 @@ describe('OC.Upload tests', function() {
 
 			//This does verify that aborted upload(s) will not be available in the _uploads
 			expect(uploader._uploads).toEqual({'def': {name: 'whatevs.txt'}});
+		});
+	});
+	describe('Files the browser cannot read', function() {
+		var showStub;
+		var addStub;
+		var readable;
+
+		beforeEach(function() {
+			showStub = sinon.stub(OC.Notification, 'show');
+			addStub = sinon.stub();
+			$dummyUploader.on('fileuploadadd.unreadable', addStub);
+			readable = new window.File(['abc'], 'readable.txt', {type: 'text/plain'});
+		});
+		afterEach(function() {
+			$dummyUploader.off('.unreadable');
+			showStub.restore();
+		});
+
+		/**
+		 * Entries of the drag and drop API: a file is given as File, or as null
+		 * when the browser cannot read it, a folder as array of entries
+		 */
+		function entry(path, content) {
+			var isDirectory = _.isArray(content);
+			return {
+				name: path.split('/').pop(),
+				fullPath: path,
+				isFile: !isDirectory,
+				isDirectory: isDirectory,
+				file: function(success, error) {
+					if (content) {
+						success(content);
+					} else {
+						error({name: 'NotFoundError', message: 'A requested file could not be found.'});
+					}
+				},
+				createReader: function() {
+					var left = content;
+					return {
+						readEntries: function(success) {
+							// der Aufrufer fragt schon im Rückruf nach dem nächsten Teil
+							var part = left;
+							left = [];
+							success(part);
+						}
+					};
+				}
+			};
+		}
+
+		function drop(dropped) {
+			var event = $.Event('drop', {originalEvent: {dataTransfer: {
+				files: [readable],
+				items: [{
+					webkitGetAsEntry: function() {
+						return dropped;
+					},
+					getAsFile: function() {
+						return null;
+					}
+				}]
+			}}});
+			($dummyUploader.data('blueimp-fileupload') || $dummyUploader.data('fileupload'))._onDrop(event);
+		}
+
+		it('uploads the rest of a folder and names what is missing', function() {
+			drop(entry('/Folder', [
+				entry('/Folder/readable.txt', readable),
+				entry('/Folder/Deep/locked.txt', null)
+			]));
+
+			expect(addStub.calledOnce).toEqual(true);
+			expect(addStub.getCall(0).args[1].files).toEqual([readable]);
+			// an dieser Zahl erkennt der Uploader, dass die Auswahl vollständig ist
+			expect(addStub.getCall(0).args[1].originalFiles.length).toEqual(1);
+			expect(showStub.calledOnce).toEqual(true);
+			expect(showStub.getCall(0).args[0]).toContain('1 item was not uploaded');
+			expect(showStub.getCall(0).args[0]).toContain('"Folder/Deep/locked.txt"');
+			expect(showStub.getCall(0).args[0]).not.toContain('NotFoundError');
+		});
+		it('does not say anything when everything is readable', function() {
+			drop(entry('/Folder', [entry('/Folder/readable.txt', readable)]));
+
+			expect(addStub.calledOnce).toEqual(true);
+			expect(showStub.notCalled).toEqual(true);
+		});
+		it('shortens long paths and long lists', function() {
+			var names = _.map(_.range(1, 8), function(i) {
+				return '/Folder/' + new Array(300).join('x') + '/file ' + i + '.txt';
+			});
+			drop(entry('/Folder', _.map(names, function(name) {
+				return entry(name, null);
+			})));
+
+			expect(addStub.notCalled).toEqual(true);
+			var message = showStub.getCall(0).args[0];
+			expect(message).toContain('7 items were not uploaded');
+			expect(message).toContain('/file 5.txt", …');
+			expect(message).not.toContain('file 6.txt');
+			expect(message.length).toBeLessThan(800);
+		});
+		it('also checks files chosen in the dialog', function() {
+			var data = {files: [readable, {name: 'NotFoundError', entry: {fullPath: '/chosen.txt'}}]};
+
+			uploader.fileUploadParam.change.call($dummyUploader[0], $.Event('fileuploadchange'), data);
+
+			expect(data.files).toEqual([readable]);
+			expect(showStub.getCall(0).args[0]).toContain('"chosen.txt"');
+		});
+		it('uploads nothing and stays silent when the file list refused the target', function() {
+			$dummyUploader.on('fileuploaddrop.unreadable', function(e) {
+				e.preventDefault();
+			});
+
+			drop(entry('/Folder', [entry('/Folder/readable.txt', readable), entry('/Folder/locked.txt', null)]));
+
+			expect(addStub.notCalled).toEqual(true);
+			expect(showStub.notCalled).toEqual(true);
+		});
+
+		describe('without an answer from the server', function() {
+			function failWith(isReadable) {
+				var result = addFiles(uploader, [testFile]);
+				var upload = uploader.getUpload(result[0]);
+				sinon.stub(upload, 'isReadable').returns($.Deferred().resolve(isReadable).promise());
+				result[0].jqXHR.status = 0;
+				result[0].response = sinon.stub().returns({
+					jqXHR: {status: 0, statusText: 'error'}, textStatus: 'error', errorThrown: ''
+				});
+				uploader.fileUploadParam.fail.call($dummyUploader[0], {}, result[0]);
+				expect(showStub.calledOnce).toEqual(true);
+				return showStub.getCall(0).args[0];
+			}
+
+			it('blames the connection when the file is readable', function() {
+				expect(failWith(true)).toEqual('Failed to upload the file "test.txt": no connection to the server');
+			});
+			it('blames the file when it is not', function() {
+				expect(failWith(false)).toContain('Failed to upload the file "test.txt": The browser cannot read it.');
+			});
+			it('finds out whether a file is readable', function(done) {
+				var upload = new OC.FileUpload(uploader, {files: [readable]});
+				var broken = new OC.FileUpload(uploader, {files: [readable]});
+				var readStub;
+				upload.isReadable().done(function(result) {
+					expect(result).toEqual(true);
+					readStub = sinon.stub(window.FileReader.prototype, 'readAsArrayBuffer').callsFake(function() {
+						this.onerror();
+					});
+					broken.isReadable().done(function(result) {
+						readStub.restore();
+						expect(result).toEqual(false);
+						done();
+					});
+				});
+			});
+		});
+	});
+	describe('Leaving the view during an upload', function() {
+		var fileList;
+		var data;
+
+		beforeEach(function() {
+			data = addFiles(uploader, [testFile])[0];
+			fileList = {getUploadUrl: sinon.stub().returns('https://testhost/upload')};
+			uploader.fileList = fileList;
+		});
+		afterEach(function() {
+			if (uploader.$uploadEl) {
+				uploader.$uploadEl.closest('[aria-hidden]').remove();
+			}
+		});
+
+		it('finishes what is still running', function() {
+			data.state = sinon.stub().returns('pending');
+			uploader.destroy();
+			$('#testArea').empty();
+
+			expect(data.abort.notCalled).toEqual(true);
+			expect($.contains(document.body, uploader.$uploadEl[0])).toEqual(true);
+			// die nächste Ansicht bringt ihre eigenen Elemente mit diesen ids mit
+			expect($('#file_upload_start, #uploadprogressbar').length).toEqual(0);
+			expect(uploader.url('a.txt', '/dir')).toEqual('https://testhost/upload');
+			expect(fileList.getUploadUrl.calledWith('a.txt', '/dir')).toEqual(true);
+
+			uploader.cancelUploads();
+			expect(data.abort.calledOnce).toEqual(true);
+		});
+		it('is gone when nothing is running', function() {
+			data.state = sinon.stub().returns('resolved');
+			uploader.destroy();
+
+			expect(uploader.$uploadEl).toEqual(null);
+			expect($dummyUploader.data('blueimp-fileupload') || $dummyUploader.data('fileupload')).not.toBeDefined();
+		});
+		it('shows the file in the file list opened since', function() {
+			var addStub = sinon.stub();
+			var app = OCA.Files.App;
+			data.state = sinon.stub().returns('pending');
+			uploader.destroy();
+
+			OCA.Files.App = {fileList: {addAndFetchFileInfo: addStub}};
+			uploader.trigger('done', {}, uploader.getUpload(data));
+			OCA.Files.App = app;
+
+			expect(addStub.calledOnce).toEqual(true);
+			expect(addStub.getCall(0).args[0]).toEqual('test.txt');
+		});
+	});
+	describe('Creating the target folder', function() {
+		var folder;
+		var data;
+		var upload;
+
+		beforeEach(function() {
+			folder = $.Deferred();
+			sinon.stub(uploader, 'ensureFolderExists').returns(folder.promise());
+			testFile.relativePath = 'Folder/';
+			data = addFiles(uploader, [testFile])[0];
+			upload = uploader.getUpload(data);
+		});
+
+		it('sends the file as soon as the folder is there', function() {
+			expect(data.submit.notCalled).toEqual(true);
+			folder.resolve();
+			expect(data.submit.calledOnce).toEqual(true);
+		});
+		it('counts as running and can be cancelled meanwhile', function() {
+			expect(uploader.isProcessing()).toEqual(true);
+			upload.abort();
+			folder.resolve();
+
+			expect(data.submit.notCalled).toEqual(true);
+			expect(data.abort.calledOnce).toEqual(true);
+		});
+		it('does not blame the connection for every file when the folder could not be created', function() {
+			// ensureFolderExists() hat das schon einmal für alle gemeldet
+			folder.reject();
+
+			expect(data.submit.notCalled).toEqual(true);
+			expect(data.abort.calledOnce).toEqual(true);
+			expect(data.textStatus).toEqual('abort');
+			expect(data.skipped).toEqual(true);
 		});
 	});
 	describe('Upload conflicts', function() {
@@ -221,6 +472,16 @@ describe('OC.Upload tests', function() {
 			expect(result[0].submit.calledOnce).toEqual(false);
 			expect(result[1].submit.calledOnce).toEqual(false);
 			expect(result[2].submit.calledOnce).toEqual(true);
+		});
+		it('does not ask about an empty folder', function() {
+			var createStub = sinon.stub(OC.Files.Client.prototype, 'createDirectory')
+				.returns($.Deferred().resolve(201).promise());
+
+			addFiles(uploader, [{name: 'conflict.txt', fullPath: '/folder/conflict.txt', isDirectory: true}]);
+
+			expect(conflictDialogStub.notCalled).toEqual(true);
+			expect(createStub.getCall(1).args[0]).toEqual('/folder/conflict.txt');
+			createStub.restore();
 		});
 		it('cancels upload when skipping file in conflict mode', function() {
 			var fileData = {name: 'conflict.txt'};
@@ -345,7 +606,8 @@ describe('OC.Upload tests', function() {
 			expect(result[0].headers['Content-Range']).not.toBeDefined();
 			expect(result[0].url)
 				.toEqual(OC.getRootPath() + '/remote.php/dav/uploads/current%40user/' + upload.getId() + '/100');
-			expect(result[0].retries).toEqual(0);
+			// erst ein angekommener Block setzt die Versuche zurück
+			expect(result[0].retries).toEqual(3);
 		});
 
 		it('retries stalled chunk on failure', function() {
@@ -495,6 +757,111 @@ describe('OC.Upload tests', function() {
 			clock.restore();
 		});
 
+		describe('pause before the next try', function() {
+			var clock;
+			var showStub;
+			var result;
+			var upload;
+
+			beforeEach(function() {
+				clock = sinon.useFakeTimers();
+				showStub = sinon.stub(OC.Notification, 'show');
+				uploader = new OC.Uploader($dummyUploader, {maxChunkSize: 150, uploadStallRetries: 100});
+				uploader.on('fail', failStub);
+				result = addFiles(uploader, [testFile]);
+				upload = uploader.getUpload(result[0]);
+				result[0].state = function() {
+					return 'rejected';
+				};
+				result[0].response = function() {
+					return {jqXHR: result[0].jqXHR, textStatus: 'error', errorThrown: ''};
+				};
+				getFolderContentsStub.returns($.Deferred().resolve(207, [{name: '0', size: 150}]).promise());
+			});
+			afterEach(function() {
+				showStub.restore();
+				clock.restore();
+			});
+
+			function failWith(status, uploadedBytes) {
+				result[0].jqXHR = {status: status};
+				result[0].uploadedBytes = uploadedBytes;
+				uploader.fileUploadParam.fail.call($dummyUploader[0], {}, result[0]);
+			}
+
+			it('counts as a running upload and is not reported as failed', function() {
+				failWith(503, 150);
+
+				expect(upload.isWaitingForRetry).toEqual(true);
+				expect(uploader.isProcessing()).toEqual(true);
+				expect(_.last(OC._uploadInProgressChecks)()).toEqual(true);
+				expect(failStub.notCalled).toEqual(true);
+
+				clock.tick(5000);
+
+				expect(upload.isWaitingForRetry).toEqual(false);
+				expect(result[0].submit.calledOnce).toEqual(true);
+			});
+			it('can be cancelled', function() {
+				failWith(503, 150);
+
+				uploader.cancelUploads();
+
+				expect(upload.isWaitingForRetry).toEqual(false);
+				expect(result[0].abort.calledOnce).toEqual(true);
+				// ohne jqXHR meldet blueimp das Ende selbst
+				expect(result[0].jqXHR).not.toBeDefined();
+				expect(result[0].textStatus).toEqual('abort');
+				clock.tick(60000);
+				expect(getFolderContentsStub.notCalled).toEqual(true);
+				expect(result[0].submit.notCalled).toEqual(true);
+			});
+			it('ends if the server keeps rejecting the same chunk', function() {
+				for (var i = 1; i <= 5; i++) {
+					failWith(503, 150);
+					clock.tick(i * 5000);
+					expect(result[0].submit.callCount).toEqual(i);
+					expect(failStub.notCalled).toEqual(true);
+				}
+
+				failWith(503, 150);
+
+				expect(upload.isWaitingForRetry).toEqual(false);
+				expect(failStub.calledOnce).toEqual(true);
+				expect(showStub.calledOnce).toEqual(true);
+				expect(showStub.getCall(0).args[0]).toContain('HTTP 503');
+			});
+			it('stays patient while the server cannot be reached', function() {
+				getFolderContentsStub.returns($.Deferred().reject(0).promise());
+				$dummyUploader.data('blueimp-fileupload')._trigger = function(type, e, data) {
+					uploader.fileUploadParam.fail.call($dummyUploader[0], e, data);
+				};
+
+				failWith(0, 150);
+				clock.tick(5 * 60000);
+
+				expect(getFolderContentsStub.callCount).toBeGreaterThan(20);
+				expect(upload.isWaitingForRetry).toEqual(true);
+				expect(failStub.notCalled).toEqual(true);
+				expect(showStub.notCalled).toEqual(true);
+			});
+			it('is skipped if the browser cannot read the file from the start', function() {
+				sinon.stub(upload, 'isReadable').returns($.Deferred().resolve(false).promise());
+				$dummyUploader.data('blueimp-fileupload')._trigger = function(type, e, data) {
+					uploader.fileUploadParam.fail.call($dummyUploader[0], e, data);
+				};
+
+				failWith(0, 0);
+
+				expect(upload.isWaitingForRetry).toEqual(false);
+				expect(failStub.calledOnce).toEqual(true);
+				expect(showStub.calledOnce).toEqual(true);
+				expect(showStub.getCall(0).args[0]).toContain('The browser cannot read it.');
+				clock.tick(60000);
+				expect(result[0].submit.notCalled).toEqual(true);
+			});
+		});
+
 		it('does not resume after an insufficient storage error', function() {
 			var showStub = sinon.stub(OC.Notification, 'show');
 			uploader = new OC.Uploader($dummyUploader, {
@@ -548,6 +915,22 @@ describe('OC.Upload tests', function() {
 			expect(check()).toEqual(false);
 
 			doneStub.restore();
+		});
+
+		describe('assembly without an answer from the server', function() {
+			_.each([0, 502, 504], function(status) {
+				it('does not claim that it failed (' + status + ')', function() {
+					var failed = sinon.stub();
+					var upload = uploader.getUpload(addFiles(uploader, [testFile])[0]);
+					upload.data.isChunked = true;
+					var moveStub = sinon.stub(uploader.davClient, 'move').returns($.Deferred().reject(status, {}).promise());
+					upload.done().fail(failed);
+					moveStub.restore();
+
+					expect(failed.getCall(0).args[0]).toEqual(status);
+					expect(failed.getCall(0).args[1].message).toContain('did not report whether "test.txt" was assembled');
+				});
+			});
 		});
 
 		describe('assembly job status', function() {

@@ -3287,14 +3287,15 @@ describe('OCA.Files.FileList tests', function() {
 			 * @return event object including the result
 			 */
 			function dropOn($target, data) {
-				var eventData = {
+				var eventData = $.Event('fileuploaddrop', {
 					originalEvent: {
 						delegatedEvent: {
 							target: $target
 						}
 					}
-				};
+				});
 				uploader.trigger('drop', eventData, data || {});
+				data.refused = eventData.isDefaultPrevented();
 				return !!data.targetDir;
 			}
 
@@ -3336,6 +3337,7 @@ describe('OCA.Files.FileList tests', function() {
 				ev = dropOn(fileList.$fileList.find('th:first'), uploadData);
 
 				expect(ev).toEqual(false);
+				expect(uploadData.refused).toEqual(true);
 				expect(notificationStub.calledOnce).toEqual(true);
 			});
 			it('drop on an folder does not trigger upload if no upload permission on that folder', function() {
@@ -3345,13 +3347,22 @@ describe('OCA.Files.FileList tests', function() {
 				ev = dropOn($tr, uploadData);
 
 				expect(ev).toEqual(false);
+				expect(uploadData.refused).toEqual(true);
 				expect(notificationStub.calledOnce).toEqual(true);
+			});
+			it('drop does not trigger upload while the list is hidden', function() {
+				fileList.$el.addClass('hidden');
+				dropOn(fileList.$fileList.find('th:first'), uploadData);
+				fileList.$el.removeClass('hidden');
+
+				expect(uploadData.refused).toEqual(true);
 			});
 			it('drop on a file row inside the table triggers upload to current folder', function() {
 				var ev;
 				ev = dropOn(fileList.findFileEl('One.txt').find('td:first'), uploadData);
 
 				expect(ev).not.toEqual(false);
+				expect(uploadData.refused).toEqual(false);
 				expect(uploadData.targetDir).toEqual('/subdir');
 			});
 			it('drop on a folder row inside the table triggers upload to target folder', function() {
@@ -3480,6 +3491,87 @@ describe('OCA.Files.FileList tests', function() {
 
 				highlightStub.restore();
 			});
+		});
+	});
+	describe('when the content cannot be loaded', function() {
+		var answers, clock, getFolderContentsStub;
+
+		beforeEach(function() {
+			clock = sinon.useFakeTimers();
+			answers = [];
+			getFolderContentsStub = sinon.stub(filesClient, 'getFolderContents').callsFake(function() {
+				var answer = $.Deferred();
+				answers.push(answer);
+				return answer.promise();
+			});
+			fileList.setFiles(testFiles);
+			fileList.changeDirectory('/broken');
+		});
+		afterEach(function() {
+			OC._userIsNavigatingAway = false;
+			getFolderContentsStub.restore();
+			clock.restore();
+		});
+
+		function $hint() {
+			return fileList.$el.find('.oco-load-failed:not(.hidden)');
+		}
+
+		it('says so instead of keeping the rows of the previous folder', function() {
+			answers[0].reject(502);
+
+			expect(fileList.getCurrentDirectory()).toEqual('/broken');
+			expect(fileList.$fileList.find('tr').length).toEqual(0);
+			expect($hint().text()).toContain('server response 502');
+			expect(fileList.$el.find('#emptycontent').hasClass('hidden')).toEqual(true);
+			expect(fileList.$el.find('.mask').length).toEqual(0);
+		});
+		it('tries again on demand', function() {
+			answers[0].reject(502);
+			$hint().find('button').click();
+
+			expect(getFolderContentsStub.calledTwice).toEqual(true);
+			expect(getFolderContentsStub.lastCall.args[0]).toEqual('/broken');
+			expect($hint().length).toEqual(0);
+
+			answers[1].resolve(200, [testRoot].concat(testFiles));
+			expect(fileList.$el.find('.oco-load-failed').length).toEqual(0);
+			expect(fileList.$fileList.find('tr').length).toEqual(testFiles.length);
+		});
+		it('waits while the user is leaving the page', function() {
+			OC._userIsNavigatingAway = true;
+			answers[0].reject(0);
+			clock.tick(5000);
+			expect($hint().length).toEqual(0);
+			expect(fileList.$el.find('.mask').length).toEqual(1);
+
+			OC._userIsNavigatingAway = false;
+			clock.tick(100);
+			expect($hint().text()).toContain('no connection to the server');
+			expect(fileList.$el.find('.mask').length).toEqual(0);
+		});
+		it('forgets the failure when another folder was opened meanwhile', function() {
+			answers[0].reject(0);
+			fileList.changeDirectory('/other');
+			answers[1].resolve(200, [testRoot].concat(testFiles));
+			clock.tick(500);
+
+			expect($hint().length).toEqual(0);
+			expect(fileList.$fileList.find('tr').length).toEqual(testFiles.length);
+		});
+		it('names the folder and not the root it returns to', function() {
+			answers[0].reject(503);
+
+			expect(fileList.getCurrentDirectory()).toEqual('/');
+			expect(notificationStub.calledOnce).toEqual(true);
+			expect(notificationStub.getCall(0).args[0]).toContain('"/broken"');
+		});
+		it('does not try the root over and over', function() {
+			answers[0].reject(503);
+			answers[1].reject(503);
+
+			expect(getFolderContentsStub.calledTwice).toEqual(true);
+			expect($hint().text()).toContain('server response 503');
 		});
 	});
 	describe('Handling errors', function () {

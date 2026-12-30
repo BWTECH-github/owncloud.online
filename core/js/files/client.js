@@ -64,6 +64,37 @@
 		this._client.xhrProvider = _.bind(this._xhrProvider, this);
 	};
 
+	/**
+	 * Sagt, ob statt des Servers ein vorgeschalteter Dienst geantwortet hat.
+	 *
+	 * Läuft dessen Anmeldung ab (SSO- oder Filter-Proxy), kommt auf jede Anfrage
+	 * seine Anmeldeseite, mit Status 200. Der Server hat die Anfrage dann nie
+	 * gesehen. Mit einer Webseite antwortet er nur, wenn eine Datei gelesen wird.
+	 *
+	 * @param {string} method HTTP-Verb der Anfrage
+	 * @param {XMLHttpRequest} xhr beantwortete Anfrage
+	 * @return {boolean}
+	 */
+	Client.isForeignPage = function(method, xhr) {
+		return method !== 'GET' && xhr.status === 200
+			&& /^text\/html/i.test(xhr.getResponseHeader('Content-Type') || '');
+	};
+
+	// Gilt für jeden, der die Bibliothek benutzt, auch für Versionen und
+	// Kommentare: Umbenennen, Verschieben und Löschen meldeten sonst Erfolg,
+	// obwohl nichts geschehen war.
+	var send = dav.Client.prototype.request;
+	dav.Client.prototype.request = function(method) {
+		return send.apply(this, arguments).then(function(result) {
+			if (Client.isForeignPage(method, result.xhr)) {
+				// bietet „Seite neu laden“ an - dort kann man sich wieder anmelden
+				OC._processAjaxError({status: 0});
+				return {body: '', status: 0, xhr: result.xhr};
+			}
+			return result;
+		});
+	};
+
 	Client.NS_OWNCLOUD = 'http://owncloud.org/ns';
 	Client.NS_DAV = 'DAV:';
 
@@ -407,6 +438,12 @@
 				return result;
 			}
 			var xml = response.xhr.responseXML;
+			if (!xml) {
+				// Kein XML: Da antwortet ein Proxy oder die Fehlerseite des
+				// Webservers. Der Zugriff auf null brach hier ab, das Versprechen
+				// blieb offen, und kein Aufrufer erfuhr vom Fehler.
+				return result;
+			}
 			var messages = xml.getElementsByTagNameNS('http://sabredav.org/ns', 'message');
 			var exceptions = xml.getElementsByTagNameNS('http://sabredav.org/ns', 'exception');
 			if (messages.length) {

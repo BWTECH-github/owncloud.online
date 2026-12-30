@@ -1,6 +1,7 @@
 OC.L10N.register(
     "comments",
     {
+    "Could not load the comments" : "Die Kommentare konnten nicht geladen werden",
     "Type in a new comment..." : "Neuer Kommentar...",
     "Delete comment" : "Kommentar löschen",
     "Post" : "Speichern",

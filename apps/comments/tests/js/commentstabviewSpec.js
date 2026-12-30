@@ -97,6 +97,18 @@ describe('OCA.Comments.CommentsTabView tests', function() {
 			expect(view.$el.find('.comments li').length).toEqual(0);
 		});
 
+		it('stops loading and says so when the comments cannot be fetched', function() {
+			var showStub = sinon.stub(OC.Notification, 'show');
+			view.setFileInfo(fileInfoModel);
+			view.collection.trigger('request', 'REPORT');
+			expect(view.$el.find('.loading').hasClass('hidden')).toEqual(false);
+			view.collection.trigger('error', view.collection, {status: 502});
+
+			expect(view.$el.find('.loading').hasClass('hidden')).toEqual(true);
+			expect(showStub.calledOnce).toEqual(true);
+			showStub.restore();
+		});
+
 		it('renders comments', function() {
 			view.setFileInfo(fileInfoModel);
 			view.collection.set(testComments);

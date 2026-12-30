@@ -180,6 +180,9 @@
 						} else if (hadFocus) {
 							context.fileList.findFileEl(fileName).find('.action-favorite').focus();
 						}
+					}, function() {
+						// die Meldung zeigt applyFileTags
+						context.fileInfoModel.trigger('busy', context.fileInfoModel, false);
 					});
 				}
 			});

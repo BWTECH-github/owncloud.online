@@ -1414,8 +1414,10 @@
 	};
 
 	S.uploadPanel = function () {
-		var feld = document.getElementById('file_upload_start');
-		if (!feld || typeof $ === 'undefined') {
+		// Ohne Bedingung an das Feld der Dateiliste: "Neu" in Favoriten oder
+		// Freigaben legt sein eigenes erst beim Klick an, und wer direkt dort
+		// einstieg, sah von seinem Upload nichts.
+		if (typeof $ === 'undefined') {
 			return;
 		}
 
@@ -1588,9 +1590,7 @@
 			weg.setAttribute('title', t('core', 'Cancel'));
 			weg.appendChild(symbol('actions/close.svg', 'oco-icon'));
 			weg.addEventListener('click', function () {
-				var feldJetzt = document.getElementById('file_upload_start');
-				var uploader = (feldJetzt && typeof $ !== 'undefined')
-					? $(feldJetzt).data('oc-uploader') : null;
+				var uploader = z.__ocoUploader;
 				var daten = z.__ocoDaten;
 				if (uploader && daten) {
 					// Der Uploader fuehrt die Uebertragung, nicht das Widget:
@@ -1775,16 +1775,31 @@
 		};
 
 		$(document).on('fileuploadadd', function (e, data) {
+			// Einen leeren Ordner legt der Uploader nur an, ein Ende meldet er
+			// dafür nicht: Seine Zeile stand dauerhaft auf "Wartet" und hielt
+			// den Kasten offen.
+			var dateien = (data.files || []).filter(function (f) {
+				return !f.isDirectory;
+			});
+			// Nur was OC.Uploader hochlädt - Profilbild und Logo nutzen dasselbe
+			// Werkzeug, aber keinen Uploader.
+			var uploader = $(e.target).data('oc-uploader');
+			if (!uploader || !dateien.length) {
+				return;
+			}
 			if (einklappen !== null) {
 				window.clearTimeout(einklappen);
 				einklappen = null;
 			}
 			aufbauen();
-			(data.files || []).forEach(function (f) {
+			dateien.forEach(function (f) {
 				var z = zeile(f);
 				// Die Uebertragungsdaten an der Zeile merken - nur ueber sie
 				// laesst sich der Upload anhalten und fortsetzen.
 				z.__ocoDaten = data;
+				// Das Kreuz braucht den Uploader, der diese Datei kennt: "Neu" in
+				// den Favoriten hat einen anderen als die Dateiliste.
+				z.__ocoUploader = uploader;
 				// Die Zeile wird ueber den Dateinamen wiederverwendet, und die
 				// Tabelle lebt nach fileuploadstop noch vier Sekunden weiter.
 				// Wird dieselbe Datei in dieser Zeit erneut hochgeladen, stand
@@ -1882,6 +1897,61 @@
 				return;
 			}
 			var z = zeilen[schluessel(data.files[0])];
+			var uploader = $(e.target).data('oc-uploader');
+			var upload = uploader && uploader.getUpload(data);
+			if (z && upload && upload.finished && upload.finished.state() !== 'resolved') {
+				wirdZusammengesetzt(z, upload);
+				return;
+			}
+			fertigMelden(z);
+		});
+
+		/**
+		 * Alle Blöcke einer großen Datei sind da, der Server setzt sie jetzt
+		 * zusammen - bei vielen Gigabyte Minuten. Hier stand schon "Fertig",
+		 * auch wenn das danach scheiterte und die Datei fehlte.
+		 */
+		var wirdZusammengesetzt = function (z, upload) {
+			var zustand = z.querySelector('.oco-upload-state');
+			var zeigen = function () {
+				zustand.textContent = upload.assemblyPercent === null
+					? t('files', 'Processing files...')
+					: t('files', 'Processing files ({percent} %)...', { percent: upload.assemblyPercent });
+			};
+			zeigen();
+			var takt = window.setInterval(zeigen, 1000);
+			// Der Zusammenbau lässt sich nicht mehr aufhalten.
+			kreuzEntfernen(z);
+			upload.finished.always(function () {
+				window.clearInterval(takt);
+			}).then(function () {
+				fertigMelden(z);
+				einklappenPlanen();
+			}, function () {
+				zustand.textContent = t('core', 'Error');
+				z.__ocoDaten = null;
+				einklappenPlanen();
+			});
+		};
+
+		var kreuzEntfernen = function (z) {
+			var kreuz = z.querySelector('.oco-upload-cancel');
+			if (!kreuz) {
+				return;
+			}
+			// Erst entfernen, dann retten - sonst fand die Suche als
+			// ersten Abbrechen-Knopf genau diesen, und der Fokus fiel
+			// mit ihm auf body.
+			var fokusDrin = kreuz.contains(document.activeElement);
+			kreuz.parentNode.removeChild(kreuz);
+			if (fokusDrin) {
+				fokusRetten(panel.querySelector('.oco-upload-cancel')
+					|| panel.querySelector('.oco-uploads-close')
+					|| document.getElementById('app-content'));
+			}
+		};
+
+		var fertigMelden = function (z) {
 			if (z) {
 				z.querySelector('.oco-upload-bar-fill').style.width = '100%';
 				// Auch der gemeldete Wert muss ans Ende: bei einem Server im
@@ -1902,67 +1972,60 @@
 				// An einer hochgeladenen Datei gibt es nichts mehr
 				// abzubrechen - der Knopf verschwindet, statt ins Leere zu
 				// zeigen.
-				var wegFertig = z.querySelector('.oco-upload-cancel');
-				if (wegFertig) {
-					// Erst entfernen, dann retten - sonst fand die Suche als
-					// ersten Abbrechen-Knopf genau diesen, und der Fokus fiel
-					// mit ihm auf body.
-					var fokusDrin = wegFertig.contains(document.activeElement);
-					wegFertig.parentNode.removeChild(wegFertig);
-					if (fokusDrin) {
-						fokusRetten(panel.querySelector('.oco-upload-cancel')
-							|| panel.querySelector('.oco-uploads-close')
-							|| document.getElementById('app-content'));
-					}
-				}
+				kreuzEntfernen(z);
 			}
 			fertig++;
 			panel.querySelector('.oco-uploads-title').textContent =
 				t('core', '{done} of {total} uploaded', { done: fertig, total: gesamtZahl });
-		});
+		};
 
 		$(document).on('fileuploadfail', function (e, data) {
 			if (!panel || !data || !data.files || !data.files[0]) {
 				return;
 			}
-			// Abgebrochen, nicht gescheitert: weder Fehler noch Warten,
-			// sondern weg - wie mit dem Kreuz an der Zeile.
-			// Ausnahme Stillstand: upload.retry() in apps/files/js/file-upload.js
-			// bricht die hängende Anfrage selbst ab (data.stalled = true), und
-			// ein Upload in Blöcken setzt danach fort - die Zeile muss bleiben.
-			// Entschieden wird erst nach dem fail-Rückruf des Uploaders, der
-			// nach diesem Ereignis läuft: sind die Versuche erschöpft, nimmt er
-			// stalled dort zurück. Ein Upload ohne Blöcke wird nicht fortgesetzt
-			// ("Upload abgebrochen.") - seine Zeile geht wie bei jedem Abbruch.
-			if (data.errorThrown === 'abort') {
-				var abgebrochen = schluessel(data.files[0]);
-				window.setTimeout(function () {
-					if (!(data.stalled && data.isChunked)) {
-						zeileEntfernen(abgebrochen);
+			var schl = schluessel(data.files[0]);
+			var uploader = $(e.target).data('oc-uploader');
+			// Entschieden wird erst nach dem fail-Rückruf des Uploaders
+			// (apps/files/js/file-upload.js), der nach diesem Ereignis läuft:
+			// Eine große Datei setzt er nach einem Aussetzer oder Stillstand
+			// selbst fort. Ihre Zeile stand bis dahin auf "Fehler", und der
+			// Kasten ging zu, obwohl weiter hochgeladen wurde.
+			window.setTimeout(function () {
+				var f = zeilen[schl];
+				var upload = uploader && uploader.getUpload(data);
+				var zustandF = f && f.querySelector('.oco-upload-state');
+				if (upload && upload.isWaitingForRetry) {
+					if (zustandF) {
+						zustandF.textContent = t('core', 'Waiting');
 					}
-				}, 0);
-				return;
-			}
-			var f = zeilen[schluessel(data.files[0])];
-			if (f) {
-				f.__ocoFertig = true;
-				f.__ocoDaten = null;
+					eta('');
+					return;
+				}
+				// Abgebrochen, nicht gescheitert: weder Fehler noch Warten,
+				// sondern weg - wie mit dem Kreuz an der Zeile.
+				if (data.errorThrown === 'abort') {
+					zeileEntfernen(schl);
+					return;
+				}
+				if (f) {
+					f.__ocoFertig = true;
+					f.__ocoDaten = null;
+				}
 				// Sichtbar machen, dass diese Zeile gescheitert ist. Sie stand
 				// sonst bis in alle Ewigkeit auf "Wartet" - der Grund
 				// (Kontingent, Netz) steht in der Meldung oben, hier stand
 				// eine Unwahrheit.
-				var zustandF = f.querySelector('.oco-upload-state');
 				if (zustandF) {
 					zustandF.textContent = t('core', 'Error');
 					zustandF.classList.remove('oco-upload-state--done');
 				}
-			}
-			// Nach einem Fehlschlag laeuft nichts mehr, wofuer eine Restzeit
-			// gaelte - der Kopf sagte sonst weiter etwas voraus.
-			if (!nochOffen()) {
-				eta('');
-			}
-			einklappenPlanen();
+				// Nach einem Fehlschlag laeuft nichts mehr, wofuer eine Restzeit
+				// gaelte - der Kopf sagte sonst weiter etwas voraus.
+				if (!nochOffen()) {
+					eta('');
+				}
+				einklappenPlanen();
+			}, 0);
 		});
 
 		$(document).on('fileuploadstop', function () {

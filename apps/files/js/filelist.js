@@ -776,6 +776,69 @@
 		},
 
 		/**
+		 * Zurück zur Wurzel, weil sich ein Ordner nicht laden ließ. Steht die
+		 * Liste schon dort, sagt sie das an Ort und Stelle.
+		 *
+		 * @param {int} status HTTP-Status
+		 */
+		_goHomeAfterFailure: function(status) {
+			if (this.getCurrentDirectory() === '/') {
+				this._showLoadFailed(status);
+			} else {
+				this.changeDirectory('/');
+			}
+		},
+
+		/**
+		 * Sagt anstelle der Zeilen, dass sich der Inhalt nicht laden ließ, und
+		 * bietet einen neuen Versuch an.
+		 *
+		 * Pfadleiste und Adresse nennen dann schon den neuen Ordner. Die Zeilen
+		 * des vorigen blieben bisher stehen und sahen aus wie sein Inhalt.
+		 *
+		 * @param {int} [status] HTTP-Status, 0 ohne Antwort
+		 * @param {bool} [staying] der Nutzer verlässt die Seite nicht gerade
+		 */
+		_showLoadFailed: function(status, staying) {
+			var self = this;
+			if (status === 401) {
+				// Sitzung abgelaufen: Die Seite lädt gleich neu (core/js/js.js)
+				return;
+			}
+			if (status === 0 && !staying) {
+				// Verlässt der Nutzer gerade die Seite, bricht der Browser den
+				// Abruf ab. Das ist erst einen Augenblick später zu erkennen, so
+				// lange bleibt die Maske stehen.
+				this.showMask();
+				this._loadFailedTimer = window.setTimeout(function() {
+					if (!self.isDestroyed()) {
+						self._showLoadFailed(status, !OC._userIsNavigatingAway);
+					}
+				}, 100);
+				return;
+			}
+			this.hideMask();
+			this.setFiles([]);
+			this.$el.find('#emptycontent').addClass('hidden');
+			var $retry = $('<button type="button" class="oco-btn-primary oco-btn-gross"></button>')
+				.text(t('files', 'Try again'))
+				.on('click', function() {
+					// Scheitert es wieder, steht dieser Hinweis gleich wieder da.
+					self.changeDirectory(self.getCurrentDirectory(), false, true).catch(function(fehler) {
+						console.warn('Verzeichniswechsel fehlgeschlagen', fehler);
+					});
+				});
+			$('<div class="emptyfilelist emptycontent oco-load-failed" role="alert"></div>')
+				.append('<div class="icon-error"></div>')
+				.append($('<h2></h2>').text(t('files', 'The content could not be loaded')))
+				.append($('<p></p>').text(status >= 400
+					? t('files', 'server response {status}', {status: status})
+					: t('files', 'no connection to the server')))
+				.append($('<div class="oco-empty-actions"></div>').append($retry))
+				.insertBefore(this.$table);
+		},
+
+		/**
 		 * Sagt, ob destroy() schon gelaufen ist.
 		 *
 		 * Der Ereignis-Namensraum ist die Lebendigkeitsmarke: initialize() setzt
@@ -2301,6 +2364,8 @@
 		setFiles: function(filesArray) {
 			var self = this;
 
+			this.$table.siblings('.oco-load-failed').remove();
+
 			// detach to make adding multiple rows faster
 			this.files = filesArray;
 			// Zu welchem Verzeichnis diese Liste gehört - siehe _nextPage.
@@ -2832,7 +2897,11 @@
 					// behandelt - Meldung gezeigt, zur Wurzel gewechselt - und gibt
 					// das mit false zurück. jQuery 2 reicht den Rückgabewert eines
 					// Fehlerrückrufs in then() als Ablehnung weiter.
-					if (grund !== ABGEBROCHEN && grund !== false) {
+					if (grund === false) {
+						if (herkunft) {
+							self._fokusInLeerzustand();
+						}
+					} else if (grund !== ABGEBROCHEN) {
 						// Kein aufgegebener Abruf, sondern ein Fehler beim
 						// Verarbeiten der Antwort. Der darf nicht spurlos in dieser
 						// Zusage verschwinden.
@@ -2896,7 +2965,6 @@
 		 * @param {string} nachDir neues Verzeichnis
 		 */
 		_fokusNachWechsel: function(herkunft, vonDir, nachDir) {
-			var self = this;
 			if (!herkunft) {
 				return;
 			}
@@ -2918,14 +2986,23 @@
 				$ziel.focus();
 				return;
 			}
-			// Leerer Ordner: die Knöpfe des Leerzustands setzt die Schale gleich
-			// danach ein (owncloud-online-screens.js, emptyState).
+			this._fokusInLeerzustand();
+		},
+
+		/**
+		 * Setzt einen verlorenen Fokus auf das Erste, was anstelle der Zeilen
+		 * steht: im leeren Ordner die Knöpfe, die die Schale gleich danach
+		 * einsetzt (owncloud-online-screens.js, emptyState), sonst „Erneut
+		 * versuchen“ (_showLoadFailed).
+		 */
+		_fokusInLeerzustand: function() {
+			var self = this;
 			window.setTimeout(function() {
 				var jetzt = document.activeElement;
 				if (jetzt && jetzt !== document.body) {
 					return;
 				}
-				self.$el.find('#emptycontent:not(.hidden)').find('a[href], button')
+				self.$el.find('#emptycontent:not(.hidden), .oco-load-failed').find('a[href], button')
 					.filter(':visible').first().focus();
 			}, 250);
 		},
@@ -3104,39 +3181,38 @@
 			delete this._reloadCall;
 			this.hideMask();
 
+			// Die Meldungen nennen den Ordner, der sich nicht laden ließ - vor dem
+			// Sprung zur Wurzel gelesen, danach stünde hier immer „/“.
+			var dir = this.getCurrentDirectory();
+
 			if (status === 401) {
 				return false;
 			}
 
 			// Firewall Blocked request?
 			if (status === 403 || status === 400) {
-				// Go home
-				this.changeDirectory('/');
+				this._goHomeAfterFailure(status);
 				OC.Notification.show(t('files', 'This operation is forbidden'), {type: 'error'});
 				return false;
 			}
 
 			// Did share service die or something else fail?
 			if (status === 500) {
-				// Go home
-				this.changeDirectory('/');
+				this._goHomeAfterFailure(status);
 				OC.Notification.show(
-					t('files', 'Directory "{dir}" is unavailable, please contact the administrator', { dir:this.getCurrentDirectory() }),
+					t('files', 'Directory "{dir}" is unavailable, please contact the administrator', {dir: dir}, undefined, {escape: false}),
 					{type: 'error'}
 				);
 				return false;
 			}
 
 			if (status === 503) {
-				// Go home
-				if (this.getCurrentDirectory() !== '/') {
-					this.changeDirectory('/');
-					// TODO: read error message from exception
-					OC.Notification.show(
-						t('files', 'Storage for "{dir}" is temporarily not available', { dir:this.getCurrentDirectory() }),
-						{type: 'error'}
-					);
-				}
+				this._goHomeAfterFailure(status);
+				// TODO: read error message from exception
+				OC.Notification.show(
+					t('files', 'Storage for "{dir}" is temporarily not available', {dir: dir}, undefined, {escape: false}),
+					{type: 'error'}
+				);
 				return false;
 			}
 
@@ -3145,24 +3221,26 @@
 				var currentDir = OC.basename(this.getCurrentDirectory());
 				var currentDirInfo = this.findFileEl(currentDir);
 				if (currentDirInfo.attr('data-mounttype') == 'shared-root') {
-					OC.Notification.show(t('files', 'Shared directory "{dir}" is not available, remove the share or contact it\'s owner to reshare.', { dir:this.getCurrentDirectory() }),
+					OC.Notification.show(t('files', 'Shared directory "{dir}" is not available, remove the share or contact it\'s owner to reshare.', {dir: dir}, undefined, {escape: false}),
 						{type: 'error'}
 					);
 				} else {
 					OC.Notification.show(
-						t('files', 'Directory "{dir}" not found', { dir:this.getCurrentDirectory() }),
+						t('files', 'Directory "{dir}" not found', {dir: dir}, undefined, {escape: false}),
 						{type: 'error'}
 					);
 				}
 
-				// go back home
-				this.changeDirectory('/');
+				this._goHomeAfterFailure(status);
 				return false;
 			}
 
-			// aborted ?
-			if (status === 0){
-				return true;
+			// Keine Verbindung (0), ein Proxy ohne Server dahinter (502, 504) oder
+			// ein anderer Fehler: hier bleiben, ein neuer Versuch kann gelingen.
+			// Überholte Abrufe kommen nicht hierher (siehe _makeReloadCallback).
+			if (!status || status >= 400) {
+				this._showLoadFailed(status);
+				return false;
 			}
 
 			// Einen Ordner, den es nicht gibt, meldet der DAV-Client NICHT als
@@ -3179,7 +3257,7 @@
 			// eindeutig "nicht da". Behandelt wird das wie der 404 oben.
 			if (!result.length) {
 				OC.Notification.show(
-					t('files', 'Directory "{dir}" not found', { dir: this.getCurrentDirectory() }),
+					t('files', 'Directory "{dir}" not found', {dir: dir}, undefined, {escape: false}),
 					{type: 'error'}
 				);
 				this.changeDirectory('/');
@@ -4646,6 +4724,9 @@
 		 * @see OCA.Files.FileList#hideMask
 		 */
 		showMask: function() {
+			// Hier beginnt ein neuer Abruf, der Fehler des vorigen zählt nicht mehr
+			window.clearTimeout(this._loadFailedTimer);
+
 			// in case one was shown before
 			var $mask = this.$el.find('.mask');
 			if ($mask.exists()) {
@@ -4654,6 +4735,7 @@
 
 			this.$table.addClass('hidden');
 			this.$el.find('#emptycontent').addClass('hidden');
+			this.$table.siblings('.oco-load-failed').addClass('hidden');
 
 			$mask = $('<div class="mask transparent"></div>');
 
@@ -5325,7 +5407,8 @@
 
 				if (self.$el.hasClass('hidden')) {
 					// do not upload to invisible lists
-					return false;
+					e.preventDefault();
+					return;
 				}
 
 				var dropTarget = $(e.originalEvent.delegatedEvent.target);
@@ -5351,8 +5434,11 @@
 					// if permissions are specified, only allow if create permission is there
 					var permissions = dropTarget.data('permissions');
 					if (!_.isUndefined(permissions) && (permissions & OC.PERMISSION_CREATE) === 0) {
+						// Ein Rückgabewert kommt beim Uploader nicht an: Trotz der
+						// Meldung ging die Datei in den gerade offenen Ordner
+						e.preventDefault();
 						self._showPermissionDeniedNotification();
-						return false;
+						return;
 					}
 					var dir = dropTarget.data('file');
 					// if from file list, need to prepend parent dir
@@ -5374,8 +5460,9 @@
 					// cancel uploads to current dir if no permission
 					var isCreatable = (self.getDirectoryPermissions() & OC.PERMISSION_CREATE) !== 0;
 					if (!isCreatable) {
+						e.preventDefault();
 						self._showPermissionDeniedNotification();
-						return false;
+						return;
 					}
 
 					// we are dropping somewhere inside the file list, which will

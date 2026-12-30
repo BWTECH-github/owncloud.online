@@ -360,6 +360,7 @@
 				url: OC.linkToOCS('apps/files_sharing/api/v1') + 'shares',
 				/* jshint camelcase: false */
 				data: requestData,
+				dataType: 'json',
 				type: 'GET',
 				beforeSend: function(xhr) {
 					xhr.setRequestHeader('OCS-APIREQUEST', 'true');
@@ -375,6 +376,7 @@
 						format: 'json',
 						include_tags: true
 					},
+					dataType: 'json',
 					type: 'GET',
 					beforeSend: function(xhr) {
 						xhr.setRequestHeader('OCS-APIREQUEST', 'true');
@@ -398,6 +400,12 @@
 			this.$el.find('#headerSharedWith').text(
 				t('files_sharing', this._sharedWithUser ? 'Shared by' : 'Shared with')
 			);
+
+			if (!shares[0]) {
+				// gescheitert: Dann kommt die Anfrage selbst statt ihrer Antworten
+				this._showLoadFailed(shares.status);
+				return false;
+			}
 
 			var files = [];
 

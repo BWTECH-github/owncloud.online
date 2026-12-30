@@ -3360,6 +3360,13 @@ body.oco-shell #content.app-files #app-content > #app-content-view > .emptyfilel
 	margin: var(--oco-space-4);
 }
 
+/* Inhalt nicht geladen (filelist.js, _showLoadFailed): Abgelegt werden kann hier
+   gerade nichts, also ohne den Rahmen der Ablagefläche. */
+body.oco-shell .emptyfilelist.emptycontent.oco-load-failed {
+	background: none;
+	border: none;
+}
+
 /* Die Symbolkachel 88 mit weichem Teal-Schatten. */
 body.oco-shell #emptycontent .icon-folder,
 body.oco-shell #emptycontent [class^="icon-"],

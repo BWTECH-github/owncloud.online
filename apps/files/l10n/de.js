@@ -6,6 +6,8 @@ OC.L10N.register(
     "Storage invalid" : "Speicher ungültig",
     "Unknown error" : "Unbekannter Fehler",
     "All files" : "Alle Dateien",
+    "The content could not be loaded" : "Der Inhalt konnte nicht geladen werden",
+    "Try again" : "Erneut versuchen",
     "Could not load the view" : "Die Ansicht konnte nicht geladen werden",
     "File could not be found" : "Datei konnte nicht gefunden werden",
     "Close" : "Schließen",
@@ -195,6 +197,9 @@ OC.L10N.register(
     "Folder \"{name}\" created" : "Ordner „{name}“ angelegt",
     "\"{name}\" created in \"All files\"" : "„{name}“ in „Alle Dateien“ angelegt",
     "Uploaded to \"All files\"" : "In „Alle Dateien“ hochgeladen",
-    "Pin details" : "Details anheften"
+    "Pin details" : "Details anheften",
+    "_%n item was not uploaded because the browser cannot read it: {files}._::_%n items were not uploaded because the browser cannot read them: {files}._" : ["%n Eintrag wurde nicht hochgeladen, weil der Browser ihn nicht lesen kann: {files}.","%n Einträge wurden nicht hochgeladen, weil der Browser sie nicht lesen kann: {files}."],
+    "On Windows, this happens with paths longer than 260 characters." : "Unter Windows passiert das bei Pfaden mit mehr als 260 Zeichen.",
+    "The browser cannot read it. It may be open in another program or have changed since you selected it." : "Der Browser kann sie nicht lesen. Vielleicht ist sie in einem anderen Programm geöffnet oder wurde seit der Auswahl geändert."
 },
 "nplurals=2; plural=(n != 1);");

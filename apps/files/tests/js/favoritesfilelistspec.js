@@ -58,6 +58,14 @@ describe('OCA.Files.FavoritesFileList tests', function() {
 			fileList.destroy();
 			fileList = undefined;
 		});
+		it('says so when the favorites cannot be loaded', function() {
+			fetchStub.returns($.Deferred().reject(502, {status: 502, body: ''}).promise());
+
+			fileList.reload();
+
+			expect(fileList.$el.find('.oco-load-failed').text()).toContain('server response 502');
+			expect(fileList.$el.find('.mask').length).toEqual(0);
+		});
 		it('render files', function() {
 			var deferred = $.Deferred();
 			fetchStub.returns(deferred.promise());

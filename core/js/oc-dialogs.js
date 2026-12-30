@@ -1053,7 +1053,17 @@ var OCdialogs = {
 			&& $.contains(this.$filePicker.get(0), document.activeElement);
 		this.$filelist.empty().addClass('icon-loading');
 		this.$filePicker.data('path', dir);
+		var gescheitert = function() {
+			// Die Pfadleiste zeigt den Ordner trotzdem, von dort geht es zurück.
+			self._fillSlug();
+			self.$filelist.removeClass('icon-loading')
+				.append($('<li class="filepicker-leer" role="alert"></li>').text(t('core', 'Loading failed')));
+		};
 		$.when(this._getFileList(dir, this.$filePicker.data('mimetype'))).then(function(response) {
+			if (!response || !response.data || !response.data.files) {
+				gescheitert();
+				return;
+			}
 
 			$.each(response.data.files, function(index, file) {
 				if (file.type === 'dir') {
@@ -1126,7 +1136,7 @@ var OCdialogs = {
 				}
 				$weiter.focus();
 			}
-		});
+		}, gescheitert);
 	},
 	/**
 	 * fills the tree list with directories

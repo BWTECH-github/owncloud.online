@@ -91,7 +91,8 @@ $(document).ready(function() {
 			},
 
 			reloadCallback: function(status, result) {
-				if (result) {
+				// im Fehlerfall kommt hier die Antwort des Servers statt einer Liste
+				if (_.isArray(result)) {
 					// prepend empty dir info because original handler
 					result.unshift({});
 

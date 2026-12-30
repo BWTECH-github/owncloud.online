@@ -254,7 +254,7 @@
 			var kurz = trimmedSearch.length < mindestens;
 			var anfrage = kurz ? view._alleEmpfaenger : null;
 			if (!anfrage) {
-				anfrage = $.get(OC.linkToOCS('apps/files_sharing/api/v1') + 'sharees', {
+				anfrage = $.getJSON(OC.linkToOCS('apps/files_sharing/api/v1') + 'sharees', {
 					format: 'json',
 					search: kurz ? '' : trimmedSearch,
 					perPage: 200,

@@ -642,6 +642,7 @@
 			var path = this.fileInfoModel.getFullPath();
 			return $.ajax({
 				type: 'GET',
+				dataType: 'json',
 				url: this._getUrl('shares', {path: path, reshares: true})
 			});
 		},
@@ -653,6 +654,7 @@
 				this._reshareFetched = true;
 				return $.ajax({
 					type: 'GET',
+					dataType: 'json',
 					url: this._getUrl('shares', {path: path, shared_with_me: true})
 				});
 			} else {

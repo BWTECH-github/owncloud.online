@@ -58,6 +58,29 @@ OC.FileUpload.prototype = {
 	id: null,
 
 	/**
+	 * Pause vor einem neuen Versuch: Es läuft keine Anfrage, aufgegeben ist der
+	 * Upload trotzdem nicht.
+	 *
+	 * @type bool
+	 */
+	isWaitingForRetry: false,
+
+	/**
+	 * Der Zielordner oder der Ordner für die Blöcke wird gerade angelegt, die
+	 * Datei selbst ist noch nicht unterwegs.
+	 *
+	 * @type bool
+	 */
+	isWaitingForFolder: false,
+
+	/**
+	 * Fortschritt des Zusammenbaus auf dem Server in Prozent, null ohne Meldung
+	 *
+	 * @type {int|null}
+	 */
+	assemblyPercent: null,
+
+	/**
 	 * Upload element
 	 *
 	 * @type Object
@@ -336,9 +359,28 @@ OC.FileUpload.prototype = {
 		}
 
 		// wait for creation of the required directory before uploading
+		this.aborted = false;
+		this.isWaitingForFolder = true;
 		$.when(folderPromise, chunkFolderPromise).then(function() {
-			data.submit();
-		}, function() {
+			self.isWaitingForFolder = false;
+			if (!self.aborted) {
+				data.submit();
+			} else if (data.isChunked) {
+				// Der Abbruch kam, bevor es den Ordner für die Blöcke gab
+				self._deleteChunkFolder();
+			}
+		}, function(status) {
+			self.isWaitingForFolder = false;
+			if (self.aborted) {
+				return;
+			}
+			if (status === undefined) {
+				// Dass der Zielordner fehlt, hat ensureFolderExists() schon
+				// gemeldet - einmal, nicht für jede Datei darin.
+				data.textStatus = 'abort';
+				data.skipped = true;
+			}
+			self._folderStatus = status;
 			self.abort();
 		});
 
@@ -351,6 +393,17 @@ OC.FileUpload.prototype = {
 		// Legacy public chunking assembles server-side on the final chunk, so
 		// there is nothing to finalize here.
 		if (!this.data.isChunked || this.data.isLegacyChunk) {
+			var xhr = this.data.response && this.data.response().jqXHR;
+			if (xhr && OC.Files.Client.isForeignPage('PUT', xhr)) {
+				// Die Datei hat den Server nie erreicht, hier stand „Fertig“.
+				OC._processAjaxError({status: 0});
+				return $.Deferred().reject(0, {
+					message: t('files', 'Failed to upload the file "{fileName}": {error}', {
+						fileName: this.getFileName(),
+						error: t('files', 'no connection to the server')
+					}, undefined, {escape: false})
+				}).promise();
+			}
 			return $.Deferred().resolve().promise();
 		}
 
@@ -431,7 +484,7 @@ OC.FileUpload.prototype = {
 								clearStallNotice();
 							}
 							if (obj.total > 0 && obj.progress >= 0) {
-								uploader._assemblyPercent = Math.min(100, Math.floor(obj.progress * 100 / obj.total));
+								self.assemblyPercent = uploader._assemblyPercent = Math.min(100, Math.floor(obj.progress * 100 / obj.total));
 							}
 							var silentFor = now - lastChange;
 							if (silentFor >= uploader._assemblyGiveUpTimeout) {
@@ -480,6 +533,13 @@ OC.FileUpload.prototype = {
 			}
 
 		}).fail( function(status, response) {
+			if (_.contains([0, 502, 504], status)) {
+				// Geantwortet hat nicht der Server, sondern niemand oder ein Proxy,
+				// dem es zu lange dauerte. Zusammengesetzt wird dann oft trotzdem.
+				response = {
+					message: t('files', 'The server did not report whether "{file}" was assembled. Reload the folder later to check whether the file is there.', {file: self.getFileName()}, undefined, {escape: false})
+				};
+			}
 			doneDeferred.reject(status, response);
 		});
 
@@ -509,10 +569,17 @@ OC.FileUpload.prototype = {
 		// (fileuploadfail, setTimeout(retry)) prüft das Flag und setzt einen
 		// abgebrochenen Upload nicht wieder fort.
 		this.aborted = true;
-		if (this.data.isChunked) {
+		if (this.data.isChunked && !this.isWaitingForFolder) {
 			this._deleteChunkFolder();
 		}
 		this.data.stalled = false;
+		if (this.isWaitingForRetry || this.isWaitingForFolder) {
+			// Es läuft keine Anfrage, die das Ende melden könnte. Ohne jqXHR
+			// meldet blueimp es selbst, wie bei einem nie abgeschickten Upload.
+			this.isWaitingForRetry = false;
+			this.deleteUpload();
+			this.data.textStatus = 'abort';
+		}
 		this.data.abort();
 		this.deleteUpload();
 	},
@@ -536,6 +603,30 @@ OC.FileUpload.prototype = {
 		if (this.data.isChunked) {
 			this._deleteChunkFolder();
 		}
+	},
+
+	/**
+	 * Kann der Browser die Datei lesen? Bleibt die Antwort des Servers aus,
+	 * unterscheidet nur das eine abgerissene Verbindung von einer Datei, die ein
+	 * anderes Programm gesperrt oder seit der Auswahl geändert hat.
+	 *
+	 * @return {Promise} löst mit true oder false auf
+	 */
+	isReadable: function() {
+		var deferred = $.Deferred();
+		var file = this.getFile();
+		if (!(file instanceof window.Blob)) {
+			return deferred.resolve(true).promise();
+		}
+		var reader = new window.FileReader();
+		reader.onload = function() {
+			deferred.resolve(true);
+		};
+		reader.onerror = function() {
+			deferred.resolve(false);
+		};
+		reader.readAsArrayBuffer(file.slice(0, 1));
+		return deferred.promise();
 	},
 
 	/**
@@ -618,7 +709,8 @@ OC.FileUpload.prototype = {
 			if (xhr) {
 				return xhr.status;
 			}
-			return null;
+			// Gescheitert schon am Ordner für die Blöcke
+			return this._folderStatus || null;
 		}
 		return this.getResponse().status;
 	},
@@ -709,6 +801,16 @@ OC.Uploader.prototype = _.extend({
 	 * @type int
 	 */
 	_uploadStallTimeout: 60,
+
+	/**
+	 * So oft wird ein Block noch einmal geschickt, wenn der Server zwar
+	 * antwortet, diesen Block aber nicht annimmt (Pausen von 5 bis 25 Sekunden).
+	 * Ist der Server gar nicht erreichbar, zählen die Versuche aus
+	 * upload_stall_retries.
+	 *
+	 * @type int
+	 */
+	_maxRejectedChunks: 5,
 
 	/**
 	 * Ereignis-Namensraum dieser Instanz, mit führendem Punkt.
@@ -957,19 +1059,53 @@ OC.Uploader.prototype = _.extend({
 			|| (status >= 500 && status !== 501 && status !== 507);
 	},
 
+	/**
+	 * Nimmt aus einer Auswahl heraus, was der Browser nicht lesen konnte, und
+	 * nennt es: Pfade über 260 Zeichen unter Windows, fehlende Rechte, inzwischen
+	 * gelöschte Dateien. jquery.fileupload.js legt dafür das Fehlerobjekt des
+	 * Browsers in die Liste. Es kam als Datei „NotFoundError“ auf dem Server an,
+	 * und niemand erfuhr, was fehlt.
+	 *
+	 * @param {Object} data Daten der Ereignisse change und drop
+	 */
+	_skipUnreadable: function(data) {
+		var unreadable = _.filter(data.files, function(file) {
+			return !!file.entry;
+		});
+		if (!unreadable.length) {
+			return;
+		}
+		data.files = _.difference(data.files, unreadable);
+
+		var paths = _.map(unreadable.slice(0, 5), function(error) {
+			var path = error.entry.fullPath.replace(/^\//, '');
+			return '"' + (path.length > 100 ? path.substr(0, 40) + '…' + path.substr(-55) : path) + '"';
+		});
+		if (unreadable.length > paths.length) {
+			paths.push('…');
+		}
+		OC.Notification.show(
+			n('files', '%n item was not uploaded because the browser cannot read it: {files}.',
+				'%n items were not uploaded because the browser cannot read them: {files}.',
+				unreadable.length, {files: paths.join(', ')}, {escape: false})
+			+ ' ' + t('files', 'On Windows, this happens with paths longer than 260 characters.'),
+			{type: 'error'}
+		);
+	},
+
 	showUploadCancelMessage: _.debounce(function() {
 		OC.Notification.show(t('files', 'Upload cancelled.'), {timeout : 7, type: 'error'});
 	}, 500),
 	/**
 	 * Checks the currently known uploads.
-	 * returns true if any hxr has the state 'pending'
+	 * returns true if any hxr has the state 'pending' or will be sent again
 	 * @returns {boolean}
 	 */
 	isProcessing:function() {
 		var count = 0;
 
 		jQuery.each(this._uploads, function(i, upload) {
-			if (upload.isPending()) {
+			if (upload.isWaitingForRetry || upload.isWaitingForFolder || upload.isPending()) {
 				count++;
 			}
 		});
@@ -1100,8 +1236,10 @@ OC.Uploader.prototype = _.extend({
 		// only keep non-conflicting uploads
 		selection.uploads = _.filter(selection.uploads, function(upload) {
 			var file = upload.getFile();
-			if (file.relativePath) {
-				// can't check in subfolder contents, let backend handle this
+			if (file.relativePath || file.isDirectory) {
+				// can't check in subfolder contents, let backend handle this.
+				// Ein leerer Ordner überschreibt nichts, und sein Name allein sagt
+				// nicht, wo er liegt: „Akte/Leer“ galt als Konflikt mit „Leer“.
 				return true;
 			}
 			if (!fileList) {
@@ -1165,6 +1303,10 @@ OC.Uploader.prototype = _.extend({
 		var self = this;
 		this._assemblyPercent = null;
 		window.clearInterval(this._progressBarInterval);
+		if (!this.$uploadprogressbar) {
+			// inzwischen abgebaut (destroy)
+			return;
+		}
 		$('#uploadprogresswrapper .stop').fadeOut();
 		this.$uploadprogressbar.fadeOut(function() {
 			// Der Rückruf läuft erst nach dem Ausblenden (~400 ms). Baut ein
@@ -1270,13 +1412,14 @@ OC.Uploader.prototype = _.extend({
 	 * $(window) (beforeunload), der Abbrechen-Knopf der Fortschrittsanzeige
 	 * und der Intervall-Zähler der Fortschrittsanzeige.
 	 *
-	 * Laufende Uploads werden dabei abgebrochen: nach dem Abbau gibt es keine
-	 * Oberfläche mehr, über die man sie beobachten oder stoppen könnte.
+	 * Laufende Uploads bringt er vorher zu Ende (siehe _detach): Wer während
+	 * des Hochladens zu den Favoriten wechselte, verlor sie ohne ein Wort.
 	 */
 	destroy: function() {
-		// Zuerst abbrechen, solange die Handler noch hängen — so blendet
-		// _hideProgressBar() die Fortschrittsanzeige noch ordentlich aus.
-		this.cancelUploads();
+		if (this._widget && (this.isProcessing() || this._finalizing > 0 || OC.dialogs._fileexistsshown)) {
+			this._detach();
+			return;
+		}
 
 		if (this.$uploadEl) {
 			this.$uploadEl.removeData('oc-uploader');
@@ -1305,6 +1448,51 @@ OC.Uploader.prototype = _.extend({
 		this.fileList = null;
 		this.$uploadEl = null;
 		this.$uploadprogressbar = null;
+	},
+
+	/**
+	 * Löst den Uploader von seiner Dateiliste, solange noch etwas läuft oder
+	 * auf eine Antwort im Konfliktdialog wartet.
+	 *
+	 * Eingabefeld und Fortschrittsanzeige verlassen dafür das Markup der
+	 * Ansicht: Das wird gleich ersetzt, und jQuery räumt dabei alles ab, was
+	 * daran hängt. Das Fortschrittsfeld samt Abbrechen und die Warnung beim
+	 * Verlassen der Seite bleiben. Danach liegt er ohne Arbeit in der Seite.
+	 */
+	_detach: function() {
+		var fileList = this.fileList;
+		if (!fileList) {
+			return;
+		}
+		// Ab hier gehört das Ablegen der nächsten Ansicht
+		this._widget.option('dropZone', $());
+		// Die Bibliothek tauscht das Feld nach jeder Auswahl gegen eine Kopie
+		this.$uploadEl = this._widget.element;
+		var $parked = this.$uploadEl.add(this.$uploadprogressbar.parent());
+		$parked.find('[id]').addBack('[id]').removeAttr('id');
+		$('<div class="hidden" aria-hidden="true"></div>').append($parked).appendTo(document.body);
+
+		if (!this.url) {
+			this.url = function(fileName, dir) {
+				return fileList.getUploadUrl(fileName, dir);
+			};
+		}
+		this.fileList = null;
+		this.off();
+
+		// Wer inzwischen wieder in „Alle Dateien“ ist, soll sie dort auch sehen
+		var show = function(fileName, dir) {
+			var current = window.OCA && OCA.Files && OCA.Files.App && OCA.Files.App.fileList;
+			if (current) {
+				current.addAndFetchFileInfo(fileName, dir);
+			}
+		};
+		this.on('done', function(e, upload) {
+			show(upload.getFileName(), upload.getFullPath());
+		});
+		this.on('createdfolder', function(path) {
+			show(OC.basename(path), OC.dirname(path));
+		});
 	},
 
 	/**
@@ -1376,6 +1564,15 @@ OC.Uploader.prototype = _.extend({
 				limitConcurrentUploads: options.limitConcurrentUploads || 4,
 				maxRetries: options.uploadStallRetries || 3,
 				retryTimeout: 500,
+				change: function(e, data) {
+					self._skipUnreadable(data);
+				},
+				drop: function(e, data) {
+					// lehnt die Dateiliste das Ziel ab, wird ohnehin nichts hochgeladen
+					if (!e.isDefaultPrevented()) {
+						self._skipUnreadable(data);
+					}
+				},
 				//singleFileUploads is on by default, so the data.files array will always have length 1
 				/**
 				 * on first add of every selection
@@ -1469,8 +1666,8 @@ OC.Uploader.prototype = _.extend({
 					if (self._isReceivedSharedFile(file)) {
 						file.isReceivedShare = true;
 					} else {
-						// add size
-						selection.totalBytes += file.size;
+						// add size (leere Ordner haben keine)
+						selection.totalBytes += file.size || 0;
 					}
 
 					// check free space
@@ -1576,6 +1773,10 @@ OC.Uploader.prototype = _.extend({
 						// jQuery Widget Factory uses "namespace-widgetname" since version 1.10.0:
 						var fu = $(this).data('blueimp-fileupload') || $(this).data('fileupload'),
 							retries = upload.data.retries || 0,
+							giveUp = function () {
+								upload.isWaitingForRetry = false;
+								fu._trigger('fail', e, data);
+							},
 							retry = function () {
 								var uid = OC.getCurrentUser().uid;
 								// In der Wartepause abgebrochen: nicht fortsetzen.
@@ -1603,6 +1804,7 @@ OC.Uploader.prototype = _.extend({
 									});
 
 									// clear the previous data:
+									upload.isWaitingForRetry = false;
 									upload.data.stalled = false;
 									data.data = null;
 									// overwrite chunk
@@ -1614,7 +1816,7 @@ OC.Uploader.prototype = _.extend({
 										return;
 									}
 									self.log('failed to retry', status, ex);
-									fu._trigger('fail', e, data);
+									giveUp();
 								});
 							};
 						// Wer seit dem letzten Versuch weitergekommen ist, bekommt
@@ -1622,10 +1824,15 @@ OC.Uploader.prototype = _.extend({
 						// verteilte Einzelaussetzer überstehen.
 						if (data.uploadedBytes > (upload.data.retryBytes || 0)) {
 							retries = 0;
+							upload.data.rejectedChunks = 0;
 						}
-						if (upload && upload.data && upload.data.stalled &&
-							data.uploadedBytes < data.files[0].size &&
-							retries < fu.options.maxRetries) {
+						if (upload.data.transientError) {
+							upload.data.rejectedChunks = (upload.data.rejectedChunks || 0) + 1;
+						}
+						if (data.uploadedBytes < data.files[0].size
+							&& retries < fu.options.maxRetries
+							&& !(upload.data.rejectedChunks > self._maxRejectedChunks)
+							&& !upload.data.isUnreadable) {
 							retries += 1;
 							upload.data.retries = retries;
 							upload.data.retryBytes = data.uploadedBytes;
@@ -1635,7 +1842,20 @@ OC.Uploader.prototype = _.extend({
 								? retries * 5000
 								: retries * fu.options.retryTimeout;
 							upload.data.transientError = false;
-							window.setTimeout(retry, pause);
+							upload.isWaitingForRetry = true;
+							var timer = window.setTimeout(retry, pause);
+							// Eine von Anfang an gesperrte Datei gibt der Browser auch
+							// nach der Pause nicht her. Ging schon etwas durch, bleibt
+							// es beim Warten: Netzlaufwerke kommen zurück.
+							if (!data.uploadedBytes) {
+								upload.isReadable().done(function (readable) {
+									if (!readable && upload.isWaitingForRetry) {
+										window.clearTimeout(timer);
+										upload.data.isUnreadable = true;
+										giveUp();
+									}
+								});
+							}
 							return;
 						}
 						// Retries erschoepft (oder alle Bytes bereits
@@ -1649,6 +1869,10 @@ OC.Uploader.prototype = _.extend({
 						// nicht wieder im Retry-Zweig landet.
 						upload.data.stalled = false;
 					}
+
+					// Die Abonnenten erfahren erst jetzt davon: Was nach einer Pause
+					// weiterläuft, ist nicht gescheitert.
+					self.trigger('fail', e, data);
 
 					var status = null;
 					if (upload) {
@@ -1704,6 +1928,15 @@ OC.Uploader.prototype = _.extend({
 						// not enough space
 						OC.Notification.show(t('files', 'Not enough free space'), {type: 'error'});
 						self.cancelUploads();
+					} else if (upload && status === 0 && data.errorThrown !== 'timeout') {
+						upload.isReadable().done(function(readable) {
+							OC.Notification.show(t('files', 'Failed to upload the file "{fileName}": {error}', {
+								fileName: upload.getFileName(),
+								error: readable
+									? t('files', 'no connection to the server')
+									: t('files', 'The browser cannot read it. It may be open in another program or have changed since you selected it.')
+							}, undefined, {escape: false}), {type: 'error'});
+						});
 					} else {
 						// HTTP connection problem or other error
 						var message = '';
@@ -1764,6 +1997,8 @@ OC.Uploader.prototype = _.extend({
 
 			// initialize jquery fileupload (blueimp)
 			var fileupload = this.$uploadEl.fileupload(this.fileUploadParam);
+			// jQuery Widget Factory uses "namespace-widgetname" since version 1.10.0
+			this._widget = this.$uploadEl.data('blueimp-fileupload') || this.$uploadEl.data('fileupload');
 
 			if (this._supportAjaxUploadWithProgress()) {
 				//remaining time
@@ -1850,7 +2085,6 @@ OC.Uploader.prototype = _.extend({
 					if (data.errorThrown === 'abort') {
 						self._hideProgressBar();
 					}
-					self.trigger('fail', e, data);
 				});
 
 				fileupload.on('fileuploadchunksend' + ns, function(e, data) {
@@ -1874,7 +2108,6 @@ OC.Uploader.prototype = _.extend({
 						data.headers['OC-Chunked'] = '1';
 						delete data.contentRange;
 						delete data.headers['Content-Range'];
-						upload.data.retries = 0;
 						return;
 					}
 
@@ -1884,11 +2117,11 @@ OC.Uploader.prototype = _.extend({
 						'/' + encodeURIComponent(OC.getCurrentUser().uid) +
 						'/' + encodeURIComponent(upload.getId()) +
 						'/' + encodeURIComponent(chunkId);
+					// Die Versuche beginnen erst nach einem Fortschritt neu (retryBytes
+					// in fail). Hier zurückgesetzt, ging ein abgewiesener Block ohne
+					// Ende und ohne Meldung immer wieder an den Server.
 					delete data.contentRange;
 					delete data.headers['Content-Range'];
-
-					// reset retries
-					upload.data.retries = 0;
 				});
 				fileupload.on('fileuploadchunkdone' + ns, function(e, data) {
 					$(data.xhr().upload).unbind('progress');
@@ -1900,7 +2133,9 @@ OC.Uploader.prototype = _.extend({
 					// nicht mehr als "pending", der Schutz vor dem Neuladen der
 					// Seite muss diese Phase trotzdem abdecken.
 					self._finalizing++;
-					upload.done().always(function() {
+					// Das Fortschrittsfeld der Schale wartet darauf mit „Fertig“
+					upload.finished = upload.done();
+					upload.finished.always(function() {
 						self._finalizing = Math.max(0, self._finalizing - 1);
 					}).then(function() {
 						self.trigger('done', e, upload);

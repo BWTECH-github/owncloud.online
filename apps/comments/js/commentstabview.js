@@ -89,12 +89,12 @@
 			this.collection.on('request', this._onRequest, this);
 			this.collection.on('sync', this._onEndRequest, this);
 			this.collection.on('add', this._onAddModel, this);
+			this.collection.on('error', this._onError, this);
 
 			this._avatarsEnabled = !!OC.config.enable_avatars;
 
 			this._commentMaxThreshold = this._commentMaxLength * 0.9;
 
-			// TODO: error handling
 			_.bindAll(this, '_onTypeComment');
 		},
 
@@ -226,6 +226,15 @@
 					}
 				);
 			}
+		},
+
+		_onError: function(source) {
+			// Schreiben, Ändern und Löschen melden ihre Fehler selbst
+			if (source !== this.collection) {
+				return;
+			}
+			this._toggleLoading(false);
+			OC.Notification.show(t('comments', 'Could not load the comments'), {type: 'error'});
 		},
 
 		_onAddModel: function(model, collection, options) {
