@@ -118,6 +118,18 @@ describe('OC.Share.ShareItemModel', function() {
 
 			fetchReshareStub = null;
 		});
+		it('reports when the shares cannot be loaded', function() {
+			var fetchErrorStub = sinon.stub();
+			var syncStub = sinon.stub();
+			model.on('fetchError', fetchErrorStub);
+			model.on('sync', syncStub);
+
+			model.fetch();
+			fetchReshareDeferred.reject();
+
+			expect(fetchErrorStub.calledOnce).toEqual(true);
+			expect(syncStub.calledOnce).toEqual(true);
+		});
 		it('populates properties with parsed response', function() {
 			/* jshint camelcase: false */
 			fetchReshareDeferred.resolve(makeOcsResponse([

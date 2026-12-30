@@ -37,7 +37,7 @@ OC.L10N.register(
     "There was an error with message: " : "Ein Fehler ist aufgetreten mit der Meldung:",
     "External mount error" : "Fehler beim Einbinden des externen Speichers",
     "Couldn't get the list of Windows network drive mount points: empty response from the server" : "Es konnte keine Liste der Windows-Netzlaufwerke erstellt werden: Leere Antwort vom Server",
-    "Some of the configured external mount points are not connected. Please click on the red row(s) for more information" : "Einige der konfigurierten externen Endpunkte sind nicht verbunden. Bitte klicke auf die roten Zeile(n) für weitere Informationen",
+    "Some of the configured external mount points are not connected. Please click on the red row(s) for more information" : "Einige der konfigurierten externen Speicher sind nicht verbunden. Bitte klicke auf die roten Zeilen, um mehr zu erfahren.",
     "Please enter the credentials for the {mount} mount" : "Bitte gib die Anmeldeinformationen für den externen Endpunkt {mount} ein",
     "Username" : "Benutzername",
     "Password" : "Passwort",

@@ -6,9 +6,10 @@
  *
  * See the COPYING-README file.
  *
- * Modified by BW-Tech GmbH on 2026-11-10.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - list local sharees before federated ones in the share autocomplete
+ *   - do not claim that sharing is not allowed when the shares could not be loaded
  *
  */
 
@@ -128,7 +129,11 @@
 			var view = this;
 
 			this.model.on('fetchError', function() {
-				OC.Notification.showTemporary(t('core', 'Share details could not be loaded for this item.'));
+				var hinweis = t('core', 'Share details could not be loaded for this item.');
+				// Ohne Antwort fehlen die Rechte, und der Reiter behauptete
+				// „Teilen ist nicht erlaubt“.
+				view.$el.find('.noSharingPlaceholder').text(hinweis);
+				OC.Notification.showTemporary(hinweis, {type: 'error'});
 			});
 
 			if(!_.isUndefined(options.configModel)) {

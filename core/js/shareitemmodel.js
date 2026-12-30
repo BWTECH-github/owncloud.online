@@ -6,6 +6,10 @@
  *
  * See the COPYING-README file.
  *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - stop the loading spinner and say so when the shares cannot be loaded
+ *
  */
 
 (function() {
@@ -730,7 +734,7 @@
 			// beendet ihn, die Meldung sagt, was los ist.
 			deferred.fail(function() {
 				model.trigger('sync', 'GET', model);
-				OC.Notification.show(t('core', 'An error occurred. Please try again'), {type: 'error'});
+				model.trigger('fetchError');
 			});
 
 			return deferred;

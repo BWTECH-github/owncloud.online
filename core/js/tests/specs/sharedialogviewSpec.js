@@ -1227,6 +1227,16 @@ describe('OC.Share.ShareDialogView', function() {
 			});
 			dialog.render();
 			expect(dialog.$el.find('.noSharingPlaceholder').length).toEqual(1);
+			expect(dialog.$el.find('.noSharingPlaceholder').text()).toEqual('Sharing is not allowed');
+		});
+		it('does not claim that sharing is not allowed when the shares could not be loaded', function() {
+			var showStub = sinon.stub(OC.Notification, 'showTemporary');
+			shareModel.unset('permissions');
+			dialog.render();
+			shareModel.trigger('fetchError');
+			expect(dialog.$el.find('.noSharingPlaceholder').text()).toEqual('Share details could not be loaded for this item.');
+			expect(showStub.calledOnce).toEqual(true);
+			showStub.restore();
 		});
 		it('shows reshare owner for single user share', function() {
 			shareModel.set({
