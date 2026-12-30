@@ -41,6 +41,7 @@
  *     never "not found"
  *   - limited waiting time for a server that accepts connections but does not
  *     answer
+ *   - no part files on ownCloud and Nextcloud servers
  */
 
 namespace OC\Files\Storage;
@@ -86,6 +87,12 @@ class DAV extends Common {
 	private const QUERY_TIMEOUT = 15;
 	/** Dasselbe für eine Ordnerliste, die der Server erst zusammenstellen muss */
 	private const LIST_TIMEOUT = 60;
+	/**
+	 * Auf der Kommandozeile und im Hintergrund wartet niemand auf die Antwort. Ein
+	 * Server, der einen großen Ordner selbst erst einlesen muss, soll dort nicht
+	 * jedes Mal als ausgefallen gelten.
+	 */
+	private const CLI_TIMEOUT_FACTOR = 5;
 	/** So viele Sekunden gilt ein Rechner als nicht erreichbar, siehe checkReachable() */
 	private const UNREACHABLE_TTL = 60;
 
@@ -230,6 +237,17 @@ class DAV extends Common {
 		return $this->personalStorageId('webdav::' . $this->user . '@' . $this->host . '/' . $this->root);
 	}
 
+	/**
+	 * ownCloud und Nextcloud ersetzen eine Datei selbst erst, wenn sie ganz
+	 * angekommen ist. Nextcloud weist Namen auf ".part" außerdem ab, dort ging sonst
+	 * kein einziger Upload.
+	 *
+	 * @return bool
+	 */
+	public function usePartFile() {
+		return \preg_match('#/(remote|public)\.php/#', $this->host . $this->root) !== 1;
+	}
+
 	public function createBaseUri() {
 		$baseUri = 'http';
 		if ($this->secure) {
@@ -295,6 +313,14 @@ class DAV extends Common {
 				return false;
 			}
 			$this->convertException($e, $path);
+		} catch (ParseException $e) {
+			// Der Server antwortet, nur die Liste dieses einen Ordners ist unlesbar, etwa
+			// wegen eines ungültigen Zeichens in einem Dateinamen. Der Speicher ist
+			// deshalb nicht ausgefallen; in der Dateiliste bleibt der Ordner, wie er ist.
+			\OC::$server->getLogger()->warning(
+				'The list of the folder "{path}" on {hostName} is not readable ({reason})',
+				['path' => $path, 'hostName' => $this->host, 'reason' => $e->getMessage()]
+			);
 		} catch (\Exception $e) {
 			$this->convertException($e, $path);
 		}
@@ -391,10 +417,11 @@ class DAV extends Common {
 	 * @throws StorageNotAvailableException keine Verbindung, abgebrochen oder keine Antwort
 	 */
 	private function query($path, array $properties, $depth = 0) {
+		$timeout = ($depth === 0 ? self::QUERY_TIMEOUT : self::LIST_TIMEOUT) * (\OC::$CLI ? self::CLI_TIMEOUT_FACTOR : 1);
 		/* @phan-suppress-next-line PhanUndeclaredMethod */
 		$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_LIMIT, 1);
 		/* @phan-suppress-next-line PhanUndeclaredMethod */
-		$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, $depth === 0 ? self::QUERY_TIMEOUT : self::LIST_TIMEOUT);
+		$this->client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, $timeout);
 		$start = \hrtime(true);
 		try {
 			// client propfind is in \OC\HTTP\Client

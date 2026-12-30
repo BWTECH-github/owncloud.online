@@ -72,6 +72,11 @@ Zu einzelnen Backends:
   dieses Backend unabhängig von jeder Einstellung gesperrt.
 * *SMB Kollaborative* und *Windows-Netzlaufwerk (Kollaborativ)* sind ebenfalls
   auf die Administration beschränkt.
+* Ordner auf einem anderen owncloud.online-Server oder einer Nextcloud binden Sie
+  mit *owncloud.online* oder *WebDAV* ein. *owncloud.online* findet den Pfad auf
+  dem Server selbst, bei *WebDAV* gehört `remote.php/dav/files/<Konto>` dazu.
+  Geprüft mit Nextcloud 33. Hochladen in eine Nextcloud geht mit *WebDAV* erst
+  seit 11.1.5.
 * Nicht jeder Eintrag in der letzten Spalte ist ein Schema. `smb-coll` führt
   ausschließlich `password::sessioncredentials`, `wnd_custom_collaborative`
   führt es zusätzlich. Das ist der *Bezeichner* des Mechanismus *Anmeldedaten
@@ -450,7 +455,8 @@ Freigaben, Links und Favoriten bleiben dabei erhalten, auch wenn währenddessen
 Seit 11.1.5 gilt das ebenso für Speicher vom Typ WebDAV und owncloud.online und
 für Freigaben von anderen Servern. Nimmt ein solcher Server Verbindungen an, ohne
 zu antworten, wartet die erste Anfrage rund 20 Sekunden. Danach wird er
-übersprungen.
+übersprungen. `occ` und die per Cron gestarteten Hintergrundaufgaben warten bis zu
+fünf Minuten, damit der Server auch einen sehr großen Ordner auflisten kann.
 
 ## Papierkorb, Versionen und Verschlüsselung {#papierkorb-und-versionen}
 

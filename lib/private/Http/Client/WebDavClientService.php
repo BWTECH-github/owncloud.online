@@ -25,6 +25,7 @@
  *   - setting 'factory': own subclass of the client with the same connection
  *     settings
  *   - limited time to establish a connection
+ *   - recognize "not found" in the broken answer of a Nextcloud server
  */
 
 namespace OC\Http\Client;
@@ -112,7 +113,7 @@ class WebDavClientService implements IWebDavClientService {
 		} elseif (\is_callable($remoteCheck)) {
 			$client = new GuardedDavClient($settings, $remoteCheck);
 		} else {
-			$client = new \Sabre\DAV\Client($settings);
+			$client = new WebDavClient($settings);
 		}
 		$client->setThrowExceptions(true);
 		$client->addCurlSetting(CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);

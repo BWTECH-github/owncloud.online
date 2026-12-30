@@ -223,9 +223,10 @@ class SyncService {
 			return new TrustedServerClient($settings, $url);
 		};
 		$client = \OC::$server->getWebDavClientService()->newClient($settings);
-		// Ein Server, der nie antwortet, hielte sonst den Hintergrundjob für immer fest.
+		// Ein Server, der nie antwortet, hielte sonst den Hintergrundjob für immer fest. Für ein großes
+		// Adressbuch darf er sich trotzdem Zeit lassen.
 		$client->addCurlSetting(\CURLOPT_LOW_SPEED_LIMIT, 1);
-		$client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, 60);
+		$client->addCurlSetting(\CURLOPT_LOW_SPEED_TIME, 600);
 		return $client;
 	}
 

@@ -22,6 +22,7 @@
 namespace Test\Http\Client;
 
 use OC\Http\Client\GuardedDavClient;
+use OC\Http\Client\WebDavClient;
 use OC\Http\Client\WebDavClientService;
 use OCP\ICertificateManager;
 use OCP\IConfig;
@@ -65,7 +66,7 @@ class WebDavClientServiceTest extends \Test\TestCase {
 
 	/**
 	 * Mit der Einstellung remoteCheck kommt der Client zurück, der jedes Ziel
-	 * prüfen lässt; ohne sie bleibt es beim Sabre-Client.
+	 * prüfen lässt; ohne sie der einfache, der die Antworten von Nextcloud kennt.
 	 */
 	public function testNewClientWithRemoteCheck(): void {
 		$config = $this->createMock(IConfig::class);
@@ -83,7 +84,7 @@ class WebDavClientServiceTest extends \Test\TestCase {
 		$plain = $clientService->newClient(['baseUri' => 'https://davhost/davroot/']);
 
 		$this->assertInstanceOf(GuardedDavClient::class, $guarded);
-		$this->assertNotInstanceOf(GuardedDavClient::class, $plain);
+		$this->assertSame(WebDavClient::class, \get_class($plain));
 	}
 
 	/**

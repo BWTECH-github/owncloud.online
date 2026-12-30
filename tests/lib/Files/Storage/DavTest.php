@@ -1521,8 +1521,11 @@ class DavTest extends TestCase {
 
 		$calls = [
 			'stat' => ['f.txt'], 'file_exists' => ['f.txt'], 'filetype' => ['f.txt'], 'getMimeType' => ['f.txt'], 'getPermissions' => ['f.txt'],
-			'getETag' => ['f.txt'], 'hasUpdated' => ['f.txt', 0], 'opendir' => ['f'], 'getMetaData' => ['f.txt'], 'test' => [],
+			'getETag' => ['f.txt'], 'hasUpdated' => ['f.txt', 0], 'getMetaData' => ['f.txt'], 'test' => [],
 		];
+		if ($outage instanceof DavClientException) {
+			$calls['opendir'] = ['f'];
+		}
 		$answers = [];
 		foreach ($calls as $method => $arguments) {
 			try {
@@ -1532,6 +1535,40 @@ class DavTest extends TestCase {
 			}
 		}
 		$this->assertSame([], $answers);
+	}
+
+	/**
+	 * Ist nur die Liste eines Ordners unlesbar, ist nicht der ganze Speicher
+	 * ausgefallen. Mit false lässt der Scanner den Ordner, wie er ist.
+	 */
+	public function testAnUnreadableListIsNoOutage(): void {
+		$this->davClient->expects($this->once())
+			->method('propfind')
+			->willThrowException(new \Sabre\Xml\LibXMLException([]));
+
+		$this->assertFalse($this->instance->opendir('f'));
+	}
+
+	public function partFileProvider(): array {
+		return [
+			'fremder Server' => ['dav.example.com', '/dav', true],
+			'fremder Server mit ähnlichem Ordner' => ['dav.example.com', '/my-remote.php-files', true],
+			'ownCloud und Nextcloud' => ['cloud.example.com', '/remote.php/webdav', false],
+			'nur ein Unterordner' => ['cloud.example.com', '/remote.php/webdav/Projekte', false],
+			'Installation im Unterordner' => ['example.com', '/cloud/remote.php/dav/files/nina', false],
+			'öffentlicher Link' => ['cloud.example.com', '/public.php/webdav', false],
+			'ganze Adresse im Feld für den Server' => ['cloud.example.com/remote.php/webdav', '', false],
+		];
+	}
+
+	/**
+	 * Nextcloud weist jeden Namen auf ".part" ab.
+	 *
+	 * @dataProvider partFileProvider
+	 */
+	public function testNoPartFilesOnOwnCloudAndNextcloud(string $host, string $root, bool $expected): void {
+		$storage = new \OC\Files\Storage\DAV(['host' => $host, 'root' => $root, 'user' => 'u', 'password' => 'p', 'secure' => true]);
+		$this->assertSame($expected, $storage->usePartFile());
 	}
 
 	/**
@@ -1623,11 +1660,20 @@ class DavTest extends TestCase {
 		$this->assertFalse($this->instance->touch('f.txt', 1508496363));
 	}
 
+	public function timeLimitProvider(): array {
+		return [
+			'im Browser und im Client' => [false, 15, 60],
+			'Kommandozeile und Hintergrundjobs' => [true, 75, 300],
+		];
+	}
+
 	/**
 	 * Abfragen warten nur begrenzt auf ein erstes Lebenszeichen, und die Grenze gilt
 	 * danach nicht weiter: Verschieben darf dauern.
+	 *
+	 * @dataProvider timeLimitProvider
 	 */
-	public function testQueriesDoNotWaitForever(): void {
+	public function testQueriesDoNotWaitForever(bool $cli, int $entryLimit, int $listLimit): void {
 		$limit = null;
 		$seen = [];
 		$this->davClient->method('addCurlSetting')->willReturnCallback(function ($name, $value) use (&$limit) {
@@ -1644,12 +1690,19 @@ class DavTest extends TestCase {
 			return ['statusCode' => 201];
 		});
 
-		$this->instance->stat('f.txt');
-		$this->instance->opendir('d');
-		$this->instance->free_space('d');
-		$this->instance->rename('a.txt', 'b.txt');
+		$before = \OC::$CLI;
+		\OC::$CLI = $cli;
+		try {
+			$this->instance->stat('f.txt');
+			$this->instance->opendir('d');
+			$this->instance->free_space('d');
+			$this->instance->rename('a.txt', 'b.txt');
+		} finally {
+			\OC::$CLI = $before;
+		}
 
-		$this->assertSame([['Eintrag', 15], ['Liste', 60], ['Eintrag', 15], ['Eintrag', 15], ['MOVE', 0]], $seen);
+		$entry = ['Eintrag', $entryLimit];
+		$this->assertSame([$entry, ['Liste', $listLimit], $entry, $entry, ['MOVE', 0]], $seen);
 	}
 
 	/**

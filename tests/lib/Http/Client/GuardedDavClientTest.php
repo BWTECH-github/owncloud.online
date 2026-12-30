@@ -183,41 +183,4 @@ class GuardedDavClientTest extends \Test\TestCase {
 
 		$this->assertArrayNotHasKey(\CURLOPT_RESOLVE, $client->connections[0]);
 	}
-
-	private const BROKEN_START = "<?xml version=\"1.0\"?>\n<d:multistatus xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\"";
-	private const NOT_FOUND = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\">\n"
-		. "  <s:exception>Sabre\\DAV\\Exception\\NotFound</s:exception>\n  <s:message>File with name x could not be located</s:message>\n</d:error>\n";
-
-	private function askNextcloud(string $body): array {
-		$client = $this->newClient(function () {
-			return [];
-		});
-		$client->setThrowExceptions(true);
-		$client->rawResponses = ["HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml\r\n\r\n" . $body];
-		return $client->propFind('x', ['{DAV:}getetag']);
-	}
-
-	public function testMissingFileOfNextcloudIsNotFound(): void {
-		try {
-			$this->askNextcloud(self::BROKEN_START . self::NOT_FOUND);
-			$this->fail('no exception for a missing file');
-		} catch (\Sabre\HTTP\ClientHttpException $e) {
-			$this->assertSame(404, $e->getHttpStatus());
-		}
-	}
-
-	/**
-	 * Eine Liste, die mittendrin abbricht, darf nicht als "nicht gefunden" gelten:
-	 * Sonst verschwände der Ordner beim Empfänger.
-	 */
-	public function testListingThatBreaksOffIsNotMistakenForAMissingFile(): void {
-		$this->expectException(\Sabre\Xml\ParseException::class);
-		$this->askNextcloud(self::BROKEN_START . '><d:response><d:href>/public.php/webdav/x/</d:href></d:response>' . self::NOT_FOUND);
-	}
-
-	public function testCompleteAnswerIsStillRead(): void {
-		$result = $this->askNextcloud(self::BROKEN_START . '><d:response><d:href>/public.php/webdav/x</d:href><d:propstat><d:prop><d:getetag>"abc"</d:getetag></d:prop>'
-			. '<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>');
-		$this->assertSame('"abc"', $result['{DAV:}getetag']);
-	}
 }
