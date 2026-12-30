@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - name the reason if the storage of a file does not answer
  *   - pass the user manager to SharesTool, which looks up share recipients
  *   - every account has its own MCP sessions (UserSessionStore)
  *   - route every MCP path through one strict gate and stop leaking backend errors
@@ -16,6 +17,7 @@
  */
 namespace OCA\OcoMcp\Mcp;
 
+use Mcp\Capability\Registry\ReferenceHandler;
 use OCA\OcoMcp\Tools\AiDocumentsTool;
 use OCA\OcoMcp\Tools\CommentsTool;
 use OCA\OcoMcp\Tools\FilesTool;
@@ -119,6 +121,7 @@ class ServerFactory {
 				. ($writeEnabled ? 'Write and management tools are ENABLED.' : 'This connection is READ-ONLY; write tools are not exposed.')
 			)
 			->setContainer($container)
+			->setReferenceHandler(new StorageAwareReferenceHandler(new ReferenceHandler($container)))
 			->setLogger(new LogAdapter($this->logger))
 			->setSession(new UserSessionStore($this->sessionDir(), $uid));
 

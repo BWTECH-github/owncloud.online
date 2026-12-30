@@ -118,6 +118,10 @@ namespace OCP\Files {
 	}
 	interface IRootFolder {
 	}
+	class StorageInvalidException extends \Exception {
+	}
+	class StorageNotAvailableException extends \Exception {
+	}
 }
 
 namespace OCP\Share {
@@ -752,6 +756,37 @@ namespace {
 		'Freigabe an "BOB": der gebaute Server speichert die Kennung "bob"',
 		\count($freigaben->angelegt) === 1 && $freigaben->angelegt[0]->getSharedWith() === 'bob' && \str_contains($geteilt->antwort, '"isError":false')
 	);
+
+	/* ---------- Verkabelung: ein ausgefallener Speicher wird beim Namen genannt ---------- */
+	foreach ([
+		'antwortet nicht' => new \OCP\Files\StorageNotAvailableException('10.0.0.5: connection refused'),
+		'weist die Anmeldung ab' => new \OCP\Files\StorageInvalidException('401 from 10.0.0.5'),
+	] as $lage => $ausfall) {
+		$gestoert = new class($ausfall) implements \OCP\Files\IRootFolder {
+			public function __construct(private \Exception $ausfall) {
+			}
+			public function getUserFolder($uid) {
+				return new class($this->ausfall) implements \OCP\Files\Folder {
+					public function __construct(private \Exception $ausfall) {
+					}
+					public function get($pfad) {
+						throw $this->ausfall;
+					}
+				};
+			}
+		};
+		foreach ([
+			'files_read' => ['method' => 'tools/call', 'params' => ['name' => 'files_read', 'arguments' => ['path' => '/extern/plan.txt']]],
+			'files_delete' => ['method' => 'tools/call', 'params' => ['name' => 'files_delete', 'arguments' => ['path' => '/extern/plan.txt']]],
+			'Ressource' => ['method' => 'resources/read', 'params' => ['uri' => 'owncloud:///extern%2Fplan.txt']],
+		] as $weg => $nachricht) {
+			$antwort = $anfrage('alice', $nachricht, $letzte->sitzung, [\OCP\Files\IRootFolder::class => $gestoert], true)->antwort;
+			check(
+				"Speicher {$lage}: {$weg} nennt den Grund, aber keine Adresse",
+				\str_contains($antwort, 'The storage of this item is temporarily not available, try again later.') && !\str_contains($antwort, '10.0.0.5')
+			);
+		}
+	}
 
 	entferneVerzeichnis($datenverzeichnis);
 
