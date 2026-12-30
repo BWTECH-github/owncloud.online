@@ -5,8 +5,9 @@
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  * @license AGPL-3.0-only
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - name the reason if the server refuses a change, never leave an empty file behind
  *   - new names must pass the checks of WebDAV, reserved extensions are refused
  *   - the write tools leave alone what is locked over WebDAV (LockGuard)
  *   - files_write and files_mkdir check the create permission on the target folder
@@ -24,10 +25,13 @@ use OC\Files\View;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
+use OCP\Files\ForbiddenException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\Lock\LockedException;
 
 /**
  * File tools: browse, read, search and (when enabled) modify the acting user's files.
@@ -198,25 +202,43 @@ class FilesTool {
 		$folder = $this->userFolder();
 		try {
 			$node = $folder->get($path);
-			if (!$node instanceof File) {
-				throw new ToolCallException('Path is a directory: ' . $path);
-			}
-			LockGuard::assertUnlocked($node, $path);
 		} catch (NotFoundException) {
-			$parent = $this->targetParent($folder, $path);
-			$this->assertNameAllowed($parent, \basename($path));
-			$this->assertCreatable($parent, $path);
-			// newFile() legt die Datei leer an, erst putContent() prüft das
-			// Änderungsrecht. Ohne diese Prüfung bliebe nach einem abgewiesenen
-			// Schreiben eine leere Datei liegen.
-			if (!$parent->isUpdateable()) {
-				throw new ToolCallException('Writing a file is not permitted here: ' . $path);
-			}
-			LockGuard::assertUnlockedForNew($parent, \basename($path), $path);
-			$node = $parent->newFile(\basename($path));
+			$this->createFile($folder, $path, $data);
+			return $this->describe($folder->get($path));
 		}
-		$node->putContent($data);
+		if (!$node instanceof File) {
+			throw new ToolCallException('Path is a directory: ' . $path);
+		}
+		LockGuard::assertUnlocked($node, $path);
+		if (!$node->isUpdateable()) {
+			throw new ToolCallException('Writing a file is not permitted here: ' . $path);
+		}
+		$this->assertSpace($node->getPath(), \strlen($data) - (int)$node->getSize(), $path);
+		$this->change('The file could not be written: ' . $path, static fn () => $node->putContent($data));
 		return $this->describe($node);
+	}
+
+	/**
+	 * Datei und Inhalt entstehen in einem Schritt. newFile() legte die Datei erst
+	 * leer an, und leer blieb sie liegen, wenn danach das Kontingent oder der
+	 * Virenscanner den Inhalt ablehnte.
+	 */
+	private function createFile(Folder $folder, string $path, string $data): void {
+		$parent = $this->targetParent($folder, $path);
+		$this->assertNameAllowed($parent, \basename($path));
+		$this->assertCreatable($parent, $path);
+		// Inhalt schreiben verlangt auch an einer neuen Datei das Änderungsrecht.
+		if (!$parent->isUpdateable()) {
+			throw new ToolCallException('Writing a file is not permitted here: ' . $path);
+		}
+		LockGuard::assertUnlockedForNew($parent, \basename($path), $path);
+		$target = $folder->getFullPath($path);
+		$this->assertSpace($target, \strlen($data), $path);
+		$this->change('The file could not be written: ' . $path, static function () use ($target, $data): void {
+			if (!\is_int((new View())->file_put_contents($target, $data))) {
+				throw new NotPermittedException();
+			}
+		});
 	}
 
 	/**
@@ -254,7 +276,7 @@ class FilesTool {
 		foreach ($missing as $name) {
 			$this->assertCreatable($current, $path);
 			LockGuard::assertUnlockedForNew($current, $name, $path);
-			$current = $current->newFolder($name);
+			$current = $this->change('The folder could not be created: ' . $path, static fn () => $current->newFolder($name));
 		}
 		return $this->describe($current);
 	}
@@ -285,12 +307,16 @@ class FilesTool {
 			if ($sameFolder ? !$node->isUpdateable() : !$node->isDeletable()) {
 				throw new ToolCallException('Moving is not permitted for this item: ' . $source);
 			}
+			if ($node->getStorage() !== $parent->getStorage()) {
+				$this->assertSpace($folder->getFullPath($target), (int)$node->getSize(), $target);
+			}
 		}
+		$this->assertCreatable($parent, $target);
 		DownloadGuard::assertMayMove($node, $parent, $source);
 		// Wie MOVE über WebDAV: An der Quelle zählen auch Sperren darunter.
 		LockGuard::assertUnlocked($node, $source, true);
 		LockGuard::assertUnlockedForNew($parent, \basename($target), $target);
-		$node->move($folder->getFullPath($target));
+		$this->change('The item could not be moved: ' . $source, static fn () => $node->move($folder->getFullPath($target)));
 		return $this->describe($folder->get($target));
 	}
 
@@ -312,12 +338,14 @@ class FilesTool {
 		$this->assertTargetFree($folder, $target);
 		$parent = $this->targetParent($folder, $target);
 		$this->assertNameAllowed($parent, \basename($target));
+		$this->assertCreatable($parent, $target);
 		// Eine Kopie ist ein Download in den eigenen Speicher.
 		DownloadGuard::assertDownloadable($node, $source);
 		// Wie COPY über WebDAV: Nur das Ziel zählt, aus einer gesperrten Datei
 		// heraus darf kopiert werden.
 		LockGuard::assertUnlockedForNew($parent, \basename($target), $target);
-		$node->copy($folder->getFullPath($target));
+		$this->assertSpace($folder->getFullPath($target), (int)$node->getSize(), $target);
+		$this->change('The item could not be copied: ' . $source, static fn () => $node->copy($folder->getFullPath($target)));
 		return $this->describe($folder->get($target));
 	}
 
@@ -336,8 +364,11 @@ class FilesTool {
 		$node = $this->getNode($path);
 		// Wie DELETE über WebDAV: Auch Sperren unterhalb zählen.
 		LockGuard::assertUnlocked($node, $path, true);
+		if (!$node->isDeletable()) {
+			throw new ToolCallException('Deleting is not permitted for this item: ' . $path);
+		}
 		$rel = $this->relPath($node);
-		$node->delete();
+		$this->change('The item could not be deleted: ' . $path, static fn () => $node->delete());
 		return ['deleted' => $rel];
 	}
 
@@ -421,6 +452,38 @@ class FilesTool {
 	private function assertCreatable(Folder $parent, string $path): void {
 		if (!$parent->isCreatable()) {
 			throw new ToolCallException('Creating is not permitted here: ' . $path);
+		}
+	}
+
+	/**
+	 * Fehlenden Platz vorher nennen: Der Kern meldet ihn wie ein fehlendes Recht.
+	 * Ein negativer Wert heißt dort "unbekannt" oder "unbegrenzt".
+	 */
+	private function assertSpace(string $fullPath, int $bytes, string $path): void {
+		$free = (new View())->free_space($fullPath);
+		if (\is_numeric($free) && $free >= 0 && $bytes > $free) {
+			throw new ToolCallException('Not enough storage space for: ' . $path);
+		}
+	}
+
+	/**
+	 * Führt eine Änderung aus und nennt den Grund, wenn der Server sie ablehnt.
+	 * Ungefangen käme beim Nutzer nur "Error while executing tool" an.
+	 *
+	 * Eine NotPermittedException steht im Kern für fehlendes Recht, fehlenden Platz
+	 * und jedes andere Scheitern, ohne Text oder mit vollem Pfad: Dafür gibt es den
+	 * festen Text. Der Text einer ForbiddenException ist für Nutzer geschrieben
+	 * (Virenfund, Regel der Firewall) und geht unverändert hinaus, wie bei WebDAV.
+	 */
+	private function change(string $refusal, callable $action): mixed {
+		try {
+			return $action();
+		} catch (ForbiddenException $e) {
+			throw new ToolCallException($e->getMessage() !== '' ? $e->getMessage() : $refusal);
+		} catch (NotPermittedException) {
+			throw new ToolCallException($refusal);
+		} catch (LockedException) {
+			throw new ToolCallException($refusal . ' (in use right now, try again in a moment)');
 		}
 	}
 

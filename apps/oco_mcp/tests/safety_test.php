@@ -25,6 +25,10 @@
  * 26.12.2026: Über MCP entstehen nur Namen, die auch WebDAV zulässt. Endungen
  * unfertiger Uploads (.part, .filepart) sind im ganzen Zielpfad verboten.
  *
+ * 30.12.2026: Lehnt der Server eine Änderung ab (Recht, Platz, Virenfund, Datei
+ * in Benutzung), nennt das Werkzeug den Grund. Eine neue Datei entsteht samt
+ * Inhalt oder gar nicht.
+ *
  * Aufruf: php apps/oco_mcp/tests/safety_test.php
  */
 
@@ -42,6 +46,10 @@ namespace OCP\Files {
 	class NotFoundException extends \Exception {
 	}
 	class InvalidPathException extends \Exception {
+	}
+	class NotPermittedException extends \Exception {
+	}
+	class ForbiddenException extends \Exception {
 	}
 	class FileInfo {
 		public const TYPE_FOLDER = 'dir';
@@ -65,6 +73,23 @@ namespace OC\Files {
 				throw new \OCP\Files\InvalidPathException('Text aus dem Kern');
 			}
 		}
+
+		public function free_space($path) {
+			return \Baum::$frei;
+		}
+
+		/** Wie der Kern: Datei samt Inhalt, bei fehlendem Platz false und keine Datei. */
+		public function file_put_contents($path, $data) {
+			\Baum::ablehnen();
+			$rel = \substr($path, \strlen('/alice/files'));
+			if (\Baum::$voll) {
+				return false;
+			}
+			$eltern = \Baum::$knoten[\str_replace('\\', '/', \dirname($rel))];
+			new \Datei($rel, $eltern->speicher, 'x', $eltern->loeschbar, $eltern->aenderbar, $eltern->erstellbar);
+			\Baum::$protokoll[] = 'write ' . $rel . ' = ' . $data;
+			return \strlen($data);
+		}
 	}
 	class Filesystem {
 		public static function isForbiddenFileOrDir($path) {
@@ -85,6 +110,11 @@ namespace OCP {
 	interface ILogger {
 	}
 	interface IMemcache {
+	}
+}
+
+namespace OCP\Lock {
+	class LockedException extends \Exception {
 	}
 }
 
@@ -200,6 +230,20 @@ namespace {
 		public static array $knoten = [];
 		/** @var list<string> */
 		public static array $protokoll = [];
+		/** Freier Platz, wie ihn der Kern nennt: -3 heißt unbegrenzt */
+		public static int $frei = -3;
+		/** Der Speicher nimmt nichts mehr an, obwohl vorher noch Platz gemeldet war */
+		public static bool $voll = false;
+		/** Diese Ausnahme wirft die nächste Änderung */
+		public static ?\Throwable $einwand = null;
+
+		public static function ablehnen(): void {
+			$e = self::$einwand;
+			self::$einwand = null;
+			if ($e !== null) {
+				throw $e;
+			}
+		}
 	}
 
 	abstract class Knoten {
@@ -260,6 +304,7 @@ namespace {
 		}
 
 		public function move($ziel) {
+			Baum::ablehnen();
 			$rel = \substr($ziel, \strlen('/alice/files'));
 			Baum::$protokoll[] = 'move ' . $this->pfad . ' -> ' . $rel;
 			unset(Baum::$knoten[$this->pfad]);
@@ -268,6 +313,7 @@ namespace {
 		}
 
 		public function copy($ziel) {
+			Baum::ablehnen();
 			$rel = \substr($ziel, \strlen('/alice/files'));
 			Baum::$protokoll[] = 'copy ' . $this->pfad . ' -> ' . $rel;
 			$neu = clone $this;
@@ -276,6 +322,7 @@ namespace {
 		}
 
 		public function delete() {
+			Baum::ablehnen();
 			Baum::$protokoll[] = 'delete ' . $this->pfad;
 			unset(Baum::$knoten[$this->pfad]);
 		}
@@ -292,8 +339,9 @@ namespace {
 
 		/** Wie der Kern: putContent() verlangt das Änderungsrecht an der Datei. */
 		public function putContent($data) {
-			if (!$this->aenderbar) {
-				throw new \RuntimeException('No update permission');
+			Baum::ablehnen();
+			if (!$this->aenderbar || Baum::$voll) {
+				throw new \OCP\Files\NotPermittedException();
 			}
 			Baum::$protokoll[] = 'put ' . $this->pfad . ' = ' . $data;
 		}
@@ -346,26 +394,20 @@ namespace {
 		/**
 		 * Wie der Kern (Node\Folder): Geprüft wird nur das Recht dieses Ordners,
 		 * angelegt wird am übergebenen Pfad darunter - auch über mehrere Ebenen.
-		 * Der neue Knoten erbt die Rechte des Ordners, in dem er entsteht.
+		 * Der neue Ordner erbt die Rechte des Ordners, in dem er entsteht.
 		 */
-		private function anlegen(string $path, string $klasse): Knoten {
+		public function newFolder($path) {
+			Baum::ablehnen();
 			if (!$this->erstellbar) {
-				throw new \RuntimeException('No create permission');
+				throw new \OCP\Files\NotPermittedException('No create permission');
 			}
 			$rel = \rtrim($this->pfad, '/') . '/' . \ltrim($path, '/');
 			$d = \dirname($rel);
 			$eltern = Baum::$knoten[$d === '\\' || $d === '.' ? '/' : $d] ?? $this;
-			Baum::$protokoll[] = ($klasse === Datei::class ? 'newFile ' : 'newFolder ') . $rel;
-			return new $klasse($rel, $eltern->speicher, 'x', $eltern->loeschbar, $eltern->aenderbar, $eltern->erstellbar);
+			Baum::$protokoll[] = 'newFolder ' . $rel;
+			return new Ordner($rel, $eltern->speicher, 'x', $eltern->loeschbar, $eltern->aenderbar, $eltern->erstellbar);
 		}
 
-		public function newFile($path) {
-			return $this->anlegen($path, Datei::class);
-		}
-
-		public function newFolder($path) {
-			return $this->anlegen($path, Ordner::class);
-		}
 	}
 
 	$eigen = new Speicher();
@@ -618,7 +660,7 @@ namespace {
 		$ab = \count(Baum::$protokoll);
 		$antwort = $files->write($ordner . '/neu.txt', 'Inhalt');
 		check($name . ': files_write legt die Datei im Zielordner an und schreibt den Inhalt',
-			\array_slice(Baum::$protokoll, $ab) === ['newFile ' . $ordner . '/neu.txt', 'put ' . $ordner . '/neu.txt = Inhalt']
+			\array_slice(Baum::$protokoll, $ab) === ['write ' . $ordner . '/neu.txt = Inhalt']
 			&& $antwort['path'] === $ordner . '/neu.txt');
 		$ab = \count(Baum::$protokoll);
 		$antwort = $files->mkdir($ordner . '/a/b/c');
@@ -632,7 +674,7 @@ namespace {
 	$ab = \count(Baum::$protokoll);
 	$files->mkdir('/Oben');
 	$files->write('/oben.txt', 'x');
-	check('Anlegen direkt im Wurzelordner geht', \array_slice(Baum::$protokoll, $ab) === ['newFolder /Oben', 'newFile /oben.txt', 'put /oben.txt = x']);
+	check('Anlegen direkt im Wurzelordner geht', \array_slice(Baum::$protokoll, $ab) === ['newFolder /Oben', 'write /oben.txt = x']);
 	$vorher = $stand();
 	check('files_mkdir über einer Datei wird abgewiesen', refuses(static fn () => $files->mkdir('/Eigen/neu.txt/Unter')) && $stand() === $vorher);
 	check('files_write ohne vorhandenen Zielordner wird abgewiesen', refuses(static fn () => $files->write('/Fehlt/neu.txt', 'x')) && $stand() === $vorher);
@@ -694,7 +736,7 @@ namespace {
 	$gelingt('gesperrte Datei', [
 		'Kopieren aus ihr heraus geht weiter' => [static fn () => $files->copy('/Sperre/Brief.txt', '/Offen/Brief-Kopie.txt'), ['copy /Sperre/Brief.txt -> /Offen/Brief-Kopie.txt']],
 		'andere Dateien bleiben schreibbar' => [static fn () => $files->write('/Sperre/Akte/Blatt.txt', 'geändert'), ['put /Sperre/Akte/Blatt.txt = geändert']],
-		'daneben entsteht Neues' => [static fn () => $files->write('/Sperre/neu.txt', 'x'), ['newFile /Sperre/neu.txt', 'put /Sperre/neu.txt = x']],
+		'daneben entsteht Neues' => [static fn () => $files->write('/Sperre/neu.txt', 'x'), ['write /Sperre/neu.txt = x']],
 	]);
 
 	// b) Ein Ordner ist mit Tiefe infinity gesperrt: nichts darin ändert sich, nichts Neues entsteht
@@ -734,7 +776,7 @@ namespace {
 	$lager->sperren = [];
 	$gelingt('nach dem Entsperren', [
 		'files_write für eine vorhandene Datei geht wieder' => [static fn () => $files->write('/Sperre/Brief.txt', 'frei'), ['put /Sperre/Brief.txt = frei']],
-		'files_write für eine neue Datei geht wieder' => [static fn () => $files->write('/Sperre/neu.txt', 'frei'), ['newFile /Sperre/neu.txt', 'put /Sperre/neu.txt = frei']],
+		'files_write für eine neue Datei geht wieder' => [static fn () => $files->write('/Sperre/neu.txt', 'frei'), ['write /Sperre/neu.txt = frei']],
 		'files_mkdir geht wieder' => [static fn () => $files->mkdir('/Sperre/Neu'), ['newFolder /Sperre/Neu']],
 		'files_copy hinein geht wieder' => [static fn () => $files->copy('/Offen/Notiz.txt', '/Sperre/Notiz.txt'), ['copy /Offen/Notiz.txt -> /Sperre/Notiz.txt']],
 		'files_move heraus geht wieder' => [static fn () => $files->move('/Sperre/Brief.txt', '/Offen/Brief.txt'), ['move /Sperre/Brief.txt -> /Offen/Brief.txt']],
@@ -1069,8 +1111,7 @@ namespace {
 	$files->move('/Offen/Notiz.txt', "/Offen/Alt\x01/Notiz.txt");
 	$files->write('/Offen/*', 'x');
 	check('In vorhandenen Ordnern und Dateien mit verbotenem Namen geht alles wie bisher', \array_slice(Baum::$protokoll, $ab) === [
-		"newFile /Offen/Alt\x01/neu.txt",
-		"put /Offen/Alt\x01/neu.txt = x",
+		"write /Offen/Alt\x01/neu.txt = x",
 		"newFolder /Offen/Alt\x01/Neu",
 		"copy /Offen/Notiz.txt -> /Offen/Alt\x01/Kopie.txt",
 		"move /Offen/Notiz.txt -> /Offen/Alt\x01/Notiz.txt",
@@ -1080,7 +1121,7 @@ namespace {
 	// d) Erlaubte Namen, darunter solche, die einer reservierten Endung nur ähneln
 	foreach (['Übersicht Größe & Maß.txt', '100% fertig.txt', 'a:b.txt', 'Teil.part.txt', 'Teil.PART', 'Teil.partner', 'part', '.versteckt', \str_repeat('n', 255)] as $name) {
 		$gelingt('Name "' . \mb_substr($name, 0, 30) . '"', [
-			'files_write geht' => [static fn () => $files->write("/Offen/{$name}", 'x'), ["newFile /Offen/{$name}", "put /Offen/{$name} = x"]],
+			'files_write geht' => [static fn () => $files->write("/Offen/{$name}", 'x'), ["write /Offen/{$name} = x"]],
 			'files_mkdir geht' => [static fn () => $files->mkdir("/Offen/{$name}/{$name}"), ["newFolder /Offen/{$name}", "newFolder /Offen/{$name}/{$name}"]],
 			'files_move geht' => [static fn () => $files->move('/Sperre/Brief.txt', "/Offen/{$name}"), ["move /Sperre/Brief.txt -> /Offen/{$name}"]],
 			'files_copy geht' => [static fn () => $files->copy('/Sperre/Brief.txt', "/Offen/{$name}"), ["copy /Sperre/Brief.txt -> /Offen/{$name}"]],
@@ -1090,9 +1131,101 @@ namespace {
 		'ein Ordner "0" und ein doppelter Schrägstrich im Pfad gehen' => [static fn () => $files->mkdir('/Offen//0/a'), ['newFolder /Offen/0', 'newFolder /Offen/0/a']],
 	]);
 
+	// 12. Lehnt der Server eine Änderung ab, nennt das Werkzeug den Grund, und es bleibt nichts Halbes liegen
+
+	/** Meldung des Werkzeugs; null, wenn der Aufruf durchläuft, sonst die Klasse der ungefangenen Ausnahme. */
+	$meldung = static function (callable $fn): ?string {
+		try {
+			$fn();
+			return null;
+		} catch (\Mcp\Exception\ToolCallException $e) {
+			return $e->getMessage();
+		} catch (\Throwable $e) {
+			return 'ungefangen: ' . $e::class;
+		}
+	};
+	$geteilt = new Speicher(new Freigabe(9, true));
+	new Ordner('/Fremd', $geteilt, '', true, false, false);
+	new Datei('/Fremd/Alt.txt', $geteilt, 'Alt.txt', false, false, false);
+	new Ordner('/Grund', $eigen);
+	new Datei('/Grund/Alt.txt', $eigen);
+
+	// a) Es fehlt ein Recht
+	$vorher = $stand();
+	foreach ([
+		'Writing a file is not permitted here: /Fremd/Alt.txt' => static fn () => $files->write('/Fremd/Alt.txt', 'x'),
+		'Deleting is not permitted for this item: /Fremd/Alt.txt' => static fn () => $files->delete('/Fremd/Alt.txt'),
+		'Creating is not permitted here: /Fremd/Neu.txt' => static fn () => $files->move('/Grund/Alt.txt', '/Fremd/Neu.txt'),
+		'Creating is not permitted here: /Fremd/Kopie.txt' => static fn () => $files->copy('/Grund/Alt.txt', '/Fremd/Kopie.txt'),
+	] as $text => $aufruf) {
+		$ist = $meldung($aufruf);
+		check('Fehlendes Recht wird genannt, nichts ändert sich: ' . $text . ' / ' . $ist, $ist === $text && $stand() === $vorher);
+	}
+	$files->delete('/Fremd');
+	check('Eine empfangene Freigabe selbst lässt sich weiterhin entfernen', \end(Baum::$protokoll) === 'delete /Fremd');
+
+	// b) Es fehlt Platz: Überschreiben braucht nur Platz für das, was dazukommt
+	$geteilt2 = new Speicher(new Freigabe(10, true));
+	new Ordner('/Dort', $geteilt2, '');
+	new Datei('/Dort/Akte.txt', $geteilt2, 'Akte.txt');
+	Baum::$frei = 0;
+	$vorher = $stand();
+	foreach ([
+		'/Grund/Neu.txt' => static fn () => $files->write('/Grund/Neu.txt', 'x'),
+		'/Grund/Alt.txt' => static fn () => $files->write('/Grund/Alt.txt', 'xx'),
+		'/Grund/Kopie.txt' => static fn () => $files->copy('/Grund/Alt.txt', '/Grund/Kopie.txt'),
+		'/Grund/Akte.txt' => static fn () => $files->move('/Dort/Akte.txt', '/Grund/Akte.txt'),
+	] as $pfad => $aufruf) {
+		$ist = $meldung($aufruf);
+		check('Fehlender Platz wird genannt, nichts ändert sich: ' . $pfad . ' / ' . $ist, $ist === 'Not enough storage space for: ' . $pfad && $stand() === $vorher);
+	}
+	$ab = \count(Baum::$protokoll);
+	$files->write('/Grund/Alt.txt', 'y');
+	$files->write('/Grund/Leer.txt', '');
+	$files->move('/Grund/Leer.txt', '/Grund/Umbenannt.txt');
+	check('Was keinen Platz braucht, geht auch dann', \array_slice(Baum::$protokoll, $ab) === [
+		'put /Grund/Alt.txt = y',
+		'write /Grund/Leer.txt = ',
+		'move /Grund/Leer.txt -> /Grund/Umbenannt.txt',
+	]);
+	Baum::$frei = -3;
+
+	// c) Der Speicher nimmt nichts an, obwohl er Platz gemeldet hatte
+	Baum::$voll = true;
+	$vorher = $stand();
+	$ist = $meldung(static fn () => $files->write('/Grund/Neu.txt', 'x'));
+	check('Scheitert das Schreiben, bleibt keine neue Datei: ' . $ist, $ist === 'The file could not be written: /Grund/Neu.txt' && $stand() === $vorher);
+	$ist = $meldung(static fn () => $files->write('/Grund/Alt.txt', 'x'));
+	check('Scheitert das Überschreiben, nennt das Werkzeug die Datei: ' . $ist, $ist === 'The file could not be written: /Grund/Alt.txt' && $stand() === $vorher);
+	Baum::$voll = false;
+
+	// d) Einwand des Servers: Virenfund und Regel im Wortlaut, alles andere ohne Pfade des Servers
+	$aufrufe = [
+		'The file could not be written: /Grund/Neu.txt' => static fn () => $files->write('/Grund/Neu.txt', 'x'),
+		'The file could not be written: /Grund/Alt.txt' => static fn () => $files->write('/Grund/Alt.txt', 'x'),
+		'The folder could not be created: /Grund/Neu' => static fn () => $files->mkdir('/Grund/Neu'),
+		'The item could not be moved: /Grund/Alt.txt' => static fn () => $files->move('/Grund/Alt.txt', '/Grund/Weg.txt'),
+		'The item could not be copied: /Grund/Alt.txt' => static fn () => $files->copy('/Grund/Alt.txt', '/Grund/Weg.txt'),
+		'The item could not be deleted: /Grund/Alt.txt' => static fn () => $files->delete('/Grund/Alt.txt'),
+	];
+	$vorher = $stand();
+	foreach ($aufrufe as $text => $aufruf) {
+		foreach ([
+			[new \OCP\Files\ForbiddenException('Virus gefunden'), 'Virus gefunden'],
+			[new \OCP\Files\ForbiddenException(''), $text],
+			[new \OCP\Files\NotPermittedException('Could not write /srv/data/alice/files/x'), $text],
+			[new \OCP\Lock\LockedException('files/2f6d'), $text . ' (in use right now, try again in a moment)'],
+			[new \RuntimeException('/srv/data/alice'), 'ungefangen: RuntimeException'],
+		] as [$einwand, $soll]) {
+			Baum::$einwand = $einwand;
+			$ist = $meldung($aufruf);
+			check($text . ' bei ' . $einwand::class . ': ' . $ist, $ist === $soll && $stand() === $vorher);
+		}
+	}
+
 	if ($failures !== []) {
 		echo "FAIL:\n - " . \implode("\n - ", $failures) . "\n";
 		exit(1);
 	}
-	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht, Ändern gesperrter Dateien, fremden Sitzungen und verbotenen Namen\n";
+	echo "PASS: MCP Schutz vor Überschreiben, Selbstaussperrung, Aufrufflut, Anlegen ohne Recht, Ändern gesperrter Dateien, fremden Sitzungen, verbotenen Namen und halben Dateien\n";
 }

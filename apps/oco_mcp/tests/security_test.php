@@ -3,7 +3,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - stubs for the name checks in FilesTool
  *   - shares_create_user stores the user id of the account
@@ -539,6 +539,10 @@ namespace {
 
 		public function nodeExists($path) {
 			return isset($this->children[$path]);
+		}
+
+		public function isCreatable() {
+			return true;
 		}
 
 		public function copy($target) {
