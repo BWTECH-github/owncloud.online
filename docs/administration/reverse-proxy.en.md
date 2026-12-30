@@ -414,9 +414,9 @@ proxies, the address tells you which one is missing: if it belongs to a proxy
 further out, add that proxy to the list.
 
 The setup warnings under **Settings → Admin → General** report two of these
-mistakes on their own: `X-Forwarded-For` arrives but is not evaluated, or an
-internal proxy between a client with a public address and the server is missing
-from the list. Open the page through the address your users use. If a proxy
+mistakes on their own and name the missing address: `X-Forwarded-For` arrives but
+is not evaluated, or an internal proxy between a client with a public address and
+the server is missing from the list. Open the page through the address your users use. If a proxy
 further out with a public address is missing, such as a CDN, the page does not
 report it; then only the log helps.
 
@@ -428,6 +428,7 @@ report it; then only the log helps.
 | All log lines show the address of a proxy further out, such as the load balancer | This proxy is missing from `trusted_proxies`; the server reads the list from the right and stops there | List all proxies of the chain, see [Several proxies in a row](#mehrere-proxys) |
 | All log lines show the address of the firewall although all proxies are listed | The firewall replaces the source address when it forwards requests (source NAT). The real address does not arrive anywhere | Turn this off for incoming forwarded connections. The answers must then still leave through the firewall (default gateway), otherwise no connection is established |
 | `trusted_proxies` is set but has no effect | Entry in CIDR notation; the server does not expand network ranges | List every proxy address on its own |
+| Setup warning "Requests reach this server through a proxy with the address …" | The proxy sends `X-Forwarded-For`, but its address is missing in `trusted_proxies` | If it is your own proxy, add the address named. If it is the proxy of a company you are sitting behind yourself, add nothing |
 | Setup warning "The reverse proxy headers configuration is incorrect, or you are accessing the server from a trusted proxy." | The detected client address is itself in `trusted_proxies`: the proxy does not set `X-Forwarded-For`, `forwarded_for_headers` names a variable that never arrives, or you are opening the page from the proxy itself | Set the header in the proxy, check `forwarded_for_headers` |
 | Regular users slow each other down | The throttle counts the proxy address instead of the client | Fix `trusted_proxies` |
 | Generated links and redirects start with `http://`, the browser blocks content | `overwriteprotocol` is missing, the proxy does not set `X-Forwarded-Proto` | Set `overwriteprotocol` to `https` |

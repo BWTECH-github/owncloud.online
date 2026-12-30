@@ -149,9 +149,9 @@ curl -s -u 'alice:<app-password>' \
 
 The server supports the protocol versions `2024-11-05`, `2025-03-26`,
 `2025-06-18`, and `2025-11-25` and answers with the version the client asks for.
-A session expires after one hour without a request. A `DELETE` on the endpoint
-with the session ID ends it at once. It is only valid for the account that opened
-it.
+A session expires after 30 days without a request, up to 11.1.4 after one hour. A
+`DELETE` on the endpoint with the session ID ends it at once. It is only valid for
+the account that opened it.
 
 ## Usage
 
@@ -245,6 +245,7 @@ is missing, which is not an error.
 | HTTP 413, "MCP request body is too large." | Request larger than 2 MiB | send smaller requests |
 | "A valid session id is REQUIRED for non-initialize requests." | The `Mcp-Session-Id` header is missing | send `initialize` first, then send the ID from its response with every request |
 | HTTP 404, "Session not found or has expired." | Session expired, replaced by newer ones, or that of another account | start again with `initialize`, or reconnect the client |
+| Claude Desktop or another client with `mcp-remote` stops answering after a break or after the update to 11.1.5 | The server no longer knows the session, and `mcp-remote` does not sign in again on its own. Up to 11.1.4 a break of one hour was enough; the update to 11.1.5 ends existing sessions once | quit the client and start it again |
 | "This extension is reserved for unfinished uploads and not allowed: …" or "This name is not allowed …" | The name is forbidden over WebDAV too | choose another name |
 | "The item is locked (WebDAV lock) and cannot be changed until the lock is released: …" | Another program has locked the file or a folder above it | close it there and try again, or release the lock in the details of the file |
 | Error `-32601`, for example "Tool not found: "files_write"." | The account has no write access, or it was removed after connecting | set `enable_write` and `write_groups`, add the account to one of the groups, reconnect the client (see [Allow write access](#schreibzugriff)) |

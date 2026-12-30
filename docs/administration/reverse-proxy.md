@@ -426,9 +426,9 @@ mehreren Proxys zeigt die Adresse, welcher fehlt: Steht dort ein vorgelagerter
 Proxy, gehört er in die Liste.
 
 Die Setup-Warnungen unter **Einstellungen → Administration → Allgemein** melden
-zwei dieser Fehler von selbst: `X-Forwarded-For` kommt an, wird aber nicht
-ausgewertet, oder zwischen einem Client mit öffentlicher Adresse und dem Server
-fehlt ein interner Proxy in der Liste. Öffnen Sie die Seite dafür über die
+zwei dieser Fehler von selbst und nennen die fehlende Adresse: `X-Forwarded-For`
+kommt an, wird aber nicht ausgewertet, oder zwischen einem Client mit
+öffentlicher Adresse und dem Server fehlt ein interner Proxy in der Liste. Öffnen Sie die Seite dafür über die
 Adresse, die auch die Benutzer verwenden. Fehlt ein vorgelagerter Proxy mit
 öffentlicher Adresse, etwa ein CDN, meldet die Seite das nicht; dann hilft nur der
 Blick ins Protokoll.
@@ -441,7 +441,8 @@ Blick ins Protokoll.
 | Alle Protokollzeilen zeigen die Adresse eines vorgelagerten Proxys, etwa des Loadbalancers | Dieser Proxy fehlt in `trusted_proxies`; der Server liest die Liste von rechts und hört bei ihm auf | Alle Proxys der Kette eintragen, siehe [Mehrere Proxys hintereinander](#mehrere-proxys) |
 | Alle Protokollzeilen zeigen die Adresse der Firewall, obwohl alle Proxys eingetragen sind | Die Firewall ersetzt beim Weiterleiten die Absenderadresse (Quell-NAT). Die echte Adresse kommt nirgends an | Das für die eingehende Weiterleitung abschalten. Die Antworten müssen dann weiter über die Firewall laufen (Standard-Gateway), sonst kommen keine Verbindungen zustande |
 | `trusted_proxies` ist gesetzt, wirkt aber nicht | Eintrag in CIDR-Notation; Netzbereiche löst der Server nicht auf | Jede Proxy-Adresse einzeln eintragen |
-| Setup-Warnung „Die Einstellung der Reverse Proxy Kopfzeile …“ | Die ermittelte Client-Adresse steht selbst in `trusted_proxies`: Der Proxy setzt kein `X-Forwarded-For`, `forwarded_for_headers` nennt eine Variable, die nicht ankommt, oder Sie rufen die Seite vom Proxy aus auf | Kopfzeile im Proxy setzen, `forwarded_for_headers` prüfen |
+| Setup-Warnung „Anfragen erreichen diesen Server über einen Proxy mit der Adresse …“ | Der Proxy schickt `X-Forwarded-For`, seine Adresse fehlt aber in `trusted_proxies` | Ist es Ihr eigener Proxy, die genannte Adresse eintragen. Ist es der Proxy einer Firma, hinter der Sie selbst sitzen, nichts eintragen |
+| Setup-Warnung „Die Kopfzeilen des Reverse Proxy sind falsch eingerichtet …“ | Die ermittelte Client-Adresse steht selbst in `trusted_proxies`: Der Proxy setzt kein `X-Forwarded-For`, `forwarded_for_headers` nennt eine Variable, die nicht ankommt, oder Sie rufen die Seite vom Proxy aus auf | Kopfzeile im Proxy setzen, `forwarded_for_headers` prüfen |
 | Normale Benutzer bremsen sich gegenseitig aus | Die Bremse zählt auf die Proxy-Adresse statt auf den Client | `trusted_proxies` korrigieren |
 | Erzeugte Links und Weiterleitungen beginnen mit `http://`, der Browser blockiert Inhalte | `overwriteprotocol` fehlt, der Proxy setzt kein `X-Forwarded-Proto` | `overwriteprotocol` auf `https` setzen |
 | „Sie greifen auf den Server über eine nicht vertrauenswürdige Domain zu.“ | Der Proxy reicht `Host` bzw. `X-Forwarded-Host` nicht durch, oder der Name fehlt in `trusted_domains` | Kopfzeile setzen und den Namen in `trusted_domains` aufnehmen |

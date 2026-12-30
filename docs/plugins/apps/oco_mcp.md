@@ -152,9 +152,9 @@ curl -s -u 'alice:<app-passwort>' \
 
 Der Server kennt die Protokollversionen `2024-11-05`, `2025-03-26`,
 `2025-06-18` und `2025-11-25` und antwortet mit der Version, die der Client
-anfragt. Eine Sitzung verfällt nach einer Stunde ohne Anfrage. Ein `DELETE` auf
-den Endpunkt mit der Sitzungs-ID beendet sie sofort. Sie gilt nur für das Konto,
-das sie eröffnet hat.
+anfragt. Eine Sitzung verfällt nach 30 Tagen ohne Anfrage, bis 11.1.4 nach einer
+Stunde. Ein `DELETE` auf den Endpunkt mit der Sitzungs-ID beendet sie sofort. Sie
+gilt nur für das Konto, das sie eröffnet hat.
 
 ## Nutzung
 
@@ -254,6 +254,7 @@ Documents fehlt das Werkzeug, ein Fehler ist das nicht.
 | HTTP 413, „MCP request body is too large.“ | Anfrage größer als 2 MiB | kleinere Anfragen |
 | „A valid session id is REQUIRED for non-initialize requests.“ | Kopfzeile `Mcp-Session-Id` fehlt | erst `initialize` senden, dann die ID aus dessen Antwort bei jeder Anfrage mitschicken |
 | HTTP 404, „Session not found or has expired.“ | Sitzung verfallen, von neueren verdrängt oder die eines anderen Kontos | neu mit `initialize` beginnen, notfalls den Client neu verbinden |
+| Claude Desktop oder ein anderer Client mit `mcp-remote` antwortet nach einer Pause oder nach dem Update auf 11.1.5 nicht mehr | Der Server kennt die Sitzung nicht mehr, und `mcp-remote` meldet sich nicht von selbst neu an. Bis 11.1.4 reichte dafür eine Stunde Pause; das Update auf 11.1.5 beendet bestehende Sitzungen einmalig | den Client beenden und neu starten |
 | „This extension is reserved for unfinished uploads and not allowed: …“ oder „This name is not allowed …“ | Der Name ist auch über WebDAV verboten | einen anderen Namen wählen |
 | „The item is locked (WebDAV lock) and cannot be changed until the lock is released: …“ | Ein anderes Programm hat die Datei oder einen Ordner darüber gesperrt | dort schließen und erneut versuchen, oder die Sperre in den Details der Datei lösen |
 | Fehler `-32601`, etwa „Tool not found: "files_write".“ | Das Konto hat keinen Schreibzugriff, oder er wurde nach dem Verbinden entzogen | `enable_write` und `write_groups` setzen, Konto in eine der Gruppen aufnehmen, Client neu verbinden (siehe [Schreibzugriff freischalten](#schreibzugriff)) |
