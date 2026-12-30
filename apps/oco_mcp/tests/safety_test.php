@@ -922,6 +922,39 @@ namespace {
 	check('Gleichzeitig: eine zweite Anfrage, die noch schreibt, leert die Sitzung nicht', $anfrage('gustav')->read($id) === '{"client_info":"nachher"}');
 	\fclose($leser);
 	\fclose($schreiber);
+
+	// Netzlaufwerke und eingehängte Windows-Laufwerke ersetzen eine Datei nicht in einem Schritt
+	$ganz = '{"client_info":"hanna"}';
+	$id = $sitzung('hanna', 0, $ganz);
+	$pfad = $datei('hanna', $id);
+	$pausen = 0;
+	/** Speicher, bei dessen n-ter Pause die Datei wieder ganz da ist; mit null bleibt sie, wie sie ist. */
+	$waehrend = static function (?int $n) use ($ablage, $pfad, $ganz, &$pausen): UserSessionStore {
+		$pausen = 0;
+		return new UserSessionStore($ablage, 'hanna', static function () use ($n, $pfad, $ganz, &$pausen): void {
+			if (++$pausen === $n) {
+				\file_put_contents($pfad, $ganz);
+			}
+		});
+	};
+	$stoerungen = [
+		'fehlende Datei' => static fn () => @\unlink($pfad),
+		'leere Datei' => static fn () => \file_put_contents($pfad, ''),
+		'halbe Datei' => static fn () => \file_put_contents($pfad, '{"client_in'),
+	];
+	foreach ($stoerungen as $lage => $stoere) {
+		$stoere();
+		check("Ersetzen, {$lage}: die Sitzung bleibt bekannt", $waehrend(3)->exists($id) && $pausen === 3);
+		$stoere();
+		check("Ersetzen, {$lage}: gelesen wird der ganze Zustand", $waehrend(3)->read($id) === $ganz && $pausen === 3);
+		$stoere();
+		check("Ersetzen, {$lage}: bleibt sie so, ist die Sitzung nach höchstens 20 Pausen unbekannt", !$waehrend(null)->exists($id) && $pausen === 20);
+		check("Ersetzen, {$lage}: auch das Lesen gibt dann auf", $waehrend(null)->read($id) === false && $pausen === 20);
+	}
+	$anfrage('hanna')->write($id, $ganz);
+	check('Ersetzen: ohne Störung wartet niemand', $waehrend(null)->exists($id) && $waehrend(null)->read($id) === $ganz && $pausen === 0);
+	\touch($pfad, \time() - 3601);
+	check('Ersetzen: eine abgelaufene Sitzung ist sofort unbekannt', !$waehrend(null)->exists($id) && $pausen === 0);
 	\restore_error_handler();
 	check('Sitzungen: kein Schritt löst eine PHP-Warnung aus: ' . \implode(' | ', $warnungen), $warnungen === []);
 

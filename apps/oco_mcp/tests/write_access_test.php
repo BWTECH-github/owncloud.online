@@ -672,6 +672,13 @@ namespace {
 	check('Sitzung: ein anderes Konto bekommt mit derselben Kennung 404', $fremd->status === 404 && \str_contains($fremd->antwort, 'Session not found or has expired.'));
 	$anfrage('bob', null, $erste->sitzung);
 	check('Sitzung: ein anderes Konto kann sie nicht beenden', $anfrage('alice', $ping, $erste->sitzung)->status === 200);
+	foreach (['leere' => '', 'halbe' => '{"client_in', 'verschwundene' => null] as $lage => $inhalt) {
+		$defekt = $anfrage('carla', $anmelden)->sitzung;
+		$pfad = $datenverzeichnis . '/oco_mcp-sessions/' . \hash('sha256', 'carla') . '/' . $defekt->toRfc4122();
+		$inhalt === null ? \unlink($pfad) : \file_put_contents($pfad, $inhalt);
+		$ohne = $anfrage('carla', $ping, $defekt);
+		check("Sitzung: eine dauerhaft {$lage} Datei ergibt 404 und keinen Serverfehler", $ohne->status === 404 && \str_contains($ohne->antwort, 'Session not found or has expired.'));
+	}
 
 	$bobs = $anfrage('bob', $anmelden);
 	for ($i = 0; $i < 55; $i++) {

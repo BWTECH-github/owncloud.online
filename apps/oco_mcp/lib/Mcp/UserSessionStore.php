@@ -37,6 +37,10 @@ final class UserSessionStore implements SessionStoreInterface {
 	private const MAX_BYTES = 1048576;
 	/** So viele Sekunden ohne Anfrage gilt eine Sitzung */
 	private const TTL = 3600;
+	/** So oft wird eine fehlende oder unbrauchbare Datei noch einmal gelesen, siehe load() */
+	private const READ_RETRIES = 20;
+	/** Pause davor in Mikrosekunden */
+	private const READ_PAUSE = 5000;
 
 	private const ACCOUNT_DIR = '/^[0-9a-f]{64}$/D';
 	/** Die Kennung, beim Schreiben mit Zusatz; ohne Zufallsteil schrieb der FileSessionStore */
@@ -46,7 +50,12 @@ final class UserSessionStore implements SessionStoreInterface {
 	/** @var array<string, string> Zustand samt Antworten, die diese Anfrage noch abholt */
 	private array $unsent = [];
 
-	public function __construct(private readonly string $base, string $uid) {
+	/** @param (\Closure(int): void)|null $pause wartet so viele Mikrosekunden; nur Tests geben etwas an */
+	public function __construct(
+		private readonly string $base,
+		string $uid,
+		private readonly ?\Closure $pause = null
+	) {
 		if ($uid === '') {
 			throw new \InvalidArgumentException('MCP sessions need an account.');
 		}
@@ -60,13 +69,11 @@ final class UserSessionStore implements SessionStoreInterface {
 	}
 
 	public function exists(Uuid $id): bool {
-		$age = self::age($this->file($id));
-		return $age !== null && $age <= self::TTL;
+		return $this->load($id) !== false;
 	}
 
 	public function read(Uuid $id): string|false {
-		return $this->unsent[$id->toRfc4122()]
-			?? ($this->exists($id) ? @\file_get_contents($this->file($id)) : false);
+		return $this->unsent[$id->toRfc4122()] ?? $this->load($id);
 	}
 
 	public function write(Uuid $id, string $data): bool {
@@ -126,6 +133,33 @@ final class UserSessionStore implements SessionStoreInterface {
 			}
 		}
 		return $deleted;
+	}
+
+	/**
+	 * Der gespeicherte Zustand, false für eine unbekannte oder abgelaufene Sitzung.
+	 *
+	 * Netzlaufwerke und eingehängte Windows-Laufwerke ersetzen eine Datei nicht in
+	 * einem Schritt, siehe replace(): Kurz fehlt sie, ist leer oder lässt sich
+	 * nicht öffnen. Eine parallele Anfrage bekam dann 404 oder scheiterte am
+	 * leeren Inhalt. Bleibt er unbrauchbar, ist die Sitzung unbekannt, und der
+	 * Client meldet sich neu an.
+	 */
+	private function load(Uuid $id): string|false {
+		$file = $this->file($id);
+		for ($retries = self::READ_RETRIES; ; $retries--) {
+			$age = self::age($file);
+			if ($age !== null && $age > self::TTL) {
+				return false;
+			}
+			$data = $age === null ? false : @\file_get_contents($file);
+			if ($data !== false && \is_array(\json_decode($data, true))) {
+				return $data;
+			}
+			if ($retries === 0) {
+				return false;
+			}
+			($this->pause ?? \usleep(...))(self::READ_PAUSE);
+		}
 	}
 
 	/** Verdrängt die am längsten unbenutzten Sitzungen des Kontos, nie die eben angelegte. */
