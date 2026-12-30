@@ -36,6 +36,8 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCP\Files\Storage;
 use OCP\Files\StorageNotAvailableException;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use Test\Files\Storage\RemoteStorage;
 use Test\TestCase;
 use Test\Traits\UserTrait;
@@ -1243,6 +1245,235 @@ class StorageTest extends TestCase {
 		$this->assertCount(1, $versions);
 		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_versions/'));
+	}
+
+	/**
+	 * @param string $user
+	 * @param string $name Name vor der Löschung
+	 * @return string[] früherer Ort => Inhalt
+	 */
+	private function getTrashedContents($user, $name) {
+		$contents = [];
+		foreach ($this->rootView->getDirectoryContent($user . '/files_trashbin/files') as $entry) {
+			$this->assertMatchesRegularExpression('/^' . \preg_quote($name, '/') . '\.d\d+$/', $entry->getName());
+			$location = \OCA\Files_Trashbin\Trashbin::getLocation($user, $name, \substr($entry->getName(), \strlen($name) + 2));
+			$path = $user . '/files_trashbin/files/' . $entry->getName();
+			$contents[\ltrim($location, '/')] = $this->rootView->file_get_contents($this->rootView->is_dir($path) ? $path . '/inside.txt' : $path);
+		}
+		\ksort($contents);
+		return $contents;
+	}
+
+	public function dataSameNames() {
+		return ['files' => ['same.txt'], 'folders' => ['same']];
+	}
+
+	/**
+	 * Im Papierkorb unterscheidet nur die Sekunde der Löschung gleichnamige Dateien. Sechs dauern zusammen keine
+	 * sechs Sekunden, es treffen also immer mehrere aufeinander.
+	 *
+	 * @dataProvider dataSameNames
+	 */
+	public function testSameNameInTheSameSecond($name) {
+		$expected = [];
+		for ($i = 0; $i < 6; $i++) {
+			$this->userView->mkdir("p$i");
+			$this->userView->mkdir("p$i/same");
+			$this->userView->file_put_contents("p$i/same.txt", "same.txt $i");
+			$this->userView->file_put_contents("p$i/same/inside.txt", "same $i");
+			$expected["p$i"] = "$name $i";
+		}
+		foreach (\array_keys($expected) as $folder) {
+			$this->assertTrue($name === 'same' ? $this->userView->rmdir("$folder/$name") : $this->userView->unlink("$folder/$name"));
+		}
+
+		$this->assertSame($expected, $this->getTrashedContents($this->user, $name));
+	}
+
+	/**
+	 * Sperrt einen Namen im Papierkorb wie eine andere Anfrage, die gerade löscht.
+	 *
+	 * @param string $user
+	 * @param string $name mit der Sekunde der Löschung
+	 * @return callable hebt die Sperre wieder auf
+	 */
+	private function lockName($user, $name) {
+		$provider = \OC::$server->getLockingProvider();
+		list($storage, ) = $this->rootView->resolvePath($user . '/files_trashbin');
+		$path = 'files_trashbin::files_trashbin/files/' . $name;
+		$storage->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, $provider);
+		return static function () use ($storage, $path, $provider) {
+			$storage->releaseLock($path, ILockingProvider::LOCK_EXCLUSIVE, $provider);
+		};
+	}
+
+	/**
+	 * Eine andere Anfrage löscht gerade eine Datei desselben Namens und ist noch nicht fertig.
+	 */
+	public function testNameInTheTrashBinIsBeingTaken() {
+		$release = [];
+		for ($second = \time(); \count($release) < 4; $second++) {
+			$release[] = $this->lockName($this->user, 'test.txt.d' . $second);
+		}
+		$this->assertTrue($this->userView->unlink('test.txt'));
+
+		$this->assertSame(['test.txt.d' . $second => 'test.txt'], $this->getTrashedFiles());
+
+		// Danach ist der Name wieder frei, sonst bliebe er bis zum Ende der Anfrage gesperrt
+		$release[] = $this->lockName($this->user, 'test.txt.d' . $second);
+		\array_map('call_user_func', $release);
+	}
+
+	/**
+	 * Eine Kopie ohne Eintrag und ein Eintrag ohne Kopie belegen den Namen genauso. Die vielen Einträge stehen
+	 * für jemanden, der in kurzer Zeit sehr viele gleichnamige Dateien löscht.
+	 */
+	public function testNameInTheTrashBinIsTaken() {
+		$first = \time();
+		$this->rootView->mkdir($this->user . '/files_trashbin');
+		$this->rootView->mkdir($this->user . '/files_trashbin/files');
+		for ($i = 0; $i < 3; $i++) {
+			$this->rootView->file_put_contents($this->user . '/files_trashbin/files/test.txt.d' . ($first + $i), "older $i");
+		}
+		for (; $i < 150; $i++) {
+			\OCA\Files_Trashbin\Trashbin::insertTrashEntry($this->user, 'test.txt', 'other', $first + $i);
+		}
+
+		$this->assertTrue($this->userView->unlink('test.txt'));
+
+		$path = $this->user . '/files_trashbin/files/test.txt.d';
+		$this->assertSame('foo', $this->rootView->file_get_contents($path . ($first + 150)));
+		$this->assertSame('.', \OCA\Files_Trashbin\Trashbin::getLocation($this->user, 'test.txt', $first + 150));
+		for ($i = 0; $i < 3; $i++) {
+			$this->assertSame("older $i", $this->rootView->file_get_contents($path . ($first + $i)));
+		}
+	}
+
+	/**
+	 * Lässt sich kein Name sperren, etwa weil der Dienst für die Sperren ausfällt, wird nicht endlos gesucht und
+	 * nichts gelöscht.
+	 */
+	public function testNoFreeNameInTheTrashBin() {
+		$provider = $this->createMock(ILockingProvider::class);
+		$provider->expects($this->exactly(100))
+			->method('acquireLock')
+			->willThrowException(new LockedException('test'));
+		$this->overwriteService('LockingProvider', $provider);
+		try {
+			$this->userView->unlink('test.txt');
+			$this->fail('LockedException expected');
+		} catch (LockedException $e) {
+			// so erwartet
+		} finally {
+			$this->restoreService('LockingProvider');
+		}
+
+		$this->assertSame('foo', $this->userView->file_get_contents('test.txt'));
+		$this->assertSame([], $this->getTrashedFiles());
+	}
+
+	/**
+	 * @return string Konto, mit dem der Ordner "share" geteilt ist, darin zwei gleichnamige Dateien
+	 */
+	private function shareFolderWithSameNames() {
+		foreach (['share', 'share/a', 'share/b'] as $folder) {
+			$this->userView->mkdir($folder);
+		}
+		$this->userView->file_put_contents('share/a/same.txt', 'a');
+		$this->userView->file_put_contents('share/b/same.txt', 'b');
+		$recipient = self::getUniqueID('recipient_');
+		\OC::$server->getUserManager()->createUser($recipient, $recipient);
+		$manager = \OC::$server->getShareManager();
+		$manager->createShare($manager->newShare()
+			->setNode(\OC::$server->getUserFolder($this->user)->get('share'))
+			->setShareType(\OCP\Share::SHARE_TYPE_USER)
+			->setSharedBy($this->user)
+			->setSharedWith($recipient)
+			->setPermissions(\OCP\Constants::PERMISSION_ALL));
+		self::loginAsUser($recipient);
+		return $recipient;
+	}
+
+	/**
+	 * Der Name muss in beiden Papierkörben frei sein, in dem des Besitzers und in dem des Kontos, das löscht.
+	 */
+	public function testSameNameInTheSameSecondAsRecipient() {
+		$recipient = $this->shareFolderWithSameNames();
+		$view = new View('/' . $recipient . '/files');
+		$view->file_put_contents('same.txt', 'own');
+
+		foreach (['same.txt', 'share/a/same.txt', 'share/b/same.txt'] as $path) {
+			$this->assertTrue($view->unlink($path));
+		}
+
+		$this->assertSame(['.' => 'own', 'share/a' => 'a', 'share/b' => 'b'], $this->getTrashedContents($recipient, 'same.txt'));
+		$this->assertSame(['share/a' => 'a', 'share/b' => 'b'], $this->getTrashedContents($this->user, 'same.txt'));
+	}
+
+	/**
+	 * Ist der Name nur im Papierkorb des Kontos belegt, das löscht, darf er in dem des Besitzers nicht gesperrt
+	 * bleiben. Umgekehrt gilt auch dann die nächste Sekunde.
+	 */
+	public function testNameIsBeingTakenInTheOtherTrashBin() {
+		$recipient = $this->shareFolderWithSameNames();
+		$view = new View('/' . $recipient . '/files');
+		$release = [];
+		for ($second = \time(); \count($release) < 4; $second++) {
+			$release[] = $this->lockName($recipient, 'same.txt.d' . $second);
+		}
+		\OCA\Files_Trashbin\Trashbin::insertTrashEntry($this->user, 'same.txt', 'other', $second);
+		$second++;
+		$this->assertTrue($view->unlink('share/a/same.txt'));
+
+		$this->assertSame(['same.txt.d' . $second => 'same.txt'], $this->getTrashedFiles());
+		for (; \count($release) < 10; $second--) {
+			$release[] = $this->lockName($this->user, 'same.txt.d' . $second);
+		}
+		\array_map('call_user_func', $release);
+	}
+
+	/**
+	 * Fällt der Dienst für die Sperren mittendrin aus, bleibt der Name im ersten Papierkorb nicht gesperrt.
+	 */
+	public function testLocksFailWhileANameIsReserved() {
+		$recipient = $this->shareFolderWithSameNames();
+		$view = new View('/' . $recipient . '/files');
+		$locked = [];
+		$provider = $this->createMock(ILockingProvider::class);
+		$provider->expects($this->exactly(2))->method('acquireLock')->willReturnCallback(static function ($path) use (&$locked) {
+			if ($locked !== []) {
+				throw new \RuntimeException('no connection');
+			}
+			$locked[$path] = true;
+		});
+		$provider->method('releaseLock')->willReturnCallback(static function ($path) use (&$locked) {
+			unset($locked[$path]);
+		});
+		$this->overwriteService('LockingProvider', $provider);
+		try {
+			$view->unlink('share/a/same.txt');
+			$this->fail('RuntimeException expected');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('no connection', $e->getMessage());
+		} finally {
+			$this->restoreService('LockingProvider');
+		}
+
+		$this->assertSame([], $locked);
+		$this->assertSame('a', $this->userView->file_get_contents('share/a/same.txt'));
+	}
+
+	/**
+	 * Verschiebt jemand etwas aus einer Freigabe heraus, bekommt der Besitzer eine Kopie in seinen Papierkorb.
+	 */
+	public function testOwnerBackupsWithTheSameName() {
+		$recipient = $this->shareFolderWithSameNames();
+		$view = new View('/' . $recipient . '/files');
+
+		$this->assertTrue((bool)$view->rename('share/a/same.txt', 'a.txt'));
+		$this->assertTrue((bool)$view->rename('share/b/same.txt', 'b.txt'));
+
+		$this->assertSame(['share/a' => 'a', 'share/b' => 'b'], $this->getTrashedContents($this->user, 'same.txt'));
 	}
 
 	private function markTestSkippedIfStorageHasOwnVersioning() {

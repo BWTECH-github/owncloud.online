@@ -41,6 +41,7 @@
  *   - list the copy in the trash bin if the storage fails while or right after
  *     the original is deleted
  *   - deleting through a public link: move the versions into the owner's trash bin only
+ *   - never replace a copy of the same name that was deleted in the same second
  *   - doctrine/dbal:3 (#41450)
  *   - drop legacy OC_DB class and replace its usages (#41455)
  */
@@ -55,6 +56,7 @@ use OCP\Encryption\Keys\IStorage;
 use OCP\Files\ForbiddenException;
 use OCP\Files\NotFoundException;
 use OCP\Files\StorageNotAvailableException;
+use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\User;
 use Symfony\Component\EventDispatcher\GenericEvent;
@@ -64,6 +66,9 @@ use OCP\IURLGenerator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 class Trashbin {
+	/** Kein anderer Teil des Servers sperrt Namen im Papierkorb, der Vorsatz hält das so */
+	private const NAME_LOCK = 'files_trashbin::';
+
 	/**
 	 * @var IURLGenerator
 	 */
@@ -215,6 +220,62 @@ class Trashbin {
 	}
 
 	/**
+	 * Im Papierkorb unterscheidet nur die Sekunde der Löschung gleichnamige Dateien. Ist der Name mit dieser
+	 * Sekunde schon vergeben oder belegt ihn gerade eine andere Anfrage, gilt die nächste freie Sekunde. Eine
+	 * vorhandene Kopie zu ersetzen hieße, die früher gelöschte Datei endgültig zu verlieren.
+	 *
+	 * @param array $names [Nutzer, Name der Datei] für jeden Papierkorb, in den eine Kopie kommt
+	 * @param int $timestamp Sekunde der Löschung
+	 * @return array [int $timestamp, array $locks], die Sperren gibt releaseNames() wieder frei
+	 * @throws LockedException wenn sich kein freier Name findet
+	 */
+	private static function reserveNames(array $names, $timestamp) {
+		// Wer tausend gleichnamige Dateien löscht, soll nicht bei jeder tausend Namen einzeln prüfen
+		$taken = [];
+		foreach ($names as list($user, $name)) {
+			$taken += \array_flip(\OC::$server->getDatabaseConnection()->executeQuery(
+				'SELECT `timestamp` FROM `*PREFIX*files_trash` WHERE `user` = ? AND `id` = ? AND `timestamp` >= ?',
+				[$user, $name, (string)$timestamp]
+			)->fetchFirstColumn());
+		}
+
+		$view = new View('/');
+		$provider = \OC::$server->getLockingProvider();
+		for ($attempts = 100; ; $timestamp++) {
+			if (isset($taken[$timestamp])) {
+				continue;
+			}
+			$locks = [];
+			try {
+				foreach ($names as list($user, $name)) {
+					/** @var \OC\Files\Storage\Storage $storage */
+					list($storage, $path) = $view->resolvePath($user . '/files_trashbin/files/' . $name . '.d' . $timestamp);
+					$storage->acquireLock(self::NAME_LOCK . $path, ILockingProvider::LOCK_EXCLUSIVE, $provider);
+					$locks[] = [$storage, $path];
+					if ($storage->file_exists($path)) {
+						throw new LockedException($path);
+					}
+				}
+				return [$timestamp, $locks];
+			} catch (\Exception $e) {
+				self::releaseNames($locks);
+				if (!$e instanceof LockedException || --$attempts === 0) {
+					throw $e;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param array $locks von reserveNames()
+	 */
+	private static function releaseNames(array $locks) {
+		foreach ($locks as list($storage, $path)) {
+			$storage->releaseLock(self::NAME_LOCK . $path, ILockingProvider::LOCK_EXCLUSIVE, \OC::$server->getLockingProvider());
+		}
+	}
+
+	/**
 	 * copy file to owners trash
 	 *
 	 * @param string $sourcePath
@@ -248,7 +309,7 @@ class Trashbin {
 	 *
 	 * @param string $ownerPath path relative to the owner's home folder and containing "files"
 	 * @param string $owner user id of the owner
-	 * @param int $timestamp deletion timestamp
+	 * @param int $timestamp deletion timestamp, a later one is used if the name is taken
 	 */
 	public static function copyBackupForOwner($ownerPath, $owner, $timestamp) {
 		self::setUpTrash($owner);
@@ -256,16 +317,22 @@ class Trashbin {
 		$targetFilename = \basename($ownerPath);
 		$targetLocation = \dirname($ownerPath);
 		$source = $owner . '/files/' . \ltrim($ownerPath, '/');
-		$target = $owner . '/files_trashbin/files/' . $targetFilename . '.d' . $timestamp;
 
-		$view = new View('/');
-		self::copy_recursive($source, $target, $view);
+		list($timestamp, $locks) = self::reserveNames([[$owner, $targetFilename]], $timestamp);
+		try {
+			$target = $owner . '/files_trashbin/files/' . $targetFilename . '.d' . $timestamp;
 
-		self::retainVersions($targetFilename, $owner, $ownerPath, $timestamp, null, true);
+			$view = new View('/');
+			self::copy_recursive($source, $target, $view);
 
-		if ($view->file_exists($target)) {
-			self::insertTrashEntry($owner, $targetFilename, $targetLocation, $timestamp);
-			self::scheduleExpire($owner);
+			self::retainVersions($targetFilename, $owner, $ownerPath, $timestamp, null, true);
+
+			if ($view->file_exists($target)) {
+				self::insertTrashEntry($owner, $targetFilename, $targetLocation, $timestamp);
+				self::scheduleExpire($owner);
+			}
+		} finally {
+			self::releaseNames($locks);
 		}
 	}
 
@@ -313,16 +380,35 @@ class Trashbin {
 				return null;
 			}
 		}
+		$names = [[$owner, \basename($ownerPath)]];
 		if ($owner !== $user) {
 			// also setup for owner
 			self::setUpTrash($owner);
+			$names[] = [$user, \basename($file_path)];
 		}
 
+		list($timestamp, $locks) = self::reserveNames($names, \time());
+		try {
+			return self::moveToReservedName($file_path, $user, $owner, $ownerPath, $timestamp);
+		} finally {
+			self::releaseNames($locks);
+		}
+	}
+
+	/**
+	 * @param string $file_path path to the deleted file/directory relative to the files root directory
+	 * @param string $user user whose trash bin takes the file
+	 * @param string $owner owner of the file, gets a copy in the own trash bin as well
+	 * @param string $ownerPath path of the file relative to the owner's files
+	 * @param int $timestamp second reserved by reserveNames()
+	 * @return bool true if the file is moved, false if there is an error
+	 */
+	private static function moveToReservedName($file_path, $user, $owner, $ownerPath, $timestamp) {
+		$ownerView = new View('/' . $owner);
 		$path_parts = \pathinfo($ownerPath);
 
 		$filename = $path_parts['basename'];
 		$location = $path_parts['dirname'];
-		$timestamp = \time();
 
 		$trashPath = '/files_trashbin/files/' . $filename . '.d' . $timestamp;
 
@@ -333,9 +419,6 @@ class Trashbin {
 		$moveSuccessful = true;
 		try {
 			try {
-				if ($trashStorage->file_exists($trashInternalPath)) {
-					$trashStorage->unlink($trashInternalPath);
-				}
 				$trashStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
 			} catch (\OCA\Files_Trashbin\Exceptions\CopyRecursiveException $e) {
 				$moveSuccessful = false;
