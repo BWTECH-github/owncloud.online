@@ -200,10 +200,11 @@ abstract class Image implements IProvider2 {
 				$imagick->setFormat('png');
 				// Kein thumbnailImage(): Ab etwa dem Dreifachen der Zielgröße rechnet
 				// ImageMagick das Bild dort erst auf das FÜNFFACHE der Zielgröße um, bei
-				// 2048 also auf bis zu 10240 x 10240 Punkte. Ein PNG mit 6500 x 6500
-				// Punkten sprengte damit die üblichen Speichergrenzen („cache resources
-				// exhausted“) und bekam keine Vorschau, ein A4-Scan mit 600 dpi brauchte
-				// fünf Sekunden. JPEG betrifft das nicht, es kommt schon verkleinert an.
+				// 2048 also auf bis zu 10240 x 10240 Punkte. Das sprengte oft die üblichen
+				// Speichergrenzen („cache resources exhausted“): Ein A4-Scan mit 600 dpi
+				// bekam keine Vorschau oder erst nach rund 20 Sekunden, ein PNG mit
+				// 7000 x 7000 Punkten nie eine. JPEG betrifft das nicht, es kommt schon
+				// verkleinert an.
 				// scaleImage() mittelt Zeile für Zeile und bleibt schnell, wenn
 				// ImageMagick auf die Festplatte ausweicht.
 				$imagick->scaleImage($maxX, $maxY, true);
