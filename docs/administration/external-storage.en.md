@@ -431,6 +431,11 @@ settings or run `occ files_external:verify`. File IDs, shares, links, and
 favorites are kept, even if `occ files:scan` or the background scan runs in the
 meantime.
 
+Since 11.1.5, this also applies to storages of the types WebDAV and
+owncloud.online and to shares from other servers. If such a server accepts
+connections without answering, the first request waits for about 20 seconds.
+After that, the server is skipped.
+
 ## Trash bin, versions, and encryption {#papierkorb-und-versionen}
 
 For external storages, too, the trash bin and the versions are in the data

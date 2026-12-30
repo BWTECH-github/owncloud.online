@@ -347,6 +347,24 @@ Schlüssel, der abweichend `0` und `1` speichert
 | --- | --- | --- | --- |
 | Füge einen mit owncloud.online Federation verbundenen Server automatisch hinzu, sobald die Verbindung einmal erfolgreich erstellt wurde | `autoAddServers` | `federation` | `0` |
 
+### Freigaben mit Nextcloud {#freigaben-mit-nextcloud}
+
+Freigaben zwischen owncloud.online und Nextcloud funktionieren in beide
+Richtungen, geprüft mit Nextcloud 33.
+
+Eine Nextcloud nimmt von einem fremden Server nur wenige neue Freigaben innerhalb
+von 20 Minuten an. Danach meldet owncloud.online, dass der andere Server im Moment
+keine weiteren neuen Freigaben annimmt. Sollen viele Freigaben auf einmal
+entstehen, hebt der Administrator der Nextcloud die Grenze dort an, hier auf 100
+in 20 Minuten:
+
+```bash
+sudo -u www-data php occ config:system:set ratelimit_overwrite cloud_federation_api.requesthandler.addshare anon limit --value=100 --type=integer
+sudo -u www-data php occ config:system:set ratelimit_overwrite cloud_federation_api.requesthandler.addshare anon period --value=1200 --type=integer
+```
+
+### Verwaiste Speicher entfernen
+
 Verwaiste Speicher, die gelöschte Verbund-Freigaben hinterlassen, entfernt ein
 eigener Befehl:
 

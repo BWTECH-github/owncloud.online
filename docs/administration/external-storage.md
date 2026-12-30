@@ -447,6 +447,11 @@ in den Speichereinstellungen oder mit `occ files_external:verify`. Dateinummern,
 Freigaben, Links und Favoriten bleiben dabei erhalten, auch wenn währenddessen
 `occ files:scan` oder der Hintergrundabgleich läuft.
 
+Seit 11.1.5 gilt das ebenso für Speicher vom Typ WebDAV und owncloud.online und
+für Freigaben von anderen Servern. Nimmt ein solcher Server Verbindungen an, ohne
+zu antworten, wartet die erste Anfrage rund 20 Sekunden. Danach wird er
+übersprungen.
+
 ## Papierkorb, Versionen und Verschlüsselung {#papierkorb-und-versionen}
 
 Papierkorb und Versionen liegen auch für externe Speicher im Datenverzeichnis von

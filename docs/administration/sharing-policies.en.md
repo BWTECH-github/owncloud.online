@@ -330,6 +330,24 @@ instead (`apps/federation/lib/TrustedServers.php`):
 | --- | --- | --- | --- |
 | Add server automatically once a federated share was created successfully | `autoAddServers` | `federation` | `0` |
 
+### Shares with Nextcloud {#freigaben-mit-nextcloud}
+
+Shares between owncloud.online and Nextcloud work in both directions, tested with
+Nextcloud 33.
+
+A Nextcloud server accepts only a few new shares from another server within 20
+minutes. After that, owncloud.online reports that the other server does not accept
+any more new shares at the moment. If you want to create many shares at once, the
+administrator of the Nextcloud server can raise the limit there, in this example
+to 100 within 20 minutes:
+
+```bash
+sudo -u www-data php occ config:system:set ratelimit_overwrite cloud_federation_api.requesthandler.addshare anon limit --value=100 --type=integer
+sudo -u www-data php occ config:system:set ratelimit_overwrite cloud_federation_api.requesthandler.addshare anon period --value=1200 --type=integer
+```
+
+### Remove orphaned storages
+
 A separate command removes orphaned storages left behind by deleted federated
 shares:
 
