@@ -187,6 +187,7 @@ their session.
 * Bugfix - Settings show what the server stored, not what was clicked: [#87fe63b](https://github.com/BWTECH-github/owncloud.online/commit/87fe63b)
 * Bugfix - Name the proxy that is missing in trusted_proxies: [#f6c23d8](https://github.com/BWTECH-github/owncloud.online/commit/f6c23d8)
 * Bugfix - Keep long account names readable in the user list: [#8799162](https://github.com/BWTECH-github/owncloud.online/commit/8799162)
+* Bugfix - Show a hint instead of an empty entry when sending a link by email: [#b33cb71](https://github.com/BWTECH-github/owncloud.online/commit/b33cb71)
 * Bugfix - Accept values pasted into the settings of an external storage: [#770a3c4](https://github.com/BWTECH-github/owncloud.online/commit/770a3c4)
 * Bugfix - Sort the list of external storages by storage type and scope: [#e6631c6](https://github.com/BWTECH-github/owncloud.online/commit/e6631c6)
 * Bugfix - Correct Spanish texts in the sharing dialog: [#427ec07](https://github.com/BWTECH-github/owncloud.online/commit/427ec07)
@@ -1451,6 +1452,14 @@ their session.
    of the menu no longer looks disabled.
 
    https://github.com/BWTECH-github/owncloud.online/commit/8799162
+
+* Bugfix - Show a hint instead of an empty entry when sending a link by email
+
+   Clicking into the field "Send link via email" opened a list with one empty
+   entry that could not be chosen. The list now says that at least one character
+   has to be entered.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b33cb71
 
 * Bugfix - Accept values pasted into the settings of an external storage
 
