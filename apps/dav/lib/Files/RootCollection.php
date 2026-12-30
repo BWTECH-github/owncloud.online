@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - do not resolve the folder of another account to the own one
  */
 namespace OCA\DAV\Files;
 
@@ -27,7 +32,7 @@ use Sabre\DAV\SimpleCollection;
 use Sabre\DAVACL\AbstractPrincipalCollection;
 
 class RootCollection extends AbstractPrincipalCollection {
-	/** @var INode[] [uid => INode]*/
+	/** @var INode[][] [uid => [name => INode]] */
 	private $cachedPrincipalRootNodes = [];
 
 	/**
@@ -49,19 +54,22 @@ class RootCollection extends AbstractPrincipalCollection {
 			$uid = $user->getUID();
 		}
 
-		if (isset($this->cachedPrincipalRootNodes[$uid])) {
+		// Auch nach dem angefragten Namen: Sonst stand files/<fremdes Konto> für den eigenen
+		// Ordner, sobald der in derselben Anfrage schon aufgelöst war. Ein MOVE dorthin meldete
+		// Erfolg und benannte im eigenen Ordner um.
+		if (isset($this->cachedPrincipalRootNodes[$uid][$name])) {
 			// $user = null will be automatically converted to an empty string
 			// when it's stored as an array key. There won't be a valid user with
 			// an empty string as uid
-			return $this->cachedPrincipalRootNodes[$uid];
+			return $this->cachedPrincipalRootNodes[$uid][$name];
 		}
 
 		if ($uid === '' || $name !== $uid) {
 			// a user is only allowed to see their own home contents, so in case another collection
 			// is accessed, we return a simple empty collection for now
 			// in the future this could be considered to be used for accessing shared files
-			$this->cachedPrincipalRootNodes[$uid] = new SimpleCollection($name);
-			return $this->cachedPrincipalRootNodes[$uid];
+			$this->cachedPrincipalRootNodes[$uid][$name] = new SimpleCollection($name);
+			return $this->cachedPrincipalRootNodes[$uid][$name];
 		}
 		$home = new FilesHome($principalInfo);
 		$view = \OC\Files\Filesystem::getView();
@@ -70,9 +78,9 @@ class RootCollection extends AbstractPrincipalCollection {
 			$rootNode = new Directory($view, $rootInfo, $home);
 			$home->init($rootNode, $view, \OC::$server->getMountManager());
 		}
-		$this->cachedPrincipalRootNodes[$uid] = $home;
+		$this->cachedPrincipalRootNodes[$uid][$name] = $home;
 
-		return $this->cachedPrincipalRootNodes[$uid];
+		return $home;
 	}
 
 	public function getName() {

@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - targets that are not a folder of the own files
  *   - chunks sent through a public link: all pending chunks count, the real
  *     Content-Length is required, second check after the chunk is stored
  *   - Quota checks can be bypassed for chunked uploads via public links.
@@ -36,6 +37,8 @@ use OCA\DAV\Connector\Sabre\Node;
 use OCA\DAV\Connector\Sabre\QuotaPlugin;
 use OCA\DAV\Upload\FutureFile;
 use Sabre\DAV\Exception\InsufficientStorage;
+use Sabre\DAV\INode;
+use Sabre\DAV\SimpleCollection;
 use Sabre\DAV\Tree;
 use Sabre\DAV\Server;
 use Sabre\HTTP\RequestInterface;
@@ -878,6 +881,40 @@ class QuotaPluginTest extends TestCase {
 
 		$plugin->initialize($server);
 		$this->assertTrue($plugin->handleBeforeCopy($requestPath, $destinationPath));
+	}
+
+	public function providesSourcesForForeignTargets() {
+		$file = $this->createMock(File::class);
+		$file->method('getSize')->willReturn(10);
+		$chunks = $this->createMock(FutureFile::class);
+		$chunks->method('getSize')->willReturn(10);
+		return [
+			'copy a file' => ['handleBeforeCopy', $file],
+			'move a file' => ['handleBeforeMove', $file],
+			'move an assembled upload' => ['handleBeforeMove', $chunks],
+		];
+	}
+
+	/**
+	 * Der Ordner eines anderen Kontos ist für DAV eine leere SimpleCollection
+	 * ohne Pfad und Kontingent. Er lehnt neue Dateien selbst ab.
+	 *
+	 * @dataProvider providesSourcesForForeignTargets
+	 */
+	public function testTargetOutsideOfTheOwnFiles(string $method, INode $source) {
+		$view = $this->createMock(View::class);
+		$view->expects($this->never())->method('free_space');
+		$server = $this->createMock(Server::class);
+		$server->tree = $this->createMock(Tree::class);
+		$server->tree->method('getNodeForPath')->willReturnMap([
+			['files/alice/a.txt', $source],
+			['files/bob', new SimpleCollection('bob')],
+		]);
+		$server->tree->method('nodeExists')->willReturn(false);
+		$plugin = new QuotaPlugin($view);
+		$plugin->initialize($server);
+
+		$this->assertNotFalse($plugin->$method('files/alice/a.txt', 'files/bob/a.txt'));
 	}
 
 	public function handleBeforeCopyExceptionProvider() {
