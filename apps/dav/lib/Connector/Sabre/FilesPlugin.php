@@ -28,8 +28,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - list a folder even if one of its storages refuses the stored login
  *   - PHP 8.4 compatibility and owncloud.online design integration
  */
 
@@ -39,6 +40,7 @@ use OC\AppFramework\Http\Request;
 use OC\Files\Filesystem;
 use OCA\DAV\Files\IProvidesAdditionalHeaders;
 use OCP\Files\ForbiddenException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IRequest;
@@ -372,7 +374,7 @@ class FilesPlugin extends ServerPlugin {
 					return $node->getSharePermissions(
 						$httpRequest->getRawServerValue('PHP_AUTH_USER')
 					);
-				} catch (StorageNotAvailableException $ex) {
+				} catch (StorageNotAvailableException | StorageInvalidException $ex) {
 					return null;
 				}
 			});
@@ -414,7 +416,7 @@ class FilesPlugin extends ServerPlugin {
 					if (isset($directDownloadUrl['url'])) {
 						return $directDownloadUrl['url'];
 					}
-				} catch (StorageNotAvailableException $e) {
+				} catch (StorageNotAvailableException | StorageInvalidException $e) {
 					return false;
 				} catch (ForbiddenException $e) {
 					return false;

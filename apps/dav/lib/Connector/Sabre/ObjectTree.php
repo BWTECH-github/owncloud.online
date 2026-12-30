@@ -25,8 +25,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a storage that refuses the stored login is unavailable, its files are not gone
  *   - a storage that does not answer must not stop the whole sync of the clients
  *   - report a failed copy instead of answering "created"
  *   - hand the original refusal on to the log
@@ -185,10 +186,8 @@ class ObjectTree extends \Sabre\DAV\Tree {
 			// read from cache
 			try {
 				$info = $this->fileView->getFileInfo($path);
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
 				throw StorageUnavailable::convert($e);
-			} catch (StorageInvalidException $e) {
-				throw new \Sabre\DAV\Exception\NotFound('Storage ' . $path . ' is invalid');
 			} catch (LockedException $e) {
 				throw new \Sabre\DAV\Exception\Locked();
 			} catch (ForbiddenException $e) {

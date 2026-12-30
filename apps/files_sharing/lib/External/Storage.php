@@ -43,6 +43,7 @@ use OC\Files\Storage\DAV;
 use OC\Http\Client\Client as HttpClient;
 use OCA\FederatedFileSharing\DiscoveryManager;
 use OCA\Files_Sharing\ISharedStorage;
+use OCP\AppFramework\Http;
 use OCP\IConfig;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
@@ -350,7 +351,7 @@ class Storage extends DAV implements ISharedStorage {
 					);
 				}
 
-				throw new StorageInvalidException();
+				throw new StorageInvalidException('The other server no longer has this share', Http::STATUS_NOT_FOUND);
 			} else {
 				// ownCloud instance is gone, likely to be a temporary server configuration error
 				$this->logger->error(

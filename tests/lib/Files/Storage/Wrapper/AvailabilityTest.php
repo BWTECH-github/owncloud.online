@@ -153,4 +153,43 @@ class AvailabilityTest extends \Test\TestCase {
 
 		$wrapper->mkdir('foobar');
 	}
+
+	public function transferProvider(): array {
+		$cases = [];
+		foreach (['copyFromStorage', 'moveFromStorage'] as $method) {
+			$cases["$method: the other storage has failed"] = [$method, true, 0];
+			$cases["$method: this storage has failed"] = [$method, false, 1];
+			$cases["$method: this storage refuses every answer"] = [$method, new \OCP\Files\StorageNotAvailableException(), 1];
+		}
+		return $cases;
+	}
+
+	/**
+	 * Fällt beim Kopieren die Quelle aus, darf nicht das Ziel gesperrt werden:
+	 * Bei einem Konto auf S3 wäre das alles.
+	 *
+	 * @dataProvider transferProvider
+	 * @param bool|\Exception $ownTest
+	 */
+	public function testOnlyTheFailedStorageIsPausedAfterATransfer(string $method, $ownTest, int $pauses): void {
+		list($storage, $wrapper) = $this->getWrapperInstance();
+		$storage->method('getAvailability')->willReturn(['available' => true, 'last_checked' => 0]);
+		$outage = new \OCP\Files\StorageNotAvailableException('gone');
+		$storage->method($method)->willThrowException($outage);
+		if ($ownTest instanceof \Exception) {
+			$storage->method('test')->willThrowException($ownTest);
+		} else {
+			$storage->method('test')->willReturn($ownTest);
+		}
+		$storage->expects($this->exactly($pauses))->method('setAvailability')->with(false);
+
+		$source = $this->createMock(\OCP\Files\Storage::class);
+		$source->expects($this->never())->method('setAvailability');
+		try {
+			$wrapper->$method($source, 'a.txt', 'b.txt');
+			$this->fail('the outage has been swallowed');
+		} catch (\OCP\Files\StorageNotAvailableException $e) {
+			$this->assertSame($outage, $e);
+		}
+	}
 }

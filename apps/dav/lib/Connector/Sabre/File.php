@@ -31,7 +31,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - a storage that does not answer must not stop the whole sync of the clients
  *   - storages without part files: replace the existing file only after all checks have passed
@@ -66,6 +66,7 @@ use OCP\Files\InvalidContentException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\LockNotAcquiredException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
@@ -889,7 +890,7 @@ class File extends Node implements IFile, IFileNode {
 			// returning 503 will allow retry of the operation at a later point in time
 			throw new ServiceUnavailable('Encryption not ready: ' . $e->getMessage(), 0, $e);
 		}
-		if ($e instanceof StorageNotAvailableException) {
+		if ($e instanceof StorageNotAvailableException || $e instanceof StorageInvalidException) {
 			throw StorageUnavailable::convert($e);
 		}
 

@@ -50,6 +50,7 @@ use OCP\Files\InvalidPathException;
 use OCP\Files\LockNotAcquiredException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\Lock\ILockingProvider;
@@ -167,6 +168,10 @@ class FileTest extends TestCase {
 			],
 			[
 				new StorageNotAvailableException(),
+				'Sabre\DAV\Exception\ServiceUnavailable'
+			],
+			[
+				new StorageInvalidException('401 Unauthorized from 10.0.0.1'),
 				'Sabre\DAV\Exception\ServiceUnavailable'
 			],
 			[

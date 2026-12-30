@@ -41,6 +41,7 @@ use OC\Files\Cache\FailedCache;
 use OC\Files\Filesystem;
 use OC\Files\Storage\FailedStorage;
 use OC\User\NoUserException;
+use OCP\AppFramework\Http;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\NotFoundException;
@@ -159,7 +160,7 @@ class SharedStorage extends \OC\Files\Storage\Wrapper\Jail implements ISharedSto
 	 */
 	public function getSourcePath($path) {
 		if ($this->sourceGone) {
-			throw new StorageInvalidException('The source of the share is gone');
+			throw new StorageInvalidException('The source of the share is gone', Http::STATUS_NOT_FOUND);
 		}
 		return parent::getSourcePath($path);
 	}

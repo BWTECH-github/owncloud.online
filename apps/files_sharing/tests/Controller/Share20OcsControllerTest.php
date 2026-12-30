@@ -308,6 +308,50 @@ class Share20OcsControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->ocs->deleteShare(42));
 	}
 
+	public function unusableNodeProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('timeout'), false],
+			'refuses the login' => [new StorageInvalidException('refused'), false],
+			'does not respond when locking' => [new StorageNotAvailableException('timeout'), true],
+		];
+	}
+
+	/**
+	 * Eine Freigabe lässt sich auch zurücknehmen, während der Speicher ihrer Datei ausgefallen ist.
+	 *
+	 * @dataProvider unusableNodeProvider
+	 */
+	public function testDeleteShareOnUnusableStorage(\Exception $exception, bool $hasNode): void {
+		$node = $this->createMock('\OCP\Files\File');
+		$node->method('lock')->willThrowException($exception);
+		$node->expects($this->never())->method('unlock');
+		$share = $this->createMock(IShare::class);
+		$share->method('getSharedBy')->willReturn($this->currentUser->getUID());
+		if ($hasNode) {
+			$share->method('getNode')->willReturn($node);
+		} else {
+			$share->method('getNode')->willThrowException($exception);
+		}
+		$this->shareManager->method('getShareById')->with('ocinternal:42')->willReturn($share);
+		$this->shareManager->expects($this->once())->method('deleteShare')->with($share);
+
+		$this->assertEquals(new Result(), $this->ocs->deleteShare(42));
+	}
+
+	/**
+	 * Fremde Freigaben bleiben auch dann tabu.
+	 */
+	public function testDeleteForeignShareOnUnusableStorage(): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getSharedBy')->willReturn('somebody');
+		$share->method('getShareOwner')->willReturn('somebody');
+		$share->method('getNode')->willThrowException(new StorageNotAvailableException('timeout'));
+		$this->shareManager->method('getShareById')->willReturn($share);
+		$this->shareManager->expects($this->never())->method('deleteShare');
+
+		$this->assertEquals(new Result(null, 404, 'Could not delete share'), $this->ocs->deleteShare(42));
+	}
+
 	public function testDeleteShareLocked() {
 		$node = $this->createMock('\OCP\Files\File');
 

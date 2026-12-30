@@ -26,6 +26,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a share is removed even if an app cannot look at its file at that moment
  *   - a link locked by brute_force_protection is refused like one locked by
  *     the core, with the time left
  *   - allow links to files received from another server again
@@ -51,6 +52,7 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -1198,7 +1200,7 @@ class Manager implements IManager {
 		$hookParams = self::formatUnshareHookParams($share);
 
 		// Emit pre-hook
-		\OC_Hook::emit('OCP\Share', 'pre_unshare', $hookParams);
+		$this->emitUnshareHook('pre_unshare', $hookParams);
 
 		$beforeEvent = new GenericEvent(null, ['shareData' => $hookParams, 'shareObject' => $share]);
 		$this->eventDispatcher->dispatch($beforeEvent, 'share.beforeDelete');
@@ -1218,9 +1220,25 @@ class Manager implements IManager {
 		$hookParams['deletedShares'] = $formattedDeletedShares;
 
 		// Emit post hook
-		\OC_Hook::emit('OCP\Share', 'post_unshare', $hookParams);
+		$this->emitUnshareHook('post_unshare', $hookParams);
 		$afterEvent = new GenericEvent(null, ['shareData' => $hookParams['deletedShares'], 'shareObject' => $share]);
 		$this->eventDispatcher->dispatch($afterEvent, 'share.afterDelete');
+	}
+
+	/**
+	 * Tell the apps that a share goes away
+	 *
+	 * @param string $name pre_unshare or post_unshare
+	 * @param array $hookParams
+	 */
+	private function emitUnshareHook(string $name, array $hookParams): void {
+		try {
+			\OC_Hook::emit('OCP\Share', $name, $hookParams);
+		} catch (StorageNotAvailableException $e) {
+			// Eine App wollte die Datei ansehen, etwa die Aktivitäten, und deren Speicher
+			// antwortet nicht. Das ist kein Einspruch: Der Zugriff muss trotzdem enden.
+			// OC_Hook hat die Ausnahme schon ins Protokoll geschrieben
+		}
 	}
 
 	/**

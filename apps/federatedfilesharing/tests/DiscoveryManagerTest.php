@@ -37,6 +37,7 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\ILogger;
 
 class DiscoveryManagerTest extends \Test\TestCase {
 	/** @var ICache */
@@ -374,6 +375,35 @@ class DiscoveryManagerTest extends \Test\TestCase {
 	 * darf sie nur einmal warten lassen - andere Server bleiben davon unberührt,
 	 * und nach einer Weile wird er wieder gefragt.
 	 */
+	/**
+	 * In der Dateiliste fehlt die Freigabe dann nur. Der Grund steht einmal im Protokoll, nicht bei jeder
+	 * Nachfrage innerhalb der nächsten Minute.
+	 */
+	public function testOutageIsLoggedOnce() {
+		$host = 'https://' . \uniqid('silent') . '.example';
+		$this->client->expects($this->once())->method('get')
+			->willThrowException(new ConnectException('Operation timed out', new Request('GET', $host), null, ['errno' => \CURLE_OPERATION_TIMEDOUT]));
+		$logger = $this->createMock(ILogger::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->anything(), ['app' => 'federatedfilesharing', 'server' => $host, 'reason' => 'Operation timed out']);
+		// Der Server hält den Dienst fest, ihn neu zu registrieren hilft nicht
+		$original = \OC::$server->getLogger();
+		self::invokePrivate(\OC::$server, 'logger', [$logger]);
+		$outages = 0;
+		try {
+			for ($i = 0; $i < 3; $i++) {
+				try {
+					$this->discoveryManager->getWebDavEndpoint($host);
+				} catch (StorageNotAvailableException $e) {
+					$outages++;
+				}
+			}
+		} finally {
+			self::invokePrivate(\OC::$server, 'logger', [$original]);
+		}
+		$this->assertSame(3, $outages);
+	}
+
 	public function testSilentServerIsAskedOnce() {
 		$silent = 'https://' . \uniqid('silent') . '.example';
 		$refusing = 'https://' . \uniqid('refusing') . '.example';

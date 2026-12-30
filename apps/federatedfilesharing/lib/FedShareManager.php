@@ -17,6 +17,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - the answer of the other server counts even if the storage of the shared file does
+ *     not answer
  */
 
 namespace OCA\FederatedFileSharing;
@@ -25,6 +31,8 @@ use OCA\FederatedFileSharing\Ocm\Permissions;
 use OCA\Files_Sharing\Activity;
 use OCP\Activity\IManager as ActivityManager;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IUserManager;
 use OCP\Notification\IManager as NotificationManager;
 use OCP\Share\IShare;
@@ -216,7 +224,7 @@ class FedShareManager {
 	 */
 	public function acceptShare(IShare $share) {
 		$uid = $this->getCorrectUid($share);
-		$fileId = $share->getNode()->getId();
+		$fileId = $share->getNodeId();
 		list($file, $link) = $this->getFile($uid, $fileId);
 		$this->publishActivity(
 			$uid,
@@ -241,7 +249,7 @@ class FedShareManager {
 	public function declineShare(IShare $share) {
 		$this->notifyRemote($share, [$this->notifications, 'sendDeclineShare']);
 		$uid = $this->getCorrectUid($share);
-		$fileId = $share->getNode()->getId();
+		$fileId = $share->getNodeId();
 		$this->federatedShareProvider->removeShareFromTable($share);
 		list($file, $link) = $this->getFile($uid, $fileId);
 		$this->publishActivity(
@@ -442,8 +450,14 @@ class FedShareManager {
 		} catch (NotFoundException $e) {
 			$file = null;
 		}
+		try {
+			$isDir = \OC\Files\Filesystem::is_dir($file);
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
+			// Der Link führt dann in den Ordner darüber
+			$isDir = false;
+		}
 		// FIXME:  use permalink here, see ViewController for reference
-		$args = \OC\Files\Filesystem::is_dir($file)
+		$args = $isDir
 			? ['dir' => $file]
 			: ['dir' => \dirname($file), 'scrollto' => $file];
 		$link = \OCP\Util::linkToAbsolute('files', 'index.php', $args);

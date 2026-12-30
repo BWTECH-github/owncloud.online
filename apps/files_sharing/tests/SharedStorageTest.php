@@ -581,6 +581,7 @@ class SharedStorageTest extends TestCase {
 
 		// kein Serverfehler, sondern eine ungültige Freigabe
 		$this->expectException(\OCP\Files\StorageInvalidException::class);
+		$this->expectExceptionCode(404);
 		$storage->getWatcher();
 	}
 
@@ -601,6 +602,7 @@ class SharedStorageTest extends TestCase {
 		$this->assertInstanceOf(\OC\Files\Storage\FailedStorage::class, $storage->getSourceStorage());
 
 		$this->expectException(\OCP\Files\StorageInvalidException::class);
+		$this->expectExceptionCode(404);
 		$storage->getWatcher();
 	}
 }

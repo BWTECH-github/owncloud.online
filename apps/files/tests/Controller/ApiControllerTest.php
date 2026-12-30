@@ -30,6 +30,7 @@ use OCA\Files\Service\TagService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Image;
 use OCP\IPreview;
@@ -122,13 +123,25 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->apiController->updateFileTags('/path.txt', ['Tag1', 'Tag2']));
 	}
 
-	public function testUpdateFileTagsStorageNotAvailableException() {
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('Could not resolve host: files.intern')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized from files.intern')],
+		];
+	}
+
+	/**
+	 * Der Text der Ausnahme nennt Rechner im eigenen Netz und bleibt auf dem Server.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testUpdateFileTagsStorageNotAvailableException(\Exception $outage) {
 		$this->tagService->expects($this->once())
 			->method('updateFileTags')
 			->with('/path.txt', ['Tag1', 'Tag2'])
-			->will($this->throwException(new StorageNotAvailableException('My error message')));
+			->will($this->throwException($outage));
 
-		$expected = new DataResponse(['message' => 'My error message'], Http::STATUS_SERVICE_UNAVAILABLE);
+		$expected = new DataResponse(['message' => 'Storage is temporarily not available'], Http::STATUS_SERVICE_UNAVAILABLE);
 		$this->assertEquals($expected, $this->apiController->updateFileTags('/path.txt', ['Tag1', 'Tag2']));
 	}
 

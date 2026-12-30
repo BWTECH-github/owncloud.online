@@ -12,6 +12,9 @@ use OC\Files\Filesystem;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Temporary;
 use OCP\Files\Storage\IStorageFactory;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
+use OCP\ILogger;
 use OCP\IUser;
 use Test\Traits\UserTrait;
 use OCP\Files\Cache\ICache;
@@ -185,6 +188,56 @@ class ScannerTest extends \Test\TestCase {
 		$newRoot = $cache->get('');
 
 		$this->assertNotEquals($oldRoot->getEtag(), $newRoot->getEtag());
+	}
+
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('connection lost')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
+	/**
+	 * Ein Speicher fällt mitten im Einlesen aus. Was bis dahin gefunden wurde, bekommen andere Rechner
+	 * trotzdem mit, und die übrigen Speicher kommen auch noch an die Reihe.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testOutageDuringTheScan(\Exception $outage) {
+		$failing = new class([]) extends Temporary {
+			public $outage;
+			public function opendir($path) {
+				if ($path === 'folder' && $this->outage !== null) {
+					throw $this->outage;
+				}
+				return parent::opendir($path);
+			}
+		};
+		$failing->mkdir('folder');
+		$other = new Temporary([]);
+		$scanner = new TestScanner('', \OC::$server->getDatabaseConnection(), $this->createMock(ILogger::class));
+		foreach (['/one' => $failing, '/two' => $other] as $mountPoint => $storage) {
+			$mount = new MountPoint($storage, $mountPoint);
+			Filesystem::getMountManager()->addMount($mount);
+			$scanner->addMount($mount);
+		}
+		$scanner->scan('');
+		$etag = $failing->getCache()->get('')->getEtag();
+
+		$failing->file_put_contents('a.txt', 'new');
+		$other->file_put_contents('b.txt', 'new');
+		$failing->outage = $outage;
+		$reported = [];
+		$scanner->listen('\OC\Files\Utils\Scanner', 'StorageNotAvailable', function (StorageNotAvailableException $e) use (&$reported) {
+			$reported[] = $e->getMessage();
+		});
+		$scanner->scan('');
+
+		$this->assertSame([$outage->getMessage()], $reported);
+		$this->assertTrue($failing->getCache()->inCache('a.txt'));
+		$this->assertTrue($failing->getCache()->inCache('folder'));
+		$this->assertNotSame($etag, $failing->getCache()->get('')->getEtag());
+		$this->assertTrue($other->getCache()->inCache('b.txt'));
 	}
 
 	public function testSkipLocalShares() {

@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - copying or moving from a storage that fails does not pause the target
  */
 namespace OC\Files\Storage\Wrapper;
 
@@ -54,6 +59,22 @@ class Availability extends Wrapper {
 		}
 		$this->setAvailability($result);
 		return $result;
+	}
+
+	/**
+	 * Beim Kopieren und Verschieben kann auch der andere Speicher ausgefallen sein. Den sperrt seine
+	 * eigene Hülle. Hier zählt nur, ob dieser noch antwortet: Sonst wäre etwa ein ganzes Konto auf S3
+	 * minutenlang gesperrt, weil ein fremder Server fehlt.
+	 */
+	private function checkAfterTransfer() {
+		try {
+			$available = $this->test();
+		} catch (\Exception $e) {
+			$available = false;
+		}
+		if (!$available) {
+			$this->setAvailability(false);
+		}
 	}
 
 	/**
@@ -436,7 +457,7 @@ class Availability extends Wrapper {
 		try {
 			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 		} catch (\OCP\Files\StorageNotAvailableException $e) {
-			$this->setAvailability(false);
+			$this->checkAfterTransfer();
 			throw $e;
 		}
 	}
@@ -447,7 +468,7 @@ class Availability extends Wrapper {
 		try {
 			return parent::moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 		} catch (\OCP\Files\StorageNotAvailableException $e) {
-			$this->setAvailability(false);
+			$this->checkAfterTransfer();
 			throw $e;
 		}
 	}

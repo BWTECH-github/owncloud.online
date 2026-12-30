@@ -24,6 +24,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - no internal text if the storage of a file does not answer
  */
 
 namespace OCA\Files\Controller;
@@ -31,6 +36,8 @@ namespace OCA\Files\Controller;
 use OCA\Files\Service\TagService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\Response;
@@ -130,9 +137,10 @@ class ApiController extends Controller {
 				return new DataResponse([
 					'message' => $e->getMessage()
 				], Http::STATUS_NOT_FOUND);
-			} catch (\OCP\Files\StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
+				// Der Text der Ausnahme kann Namen und Adressen im eigenen Netz nennen
 				return new DataResponse([
-					'message' => $e->getMessage()
+					'message' => \OC::$server->getL10N('lib')->t('Storage is temporarily not available')
 				], Http::STATUS_SERVICE_UNAVAILABLE);
 			} catch (\Exception $e) {
 				return new DataResponse([

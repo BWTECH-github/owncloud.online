@@ -37,6 +37,7 @@ use OCA\Files_Trashbin\Storage as TrashbinStorage;
 use OC\Files\Storage\Storage as FileStorage;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use Sabre\DAV\PropFind;
 use Sabre\DAV\SimpleCollection;
@@ -414,15 +415,24 @@ class FileCustomPropertiesBackendTest extends \Test\TestCase {
 		$this->assertNull($propFindAfter->get('customprop'));
 	}
 
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException()],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
 	/**
 	 * Die Freigabe eines Servers, der nicht antwortet, ist an dieser Stelle schon ausgehängt.
+	 *
+	 * @dataProvider outageProvider
 	 */
-	public function testDeleteOnAStorageThatDoesNotAnswer() {
+	public function testDeleteOnAStorageThatDoesNotAnswer(\Exception $outage) {
 		$path = '/dummypath';
 		$node = $this->createTestNode(File::class);
 		$this->tree->method('getNodeForPath')->with($path)->willReturn($node);
 		$this->rootFolder->expects($this->once())->method('getById')
-			->willThrowException(new StorageNotAvailableException());
+			->willThrowException($outage);
 		$propPatch = new \Sabre\DAV\PropPatch(['customprop' => 'propvalue']);
 		$this->backend->propPatch($path, $propPatch);
 		$propPatch->commit();

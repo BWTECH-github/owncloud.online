@@ -2,9 +2,13 @@
 
 namespace OCA\Files\Tests\Command;
 
+use OC\Files\Filesystem;
 use OC\Files\Node\File;
+use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Checksum;
 use OCA\Files\Command\VerifyChecksums;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IUser;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -352,6 +356,39 @@ class VerifyChecksumsTest extends TestCase {
 		$output = $this->cmd->getDisplay();
 
 		$this->assertStringContainsString('x-file.txt => File is in file-cache but doesn\'t exist on storage/disk', $output);
+	}
+
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('connection lost')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
+	/**
+	 * Ein Speicher, der die hinterlegte Anmeldung abweist, bricht nicht die ganze Prüfung ab.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testStorageOutageIsSkipped(\Exception $outage) {
+		$storage = new class([]) extends Temporary {
+			public $outage;
+			public function stat($path) {
+				if ($this->outage !== null) {
+					throw $this->outage;
+				}
+				return parent::stat($path);
+			}
+		};
+		$storage->file_put_contents('plan.txt', 'content');
+		$storage->getScanner()->scan('');
+		$storage->getCache()->update($storage->getCache()->getId('plan.txt'), ['checksum' => self::BROKEN_CHECKSUM_STRING]);
+		Filesystem::mount($storage, [], "/$this->user2/files/external");
+		$storage->outage = $outage;
+
+		$this->cmd->execute(['-u' => $this->user2], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE]);
+
+		$this->assertMatchesRegularExpression('/plan\.txt.*not available/i', $this->cmd->getDisplay());
 	}
 
 	public function testInvalidArgs() {

@@ -27,6 +27,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Files\ForbiddenException;
 use OCP\Files\IPreviewNode;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IImage;
 use OCP\IPreview;
@@ -118,7 +119,7 @@ class PreviewPluginTest extends TestCase {
 		]);
 
 		$this->expectException($expectedExceptionClass);
-		if ($exception instanceof StorageNotAvailableException) {
+		if ($exception instanceof StorageNotAvailableException || $exception instanceof StorageInvalidException) {
 			$this->expectExceptionMessage('Storage is temporarily not available');
 		}
 		$this->plugin->httpGet($this->request, $this->response);
@@ -128,6 +129,7 @@ class PreviewPluginTest extends TestCase {
 		return [
 			[Forbidden::class, new GenericEncryptionException()],
 			[ServiceUnavailable::class, new StorageNotAvailableException()],
+			[ServiceUnavailable::class, new StorageInvalidException('401 Unauthorized from 10.0.0.1')],
 			[Forbidden::class, new ForbiddenException('', false)],
 			[FileLocked::class, new LockedException('')]
 		];

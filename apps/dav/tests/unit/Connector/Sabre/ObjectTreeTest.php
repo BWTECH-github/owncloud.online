@@ -31,6 +31,11 @@ use OC\Files\Storage\Temporary;
 use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\ObjectTree;
+use OCA\DAV\Connector\Sabre\StorageUnavailable;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
+use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\Exception\ServiceUnavailable;
 use Test\TestCase;
 
 /**
@@ -288,6 +293,29 @@ class ObjectTreeTest extends TestCase {
 		$tree->init($rootNode, $view, $mountManager);
 
 		$tree->getNodeForPath($path);
+	}
+
+	public function unusableStorageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('10.1.2.3 timed out'), ServiceUnavailable::class, StorageUnavailable::MESSAGE],
+			// Ein "nicht gefunden" hieße für eine andere Cloud, die diesen Ordner eingebunden hat: gelöscht
+			'refuses the login' => [new StorageInvalidException('401 from 10.1.2.3'), ServiceUnavailable::class, StorageUnavailable::MESSAGE],
+			'source of the share is gone' => [new StorageInvalidException('The source of the share is gone', 404), NotFound::class, 'The source of the share is gone'],
+		];
+	}
+
+	/**
+	 * @dataProvider unusableStorageProvider
+	 */
+	public function testGetNodeForPathOnUnusableStorage(\Exception $exception, string $expected, string $message): void {
+		$view = $this->createMock(View::class);
+		$view->method('getFileInfo')->willThrowException($exception);
+		$tree = new ObjectTree();
+		$tree->init($this->createMock(Directory::class), $view, $this->createMock('\OC\Files\Mount\Manager'));
+
+		$this->expectException($expected);
+		$this->expectExceptionMessage($message);
+		$tree->getNodeForPath('external/file.txt');
 	}
 
 	public function testGetNodeForPathRoot() {

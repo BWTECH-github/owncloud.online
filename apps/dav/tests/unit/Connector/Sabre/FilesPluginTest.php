@@ -41,6 +41,7 @@ use OCP\Files\FileInfo;
 use OCA\DAV\Connector\Sabre\Node;
 use OCA\DAV\Meta\MetaFile;
 use OCA\Files_Sharing\SharedStorage;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IRequest;
@@ -236,7 +237,17 @@ class FilesPluginTest extends TestCase {
 		$this->assertEquals([self::SIZE_PROPERTYNAME], $propFind->get404Properties());
 	}
 
-	public function testGetPropertiesStorageNotAvailable() {
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException()],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
+	/**
+	 * @dataProvider outageProvider
+	 */
+	public function testGetPropertiesStorageNotAvailable(\Exception $outage) {
 		/** @var File | \PHPUnit\Framework\MockObject\MockObject $node */
 		$node = $this->createTestNode(File::class);
 
@@ -244,13 +255,17 @@ class FilesPluginTest extends TestCase {
 			'/dummyPath',
 			[
 				self::DOWNLOADURL_PROPERTYNAME,
+				self::SHARE_PERMISSIONS_PROPERTYNAME,
 			],
 			0
 		);
 
 		$node->expects($this->once())
 			->method('getDirectDownload')
-			->will($this->throwException(new StorageNotAvailableException()));
+			->will($this->throwException($outage));
+		$node->expects($this->once())
+			->method('getSharePermissions')
+			->will($this->throwException($outage));
 
 		$this->plugin->handleGetProperties(
 			$propFind,
@@ -258,6 +273,7 @@ class FilesPluginTest extends TestCase {
 		);
 
 		$this->assertFalse($propFind->get(self::DOWNLOADURL_PROPERTYNAME));
+		$this->assertNull($propFind->get(self::SHARE_PERMISSIONS_PROPERTYNAME));
 	}
 
 	public function testGetPublicPermissions() {

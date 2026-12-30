@@ -317,6 +317,71 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertArrayHasKey('shareObject', $calledAfterEvent[1]);
 	}
 
+	/**
+	 * Eine App wie die Aktivitäten will beim Entfernen die Datei ansehen, deren Speicher
+	 * gerade nicht antwortet: Die Freigabe muss trotzdem weg
+	 */
+	public function testDeleteWhileAppsCannotReachTheFile() {
+		$manager = $this->createManagerMock()
+			->setMethods(['getShareById', 'deleteChildren'])
+			->getMock();
+
+		$share = $this->manager->newShare();
+		$share->setId(42)
+			->setProviderId('prov')
+			->setShareType(\OCP\Share::SHARE_TYPE_LINK)
+			->setSharedBy('sharedBy')
+			->setNodeId(1)
+			->setNodeType('file')
+			->setTarget('myTarget');
+
+		$this->defaultProvider
+			->expects($this->once())
+			->method('delete')
+			->with($share);
+
+		$hookListner = $this->getMockBuilder('Dummy')->setMethods(['pre', 'post'])->getMock();
+		\OCP\Util::connectHook('OCP\Share', 'pre_unshare', $hookListner, 'pre');
+		\OCP\Util::connectHook('OCP\Share', 'post_unshare', $hookListner, 'post');
+		foreach (['pre', 'post'] as $hook) {
+			$hookListner->expects($this->once())
+				->method($hook)
+				->willThrowException(new \OCP\Files\StorageNotAvailableException());
+		}
+
+		$told = false;
+		$this->eventDispatcher->addListener('share.afterDelete', function () use (&$told) {
+			$told = true;
+		});
+
+		$manager->deleteShare($share);
+		$this->assertTrue($told);
+	}
+
+	/**
+	 * Lehnt eine App das Entfernen dagegen mit einer Meldung ab, gilt das weiterhin
+	 */
+	public function testDeleteRefusedByAnApp() {
+		$share = $this->manager->newShare();
+		$share->setId(42)
+			->setProviderId('prov')
+			->setShareType(\OCP\Share::SHARE_TYPE_LINK)
+			->setSharedBy('sharedBy')
+			->setNodeId(1)
+			->setNodeType('file')
+			->setTarget('myTarget');
+
+		$this->defaultProvider->expects($this->never())->method('delete');
+
+		$hookListner = $this->getMockBuilder('Dummy')->setMethods(['pre'])->getMock();
+		\OCP\Util::connectHook('OCP\Share', 'pre_unshare', $hookListner, 'pre');
+		$hookListner->method('pre')->willThrowException(new \OC\HintException('refused'));
+
+		$this->expectException(\OC\HintException::class);
+		$this->expectExceptionMessage('refused');
+		$this->manager->deleteShare($share);
+	}
+
 	public function testDeleteLazyShare() {
 		$manager = $this->createManagerMock()
 			->setMethods(['getShareById', 'deleteChildren'])

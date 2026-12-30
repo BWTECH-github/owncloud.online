@@ -53,6 +53,8 @@ class DiscoveryManager {
 	/** So viele Sekunden lang wird ein Server, der nicht geantwortet hat, nicht noch einmal gefragt */
 	private const UNREACHABLE_TTL = 60;
 
+	private const ASKED_BEFORE = 'asked_before';
+
 	/** @var array<string, int> Server, die nicht geantwortet haben, und wann */
 	private static $unreachable = [];
 
@@ -217,7 +219,12 @@ class DiscoveryManager {
 		if (\time() - (self::$unreachable[$server] ?? 0) < self::UNREACHABLE_TTL) {
 			// Eine einzige Annahme fragt mehrmals nach, und ein stummer Server ließe sie
 			// jedes Mal bis zur Zeitgrenze warten.
-			throw new ConnectException("No answer from $server a moment ago", new Request('GET', $url));
+			throw new ConnectException(
+				"No answer from $server a moment ago",
+				new Request('GET', $url),
+				null,
+				[self::ASKED_BEFORE => true]
+			);
 		}
 		$decodedService = [];
 		try {
@@ -262,6 +269,13 @@ class DiscoveryManager {
 				? $ocmWebDavEndpoint
 				: $this->discover($host)['webdav'];
 		} catch (GuzzleException $e) {
+			if (!$e instanceof ConnectException || !isset($e->getHandlerContext()[self::ASKED_BEFORE])) {
+				// Der Speicher fehlt danach nur in der Dateiliste, den Grund erführe niemand
+				\OC::$server->getLogger()->warning(
+					'{server} does not answer: {reason}',
+					['app' => 'federatedfilesharing', 'server' => $host, 'reason' => $e->getMessage()]
+				);
+			}
 			throw new StorageNotAvailableException(
 				"$host does not answer: " . $e->getMessage(),
 				StorageNotAvailableException::STATUS_NETWORK_ERROR,

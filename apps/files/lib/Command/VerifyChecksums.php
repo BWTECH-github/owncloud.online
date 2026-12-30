@@ -17,6 +17,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - skip a storage that refuses the stored login
  */
 
 namespace OCA\Files\Command;
@@ -29,6 +34,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -157,7 +163,7 @@ class VerifyChecksums extends Command {
 
 		try {
 			$fileExistsOnDisk = self::fileExistsOnDisk($file);
-		} catch (StorageNotAvailableException $e) {
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
 			$output->writeln("Skipping $storageId/$path => Storage is not available", OutputInterface::VERBOSITY_VERBOSE);
 			return;
 		}
@@ -215,7 +221,7 @@ class VerifyChecksums extends Command {
 			} catch (NotFoundException $e) {
 				$nodes = [];
 				$output->writeln("Skipping $currentFolderPath => Directory could not be found");
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
 				$nodes = [];
 				$output->writeln("Skipping $currentFolderPath => Storage is not available");
 			} catch (\Exception $e) {

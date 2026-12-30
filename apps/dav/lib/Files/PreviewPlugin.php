@@ -19,7 +19,7 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - a storage that does not answer must not stop the whole sync of the clients
  *   - hand the original refusal on to the log
@@ -33,6 +33,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Files\ForbiddenException;
 use OCP\Files\IPreviewNode;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IPreview;
 use OCP\Lock\LockedException;
@@ -153,7 +154,7 @@ class PreviewPlugin extends ServerPlugin {
 		} catch (GenericEncryptionException $ex) {
 			// returning 403 because some apps stops syncing if 503 is returned.
 			throw new Forbidden('Encryption not ready: ' . $ex->getMessage());
-		} catch (StorageNotAvailableException $ex) {
+		} catch (StorageNotAvailableException | StorageInvalidException $ex) {
 			throw StorageUnavailable::convert($ex);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);

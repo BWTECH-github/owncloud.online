@@ -21,6 +21,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a share can be removed even if the storage of its file does not answer
  *   - list the other shares if a storage refuses the stored login
  *   - read the accept setting of the real user id of a share recipient
  *   - back out the getShares getAllSharesBy batching (broke 13 tests)
@@ -355,19 +356,28 @@ class Share20OcsController extends OCSController {
 		}
 
 		try {
-			$share->getNode()->lock(ILockingProvider::LOCK_SHARED);
+			$node = $share->getNode();
+			$node->lock(ILockingProvider::LOCK_SHARED);
 		} catch (LockedException $e) {
 			return new Result(null, 404, 'could not delete share');
+		} catch (StorageNotAvailableException | StorageInvalidException $e) {
+			// Der Speicher der Datei antwortet nicht. Eine Freigabe muss sich trotzdem zurücknehmen
+			// lassen, sonst gilt sie wieder, sobald er zurück ist
+			$node = null;
 		}
 
 		if (!$this->canChangeShare($share)) {
-			$share->getNode()->unlock(ILockingProvider::LOCK_SHARED);
+			if ($node !== null) {
+				$node->unlock(ILockingProvider::LOCK_SHARED);
+			}
 			return new Result(null, 404, $this->l->t('Could not delete share'));
 		}
 
 		$this->shareManager->deleteShare($share);
 
-		$share->getNode()->unlock(ILockingProvider::LOCK_SHARED);
+		if ($node !== null) {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
+		}
 
 		return new Result();
 	}

@@ -18,8 +18,11 @@
 
 namespace OCA\DAV\Connector\Sabre;
 
+use OCP\AppFramework\Http;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
+use Sabre\DAV\Exception;
+use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\Exception\ServiceUnavailable;
 
 /**
@@ -36,9 +39,16 @@ class StorageUnavailable {
 	public const MESSAGE = 'Storage is temporarily not available';
 
 	/**
+	 * Gibt es die Quelle einer Freigabe nicht mehr, kommt sie auch nicht wieder: Nur das ist ein
+	 * "nicht gefunden". Wer es bei einer abgewiesenen Anmeldung bekäme, hielte alles auf diesem
+	 * Speicher für gelöscht, und eine andere Cloud verlöre Favoriten und Links darauf.
+	 *
 	 * @param StorageNotAvailableException|StorageInvalidException $e
 	 */
-	public static function convert(\Exception $e): ServiceUnavailable {
+	public static function convert(\Exception $e): Exception {
+		if ($e instanceof StorageInvalidException && $e->getCode() === Http::STATUS_NOT_FOUND) {
+			return new NotFound($e->getMessage());
+		}
 		return new ServiceUnavailable(self::MESSAGE, 0, $e);
 	}
 }

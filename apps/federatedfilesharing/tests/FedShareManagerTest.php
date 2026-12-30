@@ -21,6 +21,8 @@
 
 namespace OCA\FederatedFileSharing\Tests;
 
+use OC\Files\Filesystem;
+use OC\Files\Storage\Temporary;
 use OCA\FederatedFileSharing\Address;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
@@ -29,6 +31,8 @@ use OCA\FederatedFileSharing\Notifications;
 use OCA\FederatedFileSharing\Ocm\Permissions;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager as ActivityManager;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IUserManager;
 use OCP\Notification\IAction;
 use OCP\Notification\IManager as NotificationManager;
@@ -152,16 +156,10 @@ class FedShareManagerTest extends TestCase {
 			->method('getFile')
 			->willReturn(['/file','http://file']);
 
-		$node = $this->getMockBuilder(\OCP\Files\File::class)
-			->disableOriginalConstructor()->getMock();
-		$node->expects($this->once())
-			->method('getId')
-			->willReturn(42);
-
 		$share = $this->getMockBuilder(IShare::class)->getMock();
-		$share->expects($this->once())
-			->method('getNode')
-			->willReturn($node);
+		$share->method('getNodeId')->willReturn(42);
+		// Der Speicher der Datei kann gerade ausgefallen sein
+		$share->expects($this->never())->method('getNode');
 
 		$event = $this->getMockBuilder(IEvent::class)->getMock();
 		$event->method($this->anything())
@@ -182,16 +180,10 @@ class FedShareManagerTest extends TestCase {
 			->method('getFile')
 			->willReturn(['/file','http://file']);
 
-		$node = $this->getMockBuilder(\OCP\Files\File::class)
-			->disableOriginalConstructor()->getMock();
-		$node->expects($this->once())
-			->method('getId')
-			->willReturn(42);
-
 		$share = $this->getMockBuilder(IShare::class)->getMock();
-		$share->expects($this->once())
-			->method('getNode')
-			->willReturn($node);
+		$share->method('getNodeId')->willReturn(42);
+		// Der Speicher der Datei kann gerade ausgefallen sein
+		$share->expects($this->never())->method('getNode');
 		$share->method('getShareOwner')
 			->willReturn('Alice');
 		$share->method('getSharedBy')
@@ -212,6 +204,55 @@ class FedShareManagerTest extends TestCase {
 			->willReturn($event);
 
 		$this->fedShareManager->declineShare($share);
+	}
+
+	public function outageProvider(): array {
+		return [
+			'does not respond' => [new StorageNotAvailableException('connection lost')],
+			'refuses the login' => [new StorageInvalidException('401 Unauthorized')],
+		];
+	}
+
+	/**
+	 * Der Eintrag in den Aktivitäten braucht einen Link, aber keinen Speicher, der antwortet.
+	 *
+	 * @dataProvider outageProvider
+	 */
+	public function testLinkToAFileOnAnUnusableStorage(\Exception $outage): void {
+		$uid = self::getUniqueID('owner');
+		$this->createUser($uid, $uid);
+		self::loginAsUser($uid);
+		$storage = new class([]) extends Temporary {
+			public $outage;
+			public function is_dir($path) {
+				if ($this->outage !== null) {
+					throw $this->outage;
+				}
+				return parent::is_dir($path);
+			}
+		};
+		$storage->file_put_contents('plan.txt', 'content');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], "/$uid/files/external");
+		$fileId = $storage->getCache()->getId('plan.txt');
+		$storage->outage = $outage;
+
+		try {
+			$manager = new FedShareManager(
+				$this->federatedShareProvider,
+				$this->notifications,
+				$this->userManager,
+				$this->activityManager,
+				$this->notificationManager,
+				$this->addressHandler,
+				$this->eventDispatcher
+			);
+			[$file, $link] = self::invokePrivate($manager, 'getFile', [$uid, $fileId]);
+		} finally {
+			self::logout();
+		}
+		$this->assertSame('/external/plan.txt', $file);
+		$this->assertStringContainsString('dir=%2Fexternal&scrollto=', $link);
 	}
 
 	public function testUnshare() {

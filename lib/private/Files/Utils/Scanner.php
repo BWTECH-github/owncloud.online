@@ -22,6 +22,12 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - keep what has been found if the storage fails during the scan, and go on with the
+ *     other storages
  */
 
 namespace OC\Files\Utils;
@@ -32,6 +38,7 @@ use OC\ForbiddenException;
 use OC\Hooks\PublicEmitter;
 use OC\Lock\DBLockingProvider;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\ILogger;
 
@@ -240,21 +247,26 @@ class Scanner extends PublicEmitter {
 			if ($this->useTransaction) {
 				$this->db->beginTransaction();
 			}
+			$propagator = $storage->getPropagator();
+			$propagator->beginBatch();
 			try {
-				$propagator = $storage->getPropagator();
-				$propagator->beginBatch();
 				$scanner->scan($relativePath, \OC\Files\Cache\Scanner::SCAN_RECURSIVE, \OC\Files\Cache\Scanner::REUSE_ETAG | \OC\Files\Cache\Scanner::REUSE_SIZE);
 				$cache = $storage->getCache();
 				if ($cache instanceof Cache) {
 					// only re-calculate for the root folder we scanned, anything below that is taken care of by the scanner
 					$cache->correctFolderSize($relativePath);
 				}
-				$propagator->commitBatch();
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException | StorageInvalidException $e) {
 				$this->logger->error('Storage ' . $storage->getId() . ' not available');
 				$this->logger->logException($e);
+				if ($e instanceof StorageInvalidException) {
+					$e = new StorageNotAvailableException($e->getMessage(), StorageNotAvailableException::STATUS_UNAUTHORIZED, $e);
+				}
 				$this->emit('\OC\Files\Utils\Scanner', 'StorageNotAvailable', [$e]);
 			}
+			// Auch nach einem Ausfall: Was bis dahin gefunden wurde, steht schon in der Dateiliste. Ohne
+			// neue ETags der Ordner darüber erführe kein anderer Rechner davon
+			$propagator->commitBatch();
 			if ($this->useTransaction) {
 				$this->db->commit();
 			}
