@@ -253,6 +253,9 @@ class FilesystemTest extends TestCase {
 			['../', false],
 			['../foo/bar', false],
 			['..\foo/bar', false],
+			["\0", false],
+			["/foo/b\0r", false],
+			["/foo/bar\0/file.txt", false],
 		];
 	}
 

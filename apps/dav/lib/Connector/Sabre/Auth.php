@@ -28,8 +28,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - answer a login locked by an app with 429
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - set return of getHeader to blank if null (#41501)
  */
@@ -54,6 +55,7 @@ use Sabre\DAV\Exception\NotAuthenticated;
 use Sabre\DAV\Exception\ServiceUnavailable;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
+use Symfony\Component\EventDispatcher\GenericEvent;
 
 class Auth extends AbstractBasic {
 	public const DAV_AUTHENTICATED = 'AUTHENTICATED_TO_DAV_BACKEND';
@@ -168,8 +170,36 @@ class Auth extends AbstractBasic {
 				// Richtig ist 429 mit Retry-After.
 				$this->session->close();
 				throw new TooManyRequests($ex->getRetryAfter());
+			} catch (LoginException $ex) {
+				// Dasselbe, wenn eine App sperrt (brute_force_protection): Bei 401 hielte
+				// ein Client seine Zugangsdaten für falsch und fragte den Menschen. Jeder
+				// andere Grund, etwa ein deaktiviertes Konto, bleibt 401, siehe check().
+				$this->session->close();
+				$retryAfter = $this->getRetryAfter($username);
+				if ($retryAfter > 0) {
+					throw new TooManyRequests($retryAfter);
+				}
+				throw $ex;
 			}
 		}
+	}
+
+	/**
+	 * Restliche Sperrzeit in Sekunden, die eine App für diese Anmeldung nennt;
+	 * dieselbe Frage stellt die Anmeldeseite (LoginController::getLoginRetryAfter()).
+	 *
+	 * @param string $username
+	 * @return int
+	 */
+	private function getRetryAfter($username) {
+		$query = new GenericEvent(null, [
+			'login' => $username,
+			'ip' => $this->request->getRemoteAddress(),
+			'retryAfter' => 0,
+			'handled' => false,
+		]);
+		\OC::$server->getEventDispatcher()->dispatch($query, 'user.login.throttlequery');
+		return $query->getArgument('handled') === true ? (int)$query->getArgument('retryAfter') : 0;
 	}
 
 	/**

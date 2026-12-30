@@ -30,11 +30,12 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-26.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - file sizes with the decimal separator of the language
  *   - drop 1 MB of duplicate/readme-only images from the webroot
  *   - keep the password page when the throttler rejects an attempt
+ *   - 404 instead of a server error for unknown links and invalid paths
  */
 
 namespace OCA\Files_Sharing\Controllers;
@@ -51,6 +52,7 @@ use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IConfig;
 use OCP\ILogger;
 use OCP\IPreview;
@@ -147,10 +149,14 @@ class ShareController extends Controller {
 	 * @NoCSRFRequired
 	 *
 	 * @param string $token
-	 * @return TemplateResponse|RedirectResponse
+	 * @return TemplateResponse|RedirectResponse|NotFoundResponse
 	 */
 	public function showAuthenticate($token) {
-		$share = $this->shareManager->getShareByToken($token);
+		try {
+			$share = $this->shareManager->getShareByToken($token);
+		} catch (ShareNotFound $e) {
+			return new NotFoundResponse();
+		}
 
 		if ($this->linkShareAuth($share)) {
 			return new RedirectResponse($this->urlGenerator->linkToRoute('files_sharing.sharecontroller.showShare', ['token' => $token]));
@@ -191,10 +197,16 @@ class ShareController extends Controller {
 			// Middleware: englischer Text, kein Formular, als einziger Weg
 			// „Zur Anmeldung“. Der Text ist der der Anmeldeseite.
 			$l = \OC::$server->getL10N('core');
-			$response = $this->throttledResponse((string)$l->t(
-				'You can try again in %s.',
-				[$l->n('%n second', '%n seconds', $e->getRetryAfter())]
-			));
+			$minutes = \intdiv($e->getRetryAfter(), 60);
+			$seconds = $e->getRetryAfter() % 60;
+			$wait = [];
+			if ($minutes > 0) {
+				$wait[] = $l->n('%n minute', '%n minutes', $minutes);
+			}
+			if ($seconds > 0) {
+				$wait[] = $l->n('%n second', '%n seconds', $seconds);
+			}
+			$response = $this->throttledResponse((string)$l->t('You can try again in %s.', [\implode(' ', $wait)]));
 			$response->addHeader('Retry-After', (string)$e->getRetryAfter());
 			return $response;
 		}
@@ -311,6 +323,27 @@ class ShareController extends Controller {
 	}
 
 	/**
+	 * Wie Folder::get(), nur gilt ein Pfad mit „..“ oder ein path[] aus der Adresse als
+	 * fehlende Datei. Sonst konnte jeder Besucher eines Links Serverfehler samt
+	 * Stapelabzug im Protokoll auslösen.
+	 *
+	 * @param \OCP\Files\Folder $folder
+	 * @param string|array $path
+	 * @return \OCP\Files\Node
+	 * @throws NotFoundException
+	 */
+	private function getSharedNode($folder, $path) {
+		if (!\is_string($path)) {
+			throw new NotFoundException();
+		}
+		try {
+			return $folder->get($path);
+		} catch (NotPermittedException $e) {
+			throw new NotFoundException($e->getMessage(), 0, $e);
+		}
+	}
+
+	/**
 	 * Renders and displays the public link page template
 	 *
 	 * @PublicPage
@@ -360,7 +393,7 @@ class ShareController extends Controller {
 			$rootFolder = $share->getNode();
 
 			try {
-				$path = $rootFolder->get($path);
+				$path = $this->getSharedNode($rootFolder, $path);
 			} catch (\OCP\Files\NotFoundException $e) {
 				$this->emitAccessShareHook($share, 404, 'Share not found');
 				throw new NotFoundException();
@@ -474,7 +507,12 @@ class ShareController extends Controller {
 	public function downloadShare($token, $files = null, $path = '', $downloadStartSecret = '') {
 		\OC_User::setIncognitoMode(true);
 
-		$share = $this->shareManager->getShareByToken($token);
+		try {
+			$share = $this->shareManager->getShareByToken($token);
+		} catch (ShareNotFound $e) {
+			$this->emitAccessShareHook($token, 404, 'Share not found');
+			return new NotFoundResponse();
+		}
 
 		// Share is password protected - check whether the user is permitted to access the share
 		if ($share->getPassword() !== null && !$this->linkShareAuth($share)) {
@@ -522,7 +560,7 @@ class ShareController extends Controller {
 			// Try to get the path
 			if ($path !== '') {
 				try {
-					$node = $node->get($path);
+					$node = $this->getSharedNode($node, $path);
 				} catch (NotFoundException $e) {
 					$this->emitAccessShareHook($share, 404, 'Share not found');
 					return new NotFoundResponse();
@@ -545,7 +583,7 @@ class ShareController extends Controller {
 
 				// Subset of files is downloaded
 				foreach ($files_list as $file) {
-					$subNode = $node->get($file);
+					$subNode = $this->getSharedNode($node, $file);
 
 					$event = $this->activityManager->generateEvent();
 					$event->setApp('files_sharing')

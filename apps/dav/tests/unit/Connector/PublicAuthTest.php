@@ -23,10 +23,16 @@
  */
 namespace OCA\DAV\Tests\unit\Connector;
 
+use OC\User\LoginException;
+use OCA\DAV\Exception\TooManyRequests;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
+use Sabre\DAV\Server;
+use Sabre\HTTP\Request;
+use Sabre\HTTP\Response;
 
 /**
  * Class PublicAuthTest
@@ -144,6 +150,43 @@ class PublicAuthTest extends \Test\TestCase {
 		$result = self::invokePrivate($this->auth, 'validateUserPass', ['username', 'password']);
 
 		$this->assertTrue($result);
+	}
+
+	/**
+	 * Zugriff über public.php/webdav auf einen Link mit Kennwort, das die
+	 * Freigabeverwaltung mit $refusal abweist
+	 */
+	private function accessLockedLink(\Exception $refusal): array {
+		$share = $this->createMock('OCP\Share\IShare');
+		$share->method('getPassword')->willReturn('password');
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_LINK);
+		$this->shareManager->method('getShareByToken')->with('token')->willReturn($share);
+		$this->shareManager->method('checkPassword')->willThrowException($refusal);
+		$request = new Request('PROPFIND', '/', ['Authorization' => 'Basic ' . \base64_encode('token:password')]);
+		return $this->auth->check($request, new Response());
+	}
+
+	/**
+	 * Zu viele falsche Kennwörter: 429 mit Retry-After, auch beim richtigen
+	 */
+	public function testLockedLink() {
+		try {
+			$this->accessLockedLink(new TooManyAttemptsException('share_password', 42));
+			$this->fail('Der Link war gesperrt');
+		} catch (TooManyRequests $e) {
+			$this->assertSame(429, $e->getHTTPCode());
+			$this->assertSame(['Retry-After' => '42'], $e->getHTTPHeaders($this->createMock(Server::class)));
+		}
+	}
+
+	/**
+	 * brute_force_protection bis 2.0.0 sperrt mit einer LoginException. Das war ein
+	 * Serverfehler, jetzt ist es dieselbe Antwort wie beim falschen Kennwort.
+	 */
+	public function testLinkLockedByAnApp() {
+		$result = $this->accessLockedLink(new LoginException('Too many failed attempts.'));
+
+		$this->assertFalse($result[0]);
 	}
 
 	public function testSharePasswordLinkValidSession() {

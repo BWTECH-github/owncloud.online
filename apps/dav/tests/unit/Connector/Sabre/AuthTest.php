@@ -38,6 +38,7 @@ use OC\Authentication\AccountModule\Manager as AccountModuleManager;
 use OC\User\LoginException;
 use OC\User\Session;
 use OCA\DAV\Connector\Sabre\Auth;
+use OCA\DAV\Exception\TooManyRequests;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\ISession;
@@ -45,6 +46,7 @@ use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
+use Symfony\Component\EventDispatcher\GenericEvent;
 use Test\TestCase;
 use Sabre\DAV\Server;
 
@@ -258,6 +260,45 @@ class AuthTest extends TestCase {
 			->method('close');
 
 		self::invokePrivate($this->auth, 'validateUserPass', ['MyTestUser', 'MyTestPassword']);
+	}
+
+	public function providesRefusedLogins() {
+		return [
+			'App sperrt noch 42 Sekunden' => [true, 42, true],
+			'App sperrt nicht, anderer Grund' => [true, 0, false],
+			'keine App zuständig, anderer Grund' => [false, 42, false],
+		];
+	}
+
+	/**
+	 * Eine App (brute_force_protection) sperrt mit einer LoginException. Nennt sie
+	 * eine Wartezeit, ist die Antwort 429 mit Retry-After: Bei 401 hielte ein Client
+	 * seine Zugangsdaten für falsch. Sonst, etwa beim deaktivierten Konto, bleibt 401.
+	 *
+	 * @dataProvider providesRefusedLogins
+	 */
+	public function testLoginRefusedByAnApp($handled, $retryAfter, $locked) {
+		$this->userSession->method('logClientIn')->willThrowException(new LoginException('refused'));
+		$this->session->expects($this->once())->method('close');
+		$listener = function (GenericEvent $event) use ($handled, $retryAfter) {
+			$this->assertSame('MyTestUser', $event->getArgument('login'));
+			$event->setArgument('handled', $handled);
+			$event->setArgument('retryAfter', $retryAfter);
+		};
+		$dispatcher = \OC::$server->getEventDispatcher();
+		$dispatcher->addListener('user.login.throttlequery', $listener, 1000);
+		try {
+			self::invokePrivate($this->auth, 'validateUserPass', ['MyTestUser', 'MyTestPassword']);
+			$this->fail('Die Anmeldung war abgewiesen');
+		} catch (TooManyRequests $e) {
+			$this->assertTrue($locked);
+			$this->assertSame(429, $e->getHTTPCode());
+			$this->assertSame(['Retry-After' => '42'], $e->getHTTPHeaders($this->createMock(Server::class)));
+		} catch (LoginException $e) {
+			$this->assertFalse($locked);
+		} finally {
+			$dispatcher->removeListener('user.login.throttlequery', $listener);
+		}
 	}
 
 	public function testAuthenticateAlreadyLoggedInWithoutCsrfTokenForNonGet() {

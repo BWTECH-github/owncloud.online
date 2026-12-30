@@ -35,8 +35,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-11.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a path with a null byte is not valid
  *   - Cache forbidden file and directory lists per request
  */
 
@@ -577,6 +578,10 @@ class Filesystem {
 	 * @return bool
 	 */
 	public static function isValidPath($path) {
+		// Kein Dateisystem kennt solche Namen, und realpath() bricht daran mit einem ValueError ab
+		if (\strpos((string)$path, "\0") !== false) {
+			return false;
+		}
 		$path = self::normalizePath($path);
 		if (!$path || $path[0] !== '/') {
 			$path = '/' . $path;

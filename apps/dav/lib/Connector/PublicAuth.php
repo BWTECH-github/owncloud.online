@@ -23,10 +23,18 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - too many attempts at the password of a link are answered with 429, a lock
+ *     by brute_force_protection up to 2.0.0 with 401 instead of a server error
+ *   - an unknown link is no error of the server
  */
 
 namespace OCA\DAV\Connector;
 
+use OC\User\LoginException;
 use OCA\DAV\Exception\TooManyRequests;
 use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\IRequest;
@@ -95,6 +103,11 @@ class PublicAuth extends AbstractBasic {
 				['app' => 'dav']
 			);
 			throw new TooManyRequests($e->getRetryAfter());
+		} catch (LoginException $e) {
+			// So sperrt die App brute_force_protection bis 2.0.0. Ungefangen wurde
+			// daraus ein Serverfehler; die neuere Adresse (PublicSharingAuth)
+			// antwortet ebenfalls mit 401.
+			return false;
 		}
 	}
 
@@ -114,7 +127,8 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$share = $this->shareManager->getShareByToken($username);
 		} catch (ShareNotFound $e) {
-			\OC::$server->getLogger()->error("PublicAuth: share for found $username");
+			// Kein Fehler des Servers: Wer Adressen rät, füllte sonst das Protokoll
+			\OC::$server->getLogger()->debug('PublicAuth: no share found for this token', ['app' => 'dav']);
 			return false;
 		}
 

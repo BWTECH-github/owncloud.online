@@ -72,6 +72,8 @@ class ShareControllerTest extends \Test\TestCase {
 	private $userManager;
 	/** @var EventDispatcher | \PHPUnit\Framework\MockObject\MockObject */
 	private $eventDispatcher;
+	/** @var \OCP\Files\IRootFolder | \PHPUnit\Framework\MockObject\MockObject */
+	private $rootFolder;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -84,6 +86,7 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->config = $this->createMock('\OCP\IConfig');
 		$this->userManager = $this->createMock('\OCP\IUserManager');
 		$this->eventDispatcher = new EventDispatcher();
+		$this->rootFolder = $this->createMock('\OCP\Files\IRootFolder');
 
 		$this->shareController = new \OCA\Files_Sharing\Controllers\ShareController(
 			$this->appName,
@@ -96,7 +99,7 @@ class ShareControllerTest extends \Test\TestCase {
 			$this->shareManager,
 			$this->session,
 			$this->previewManager,
-			$this->createMock('\OCP\Files\IRootFolder'),
+			$this->rootFolder,
 			$this->createMock('\OCP\IUserSession'),
 			$this->eventDispatcher
 		);
@@ -359,11 +362,21 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->assertEquals($expectedResponse, $response);
 	}
 
+	public function providesWaitingTimes() {
+		return [
+			[7, 'You can try again in 7 seconds.'],
+			[60, 'You can try again in 1 minute.'],
+			[299, 'You can try again in 4 minutes 59 seconds.'],
+		];
+	}
+
 	/**
-	 * Bremse des Kerns (ohne brute_force_protection): Die Passwortseite bleibt
-	 * stehen und nennt die Wartezeit, statt einer Fehlerseite ohne Formular.
+	 * Bremse des Kerns oder brute_force_protection ab 2.0.1: Die Passwortseite
+	 * bleibt stehen und nennt die Wartezeit, statt einer Fehlerseite ohne Formular.
+	 *
+	 * @dataProvider providesWaitingTimes
 	 */
-	public function testAuthenticateThrottledByCore() {
+	public function testAuthenticateThrottledWithWaitingTime($retryAfter, $text) {
 		$share = \OC::$server->getShareManager()->newShare();
 		$share->setId(42);
 
@@ -376,16 +389,16 @@ class ShareControllerTest extends \Test\TestCase {
 			->expects($this->once())
 			->method('checkPassword')
 			->with($share, 'wrongpassword')
-			->willThrowException(new TooManyAttemptsException('share_password', 7));
+			->willThrowException(new TooManyAttemptsException('share_password', $retryAfter));
 		$this->session->expects($this->never())->method('set');
 
 		$response = $this->shareController->authenticate('token', 'wrongpassword');
 
 		$this->assertInstanceOf(TemplateResponse::class, $response);
 		$this->assertSame('authenticate', $response->getTemplateName());
-		$this->assertSame(['throttled' => 'You can try again in 7 seconds.'], $response->getParams());
+		$this->assertSame(['throttled' => $text], $response->getParams());
 		$this->assertSame(429, $response->getStatus());
-		$this->assertSame('7', $response->getHeaders()['Retry-After']);
+		$this->assertSame((string)$retryAfter, $response->getHeaders()['Retry-After']);
 	}
 
 	public function testShowShareInvalidToken() {
@@ -577,6 +590,66 @@ class ShareControllerTest extends \Test\TestCase {
 		$response = $this->shareController->downloadShare('validtoken');
 		$expectedResponse = new RedirectResponse('redirect');
 		$this->assertEquals($expectedResponse, $response);
+	}
+
+	public function testUnknownLink() {
+		$this->shareManager
+			->method('getShareByToken')
+			->with('invalidtoken')
+			->will($this->throwException(new \OCP\Share\Exceptions\ShareNotFound()));
+
+		$this->assertEquals(new NotFoundResponse(), $this->shareController->downloadShare('invalidtoken'));
+		$this->assertEquals(new NotFoundResponse(), $this->shareController->showAuthenticate('invalidtoken'));
+	}
+
+	/**
+	 * Ein geteilter Ordner, dessen get() so antwortet wie bei „..“ im Pfad
+	 */
+	private function shareWithInvalidPath() {
+		$folder = $this->createMock('\OCP\Files\Folder');
+		$folder->method('get')->willThrowException(new \OCP\Files\NotPermittedException('Invalid path'));
+		$folder->method('getPath')->willReturn('/owner/files/folder');
+		$folder->method('isReadable')->willReturn(true);
+		$folder->method('isShareable')->willReturn(true);
+		$share = $this->createMock('\OCP\Share\IShare');
+		$share->method('getPermissions')->willReturn(\OCP\Constants::PERMISSION_READ);
+		$share->method('getNode')->willReturn($folder);
+		$share->method('getShareOwner')->willReturn('owner');
+		$this->shareManager->method('getShareByToken')->willReturn($share);
+
+		$userFolder = $this->createMock('\OCP\Files\Folder');
+		$userFolder->method('getRelativePath')->willReturn('/folder');
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
+	}
+
+	public function providesInvalidPaths() {
+		return [['../other'], [['nested']]];
+	}
+
+	/**
+	 * @dataProvider providesInvalidPaths
+	 */
+	public function testDownloadShareInvalidPath($path) {
+		$this->shareWithInvalidPath();
+		$this->assertEquals(new NotFoundResponse(), $this->shareController->downloadShare('validtoken', null, $path));
+	}
+
+	/**
+	 * @dataProvider providesInvalidPaths
+	 */
+	public function testDownloadShareInvalidFile($file) {
+		$this->shareWithInvalidPath();
+		$this->expectException(\OCP\Files\NotFoundException::class);
+		$this->shareController->downloadShare('validtoken', [$file]);
+	}
+
+	/**
+	 * @dataProvider providesInvalidPaths
+	 */
+	public function testShowShareInvalidPath($path) {
+		$this->shareWithInvalidPath();
+		$this->expectException(\OCP\Files\NotFoundException::class);
+		$this->shareController->showShare('validtoken', $path);
 	}
 
 	/**

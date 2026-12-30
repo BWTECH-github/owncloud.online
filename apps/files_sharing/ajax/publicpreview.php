@@ -25,9 +25,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-04.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
  *   - harden public preview permission check and backend user homes
+ *   - 404 instead of a server error for a missing file
  */
 
 // FIXME: rewrite this as a controller
@@ -37,12 +38,18 @@ OCP\JSON::checkAppEnabled('files_sharing');
 
 \OC_User::setIncognitoMode(true);
 
-$file = \array_key_exists('file', $_GET) ? (string) $_GET['file'] : '';
+$file = $_GET['file'] ?? '';
 $maxX = \array_key_exists('x', $_GET) ? (int) $_GET['x'] : '32';
 $maxY = \array_key_exists('y', $_GET) ? (int) $_GET['y'] : '32';
 $scalingUp = \array_key_exists('scalingup', $_GET) ? (bool) $_GET['scalingup'] : true;
-$token = \array_key_exists('t', $_GET) ? (string) $_GET['t'] : '';
+$token = $_GET['t'] ?? '';
 $keepAspect = \array_key_exists('a', $_GET) ? true : false;
+
+if (!\is_string($file) || !\is_string($token)) {
+	\OC_Response::setStatus(\OC_Response::STATUS_BAD_REQUEST);
+	\OCP\Util::writeLog('core-preview', 'file and t must not be arrays', \OCP\Util::DEBUG);
+	exit;
+}
 
 if ($token === '') {
 	\OC_Response::setStatus(\OC_Response::STATUS_BAD_REQUEST);
@@ -103,7 +110,13 @@ if ($linkedItem->getNodeType() === 'folder') {
 		\OCP\Util::writeLog('core-preview', 'Passed filename is not valid, might be malicious (file:"' . $file . '";ip:"' . \OC::$server->getRequest()->getRemoteAddress() . '")', \OCP\Util::WARN);
 		exit;
 	}
-	$sharedFile = $node->get($file);
+	try {
+		$sharedFile = $node->get($file);
+	} catch (\OCP\Files\NotFoundException | \OCP\Files\NotPermittedException $e) {
+		\OC_Response::setStatus(\OC_Response::STATUS_NOT_FOUND);
+		\OCP\Util::writeLog('core-preview', 'Requested file not found', \OCP\Util::DEBUG);
+		exit;
+	}
 }
 
 if ($linkedItem->getNodeType() === 'file') {

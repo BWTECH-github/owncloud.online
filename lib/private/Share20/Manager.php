@@ -24,8 +24,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - a link locked by brute_force_protection is refused like one locked by
+ *     the core, with the time left
  *   - allow links to files received from another server again
  *   - throttle password spraying per-IP, reset delay on successful auth
  *   - Bruteforce- und Rate-Limiting-Schutz hinzufügen
@@ -40,7 +42,9 @@ use OC\Cache\CappedMemoryCache;
 use OC\Files\Mount\MoveableMount;
 use OC\Files\View;
 use OC\Helper\UserTypeHelper;
+use OC\User\LoginException;
 use OCO\Security\Bruteforce\Throttler;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\Activity\IEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -1633,6 +1637,8 @@ class Manager implements IManager {
 	 * @param \OCP\Share\IShare $share
 	 * @param string $password
 	 * @return bool
+	 * @throws TooManyAttemptsException
+	 * @throws LoginException
 	 */
 	public function checkPassword(\OCP\Share\IShare $share, $password) {
 		if ($share->getShareType() !== \OCP\Share::SHARE_TYPE_LINK) {
@@ -1653,7 +1659,16 @@ class Manager implements IManager {
 		$throttler->rejectIfThrottled('share_password', $ip, $share->getToken());
 
 		$beforeEvent = new GenericEvent(null, ['shareObject' => $share]);
-		$this->eventDispatcher->dispatch($beforeEvent, 'share.beforepasswordcheck');
+		try {
+			$this->eventDispatcher->dispatch($beforeEvent, 'share.beforepasswordcheck');
+		} catch (LoginException $e) {
+			// So sperrt die App brute_force_protection. Ab 2.0.1 hängt die Restzeit daran:
+			// Dann antwortet jeder Weg wie bei der Bremse des Kerns mit 429 und Retry-After.
+			if ($e->getPrevious() instanceof TooManyAttemptsException) {
+				throw $e->getPrevious();
+			}
+			throw $e;
+		}
 		$newHash = '';
 		if (!$this->hasher->verify($password, $share->getPassword(), $newHash)) {
 			$throttler->registerAttempt('share_password', $ip, $share->getToken());

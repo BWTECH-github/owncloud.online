@@ -90,6 +90,27 @@ class FolderTest extends NodeTest {
 		$node->get('asd');
 	}
 
+	public function providesInvalidPaths() {
+		return [
+			['../asd'],
+			['asd/..'],
+			["a\0sd"],
+			["sub\0/asd"],
+		];
+	}
+
+	/**
+	 * @dataProvider providesInvalidPaths
+	 */
+	public function testGetInvalidPath($path) {
+		$root = $this->createMock('\OC\Files\Node\Root');
+		$root->expects($this->never())->method('get');
+		$node = new Folder($root, $this->createMock('\OC\Files\View'), '/bar/foo');
+
+		$this->expectException(\OCP\Files\NotPermittedException::class);
+		$node->get($path);
+	}
+
 	public function testNodeExists() {
 		$manager = $this->createMock('\OC\Files\Mount\Manager');
 		/**

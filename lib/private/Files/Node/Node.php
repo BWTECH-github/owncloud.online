@@ -23,6 +23,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - a path with a null byte is not valid
  */
 
 namespace OC\Files\Node;
@@ -307,6 +312,10 @@ class Node implements \OCP\Files\Node {
 	 * @return bool
 	 */
 	public function isValidPath($path) {
+		// wie Filesystem::isValidPath()
+		if (\strpos((string)$path, "\0") !== false) {
+			return false;
+		}
 		if (!$path || $path[0] !== '/') {
 			$path = '/' . $path;
 		}

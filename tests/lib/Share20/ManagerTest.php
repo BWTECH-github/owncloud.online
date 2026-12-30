@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-17.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - links locked by brute_force_protection
  *   - stub IShare::getToken() in testCheckPasswordInvalidPassword
  */
 namespace Test\Share20;
@@ -28,6 +29,8 @@ namespace Test\Share20;
 use OC\Files\View;
 use OC\Share20\Manager;
 use OC\Share20\ShareAttributes;
+use OC\User\LoginException;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\Activity\IManager;
 use OCP\Files\File;
 use OC\Share20\Share;
@@ -3452,6 +3455,38 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals('share.failedpasswordcheck', $calledFailEvent[0]);
 		$this->assertInstanceOf(GenericEvent::class, $calledBeforeEvent[1]);
 		$this->assertInstanceOf(GenericEvent::class, $calledFailEvent[1]);
+	}
+
+	public function providesLocks() {
+		$message = 'Too many failed attempts. Try again in 5 minutes.';
+		$withTime = new LoginException($message, 0, new TooManyAttemptsException('share_password', 290));
+		return [
+			'brute_force_protection from 2.0.1' => [$withTime, $withTime->getPrevious()],
+			'brute_force_protection up to 2.0.0' => [$old = new LoginException($message), $old],
+			'another reason' => [$other = new LoginException($message, 0, new \Exception('x')), $other],
+		];
+	}
+
+	/**
+	 * @dataProvider providesLocks
+	 */
+	public function testCheckPasswordLockedByAnApp(LoginException $lock, \Exception $expected) {
+		$share = $this->createMock('\OCP\Share\IShare');
+		$share->method('getShareType')->willReturn(\OCP\Share::SHARE_TYPE_LINK);
+		$share->method('getPassword')->willReturn('passwordHash');
+		$share->method('getToken')->willReturn('sharedToken123');
+		$this->eventDispatcher->addListener('share.beforepasswordcheck', function () use ($lock) {
+			throw $lock;
+		});
+		// Auch das richtige Kennwort wird während der Sperre nicht geprüft
+		$this->hasher->expects($this->never())->method('verify');
+
+		try {
+			$this->manager->checkPassword($share, 'password');
+			$this->fail('The lock of the app was ignored');
+		} catch (LoginException | TooManyAttemptsException $e) {
+			$this->assertSame($expected, $e);
+		}
 	}
 
 	public function testCheckPasswordValidPassword() {
