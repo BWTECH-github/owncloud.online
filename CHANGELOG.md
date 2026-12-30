@@ -152,7 +152,7 @@ their session.
 * Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
 * Bugfix - Keep shares and links if a storage fails while it is scanned: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
-* Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c)
+* Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c), [#d1642ac](https://github.com/BWTECH-github/owncloud.online/commit/d1642ac), [#ec85305](https://github.com/BWTECH-github/owncloud.online/commit/ec85305)
 * Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
 * Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
@@ -177,6 +177,7 @@ their session.
 * Bugfix - Use real transactions again after a change of the database schema: [#b287e40](https://github.com/BWTECH-github/owncloud.online/commit/b287e40)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
 * Bugfix - Connect to trusted servers with an own certificate authority: [#5b8b1b9](https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9)
+* Bugfix - Finish the exchange with a trusted Nextcloud server: [#cbdb28b](https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b)
 * Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
 * Bugfix - Smooth out federated shares with Nextcloud: [#9f29913](https://github.com/BWTECH-github/owncloud.online/commit/9f29913)
 * Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
@@ -1038,7 +1039,23 @@ their session.
    storage is left out for up to ten minutes, and other shares of the same server
    do not make the request wait again.
 
+   A federated share can be accepted and withdrawn while the other server does not
+   answer. If that server answered with an internal error, the owner could not
+   withdraw the share before.
+
+   A favorite on a storage that does not answer no longer keeps the start page and
+   the list of favorites from opening, and a storage that refuses the stored login
+   no longer hides all other shares. For a file on such a storage, web pages, links,
+   WebDAV and the sharing API answer with status 503 and "Storage is temporarily not
+   available". Before, the page showed an internal error text, to visitors of a link
+   as well. The reason is now only in the log.
+
+   The sharing tab of a file whose shares cannot be loaded says so. Before, it
+   claimed that sharing is not allowed.
+
    https://github.com/BWTECH-github/owncloud.online/commit/abf776c
+   https://github.com/BWTECH-github/owncloud.online/commit/d1642ac
+   https://github.com/BWTECH-github/owncloud.online/commit/ec85305
 
 * Bugfix - Keep syncing if a single storage does not answer
 
@@ -1317,6 +1334,24 @@ their session.
 
    https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9
 
+* Bugfix - Finish the exchange with a trusted Nextcloud server
+
+   If the administrators of an owncloud.online and of a Nextcloud server added each
+   other's server at about the same time, the exchange of the shared secret stopped
+   in some of the cases, and both sides showed "Connection pending" for good. The
+   same happened if the Nextcloud side had added the server a while before.
+
+   If both servers have started the exchange, the greater token decides which one
+   goes on. Nextcloud and ownCloud 10 compare the tokens, owncloud.online compared
+   their hashes, so each side could wait for the other one. owncloud.online now
+   compares the tokens as well. The answer no longer tells which token is the
+   greater one, so that nobody can narrow down the stored token with many requests.
+
+   Servers that are stuck since an earlier version stay stuck. Remove the other
+   server from the list on the owncloud.online side and add it again.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b
+
 * Bugfix - Report a federated share that the other server refused
 
    When the server of the recipient refused a federated share - because the user
@@ -1507,11 +1542,14 @@ their session.
 
 * Bugfix - Create previews of very large PNG, GIF, BMP and WebP images
 
-   Images of these types with more than about 6500 x 6500 pixels, for example
-   scanned plans, had no preview: ImageMagick enlarged them to five times the size
-   of the preview before shrinking them and ran out of its usual memory limits.
-   They are now shrunk directly. The preview of an A4 page scanned with 600 dpi
-   takes about half a second instead of five.
+   ImageMagick enlarged large images of these types to five times the size of the
+   preview before shrinking them, and often ran out of its usual memory limits. An
+   A4 page scanned with 600 dpi got no preview or only after about 20 seconds, and
+   an image with 7000 x 7000 pixels never got one. Such images are now shrunk
+   directly, which takes about two seconds.
+
+   With the usual limits of ImageMagick, images with 8000 x 8000 pixels and more
+   still have no preview.
 
    https://github.com/BWTECH-github/owncloud.online/commit/3990691
 
