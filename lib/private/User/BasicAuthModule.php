@@ -18,6 +18,11 @@
  * You should have received a copy of the GNU Affero General Public License, version 3,
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  *
+ * @copyright Copyright (c) 2026, BW-Tech GmbH
+ *
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - do not count a login with the mail address as a failed attempt
  */
 
 namespace OC\User;
@@ -29,7 +34,6 @@ use OCP\ILogger;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCO\Security\Bruteforce\TooManyAttemptsException;
 
 class BasicAuthModule implements IAuthModule {
@@ -47,14 +51,14 @@ class BasicAuthModule implements IAuthModule {
 	private $config;
 	/** @var ILogger */
 	private $logger;
-	/** @var IUserManager */
+	/** @var Manager */
 	private $manager;
 	/** @var ISession */
 	private $session;
 	/** @var ITimeFactory */
 	private $timeFactory;
 
-	public function __construct(IConfig $config, ILogger $logger, IUserManager $manager, ISession $session, ITimeFactory $timeFactory) {
+	public function __construct(IConfig $config, ILogger $logger, Manager $manager, ISession $session, ITimeFactory $timeFactory) {
 		$this->config = $config;
 		$this->logger = $logger;
 		$this->manager = $manager;
@@ -126,7 +130,7 @@ class BasicAuthModule implements IAuthModule {
 			$user = $this->manager->get($userId);
 		} else {
 			// check uid and password
-			$user = $this->manager->checkPassword($authUser, $authPass);
+			$user = $this->manager->checkPassword($authUser, $authPass, false);
 			if ($user instanceof IUser) {
 				// only update timeout on success
 				$this->session->set('last_check_timeout', $now);
@@ -156,6 +160,9 @@ class BasicAuthModule implements IAuthModule {
 						)
 					]
 				);
+			}
+			if (!$user instanceof IUser) {
+				$this->manager->countFailedLogin($authUser);
 			}
 		}
 

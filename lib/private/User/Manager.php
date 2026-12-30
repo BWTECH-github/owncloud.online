@@ -31,8 +31,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-29.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - do not count a login with the mail address as a failed attempt
  *   - throttle password spraying per-IP, reset delay on successful auth
  *   - Bruteforce- und Rate-Limiting-Schutz hinzufügen
  *   - checkPassword(): fehlendes Feld (null) als leer, Arrays sofort abweisen
@@ -256,9 +257,10 @@ class Manager extends PublicEmitter implements IUserManager {
 	 *
 	 * @param string $loginName
 	 * @param string $password
+	 * @param bool $countFailure false, wenn der Aufrufer einen Fehlschlag selbst zählt, siehe countFailedLogin()
 	 * @return mixed the User object on success, false otherwise
 	 */
-	public function checkPassword($loginName, $password) {
+	public function checkPassword($loginName, $password, $countFailure = true) {
 		// Ein Array (user[]=x, password[]=x) ist weder Name noch Passwort und
 		// darf weder die Bremse noch ein Backend erreichen.
 		if (\is_array($loginName) || \is_array($password)) {
@@ -299,9 +301,28 @@ class Manager extends PublicEmitter implements IUserManager {
 			}
 		}
 
+		if ($countFailure) {
+			$this->countFailedLogin($loginName);
+		}
+		return false;
+	}
+
+	/**
+	 * Zählt eine gescheiterte Anmeldung für die Bremse und hält sie im Protokoll fest.
+	 *
+	 * checkPassword() tut das selbst, außer mit $countFailure = false: für Aufrufer,
+	 * die nach dem Kontonamen noch die Mailadresse versuchen, siehe
+	 * Session::countFailedLogin().
+	 *
+	 * @param string|null $loginName
+	 */
+	public function countFailedLogin($loginName) {
+		$loginName = \str_replace("\0", '', (string)$loginName);
+		$ip = \OC::$server->getRequest()->getRemoteAddress();
+		/** @var Throttler $throttler */
+		$throttler = \OC::$server->query(Throttler::class);
 		$throttler->registerAttempt('login', $ip, $loginName);
 		$this->logger->warning('Login failed: \''. $loginName .'\' (Remote IP: \''. $ip. '\')', ['app' => 'core']);
-		return false;
 	}
 
 	/**

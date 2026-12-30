@@ -567,6 +567,102 @@ class SessionTest extends TestCase {
 		$this->assertFalse($userSession->logClientIn('unexist', 'doe', $request));
 	}
 
+	/**
+	 * Eine Sitzung, deren login() die Angaben in dieser Reihenfolge beantwortet
+	 *
+	 * @param array[] $logins je Aufruf Name, Kennwort, zählt ein Fehlschlag?, Ergebnis
+	 */
+	private function sessionForMailLogin(array $logins, Manager $manager): Session {
+		$this->tokenProvider->method('getToken')->willThrowException(new InvalidTokenException());
+		$this->config->method('getSystemValue')->willReturnArgument(1);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('getUID')->willReturn('john');
+		$manager->method('getByEmail')->willReturnMap([['john@example.org', [$owner]], ['john', []]]);
+
+		$session = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$manager, $this->createMock(ISession::class), $this->timeFactory, $this->tokenProvider, $this->config, $this->logger, $this->serviceLoader, $this->userSyncService, $this->eventDispatcher])
+			->setMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->getMock();
+		$calls = [];
+		$session->expects($this->exactly(\count($logins)))->method('login')
+			->willReturnCallback(function ($name, $password, $countFailure = true) use (&$calls, $logins) {
+				$calls[] = [$name, $password, $countFailure];
+				$expected = $logins[\count($calls) - 1];
+				$this->assertSame(\array_slice($expected, 0, 3), \end($calls));
+				return $expected[3];
+			});
+		return $session;
+	}
+
+	/**
+	 * Die Mailadresse und das richtige Kennwort: Der Versuch mit der Adresse als
+	 * Kontoname zählt nicht als gescheitert. Sonst sperrten sich Clients, die sich
+	 * bei jeder Anfrage neu anmelden, nach wenigen Anfragen selbst aus.
+	 */
+	public function testLogClientInByMailAddressIsNoFailedAttempt() {
+		$manager = $this->createMock(Manager::class);
+		$manager->expects($this->never())->method('countFailedLogin');
+		$failed = [];
+		$this->eventDispatcher->addListener('user.loginfailed', function (GenericEvent $event) use (&$failed) {
+			$failed[] = $event->getArgument('user');
+		});
+		$session = $this->sessionForMailLogin([
+			['john@example.org', 'right', false, false],
+			['john', 'right', true, true],
+		], $manager);
+
+		$this->assertTrue($session->logClientIn('john@example.org', 'right', $this->createMock(IRequest::class)));
+		$this->assertSame([], $failed);
+	}
+
+	public function providesFailedLogins() {
+		return [
+			'Mailadresse' => ['john@example.org', [['john@example.org', 'wrong', false, false], ['john', 'wrong', true, false]]],
+			'Kontoname' => ['john', [['john', 'wrong', false, false]]],
+		];
+	}
+
+	/**
+	 * Ein falsches Kennwort zählt weiter – einmal für den eingegebenen Namen.
+	 *
+	 * @dataProvider providesFailedLogins
+	 */
+	public function testLogClientInCountsAWrongPassword($name, array $logins) {
+		$manager = $this->createMock(Manager::class);
+		$manager->expects($this->once())->method('countFailedLogin')->with($name);
+		$failed = [];
+		$this->eventDispatcher->addListener('user.loginfailed', function (GenericEvent $event) use (&$failed) {
+			$failed[] = $event->getArgument('user');
+		});
+		$session = $this->sessionForMailLogin($logins, $manager);
+
+		$this->assertFalse($session->logClientIn($name, 'wrong', $this->createMock(IRequest::class)));
+		$this->assertSame([$name], $failed);
+	}
+
+	public function providesCountFailure() {
+		return ['zählt' => [true], 'zählt der Aufrufer' => [false]];
+	}
+
+	/**
+	 * @dataProvider providesCountFailure
+	 */
+	public function testLoginLeavesCountingToTheCaller($countFailure) {
+		$manager = $this->createMock(Manager::class);
+		$manager->expects($this->once())->method('checkPassword')
+			->with('john', 'wrong', $countFailure)
+			->willReturn(false);
+		$failed = [];
+		$this->eventDispatcher->addListener('user.loginfailed', function (GenericEvent $event) use (&$failed) {
+			$failed[] = $event->getArgument('user');
+		});
+		$this->tokenProvider->method('getToken')->willThrowException(new InvalidTokenException());
+		$session = new Session($manager, $this->createMock(ISession::class), $this->timeFactory, $this->tokenProvider, $this->config, $this->logger, $this->serviceLoader, $this->userSyncService, $this->eventDispatcher);
+
+		$this->assertFalse($session->login('john', 'wrong', $countFailure));
+		$this->assertSame($countFailure ? ['john'] : [], $failed);
+	}
+
 	public function testLogClientInWithTokenPassword() {
 		$manager = $this->getMockBuilder(Manager::class)
 			->disableOriginalConstructor()

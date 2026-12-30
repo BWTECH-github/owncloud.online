@@ -30,8 +30,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-07-03.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - do not count a login with the mail address as a failed attempt
  *   - guard createSessionToken against a null getToken() result
  *   - kill public-upload reload loop, parallelise small uploads, batch propagation
  *   - bug-hunt batch — token log, PG scan poison, batch rollback, bulk parse
@@ -785,10 +786,11 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * @param string $uid
 	 * @param string $password
+	 * @param bool $countFailure false, wenn der Aufrufer einen Fehlschlag selbst zählt, siehe countFailedLogin()
 	 * @return boolean|null
 	 * @throws LoginException
 	 */
-	public function login($uid, $password) {
+	public function login($uid, $password, $countFailure = true) {
 		$this->logger->debug(
 			'regenerating session id for uid {uid}, password {password}',
 			[
@@ -802,7 +804,24 @@ class Session implements IUserSession, Emitter {
 		if ($this->validateToken($password, $uid)) {
 			return $this->loginWithToken($password);
 		}
-		return $this->loginWithPassword($uid, $password);
+		return $this->loginWithPassword($uid, $password, $countFailure);
+	}
+
+	/**
+	 * Zählt eine gescheiterte Anmeldung: für die Bremse, das Protokoll und Apps
+	 * wie brute_force_protection.
+	 *
+	 * Wer Kontoname oder Mailadresse annimmt, ruft login() mit der Eingabe und
+	 * $countFailure = false auf und diese Methode erst, wenn auch das Konto zur
+	 * Adresse abgewiesen wurde. Sonst galt jede Anmeldung mit der Adresse zugleich
+	 * als Fehlversuch: Clients, die sich bei jeder Anfrage neu anmelden, sperrten
+	 * sich mit dem richtigen Kennwort nach wenigen Anfragen selbst aus.
+	 *
+	 * @param string|null $login
+	 */
+	public function countFailedLogin($login) {
+		$this->manager->countFailedLogin($login);
+		$this->emitFailedLogin($login);
 	}
 
 	/**
@@ -831,15 +850,14 @@ class Session implements IUserSession, Emitter {
 			$this->emitFailedLogin($user);
 			throw new PasswordLoginForbiddenException();
 		}
-		if (!$this->login($user, $password)) {
-			if ($this->config->getSystemValue('strict_login_enforced', false) === true) {
-				return false;
+		if (!$this->login($user, $password, false)) {
+			if ($this->config->getSystemValue('strict_login_enforced', false) !== true) {
+				$users = $this->manager->getByEmail($user);
+				if (\count($users) === 1 && $this->login($users[0]->getUID(), $password)) {
+					return true;
+				}
 			}
-
-			$users = $this->manager->getByEmail($user);
-			if (\count($users) === 1) {
-				return $this->login($users[0]->getUID(), $password);
-			}
+			$this->countFailedLogin($user);
 			return false;
 		}
 
@@ -999,6 +1017,7 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * @param string $login
 	 * @param string $password
+	 * @param bool $countFailure
 	 * @return boolean
 	 * @throws LoginException if an app canceled the login process or the user is not enabled
 	 *
@@ -1007,10 +1026,12 @@ class Session implements IUserSession, Emitter {
 	 * the events emitted from this method. We have kept the key 'uid' for
 	 * compatibility.
 	 */
-	private function loginWithPassword($login, $password) {
-		$user = $this->manager->checkPassword($login, $password);
+	private function loginWithPassword($login, $password, $countFailure = true) {
+		$user = $this->manager->checkPassword($login, $password, $countFailure);
 		if ($user === false) {
-			$this->emitFailedLogin($login);
+			if ($countFailure) {
+				$this->emitFailedLogin($login);
+			}
 			return false;
 		}
 		return $this->loginInOwnCloud('password', $user, $password);

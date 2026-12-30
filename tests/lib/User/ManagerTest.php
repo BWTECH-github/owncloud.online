@@ -145,6 +145,41 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($this->manager->checkPassword('foo', 'bar'));
 	}
 
+	public function providesCountFailure() {
+		return ['zählt' => [true], 'zählt der Aufrufer' => [false]];
+	}
+
+	/**
+	 * Mit $countFailure = false zählt ein falsches Kennwort erst, wenn der Aufrufer
+	 * es sagt: Er versucht danach noch das Konto zur Mailadresse.
+	 *
+	 * @dataProvider providesCountFailure
+	 */
+	public function testCheckPasswordLeavesCountingToTheCaller($countFailure) {
+		$attempts = [];
+		$throttler = $this->createMock(Throttler::class);
+		$throttler->expects($this->once())->method('rejectIfThrottled');
+		$throttler->method('registerAttempt')->willReturnCallback(function ($action, $ip, $name) use (&$attempts) {
+			$attempts[] = [$action, $name];
+		});
+		$this->overwriteService(Throttler::class, $throttler);
+		/** @var Database | \PHPUnit\Framework\MockObject\MockObject $backend */
+		$backend = $this->createMock(Database::class);
+		$backend->method('implementsActions')->willReturn(true);
+		$backend->method('checkPassword')->willReturn(false);
+		$this->manager->registerBackend($backend);
+
+		try {
+			$this->assertFalse($this->manager->checkPassword('foo', 'bar', $countFailure));
+			$this->assertSame($countFailure ? [['login', 'foo']] : [], $attempts);
+			$this->manager->countFailedLogin("fo\0o");
+			$this->assertSame(['login', 'foo'], \end($attempts));
+			$this->assertCount($countFailure ? 2 : 1, $attempts);
+		} finally {
+			$this->restoreService(Throttler::class);
+		}
+	}
+
 	/**
 	 * Ein fehlendes Anmeldefeld kommt als null an: Anmeldeformular ohne
 	 * user-Feld oder mit user[]=x, das der LoginController wie ein fehlendes

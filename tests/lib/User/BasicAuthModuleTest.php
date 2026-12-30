@@ -29,13 +29,13 @@
 namespace Test\User;
 
 use OC\User\BasicAuthModule;
+use OC\User\Manager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
 use OCP\ILogger;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
-use OCP\IUserManager;
 use Test\TestCase;
 
 class BasicAuthModuleTest extends TestCase {
@@ -43,7 +43,7 @@ class BasicAuthModuleTest extends TestCase {
 	private $config;
 	/** @var ILogger | \PHPUnit\Framework\MockObject\MockObject */
 	private $logger;
-	/** @var IUserManager | \PHPUnit\Framework\MockObject\MockObject */
+	/** @var Manager | \PHPUnit\Framework\MockObject\MockObject */
 	private $manager;
 	/** @var IRequest | \PHPUnit\Framework\MockObject\MockObject */
 	private $request;
@@ -58,7 +58,7 @@ class BasicAuthModuleTest extends TestCase {
 		parent::setUp();
 		$this->config = $this->createMock(IConfig::class);
 		$this->logger = $this->createMock(ILogger::class);
-		$this->manager = $this->createMock(IUserManager::class);
+		$this->manager = $this->createMock(Manager::class);
 		$this->request = $this->createMock(IRequest::class);
 		$this->session = $this->createMock(ISession::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
@@ -68,11 +68,12 @@ class BasicAuthModuleTest extends TestCase {
 
 		$this->manager->expects($this->any())->method('checkPassword')
 			->willReturnMap([
-				['user1', '123456', $this->user],
-				['user@example.com', '123456', $this->user],
-				['user2', '123456', null],
-				['not-unique@example.com', '123456', null],
-				['unique@example.com', '123456', null],
+				['user1', '123456', false, $this->user],
+				['user1', '123456', true, $this->user],
+				['user@example.com', '123456', false, $this->user],
+				['user2', '123456', false, false],
+				['not-unique@example.com', '123456', false, false],
+				['unique@example.com', '123456', false, false],
 			]);
 
 		$this->manager->expects($this->any())->method('getByEmail')
@@ -114,6 +115,10 @@ class BasicAuthModuleTest extends TestCase {
 			$this->expectException(\get_class($expectedResult));
 			$this->expectExceptionMessage($expectedResult->getMessage());
 		}
+		// Mit der Mailadresse und dem richtigen Kennwort ist nichts gescheitert
+		$this->manager->expects($expectedResult instanceof \Exception ? $this->once() : $this->never())
+			->method('countFailedLogin')
+			->with($userId);
 		$this->assertEquals($expectedResult ? $this->user : null, $module->auth($this->request));
 	}
 

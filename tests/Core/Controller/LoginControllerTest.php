@@ -848,10 +848,13 @@ class LoginControllerTest extends TestCase {
 		$this->userSession->expects($this->exactly(2))
 			->method('login')
 			->withConsecutive(
-				['john@doe.com', 'just wrong'],
+				['john@doe.com', 'just wrong', false],
 				['john', 'just wrong']
 			)
 			->willReturn(false);
+		$this->userSession->expects($this->once())
+			->method('countFailedLogin')
+			->with('john@doe.com');
 		
 		$this->userManager->expects($this->once())
 			->method('getByEmail')
@@ -865,6 +868,28 @@ class LoginControllerTest extends TestCase {
 
 		$expected = new RedirectResponse('');
 		$this->assertEquals($expected, $this->loginController->tryLogin('john@doe.com', 'just wrong', null));
+	}
+
+	/**
+	 * Mit der Mailadresse und dem richtigen Kennwort ist nichts gescheitert, auch
+	 * wenn kein Konto so heißt. Sonst sperrte sich aus, wer sich mehrmals anmeldet.
+	 */
+	public function testLoginByMailAddressIsNoFailedAttempt() {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('john');
+		$this->userSession->expects($this->exactly(2))
+			->method('login')
+			->withConsecutive(['john@doe.com', 'secret', false], ['john', 'secret'])
+			->willReturnOnConsecutiveCalls(false, true);
+		$this->userSession->expects($this->never())->method('countFailedLogin');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->userSession->expects($this->once())
+			->method('createSessionToken')
+			->with($this->request, 'john', 'john', 'secret');
+		$this->userManager->method('getByEmail')->with('john@doe.com')->willReturn([$user]);
+		$this->urlGenerator->method('linkToRoute')->willReturn('');
+
+		$this->loginController->tryLogin('john@doe.com', 'secret', null);
 	}
 
 	/**

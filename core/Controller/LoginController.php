@@ -9,8 +9,10 @@
  * @copyright Copyright (c) 2018, ownCloud GmbH
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-05.
- * Changes: fix(security): show the password reset link uniformly on the login form
+ * Modified by BW-Tech GmbH on 2026-12-30.
+ * Changes:
+ *   - fix(security): show the password reset link uniformly on the login form
+ *   - do not count a login with the mail address as a failed attempt
  *
  * @license AGPL-3.0
  *
@@ -431,7 +433,7 @@ class LoginController extends Controller {
 		// jetzt bleibt die Anmeldung stehen und nennt den Grund.
 		$loginMessages = [['invalidpassword'], []];
 		try {
-			$loginResult = $this->userSession->login($user, $password);
+			$loginResult = $this->userSession->login($user, $password, false);
 			// Ohne Namen gibt es keine Adresse zum Nachschlagen - getByEmail() wirft
 			// bei leerer Adresse eine InvalidArgumentException, das Absenden ohne
 			// Benutzernamen endete mit HTTP 500 statt mit „Falsches Passwort“.
@@ -443,6 +445,9 @@ class LoginController extends Controller {
 					$user = $users[0]->getUID();
 					$loginResult = $this->userSession->login($user, $password);
 				}
+			}
+			if ($loginResult !== true) {
+				$this->userSession->countFailedLogin($originalUser);
 			}
 		} catch (LoginException $e) {
 			$loginResult = false;
