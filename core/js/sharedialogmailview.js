@@ -227,6 +227,8 @@
 				containerCssClass: 'emailPrivateLinkForm--dropDown',
 				tags: true,
 				tokenSeparators:[","],
+				// Ohne Eingabe stünde sonst eine leere Zeile in der Liste.
+				minimumInputLength: 1,
 				xhr: null,
 				query: function(query) {
 					// directly from search

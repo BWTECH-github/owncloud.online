@@ -100,6 +100,38 @@ describe('OC.Share.ShareDialogMailView', function() {
 		});
 	});
 
+	describe('list of recipients', function() {
+		var select2Stub, capabilitiesStub, options;
+
+		beforeEach(function() {
+			// select2 selbst ist in den Tests nicht geladen
+			select2Stub = sinon.stub($.fn, 'select2').returnsThis();
+			capabilitiesStub = sinon.stub(OC, 'getCapabilities').returns({ files_sharing: { search_min_length: 4 } });
+			view._afterRender();
+			options = select2Stub.getCall(0).args[0];
+		});
+		afterEach(function() {
+			select2Stub.restore();
+			capabilitiesStub.restore();
+		});
+
+		it('waits for input, so that no empty entry is offered', function() {
+			expect(options.minimumInputLength).toEqual(1);
+		});
+		it('offers a complete address and refuses an incomplete one', function() {
+			function entries(term) {
+				var callback = sinon.stub();
+				options.query({ term: term, callback: callback });
+				return callback.getCall(0).args[0].results;
+			}
+
+			expect(entries('ernie@example.com')).toEqual([
+				{ id: 'ernie@example.com', text: 'ernie@example.com', disabled: false }
+			]);
+			expect(entries('ernie@')[0].disabled).toEqual(true);
+		});
+	});
+
 	describe('password of the link', function() {
 		var $row, $box;
 
