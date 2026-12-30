@@ -119,6 +119,7 @@ OC.L10N.register(
     "Save license key" : "Lizenzschlüssel speichern",
     "Saving..." : "Speichern…",
     "Dismiss" : "Ausblenden",
+    "Dismiss all" : "Alle ausblenden",
     "seconds ago" : "Gerade eben",
     "You have enabled one or more Enterprise apps but your installation does not have a valid license yet." : "Du hast eine oder mehrere owncloud.online Enterprise-Anwendungen aktiviert, aber die Installation verfügt über keine gültige Lizenz.",
     "A grace period of 24 hours has started to allow you to get going right away. Once the grace period ends, all Enterprise apps will become disabled unless you supply a valid license key." : "Eine Demo von 24 Stunden ist gerade gestartet damit du sofort loslegen kannst. Nach Ablauf dieser Frist werden alle Enterprise-Anwendungen deaktiviert, es sei denn, du gibst einen gültigen Lizenzschlüssel an.",

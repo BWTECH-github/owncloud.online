@@ -1508,7 +1508,10 @@ body.oco-shell #notification .row.type-error {
 	color: var(--oco-danger-ink);
 }
 
+/* So hoch wie der Schließen-Knopf, damit die Knöpfe mehrerer Meldungen sich
+   nicht überdecken. */
 body.oco-shell #notification .row.type-error.closeable {
+	min-height: 24px;
 	padding-right: 32px;
 }
 
@@ -1555,11 +1558,40 @@ body.oco-shell #notification:has(> .row.type-error):not(:has(> .row:not(.type-er
 
 body.oco-shell #notification:not(:has(> .row:not(.type-error))) > .row.type-error {
 	margin: 0;
-	padding-top: 0;
-	padding-bottom: 0;
+	padding-top: 2px;
+	padding-bottom: 2px;
 	padding-left: 0;
 	border: 0;
 	background: none;
+}
+
+body.oco-shell #notification:not(:has(> .row:not(.type-error))) > .row.type-error .close {
+	top: 0;
+}
+
+/* „Alle ausblenden“ (core/js/js.js) bleibt beim Rollen oben stehen. */
+body.oco-shell #notification .oco-dismiss-all {
+	position: sticky;
+	z-index: 1;
+	top: -12px;
+	margin: -12px -18px 4px;
+	padding: 8px 18px 0;
+	background: inherit;
+	text-align: right;
+}
+
+body.oco-shell #notification .oco-dismiss-all button {
+	min-height: 24px;
+	margin: 0;
+	padding: 0 4px;
+	border: 0;
+	border-radius: var(--oco-radius-sm);
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: 600 13px/1.45 var(--oco-font-text);
+	text-decoration: underline;
+	cursor: pointer;
 }
 
 /* Der Schliessen-Knopf der Meldung ist ein echter <button> (core/js/js.js),
@@ -1573,11 +1605,29 @@ body.oco-shell #notification button.close {
 	width: 24px;
 	height: 24px;
 	min-height: 0;
+	margin: 0;
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
 	background: transparent;
+	box-shadow: none;
+	color: inherit;
 	cursor: pointer;
+}
+
+/* „background: transparent“ nimmt dem Knopf das Bild von .icon-close. Das Kreuz
+   steht deshalb als Maske in der Schriftfarbe der Meldung. */
+body.oco-shell #notification button.close::before {
+	content: "";
+	width: 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url('../img/actions/close.svg') no-repeat center / 14px 14px;
+	mask: url('../img/actions/close.svg') no-repeat center / 14px 14px;
+}
+
+body.oco-shell #notification button.close:hover {
+	background: var(--oco-danger-border);
 }
 
 /* Auf schmalen Fenstern steht die Seitenleiste nicht mehr in der Zeile. */

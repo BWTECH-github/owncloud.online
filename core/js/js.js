@@ -1316,6 +1316,12 @@ OC.Notification = {
 	_fokusHerkunft: null,
 
 	/**
+	 * Ab so vielen schließbaren Meldungen gibt es einen Knopf für alle:
+	 * Scheitern viele Dateien eines Uploads, wäre sonst jede einzeln zu schließen.
+	 */
+	DISMISS_ALL_FROM: 4,
+
+	/**
 	 * @param callback
 	 * @todo Write documentation
 	 */
@@ -1362,6 +1368,7 @@ OC.Notification = {
 		if ($row && $notification.find('.row').length > 1) {
 			// remove the row directly
 			$row.remove();
+			self._updateDismissAll();
 			if (callback) {
 				callback.call();
 			}
@@ -1377,6 +1384,7 @@ OC.Notification = {
 			// dann als letzte und verschwand mit dem Bereich (WCAG 4.1.3).
 			if ($notification.find('.row').not($row).length) {
 				$row.remove();
+				self._updateDismissAll();
 				if (callback) {
 					callback.call();
 				}
@@ -1418,6 +1426,37 @@ OC.Notification = {
 		if (herkunft && herkunft !== document.body && $.contains(document.documentElement, herkunft)) {
 			herkunft.focus();
 		}
+	},
+
+	/**
+	 * Zeigt oder entfernt den Knopf, der alle Fehlermeldungen auf einmal schließt.
+	 */
+	_updateDismissAll: function () {
+		var self = this;
+		var $notification = $('#notification');
+		var $bar = $notification.children('.oco-dismiss-all');
+
+		if ($notification.find('.row.closeable').length < this.DISMISS_ALL_FROM) {
+			$bar.remove();
+			return;
+		}
+		if ($bar.length) {
+			return;
+		}
+		$('<button type="button"></button>')
+			.text(t('core', 'Dismiss all'))
+			.on('click', function () {
+				var $rows = $notification.find('.row.closeable');
+				var mitFokus = $.contains($notification.get(0), document.activeElement);
+				$rows.each(function () {
+					self.hide($(this));
+				});
+				if (mitFokus) {
+					self._fokusNachSchliessen($rows);
+				}
+				return false;
+			})
+			.appendTo($('<div class="oco-dismiss-all"></div>').prependTo($notification));
 	},
 
 	/**
@@ -1486,6 +1525,7 @@ OC.Notification = {
 
 		$row.prepend(html);
 		$notification.append($row);
+		this._updateDismissAll();
 
 		if (options.timeout > 0) {
 			// register timeout to vanish notification

@@ -117,6 +117,7 @@
     "Save license key" : "Lizenzschlüssel speichern",
     "Saving..." : "Speichervorgang…",
     "Dismiss" : "Ausblenden",
+    "Dismiss all" : "Alle ausblenden",
     "seconds ago" : "Gerade eben",
     "You have enabled one or more Enterprise apps but your installation does not have a valid license yet." : "Sie haben eine oder mehrere owncloud.online Enterprise-Apps aktiviert, aber Ihre Installation verfügt noch nicht über einen gültigen Lizenzschlüssel.",
     "A grace period of 24 hours has started to allow you to get going right away. Once the grace period ends, all Enterprise apps will become disabled unless you supply a valid license key." : "Eine Demo ist gerade gestartet, damit Sie sofort loslegen können. Nach Ablauf von 24 Stunden werden alle Enterprise-Anwendungen deaktiviert, außer Sie geben einen gültigen Lizenzschlüssel an.",

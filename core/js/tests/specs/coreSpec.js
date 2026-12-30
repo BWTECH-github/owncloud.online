@@ -1118,6 +1118,78 @@ describe('Core base tests', function() {
 			expect($rows.length).toEqual(1);
 			expect($rows.eq(0).is($row)).toEqual(true);
 		});
+		describe('dismissing many errors at once', function() {
+			var showErrors = function(count) {
+				return _.times(count, function(i) {
+					return OC.Notification.show('Error ' + i, {type: 'error'});
+				});
+			};
+			var $button = function() {
+				return $('#notification').children('.oco-dismiss-all').find('button');
+			};
+
+			it('offers one button for all errors from the fourth one on', function() {
+				var rows = showErrors(3);
+				expect($button().length).toEqual(0);
+
+				showErrors(2);
+				expect($button().length).toEqual(1);
+				expect($button().text()).toEqual('Dismiss all');
+
+				rows[0].find('.close').click();
+				expect($button().length).toEqual(1);
+				rows[1].find('.close').click();
+				expect($button().length).toEqual(0);
+			});
+			it('does not count messages that cannot be closed', function() {
+				_.times(5, function() {
+					OC.Notification.show('Done');
+				});
+				showErrors(3);
+				expect($button().length).toEqual(0);
+			});
+			it('closes all errors and keeps the other messages', function() {
+				var $info = OC.Notification.show('Done');
+				showErrors(6);
+				$button().click();
+
+				var $rows = $('#notification').find('.row');
+				expect($rows.length).toEqual(1);
+				expect($rows.eq(0).is($info)).toEqual(true);
+				expect($button().length).toEqual(0);
+			});
+			it('leaves nothing behind when there were only errors', function() {
+				var fadeOutStub = sinon.stub($.fn, 'fadeOut');
+				showErrors(6);
+				$button().click();
+				clock.tick(1000);
+
+				expect(fadeOutStub.calledOnce).toEqual(true);
+				fadeOutStub.yield();
+				expect($('#notification').is(':empty')).toEqual(true);
+
+				fadeOutStub.restore();
+			});
+			it('goes away when the errors vanish on their own', function() {
+				_.times(4, function(i) {
+					OC.Notification.showTemporary('Error ' + i, {type: 'error', timeout: i + 1});
+				});
+				expect($button().length).toEqual(1);
+				clock.tick(1500);
+				expect($('#notification').find('.row').length).toEqual(3);
+				expect($button().length).toEqual(0);
+			});
+			it('returns the focus to where it came from', function() {
+				var $field = $('<input type="text">').appendTo('#testArea');
+				showErrors(4);
+				$button().focus();
+				// Der Wechsel vom Feld in die Meldungen, wie ihn der Browser meldet
+				$button().trigger(new $.Event('focusin', {relatedTarget: $field.get(0)}));
+				$button().click();
+
+				expect(document.activeElement).toBe($field.get(0));
+			});
+		});
 		it('fades out the last notification but not the other ones', function() {
 			var fadeOutStub = sinon.stub($.fn, 'fadeOut');
 			var $row1 = OC.Notification.show('One', {type: 'error'});

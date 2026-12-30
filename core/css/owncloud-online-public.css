@@ -60,7 +60,23 @@
    Dokumentanfang und damit ÜBER der Kopfleiste — auch wenn die nicht mehr
    fest verankert ist. Vorher stand hier 50px, die Leiste ist aber 64. */
 #body-public #notification-container {
-    top: var(--oco-topbar-height);
+    top: calc(var(--oco-topbar-height) + 12px);
+}
+
+/* Dieselbe Karte wie auf den angemeldeten Seiten (owncloud-online-shell.css):
+   neutral statt gelb, denn Gelb heißt „etwas stimmt nicht“. Und hoch genug:
+   styles.css deckelt sie auf 100 Pixel und auf 60 % der Breite, schon die
+   dritte Fehlermeldung war abgeschnitten. */
+#body-public #notification {
+    box-sizing: border-box;
+    max-width: min(640px, calc(100% - 32px));
+    max-height: 50vh;
+    max-height: 50dvh;
+    overflow-wrap: anywhere;
+    padding: 12px 18px;
+    background: var(--oco-surface);
+    color: var(--oco-text-primary);
+    font: 500 13px/1.45 var(--oco-font-text);
 }
 
 /* Fehlermeldungen (OC.Notification mit type: 'error') sahen aus wie jede
@@ -81,6 +97,7 @@
 }
 
 #body-public #notification .row.type-error.closeable {
+    min-height: 24px;
     padding-right: 32px;
 }
 
@@ -112,11 +129,69 @@
 
 #body-public #notification:not(:has(> .row:not(.type-error))) > .row.type-error {
     margin: 0;
-    padding-top: 0;
-    padding-bottom: 0;
+    padding-top: 2px;
+    padding-bottom: 2px;
     padding-left: 0;
     border: 0;
     background: none;
+}
+
+#body-public #notification:not(:has(> .row:not(.type-error))) > .row.type-error .close {
+    top: 0;
+}
+
+#body-public #notification .oco-dismiss-all {
+    position: sticky;
+    z-index: 1;
+    top: -12px;
+    margin: -12px -18px 4px;
+    padding: 8px 18px 0;
+    background: inherit;
+    text-align: right;
+}
+
+#body-public #notification .oco-dismiss-all button {
+    min-height: 24px;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--oco-radius-sm);
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: 600 13px/1.45 var(--oco-font-text);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+#body-public #notification button.close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+#body-public #notification button.close::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    -webkit-mask: url('../img/actions/close.svg') no-repeat center / 14px 14px;
+    mask: url('../img/actions/close.svg') no-repeat center / 14px 14px;
+}
+
+#body-public #notification button.close:hover {
+    background: var(--oco-danger-border);
 }
 
 /* ==========================================================================
