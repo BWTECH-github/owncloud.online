@@ -273,6 +273,19 @@ describe('OC.Upload tests', function() {
 			expect(showStub.notCalled).toEqual(true);
 		});
 
+		it('names the file and the status once when a proxy answers instead of the server', function() {
+			var result = addFiles(uploader, [testFile]);
+			result[0].jqXHR.status = 502;
+			result[0].response = sinon.stub().returns({
+				jqXHR: {status: 502, statusText: 'Bad Gateway'}, textStatus: 'error', errorThrown: 'Bad Gateway'
+			});
+
+			uploader.fileUploadParam.fail.call($dummyUploader[0], {}, result[0]);
+
+			expect(showStub.calledOnce).toEqual(true);
+			expect(showStub.getCall(0).args[0]).toEqual('Failed to upload the file "test.txt": HTTP 502 Bad Gateway');
+		});
+
 		describe('without an answer from the server', function() {
 			function failWith(isReadable) {
 				var result = addFiles(uploader, [testFile]);

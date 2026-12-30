@@ -692,6 +692,7 @@ OC.FileUpload.prototype = {
 				: statusText;
 			return {
 				status: response.jqXHR.status,
+				httpError: error,
 				message: t('files', 'Unknown error "{error}" uploading file "{file}"', {error: error, file: this.getFileName()}, undefined, {escape: false})
 			};
 		}
@@ -1942,11 +1943,11 @@ OC.Uploader.prototype = _.extend({
 						var message = '';
 						if (upload) {
 							var response = upload.getResponse();
-							// Servermeldung übersetzt; ohne Meldung der Status
-							// statt "undefined" oder des englischen Statustexts
-							var error = (OCA.Files && OCA.Files.Files)
+							// Servermeldung übersetzt; ohne Meldung nur der Status,
+							// denn den Dateinamen nennt der Satz schon
+							var error = response.httpError || ((OCA.Files && OCA.Files.Files)
 								? OCA.Files.Files.translateServerMessage(response.message)
-								: response.message;
+								: response.message);
 							if (!error) {
 								error = status
 									? t('files', 'server response {status}', {status: status})
