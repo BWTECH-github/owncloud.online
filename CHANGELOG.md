@@ -155,7 +155,7 @@ their session.
 * Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c), [#d1642ac](https://github.com/BWTECH-github/owncloud.online/commit/d1642ac), [#ec85305](https://github.com/BWTECH-github/owncloud.online/commit/ec85305), [#2573782](https://github.com/BWTECH-github/owncloud.online/commit/2573782), [#f75083b](https://github.com/BWTECH-github/owncloud.online/commit/f75083b)
 * Bugfix - Upload to a Nextcloud server mounted as WebDAV storage: [#30b81b7](https://github.com/BWTECH-github/owncloud.online/commit/30b81b7), [#49fd472](https://github.com/BWTECH-github/owncloud.online/commit/49fd472)
 * Bugfix - Use the trash bin again after a move that failed: [#7583941](https://github.com/BWTECH-github/owncloud.online/commit/7583941)
-* Bugfix - Keep files of the same name that are deleted in the same second: [#26de892](https://github.com/BWTECH-github/owncloud.online/commit/26de892)
+* Bugfix - Keep files of the same name that are deleted in the same second: [#26de892](https://github.com/BWTECH-github/owncloud.online/commit/26de892), [#9f88dd5](https://github.com/BWTECH-github/owncloud.online/commit/9f88dd5)
 * Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
 * Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
@@ -1101,8 +1101,11 @@ their session.
    time, some requests also ended with an internal error. Now each of them has an entry
    of its own in the trash bin. The same goes for the copies that the owner of a
    shared folder gets when somebody else deletes files in it or moves them out of it.
+   The noted deletion times of many such files can lie slightly ahead. The list shows
+   these files as just deleted.
 
    https://github.com/BWTECH-github/owncloud.online/commit/26de892
+   https://github.com/BWTECH-github/owncloud.online/commit/9f88dd5
 
 * Bugfix - Keep syncing if a single storage does not answer
 
