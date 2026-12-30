@@ -59,12 +59,36 @@ jobs:
       # anderen Hash. Die Archive von GitHub tragen im Lock keine Prüfsumme; sie
       # kommen deshalb bei jedem Bau frisch.
       - name: Keep the git mirrors of Composer
+        id: mirrors
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/composer/vcs
           key: release-composer-vcs-${{ hashFiles('composer.lock') }}
           restore-keys: |
             release-composer-vcs-
+
+      # Vor dem ersten geglückten Bau ist der eigene Speicher leer, und genau dann
+      # kann der Dienst fehlen. Der Upgrade-Test der CI hat dieselben Bibliotheken
+      # schon geholt; daraus wird nur der Git-Spiegel übernommen, der Rest gelöscht.
+      # Der Pfad muss genau dem des Upgrade-Tests entsprechen, sonst findet die
+      # Aktion dessen Speicher nicht.
+      - name: Take the git mirrors from the CI cache
+        if: steps.mirrors.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/composer
+          key: upgrade-composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            upgrade-composer-${{ runner.os }}-
+
+      - name: Keep nothing but the git mirrors
+        if: steps.mirrors.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.cache/composer/vcs
+          find ~/.cache/composer -mindepth 1 -maxdepth 1 ! -name vcs -exec rm -rf {} +
+          ls ~/.cache/composer/vcs
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
