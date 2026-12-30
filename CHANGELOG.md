@@ -152,7 +152,10 @@ their session.
 * Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
 * Bugfix - Keep shares and links if a storage fails while it is scanned: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
-* Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c), [#d1642ac](https://github.com/BWTECH-github/owncloud.online/commit/d1642ac), [#ec85305](https://github.com/BWTECH-github/owncloud.online/commit/ec85305)
+* Bugfix - Keep shares and files if a WebDAV or federated server fails: [#abf776c](https://github.com/BWTECH-github/owncloud.online/commit/abf776c), [#d1642ac](https://github.com/BWTECH-github/owncloud.online/commit/d1642ac), [#ec85305](https://github.com/BWTECH-github/owncloud.online/commit/ec85305), [#2573782](https://github.com/BWTECH-github/owncloud.online/commit/2573782), [#f75083b](https://github.com/BWTECH-github/owncloud.online/commit/f75083b)
+* Bugfix - Upload to a Nextcloud server mounted as WebDAV storage: [#30b81b7](https://github.com/BWTECH-github/owncloud.online/commit/30b81b7), [#49fd472](https://github.com/BWTECH-github/owncloud.online/commit/49fd472)
+* Bugfix - Use the trash bin again after a move that failed: [#7583941](https://github.com/BWTECH-github/owncloud.online/commit/7583941)
+* Bugfix - Keep files of the same name that are deleted in the same second: [#26de892](https://github.com/BWTECH-github/owncloud.online/commit/26de892)
 * Bugfix - Keep syncing if a single storage does not answer: [#aa92b84](https://github.com/BWTECH-github/owncloud.online/commit/aa92b84)
 * Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
@@ -177,14 +180,14 @@ their session.
 * Bugfix - Use real transactions again after a change of the database schema: [#b287e40](https://github.com/BWTECH-github/owncloud.online/commit/b287e40)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
 * Bugfix - Connect to trusted servers with an own certificate authority: [#5b8b1b9](https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9)
-* Bugfix - Finish the exchange with a trusted Nextcloud server: [#cbdb28b](https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b)
+* Bugfix - Finish the exchange with a trusted Nextcloud server: [#cbdb28b](https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b), [#96632e8](https://github.com/BWTECH-github/owncloud.online/commit/96632e8)
 * Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
 * Bugfix - Smooth out federated shares with Nextcloud: [#9f29913](https://github.com/BWTECH-github/owncloud.online/commit/9f29913)
 * Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
 * Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
 * Bugfix - Keep MCP sessions while several requests use them: [#b04be66](https://github.com/BWTECH-github/owncloud.online/commit/b04be66)
 * Bugfix - Keep MCP sessions valid during longer breaks: [#53d66c5](https://github.com/BWTECH-github/owncloud.online/commit/53d66c5)
-* Bugfix - Name the reason if a change through the MCP connector is refused: [#9060861](https://github.com/BWTECH-github/owncloud.online/commit/9060861)
+* Bugfix - Name the reason if a change through the MCP connector is refused: [#9060861](https://github.com/BWTECH-github/owncloud.online/commit/9060861), [#8460aae](https://github.com/BWTECH-github/owncloud.online/commit/8460aae)
 * Bugfix - Store the real user id of a share recipient in the MCP connector: [#d5d3134](https://github.com/BWTECH-github/owncloud.online/commit/d5d3134)
 * Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
@@ -1041,7 +1044,10 @@ their session.
 
    A federated share can be accepted and withdrawn while the other server does not
    answer. If that server answered with an internal error, the owner could not
-   withdraw the share before.
+   withdraw the share before. Any share or public link can also be withdrawn while
+   the storage of its file fails or refuses the stored login. Before, the owner did
+   not even see it in the list of shares, withdrawing it ended with an internal error,
+   and the link worked again as soon as the storage was back.
 
    A favorite on a storage that does not answer no longer keeps the start page and
    the list of favorites from opening, and a storage that refuses the stored login
@@ -1056,6 +1062,47 @@ their session.
    https://github.com/BWTECH-github/owncloud.online/commit/abf776c
    https://github.com/BWTECH-github/owncloud.online/commit/d1642ac
    https://github.com/BWTECH-github/owncloud.online/commit/ec85305
+   https://github.com/BWTECH-github/owncloud.online/commit/2573782
+   https://github.com/BWTECH-github/owncloud.online/commit/f75083b
+
+* Bugfix - Upload to a Nextcloud server mounted as WebDAV storage
+
+   If a Nextcloud server was mounted as external storage of the type WebDAV, every
+   upload failed with status 503. With an address below remote.php/dav/files, the
+   first attempt also switched the whole storage off for ten minutes. owncloud.online
+   stored an upload under a temporary name ending in ".part" first, which Nextcloud
+   refuses, and it could not read the broken answer that Nextcloud gives for a
+   missing file. With the storage type owncloud.online, uploads worked, but every
+   change wrote up to 24 lines into the log. Tested with Nextcloud 33.
+
+   Overwriting a file on a storage of the type owncloud.online or in a federated share
+   downloaded the old file twice. Now it is fetched once, for the earlier version.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/30b81b7
+   https://github.com/BWTECH-github/owncloud.online/commit/49fd472
+
+* Bugfix - Use the trash bin again after a move that failed
+
+   If an AI assistant sent several actions to the MCP connector in one request and
+   moving a file between two storages failed, everything that was deleted afterwards
+   in the same request bypassed the trash bin and could not be restored.
+
+   If the server of a WebDAV storage deleted a file and failed right after that, the
+   copy in the trash bin got no entry and could not be restored either.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/7583941
+
+* Bugfix - Keep files of the same name that are deleted in the same second
+
+   If somebody deleted files or folders with the same name from different folders
+   within one second, only the last one was left in the trash bin, and it was restored
+   to the wrong folder. All others were gone for good. This happens when a sync
+   client, a script or an AI assistant tidies up. If they were deleted at the same
+   time, some requests also ended with an internal error. Now each of them has an entry
+   of its own in the trash bin. The same goes for the copies that the owner of a
+   shared folder gets when somebody else deletes files in it or moves them out of it.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/26de892
 
 * Bugfix - Keep syncing if a single storage does not answer
 
@@ -1351,6 +1398,7 @@ their session.
    server from the list on the owncloud.online side and add it again.
 
    https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b
+   https://github.com/BWTECH-github/owncloud.online/commit/96632e8
 
 * Bugfix - Report a federated share that the other server refused
 
@@ -1439,11 +1487,14 @@ their session.
 
    If the server refused a change, the AI assistant was only told "Error while
    executing tool". The tools for files now name the reason: a missing permission,
-   too little storage space, a virus or a file in use. If a new file did not fit
-   into the quota or the virus scanner refused its content, an empty file of the
-   same name stayed behind. This no longer happens.
+   too little storage space, a virus or a file in use. Every tool says so if the
+   storage of the file does not answer.
+
+   If a new file did not fit into the quota or the virus scanner refused its content,
+   an empty file of the same name stayed behind. This no longer happens.
 
    https://github.com/BWTECH-github/owncloud.online/commit/9060861
+   https://github.com/BWTECH-github/owncloud.online/commit/8460aae
 
 * Bugfix - Store the real user id of a share recipient in the MCP connector
 
