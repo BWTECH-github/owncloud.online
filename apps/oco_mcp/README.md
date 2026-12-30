@@ -70,7 +70,7 @@ the server answers `429` with `Retry-After`. The per-minute limits need a
 memcache (`memcache.distributed` or `memcache.local`); without one only the
 batch limit applies.
 
-A session belongs to the account that opened it and expires after one hour
+A session belongs to the account that opened it and expires after 30 days
 without a request. An account has at most 50 sessions of up to 1 MiB each; when
 it opens another one, the session that has been idle the longest ends. An
 expired, ended or foreign session id is answered with `404`, and the client has

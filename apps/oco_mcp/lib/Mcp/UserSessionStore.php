@@ -35,8 +35,19 @@ final class UserSessionStore implements SessionStoreInterface {
 	private const MAX_SESSIONS = 50;
 	/** Größter Zustand einer Sitzung in Byte; üblich sind einige Hundert */
 	private const MAX_BYTES = 1048576;
-	/** So viele Sekunden ohne Anfrage gilt eine Sitzung */
-	private const TTL = 3600;
+	/**
+	 * So viele Sekunden ohne Anfrage gilt eine Sitzung: 30 Tage. mcp-remote, die
+	 * Brücke von Claude Desktop, meldet sich nach einem 404 nicht neu an, sondern
+	 * lässt jede weitere Anfrage ohne Antwort. Mit einer Stunde reichte dafür
+	 * eine Mittagspause. Die Kennung ersetzt keine Anmeldung: Jede Anfrage
+	 * braucht das App-Passwort.
+	 */
+	private const TTL = 2592000;
+	/**
+	 * Reste verschwinden früher: Zwischendateien, leere Ordner und die Sitzungen
+	 * der früheren gemeinsamen Ablage, die nur eine Stunde galten
+	 */
+	private const LEFTOVER_TTL = 3600;
 	/** So oft wird eine fehlende oder unbrauchbare Datei noch einmal gelesen, siehe load() */
 	private const READ_RETRIES = 20;
 	/** Pause davor in Mikrosekunden */
@@ -120,15 +131,15 @@ final class UserSessionStore implements SessionStoreInterface {
 	 * @return list<Uuid>
 	 */
 	public function gc(): array {
-		$deleted = self::removeExpired($this->base);
+		$deleted = self::removeExpired($this->base, self::LEFTOVER_TTL);
 		foreach (self::names($this->base) as $name) {
 			$dir = $this->base . '/' . $name;
 			if (\preg_match(self::ACCOUNT_DIR, $name) !== 1 || \is_link($dir) || !\is_dir($dir)) {
 				continue;
 			}
-			\array_push($deleted, ...self::removeExpired($dir));
+			\array_push($deleted, ...self::removeExpired($dir, self::TTL));
 			// Nur ein leerer Ordner lässt sich so entfernen.
-			if ((self::age($dir) ?? 0) > self::TTL) {
+			if ((self::age($dir) ?? 0) > self::LEFTOVER_TTL) {
 				@\rmdir($dir);
 			}
 		}
@@ -183,13 +194,13 @@ final class UserSessionStore implements SessionStoreInterface {
 	}
 
 	/** @return list<Uuid> */
-	private static function removeExpired(string $dir): array {
+	private static function removeExpired(string $dir, int $ttl): array {
 		$deleted = [];
 		foreach (self::names($dir) as $name) {
 			$path = $dir . '/' . $name;
 			if (\preg_match(self::SESSION_FILE, $name, $parts) === 1
 				&& !\is_link($path) && \is_file($path)
-				&& (self::age($path) ?? 0) > self::TTL
+				&& (self::age($path) ?? 0) > (isset($parts[2]) ? self::LEFTOVER_TTL : $ttl)
 				&& @\unlink($path)) {
 				$deleted[] = Uuid::fromString($parts[1]);
 			}

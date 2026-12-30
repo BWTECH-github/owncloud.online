@@ -892,11 +892,15 @@ namespace {
 	check('Größe: mehr als 1 MiB wird nicht gespeichert', $anfrage('emil')->write($id, $zuGross) === false);
 	check('Größe: die Sitzung geht mit dem vorigen Zustand weiter', $anfrage('emil')->read($id) === $zustand([]));
 
-	// f) Eine Stunde ohne Anfrage beendet eine Sitzung
-	$verfallen = $sitzung('emil', 3700);
-	check('Verfall: nach mehr als einer Stunde ist die Sitzung unbekannt', !$anfrage('emil')->exists($verfallen) && $anfrage('emil')->read($verfallen) === false);
-	$id = $sitzung('emil', 3500);
-	check('Verfall: vorher gilt sie', $anfrage('emil')->exists($id) && $anfrage('emil')->read($id) === '{"client_info":"x"}');
+	// f) 30 Tage ohne Anfrage beenden eine Sitzung. Eine Stunde war zu wenig:
+	// mcp-remote meldet sich nach dem 404 nicht neu an und antwortet nicht mehr.
+	$tag = 86400;
+	$verfallen = $sitzung('emil', 31 * $tag);
+	check('Verfall: nach mehr als 30 Tagen ist die Sitzung unbekannt', !$anfrage('emil')->exists($verfallen) && $anfrage('emil')->read($verfallen) === false);
+	foreach (['zwei Stunden' => 7200, 'einem Wochenende' => 3 * $tag, 'drei Wochen Urlaub' => 21 * $tag] as $pause => $her) {
+		$id = $sitzung('emil', $her);
+		check("Verfall: nach {$pause} gilt sie noch", $anfrage('emil')->exists($id) && $anfrage('emil')->read($id) === '{"client_info":"x"}');
+	}
 
 	// g) Aufräumen: alle Konten und die frühere gemeinsame Ablage, aber nur Sitzungsdateien
 	$kennung = static fn (): string => Uuid::v4()->toRfc4122();
@@ -912,12 +916,12 @@ namespace {
 	$weg = [
 		'frühere Ablage, abgelaufen' => $lege($ablage . '/' . $abgelaufen[0], 3700),
 		'frühere Ablage, abgebrochenes Schreiben' => $lege($ablage . '/' . $abgelaufen[1] . '.tmp', 3700),
-		'Konto, das nicht wiederkommt' => $lege($fort . '/' . $abgelaufen[2], 3700),
+		'Konto, das nicht wiederkommt' => $lege($fort . '/' . $abgelaufen[2], 31 * $tag),
 		'Konto, abgebrochenes Schreiben' => $lege($fort . '/' . $abgelaufen[3] . '.0a1b2c3d.tmp', 3700),
 	];
 	$bleibt = [
 		'frühere Ablage, noch gültig' => $lege($ablage . '/' . $kennung(), 3500),
-		'Konto, noch gültig' => $lege($fort . '/' . $kennung(), 3500),
+		'Konto, noch gültig' => $lege($fort . '/' . $kennung(), 29 * $tag),
 		'Schreiben im Gang' => $lege($fort . '/' . $kennung() . '.0a1b2c3d.tmp', 0),
 		'fremde Datei in der Ablage' => $lege($ablage . '/notizen.txt', 7200),
 		'fremde Datei im Kontoordner' => $lege($belegt . '/notizen.txt', 7200),
@@ -995,7 +999,7 @@ namespace {
 	}
 	$anfrage('hanna')->write($id, $ganz);
 	check('Ersetzen: ohne Störung wartet niemand', $waehrend(null)->exists($id) && $waehrend(null)->read($id) === $ganz && $pausen === 0);
-	\touch($pfad, \time() - 3601);
+	\touch($pfad, \time() - 31 * $tag);
 	check('Ersetzen: eine abgelaufene Sitzung ist sofort unbekannt', !$waehrend(null)->exists($id) && $pausen === 0);
 	\restore_error_handler();
 	check('Sitzungen: kein Schritt löst eine PHP-Warnung aus: ' . \implode(' | ', $warnungen), $warnungen === []);
