@@ -42,6 +42,7 @@
  *   - limited waiting time for a server that accepts connections but does not
  *     answer
  *   - no part files on ownCloud and Nextcloud servers
+ *   - overwriting a file does not download the old one first
  */
 
 namespace OC\Files\Storage;
@@ -557,7 +558,8 @@ class DAV extends Common {
 					if (!$this->isUpdatable($path)) {
 						return false;
 					}
-					if ($mode === 'w' or $mode === 'w+') {
+					// auch "wb", so öffnet der eigene WebDAV-Server: Den alten Inhalt braucht dann niemand
+					if ($mode[0] === 'w') {
 						$tmpFile = $tempManager->getTemporaryFile($ext);
 					} else {
 						$tmpFile = $this->getCachedFile($path);

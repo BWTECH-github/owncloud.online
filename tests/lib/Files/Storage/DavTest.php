@@ -697,7 +697,18 @@ class DavTest extends TestCase {
 		$this->assertFalse($this->instance->fopen('/some%dir/file%.txt', 'w'));
 	}
 
-	public function testFopenWriteExistingFile() {
+	public function dataModesThatReplaceTheFile() {
+		return [['w'], ['wb'], ['w+'], ['wb+']];
+	}
+
+	/**
+	 * @dataProvider dataModesThatReplaceTheFile
+	 */
+	public function testFopenWriteExistingFile($mode) {
+		// Der alte Inhalt wird nicht gebraucht, bei großen Dateien ginge sonst alles doppelt über die Leitung
+		$this->httpClient->expects($this->never())
+			->method('get');
+
 		// file_exists, and cached response for isUpdatable / getPermissions
 		$this->davClient->expects($this->once())
 			->method('propfind')
@@ -715,7 +726,7 @@ class DavTest extends TestCase {
 				$uploadOptions = $options;
 			}));
 
-		$fh = $this->instance->fopen('/some%dir/file%.txt', 'w');
+		$fh = $this->instance->fopen('/some%dir/file%.txt', $mode);
 		\fwrite($fh, 'whatever');
 		\fclose($fh);
 
