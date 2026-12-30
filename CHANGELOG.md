@@ -74,7 +74,9 @@ upload-only links again, uploads to another server that never arrived are no
 longer reported as stored, the settings show what the server stored instead of
 what was clicked, the group search in the settings no longer hangs when typing
 quickly, and group administrators no longer get an error message in the user
-list options.
+list options. In the browser, uploads that cannot succeed end with a message, and
+the page of a proxy instead of an answer is no longer taken for a success. A login
+with the mail address no longer counts as a failed attempt.
 
 Check these settings before the update:
 
@@ -92,8 +94,8 @@ Check these settings before the update:
 Update these apps in the marketplace as well, some of the fixes need both:
 Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
 (2.0.4), Text Editor (3.0.5), Collabora Online (5.0.5), Office (Collabora Online)
-(1.0.5), ONLYOFFICE (10.0.14) and Custom Groups (1.0.15), with a support contract
-also File Firewall (3.0.22) and Workflow (2.0.7).
+(1.0.5), ONLYOFFICE (10.0.14), Custom Groups (1.0.15) and Brute-Force Protection
+(2.0.1), with a support contract also File Firewall (3.0.22) and Workflow (2.0.7).
 
 [11.1.5]: https://github.com/BWTECH-github/owncloud.online/releases/tag/v11.1.5
 
@@ -130,10 +132,12 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
 * Security - Update guzzlehttp/guzzle to 7.19.1: [#f696c20](https://github.com/BWTECH-github/owncloud.online/commit/f696c20)
 * Security - Update the Market app to 1.2.5 with axios 1.22.0: [#efda144](https://github.com/BWTECH-github/owncloud.online/commit/efda144)
 * Security - Update the Market app to 1.2.6: [#bee2327](https://github.com/BWTECH-github/owncloud.online/commit/bee2327)
+* Security - Update the Market app to 1.2.7: [#0ff7333](https://github.com/BWTECH-github/owncloud.online/commit/0ff7333)
 * Bugfix - Keep the original if overwriting, moving or deleting fails: [#20b9838](https://github.com/BWTECH-github/owncloud.online/commit/20b9838)
 * Bugfix - Refuse content that does not fit instead of cutting it off: [#3a6c895](https://github.com/BWTECH-github/owncloud.online/commit/3a6c895)
 * Bugfix - Let the clients notice every change of a file: [#1e43f01](https://github.com/BWTECH-github/owncloud.online/commit/1e43f01)
 * Bugfix - Only store complete uploads to public links via the DAV API: [#e179c67](https://github.com/BWTECH-github/owncloud.online/commit/e179c67)
+* Bugfix - Refuse to move files to the folder of another account: [#d78a07b](https://github.com/BWTECH-github/owncloud.online/commit/d78a07b)
 * Bugfix - Restore a version completely or not at all: [#df07e3c](https://github.com/BWTECH-github/owncloud.online/commit/df07e3c)
 * Bugfix - Keep versions if a file is changed through a public link: [#68495d5](https://github.com/BWTECH-github/owncloud.online/commit/68495d5)
 * Bugfix - Keep versions of files on shared external storages: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
@@ -148,10 +152,20 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
 * Bugfix - End the background scan if a storage fails: [#a2740fc](https://github.com/BWTECH-github/owncloud.online/commit/a2740fc)
 * Bugfix - Do not ask external storages for a folder named ".": [#bb0ad41](https://github.com/BWTECH-github/owncloud.online/commit/bb0ad41)
 * Bugfix - Let visitors upload through upload-only links again: [#c341804](https://github.com/BWTECH-github/owncloud.online/commit/c341804)
+* Bugfix - Name the files the browser cannot read when uploading a folder: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - Do not upload to the open folder if the target folder is read-only: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - Upload folders with empty subfolders without questions: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - End large uploads that the server keeps refusing: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - Keep uploading when another view of the files app is opened: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - Recognize the error page of a proxy in the files app: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
+* Bugfix - Say so if a folder could not be loaded: [#41803c8](https://github.com/BWTECH-github/owncloud.online/commit/41803c8)
 * Bugfix - Keep the password page of a link when attempts are slowed down: [#d16f860](https://github.com/BWTECH-github/owncloud.online/commit/d16f860)
+* Bugfix - Answer requests for missing links and files with 404: [#db570e1](https://github.com/BWTECH-github/owncloud.online/commit/db570e1)
 * Bugfix - Show the icon of the file type on a link page without a preview: [#3f9ab37](https://github.com/BWTECH-github/owncloud.online/commit/3f9ab37)
 * Bugfix - Show the current picture after others changed the file: [#bc63aee](https://github.com/BWTECH-github/owncloud.online/commit/bc63aee)
 * Bugfix - Keep previews of public links with the owner of the file: [#bc63aee](https://github.com/BWTECH-github/owncloud.online/commit/bc63aee)
+* Bugfix - Do not count a login with the mail address as a failed attempt: [#94f74d0](https://github.com/BWTECH-github/owncloud.online/commit/94f74d0)
+* Bugfix - Tell WebDAV clients how long an account or a link is locked: [#db570e1](https://github.com/BWTECH-github/owncloud.online/commit/db570e1)
 * Bugfix - Do not run background jobs from the login page: [#e4845cd](https://github.com/BWTECH-github/owncloud.online/commit/e4845cd)
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
@@ -160,6 +174,7 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
 * Bugfix - Report a federated share that the other server refused: [#122d38d](https://github.com/BWTECH-github/owncloud.online/commit/122d38d)
 * Bugfix - Allow links to files in shares received from other servers: [#602eb61](https://github.com/BWTECH-github/owncloud.online/commit/602eb61)
 * Bugfix - Keep the file cache of personal external storages with shares: [#211146f](https://github.com/BWTECH-github/owncloud.online/commit/211146f)
+* Bugfix - Keep MCP sessions while several requests use them: [#b04be66](https://github.com/BWTECH-github/owncloud.online/commit/b04be66)
 * Bugfix - Store the real user id of a share recipient in the MCP connector: [#d5d3134](https://github.com/BWTECH-github/owncloud.online/commit/d5d3134)
 * Bugfix - Respect the accept setting of a recipient written in another case: [#2e0bb4f](https://github.com/BWTECH-github/owncloud.online/commit/2e0bb4f)
 * Bugfix - Group search in the settings no longer hangs when typing quickly: [#992867c](https://github.com/BWTECH-github/owncloud.online/commit/992867c)
@@ -748,6 +763,21 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
 
    https://github.com/BWTECH-github/owncloud.online/commit/bee2327
 
+* Security - Update the Market app to 1.2.7
+
+   If an app of the server itself, for example Files, was in the catalog with a
+   higher version, the Market took this for an update. The upgrade of the server
+   then replaced its own code without a click. This needs control over the catalog,
+   the regular marketplace does not list any of these apps. The Market now ignores
+   such entries. The encryption and the configuration report are packages of their
+   own and can still be installed.
+
+   The command market:uninstall no longer removes comments, the start page, tags
+   and the MCP connector. They are part of the server, but the command deleted
+   their code on request.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/0ff7333
+
 * Bugfix - Keep the original if overwriting, moving or deleting fails
 
    Several operations gave up the existing file before the new one was complete:
@@ -814,6 +844,16 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
    use a different way and were not affected.
 
    https://github.com/BWTECH-github/owncloud.online/commit/e179c67
+
+* Bugfix - Refuse to move files to the folder of another account
+
+   A WebDAV request to move a file to the folder of another account was reported as
+   successful, but it renamed the file in the own folder. If the name was the same,
+   the request was refused, but the file was in the trash bin afterwards. Moving
+   and copying to the folder of another account is refused now without any change.
+   Our web interface and our clients don't send such requests.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/d78a07b
 
 * Bugfix - Restore a version completely or not at all
 
@@ -1012,6 +1052,84 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
 
    https://github.com/BWTECH-github/owncloud.online/commit/c341804
 
+* Bugfix - Name the files the browser cannot read when uploading a folder
+
+   If a folder was dragged into the file list, everything the browser could not
+   read was missing on the server without any message. On Windows this concerns all
+   paths with more than 260 characters. A file named "NotFoundError" was uploaded
+   in their place.
+
+   The rest of the folder is still uploaded, and a message names what is missing.
+   If a single file cannot be read, because another program has locked it or it was
+   changed in the meantime, the message says so now. It used to report a timeout.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - Do not upload to the open folder if the target folder is read-only
+
+   If files were dropped on a folder without the permission to upload, a message
+   said so, but the files were uploaded anyway: to the folder that was open. They
+   are not uploaded any more.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - Upload folders with empty subfolders without questions
+
+   An empty subfolder was reported as a conflict if the open folder contained
+   something with the same name, although it belongs somewhere else. It also stayed
+   on "Waiting" in the progress box, so that the box never closed, and switched off
+   the check whether the files fit into the free space.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - End large uploads that the server keeps refusing
+
+   Files of more than 10 MB are uploaded in parts. If the server refused a part for
+   good, for example because the file was locked, or if the file could not be read
+   any more, the browser sent the part again and again, without an end and without
+   a message. It now gives up after five refusals and names the reason. Without a
+   connection, it keeps waiting as before.
+
+   After a single failed part, the progress box said "Error" and closed, although
+   the upload went on. Until the next attempt, the page could be left without a
+   warning and the upload could not be cancelled. While the server was putting the
+   parts together, the box already said "Done". It now shows what is going on, and
+   a message says so if the result is unknown.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - Keep uploading when another view of the files app is opened
+
+   Since 11.1.1, an upload was aborted without a message if "Favorites", "Shared
+   with you" or another view was opened in the meantime. It now goes on, and the
+   progress box stays visible.
+
+   The progress box now also appears for uploads that are started with "New" and
+   "Upload" in these views or on the start page.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - Recognize the error page of a proxy in the files app
+
+   If a proxy in front of the server answered with its own error page, for example
+   502 or 504, the files app could not read it. Nearly every action hung without a
+   message, and a large upload was shown as done although the file was missing. If
+   a login service in front of the server answered with its login page, renaming,
+   moving, copying and deleting were reported as successful although nothing had
+   happened. Both are treated as failed requests now.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
+* Bugfix - Say so if a folder could not be loaded
+
+   If a folder could not be loaded, the files of the previous folder stayed in the
+   list, under the name of the new one. The list now says that loading failed and
+   has a button to try again. The same applies to the trash bin and to the views
+   for favorites, tags, shares and external storages. Versions, comments and the
+   file picker show a message as well instead of loading forever.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/41803c8
+
 * Bugfix - Keep the password page of a link when attempts are slowed down
 
    After several wrong passwords for a public link the next attempt ended on an
@@ -1021,6 +1139,15 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
    brute_force_protection already did this.
 
    https://github.com/BWTECH-github/owncloud.online/commit/d16f860
+
+* Bugfix - Answer requests for missing links and files with 404
+
+   Unknown link addresses, paths with ".." or a null byte and previews of missing
+   files were answered with a server error. Every visitor could fill the log with
+   error messages that way. The answer is 404 now, and the log does not contain
+   them as errors any more.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/db570e1
 
 * Bugfix - Show the icon of the file type on a link page without a preview
 
@@ -1060,6 +1187,28 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
    in the data folder. It only contains previews and can be deleted.
 
    https://github.com/BWTECH-github/owncloud.online/commit/bc63aee
+
+* Bugfix - Do not count a login with the mail address as a failed attempt
+
+   A login with the mail address and the right password was counted as a failed
+   attempt first. Programs that log in with every request, such as mounted drives,
+   calendars and backup programs, were locked out after a few requests that way,
+   and the login page refused the fourth login within a minute. The log contained a
+   message about a failed login each time. An attempt now only counts as failed if
+   the password fits neither the account name nor the mail address.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/94f74d0
+
+* Bugfix - Tell WebDAV clients how long an account or a link is locked
+
+   If the app "Brute-Force Protection" locks an account or a link after too many
+   failed attempts, WebDAV clients were told that the password is wrong. For links,
+   the older address public.php/webdav answered with a server error. The answer is
+   429 with the remaining time now, as it is without the app, and the password page
+   of a link shows the remaining time as well. For links, version 2.0.1 of the app
+   is needed.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/db570e1
 
 * Bugfix - Do not run background jobs from the login page
 
@@ -1169,6 +1318,16 @@ also File Firewall (3.0.22) and Workflow (2.0.7).
    owncloud.log names the mounts and accounts that were affected.
 
    https://github.com/BWTECH-github/owncloud.online/commit/211146f
+
+* Bugfix - Keep MCP sessions while several requests use them
+
+   On network drives and mounted Windows drives, a file is missing or empty for a
+   moment while it is replaced. A request that read the session of the MCP
+   connector at this moment was answered with 404 or a server error. The session is
+   now read again for about a tenth of a second. If its file stays damaged, the
+   answer is 404 instead of a server error, and the client starts a new session.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b04be66
 
 * Bugfix - Store the real user id of a share recipient in the MCP connector
 
