@@ -350,6 +350,18 @@ class View {
 		}
 	}
 
+	/**
+	 * Eine Kopie in die Dateiliste aufnehmen. Wie die neuen Dateien verschlüsselt sind, weiß nur diese Anfrage. In
+	 * Unterordnern, die erst eine spätere aufnimmt, gälten sie als unverschlüsselt und ließen sich nicht mehr öffnen.
+	 *
+	 * @param Storage $storage
+	 * @param string $internalPath
+	 */
+	private function copyUpdate(Storage $storage, $internalPath) {
+		$recursive = (bool)\OC::$server->getEncryptionManager()->getEncryptionModules();
+		$this->writeUpdate($storage, $internalPath, null, $recursive);
+	}
+
 	protected function removeUpdate(Storage $storage, $internalPath) {
 		if ($this->updaterEnabled) {
 			$storage->getUpdater()->remove($internalPath);
@@ -967,7 +979,7 @@ class View {
 								// gelöscht, etwa weil jemand eine Datei daraus geöffnet hat. Was dort schon weg
 								// ist, gibt es nur noch am Ziel: in die Dateiliste aufnehmen, sonst sähe es
 								// verloren aus
-								$this->writeUpdate($storage2, $internalPath2);
+								$this->copyUpdate($storage2, $internalPath2);
 							}
 						}
 					}
@@ -1083,10 +1095,7 @@ class View {
 						}
 
 						if ($result) {
-							// Wie die neuen Dateien verschlüsselt sind, weiß nur diese Anfrage. In Unterordnern, die erst eine
-							// spätere aufnimmt, gälten sie als unverschlüsselt und ließen sich nicht mehr öffnen
-							$recursive = (bool)\OC::$server->getEncryptionManager()->getEncryptionModules();
-							$this->writeUpdate($storage2, $internalPath2, null, $recursive);
+							$this->copyUpdate($storage2, $internalPath2);
 						}
 
 						$this->changeLock($path2, ILockingProvider::LOCK_SHARED);

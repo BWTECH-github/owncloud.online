@@ -35,13 +35,14 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-30.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
  *   - keep the original if it cannot be copied to the trash bin completely
  *   - list the copy in the trash bin if the storage fails while or right after
  *     the original is deleted
  *   - deleting through a public link: move the versions into the owner's trash bin only
  *   - never replace a copy of the same name that was deleted in the same second
+ *   - an encrypted file stays readable if the original is only deleted at the second attempt
  *   - doctrine/dbal:3 (#41450)
  *   - drop legacy OC_DB class and replace its usages (#41455)
  */
@@ -49,6 +50,7 @@
 namespace OCA\Files_Trashbin;
 
 use OC\Files\Filesystem;
+use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\View;
 use OCA\Files_Trashbin\Command\Expire;
 use OCA\Files_Versions\MetaStorage;
@@ -448,6 +450,11 @@ class Trashbin {
 				if ($sourceStorage->file_exists($sourceInternalPath)) {
 					self::keepCopyInTrash($trashStorage, $trashInternalPath, $owner, $filename, $location, $timestamp);
 					return false;
+				}
+				if ($trashStorage->instanceOfStorage(Encryption::class)) {
+					// moveFromStorage() ist von einem gescheiterten Verschieben ausgegangen
+					'@phan-var Encryption $trashStorage';
+					$trashStorage->updateMovedFiles($sourceStorage);
 				}
 			}
 		} catch (\Exception $e) {

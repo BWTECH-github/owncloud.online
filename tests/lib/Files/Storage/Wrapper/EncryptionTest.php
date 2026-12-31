@@ -1230,6 +1230,7 @@ class EncryptionTest extends Storage {
 		}, E_WARNING | E_NOTICE);
 		try {
 			$result = self::invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, true]);
+			$this->instance->updateMovedFiles($storage2);
 		} finally {
 			\restore_error_handler();
 		}

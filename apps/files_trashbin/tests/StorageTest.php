@@ -31,7 +31,9 @@ namespace OCA\Files_Trashbin\Tests;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\Storage\Wrapper\Quota;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCP\Files\Storage;
@@ -1180,6 +1182,46 @@ class StorageTest extends TestCase {
 			$storage->isRefusing = false;
 		}
 		$this->assertTrue($this->userView->unlink('substorage/subfile.txt'));
+		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
+	}
+
+	/**
+	 * Klappt es erst im zweiten Anlauf, zieht der Eintrag des Originals trotzdem in den Papierkorb um. Darin muss dann
+	 * stehen, wie die Datei dort verschlüsselt ist, sonst lässt sie sich nicht mehr lesen.
+	 */
+	public function testEntryIsUpdatedIfTheOriginalIsDeletedAtTheSecondAttempt() {
+		$storage = new class() extends RemoteStorage {
+			private $isRefusing = true;
+
+			public function unlink($path) {
+				if ($this->isRefusing) {
+					$this->isRefusing = false;
+					return false;
+				}
+				return parent::unlink($path);
+			}
+		};
+		$storage->file_put_contents('subfile.txt', '0123456789');
+		$storage->getScanner()->scan('');
+		Filesystem::mount($storage, [], $this->user . '/files/substorage');
+		// an die Stelle der echten Hülle für die Verschlüsselung tritt diese
+		Filesystem::getLoader()->removeStorageWrapper('oc_encryption');
+		$trash = new class(['storage' => new Temporary([])]) extends Wrapper {
+			public $updated = [];
+
+			public function instanceOfStorage($class) {
+				return $class === Encryption::class || parent::instanceOfStorage($class);
+			}
+
+			public function updateMovedFiles($sourceStorage) {
+				$this->updated[] = $sourceStorage->file_exists('subfile.txt');
+			}
+		};
+		Filesystem::mount($trash, [], $this->user . '/files_trashbin');
+
+		$this->assertTrue($this->userView->unlink('substorage/subfile.txt'));
+
+		$this->assertSame([false], $trash->updated);
 		$this->assertSame(['subfile.txt'], \array_values($this->getTrashedFiles()));
 	}
 

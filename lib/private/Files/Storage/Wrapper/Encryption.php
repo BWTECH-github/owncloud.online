@@ -26,6 +26,7 @@
  *
  * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - files stay readable if moving their folder to another storage fails
  *   - versions in a copied folder stay readable
  *   - copies get their own version number instead of the one of the source, which made them unreadable
  *   - a file keeps its keys if the storage does not delete or replace it
@@ -107,6 +108,9 @@ class Encryption extends Wrapper {
 
 	/** @var array which has information of sourcePath during rename operation */
 	private $sourcePath;
+
+	/** @var array[] Pfad in der Quelle, Pfad am Ziel und Angaben zur Verschlüsselung am Ziel, siehe moveFromStorage() */
+	private $movedFiles = [];
 
 	private static $disableWriteEncryption = false;
 
@@ -857,24 +861,44 @@ class Encryption extends Wrapper {
 			return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
 		}
 		$isNew = !$this->file_exists($targetInternalPath);
-		$result = false;
+		$this->movedFiles = [];
+		$isCopied = $isMoved = false;
 		try {
-			$result = $this->copyBetweenStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime, true);
+			$isCopied = $this->copyBetweenStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime, true);
+			if ($isCopied) {
+				$isMoved = $sourceStorage->is_dir($sourceInternalPath)
+					? $sourceStorage->rmdir($sourceInternalPath)
+					: $sourceStorage->unlink($sourceInternalPath);
+			}
 		} finally {
-			if (!$result && $isNew && $this->is_dir($targetInternalPath)) {
+			if ($isMoved) {
+				$this->updateMovedFiles($sourceStorage);
+			} elseif ($isCopied) {
+				// Das Original ist nicht oder nur zum Teil gelöscht, die Dateien am Ziel bekommen eigene Einträge
+				foreach ($this->movedFiles as [, $path, $cacheInformation]) {
+					$this->getCache()->put($path, $cacheInformation);
+				}
+			} elseif ($isNew && $this->is_dir($targetInternalPath)) {
 				// nur zum Teil angekommen, siehe Common::moveFromStorage()
 				$this->rmdir($targetInternalPath);
 				$this->getCache()->remove($targetInternalPath);
 			}
 		}
-		if ($result) {
-			if ($sourceStorage->is_dir($sourceInternalPath)) {
-				$result &= $sourceStorage->rmdir($sourceInternalPath);
-			} else {
-				$result &= $sourceStorage->unlink($sourceInternalPath);
-			}
+		return $isMoved;
+	}
+
+	/**
+	 * Nach dem Verschieben ziehen die Einträge der Quelle ans Ziel um: Darin vermerken, wie die Dateien dort
+	 * verschlüsselt sind. Das geht erst, wenn das Original gelöscht ist. Bricht das Verschieben vorher ab, liegen
+	 * die Dateien noch am alten Platz und lassen sich nur mit den alten Angaben lesen.
+	 *
+	 * @param Storage $sourceStorage
+	 */
+	public function updateMovedFiles(Storage $sourceStorage) {
+		foreach ($this->movedFiles as [$path, , $cacheInformation]) {
+			$sourceStorage->getCache()->put($path, $cacheInformation);
 		}
-		return $result;
+		$this->movedFiles = [];
 	}
 
 	/**
@@ -909,6 +933,7 @@ class Encryption extends Wrapper {
 	 * Im Dateicache vermerken, ob die neue Datei verschlüsselt ist und mit welcher Nummer sie unterschrieben ist,
 	 * mit einer anderen lässt sie sich nicht mehr lesen. Das Modul zählt beim Verschieben die Nummer der Quelle
 	 * weiter (siehe $sourcePath), beim Kopieren die der Datei, die bisher am Ziel lag, und trägt sie dort ein.
+	 * Beim Verschieben warten die Angaben, bis alles umgezogen ist, siehe moveFromStorage().
 	 *
 	 * @param Storage $sourceStorage
 	 * @param string $sourceInternalPath
@@ -916,7 +941,6 @@ class Encryption extends Wrapper {
 	 * @param bool $isRename
 	 */
 	private function updateEncryptedVersion(Storage $sourceStorage, $sourceInternalPath, $targetInternalPath, $isRename) {
-		// Beim Verschieben zieht der Eintrag der Quelle anschließend ans Ziel um
 		$cache = $isRename ? $sourceStorage->getCache() : $this->getCache();
 		$path = $isRename ? $sourceInternalPath : $targetInternalPath;
 		$cacheInformation = ['encrypted' => false, 'encryptedVersion' => 0];
@@ -927,7 +951,11 @@ class Encryption extends Wrapper {
 				'encryptedVersion' => $isRename ? $encryptedVersion + 1 : \max(1, $encryptedVersion),
 			];
 		}
-		$cache->put($path, $cacheInformation);
+		if ($isRename) {
+			$this->movedFiles[] = [$sourceInternalPath, $targetInternalPath, $cacheInformation];
+		} else {
+			$cache->put($path, $cacheInformation);
+		}
 	}
 
 	/**

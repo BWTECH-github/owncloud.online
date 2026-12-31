@@ -102,11 +102,18 @@ class EncryptionKeysTest extends TestCase {
 		foreach (['anna', 'bernd'] as $user) {
 			$this->drives[$user] = new class([]) extends Temporary {
 				public $refusedOperation = '';
+				public $remainingFiles = PHP_INT_MAX;
+				public function fopen($path, $mode) {
+					return $mode[0] === 'w' && $this->remainingFiles-- <= 0 ? false : parent::fopen($path, $mode);
+				}
 				public function rename($path1, $path2) {
 					return $this->refusedOperation !== 'rename' && parent::rename($path1, $path2);
 				}
 				public function unlink($path) {
 					return $this->refusedOperation !== 'unlink' && parent::unlink($path);
+				}
+				public function rmdir($path) {
+					return $this->refusedOperation !== 'rmdir' && parent::rmdir($path);
 				}
 			};
 			$this->storages[$user] = $this->encrypt($user, $this->drives[$user]);
@@ -272,15 +279,10 @@ class EncryptionKeysTest extends TestCase {
 		$this->storages['bernd']->getScanner()->scan('');
 
 		$target = "/$user/files/Heim";
-		$manager = $this->createMock(EncryptionManager::class);
-		$manager->method('getEncryptionModules')->willReturn([Util::ID => []]);
-		$this->overwriteService('EncryptionManager', $manager);
-		try {
+		$this->withEncryptionModule(function () use ($view, $operation, $home, $target) {
 			$this->assertTrue((bool)$view->$operation("$home/Projekt", "$target/Ziel"));
 			$this->assertTrue((bool)$view->$operation("$home/files_versions/Projekt", "$target/files_versions/Ziel"));
-		} finally {
-			$this->restoreService('EncryptionManager');
-		}
+		});
 
 		// eine spätere Anfrage
 		$this->storages[$user] = $this->encrypt($user, $this->drives[$user]);
@@ -291,16 +293,84 @@ class EncryptionKeysTest extends TestCase {
 	}
 
 	/**
-	 * Wie Trashbin::move2trash(), wenn ein Empfänger etwas auf dem externen Speicher eines anderen löscht.
+	 * @return mixed
 	 */
-	public function testFileMovedToTheTrashOfAnotherUserIsReadable() {
+	private function withEncryptionModule(callable $callback) {
+		$manager = $this->createMock(EncryptionManager::class);
+		$manager->method('getEncryptionModules')->willReturn([Util::ID => []]);
+		$this->overwriteService('EncryptionManager', $manager);
+		try {
+			return $callback();
+		} finally {
+			$this->restoreService('EncryptionManager');
+		}
+	}
+
+	public function dataIncompleteMoves() {
+		return [
+			'the last file does not fit' => ['bernd', 'remainingFiles', 2, false],
+			'the original cannot be deleted' => ['anna', 'refusedOperation', 'rmdir', true],
+		];
+	}
+
+	/**
+	 * Mit welcher Nummer eine Datei am Ziel unterschrieben ist, gilt für das Original nicht: Bricht das Verschieben
+	 * ab, liegt es unverändert am alten Platz.
+	 *
+	 * @dataProvider dataIncompleteMoves
+	 */
+	public function testFilesStayReadableIfTheirFolderCannotBeMoved(string $user, string $property, $value, bool $isAtTarget) {
+		$this->isAmbiguous = false;
+		$view = new View();
+		$view->mkdir('/anna/files/Heim/Projekt');
+		$view->mkdir('/anna/files/Heim/Projekt/Unter');
+		$files = ['a.txt', 'b.txt', 'Unter/c.txt'];
+		foreach ($files as $file) {
+			$this->save("/anna/files/Heim/Projekt/$file", 3);
+		}
+		$this->drives[$user]->$property = $value;
+
+		$this->assertFalse($this->withEncryptionModule(static function () use ($view) {
+			return $view->rename('/anna/files/Heim/Projekt', '/bernd/files/Heim/Ziel');
+		}));
+
+		$this->assertSame($isAtTarget, $this->storages['bernd']->file_exists('Ziel'));
+		// eine spätere Anfrage
+		$this->storages['bernd'] = $this->encrypt('bernd', $this->drives['bernd']);
+		foreach ($files as $file) {
+			$this->assertReadable("/anna/files/Heim/Projekt/$file, Stand 3", 'anna', "Projekt/$file");
+			if ($isAtTarget) {
+				$this->assertReadable("/anna/files/Heim/Projekt/$file, Stand 3", 'bernd', "Ziel/$file");
+			}
+		}
+	}
+
+	public function dataTrashAttempts() {
+		return [
+			'original is deleted at once' => [false],
+			'original is deleted at the second attempt' => [true],
+		];
+	}
+
+	/**
+	 * Wie Trashbin::move2trash(), wenn ein Empfänger etwas auf dem externen Speicher eines anderen löscht.
+	 *
+	 * @dataProvider dataTrashAttempts
+	 */
+	public function testFileMovedToTheTrashOfAnotherUserIsReadable(bool $isSecondAttempt) {
 		$this->isAmbiguous = false;
 		$this->save('/anna/files/Heim/plan.txt', 3);
 		$trash = $this->storages['bernd'];
 		$trash->mkdir('files_trashbin');
 		$trash->getScanner()->scan('');
+		$this->drives['anna']->refusedOperation = $isSecondAttempt ? 'unlink' : '';
 
-		$this->assertTrue((bool)$trash->moveFromStorage($this->storages['anna'], 'plan.txt', 'files_trashbin/plan.txt.d1'));
+		$this->assertSame(!$isSecondAttempt, $trash->moveFromStorage($this->storages['anna'], 'plan.txt', 'files_trashbin/plan.txt.d1'));
+		if ($isSecondAttempt) {
+			$this->drives['anna']->refusedOperation = '';
+			$this->assertTrue($this->storages['anna']->unlink('plan.txt'));
+			$trash->updateMovedFiles($this->storages['anna']);
+		}
 		$trash->getUpdater()->renameFromStorage($this->storages['anna'], 'plan.txt', 'files_trashbin/plan.txt.d1');
 
 		$this->assertReadable('/anna/files/Heim/plan.txt, Stand 3', 'bernd', 'files_trashbin/plan.txt.d1');
