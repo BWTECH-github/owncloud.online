@@ -92,7 +92,7 @@ Check these settings before the update:
   address, set the entry to false.
 
 Update these apps in the marketplace as well, some of the fixes need both:
-Default encryption module (3.0.7), External Storage: S3 (3.0.7), Anti-Virus
+Default encryption module (3.0.8), External Storage: S3 (3.0.7), Anti-Virus
 (2.0.4), Text Editor (3.0.5), Collabora Online (5.0.5), Office (Collabora Online)
 (1.0.5), ONLYOFFICE (10.0.14), Custom Groups (1.0.15) and Brute-Force Protection
 (2.0.1), with a support contract also File Firewall (3.0.22) and Workflow (2.0.7).
@@ -149,6 +149,8 @@ their session.
 * Bugfix - Open versions from before encryption was switched on: [#0d8a2ed](https://github.com/BWTECH-github/owncloud.online/commit/0d8a2ed)
 * Bugfix - Keep copies of encrypted files readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
 * Bugfix - Keep copied folders and versions of copied files readable: [#9ae15d1](https://github.com/BWTECH-github/owncloud.online/commit/9ae15d1)
+* Bugfix - Keep encrypted files readable if moving their folder fails: [#f239fb7](https://github.com/BWTECH-github/owncloud.online/commit/f239fb7)
+* Bugfix - Report files that transfer-ownership could not move: [#40c3edd](https://github.com/BWTECH-github/owncloud.online/commit/40c3edd)
 * Bugfix - Keep encrypted files on external storages readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
 * Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
@@ -954,7 +956,8 @@ their session.
    to files that were moved between an encrypted external storage and an own area
    that is excluded from encryption.
 
-   Such files can be repaired with occ encryption:fix-encrypted-version.
+   If the master key is used, such files can be repaired with
+   `occ encryption:fix-encrypted-version`.
 
    https://github.com/BWTECH-github/owncloud.online/commit/14eae81
 
@@ -966,11 +969,40 @@ their session.
    `remote.php/webdav`, the files in its subfolders could not be opened either. With
    a key per user, only the owner could open the files in the subfolders of a folder
    that somebody else copied or moved into a share, and moving it ended with an
-   internal error. The originals were not affected. Files in the subfolders of older
-   copies can be repaired with `occ encryption:fix-encrypted-version`, the versions
-   that came with an older copy stay unreadable.
+   internal error. The originals were not affected.
+
+   If the master key is used, files in the subfolders of older copies can be
+   repaired with `occ encryption:fix-encrypted-version`. With a key per user, delete
+   the copy and copy the folder again. The versions that came with an older copy stay
+   unreadable.
 
    https://github.com/BWTECH-github/owncloud.online/commit/9ae15d1
+
+* Bugfix - Keep encrypted files readable if moving their folder fails
+
+   With encryption, moving a folder to another storage could fail because one of its
+   files could not be read or because the original could not be deleted, for example
+   when moving it into a share or to an external storage. Files that had already
+   been copied could then no longer be opened at their old place, and a part of the
+   folder stayed at the new place. These files now stay readable, and a folder that
+   did not arrive completely is removed there. If the master key is used, files that
+   are already affected can be repaired with `occ encryption:fix-encrypted-version`.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/f239fb7
+
+* Bugfix - Report files that transfer-ownership could not move
+
+   `occ files:transfer-ownership` ended without an error if the files did not fit
+   into the quota of the new account. Nothing had been moved then, and whoever
+   deleted the old account afterwards deleted all of its files. The command now says
+   that the files are still at the old account, leaves their shares there and ends
+   with an error.
+
+   The earlier versions of the files now move to the new account, too. They used to
+   stay at the old account and were lost together with it. Files on external
+   storages do not move, so their versions stay as well.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/40c3edd
 
 * Bugfix - Keep encrypted files on external storages readable
 
