@@ -611,8 +611,8 @@ Einhängung als neuen Speicher ein. Ist sie verschlüsselt, geht dabei für jede
 Datei die Versionsangabe der Verschlüsselung verloren, und Dateien, die mehr als
 einmal geschrieben wurden, scheitern mit „Bad Signature“. Nachträglich hilft
 `occ encryption:fix-encrypted-version <konto> -p <pfad>` (App `encryption` ab
-2.0.9). Lokale Einhängungen werden außerdem nur eingehängt, wenn
-`files_external_allow_create_new_local` auf `true` steht.
+2.0.9, nur mit Hauptschlüssel). Lokale Einhängungen werden außerdem nur
+eingehängt, wenn `files_external_allow_create_new_local` auf `true` steht.
 
 ### Externe Speicher aus Zusatz-Apps {#externe-speicher-zusatz-apps}
 

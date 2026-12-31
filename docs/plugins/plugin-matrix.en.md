@@ -21,7 +21,7 @@ is decided by its operator. Apps with a support contract are marked in the
 | Calendar | `calendar` | 3.0.12 | productivity | Support contract |
 | Collabora Online | `richdocuments` | 5.0.5 | office | Marketplace |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marketplace |
-| Default encryption module | `encryption` | 3.0.7 | security | Marketplace |
+| Default encryption module | `encryption` | 3.0.8 | security | Marketplace |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marketplace |
 | External Storage: S3 | `files_external_s3` | 3.0.7 | storage | Marketplace |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marketplace |

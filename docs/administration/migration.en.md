@@ -602,8 +602,8 @@ rule. Otherwise the server scans the mount as a new storage. If the mount is
 encrypted, every file loses its encryption version number in the process, and
 files that were written more than once fail with “Bad Signature”. To repair
 this afterwards, run `occ encryption:fix-encrypted-version <account> -p <path>`
-(`encryption` app 2.0.9 or later). Local mounts are also only mounted if
-`files_external_allow_create_new_local` is set to `true`.
+(`encryption` app 2.0.9 or later, only with the master key). Local mounts are
+also only mounted if `files_external_allow_create_new_local` is set to `true`.
 
 ### External storage from add-on apps {#externe-speicher-zusatz-apps}
 

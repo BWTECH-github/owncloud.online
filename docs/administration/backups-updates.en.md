@@ -166,8 +166,8 @@ other own mounts start with an empty file cache. Their files on the external
 server stay untouched, and owncloud.online reads them again the next time they
 are opened. Shares and tags on these mounts, however, have to be set again by
 their owners. If encryption is enabled, files there may afterwards fail with
-"Bad Signature"; `occ encryption:fix-encrypted-version <account> -p <path>`
-fixes that.
+"Bad Signature"; with the master key,
+`occ encryption:fix-encrypted-version <account> -p <path>` fixes that.
 
 The output of `occ upgrade` does not mention these cases. Each one is logged
 as a warning of the `files_external` app, with the storage ID, the mount IDs,

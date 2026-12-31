@@ -166,7 +166,7 @@ Einhängungen beginnen mit leerem Dateicache. Ihre Dateien auf dem fremden
 Server bleiben unberührt, owncloud.online liest sie beim nächsten Öffnen neu
 ein. Freigaben und Tags auf diesen Einhängungen müssen die Besitzer aber neu
 setzen. Ist die Verschlüsselung eingeschaltet, können Dateien dort danach mit
-„Bad Signature“ scheitern; das behebt
+„Bad Signature“ scheitern; mit dem Hauptschlüssel behebt das
 `occ encryption:fix-encrypted-version <konto> -p <pfad>`.
 
 Die Ausgabe von `occ upgrade` nennt diese Fälle nicht. Jeder steht als Warnung

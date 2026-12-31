@@ -153,7 +153,8 @@ files can no longer be read.
 ## Repair unreadable files {#unlesbare-dateien}
 
 Up to 11.1.4, individual encrypted files could become unreadable: files on external
-storages, and copies made by an app or by a program that uses the address
+storages, files in a folder that could not be moved to another storage or into a
+share, and copies made by an app or by a program that uses the address
 `remote.php/webdav`, including those in the subfolders of a copied folder. 11.1.5
 fixes the causes. After the update, files that are already affected can usually be
 recovered:
@@ -163,11 +164,16 @@ recovered:
 2. If the storage was renamed, rename it back and then once more, see
    [External storage](external-storage.en.md#papierkorb-und-versionen).
 3. If the log still shows "Bad Signature", repair the account. The command checks
-   every file and only changes what cannot be read; `-p <path>` limits it:
+   every file and only changes what cannot be read; `-p <path>` limits it. It only
+   works with the master key:
 
 ```bash
 sudo -u www-data php8.4 /var/www/owncloud.online/occ encryption:fix-encrypted-version <account>
 ```
+
+With user keys, delete an unreadable copy and create it again. If a recipient
+cannot open the files of a folder that was moved into a share up to 11.1.4, the
+owner removes the share and creates it again.
 
 Files that were cut off, and files whose key no longer exists, only come back from
 the backup. The earlier versions that came with a copy made up to 11.1.4 stay

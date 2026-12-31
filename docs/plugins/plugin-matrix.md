@@ -21,7 +21,7 @@ sind, legt der Betrieb fest. Apps mit Support-Vertrag sind in der Spalte
 | Calendar | `calendar` | 3.0.12 | productivity | Support-Vertrag |
 | Collabora Online | `richdocuments` | 5.0.5 | office | Marktplatz |
 | Custom Groups | `customgroups` | 1.0.15 | collaboration | Marktplatz |
-| Default encryption module | `encryption` | 3.0.7 | security | Marktplatz |
+| Default encryption module | `encryption` | 3.0.8 | security | Marktplatz |
 | E2EE Share | `e2eeshare` | 4.0.4 | security | Marktplatz |
 | External Storage: S3 | `files_external_s3` | 3.0.7 | storage | Marktplatz |
 | First run wizard | `firstrunwizard` | 2.0.5 | – | Marktplatz |

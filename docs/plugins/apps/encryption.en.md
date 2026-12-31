@@ -9,7 +9,7 @@ because the key lives there.
 
 !!! note "Availability"
     Listed in the Marketplace, no API key needed. App ID `encryption`,
-    version 3.0.7. Name in the Market: "Default encryption module".
+    version 3.0.8. Name in the Market: "Default encryption module".
 
 !!! warning "Read before you switch it on"
     The only way back is a complete decryption run (see "Switching encryption
@@ -128,7 +128,7 @@ Commands of the app:
 | Command | Purpose |
 | --- | --- |
 | `encryption:recreate-master-key [-y]` | decrypts all files, creates a new master key, and encrypts everything again. Turn on single-user mode first (`occ maintenance:singleuser --on`). If files cannot be decrypted, the old key stays and the command lists them. Afterwards all accounts must log in again, in the clients as well |
-| `encryption:fix-encrypted-version <account> [-p <path>] [-i <count>]` | repairs files that can no longer be read because of "Bad Signature"; repair shared files in the owner's account |
+| `encryption:fix-encrypted-version <account> [-p <path>] [-i <count>]` | repairs files that can no longer be read because of "Bad Signature"; repair shared files in the owner's account. Only works with the master key |
 | `encryption:migrate [<account> …]` | moves the key storage of the predecessor app `files_encryption` to the current layout; without arguments for all accounts |
 | `encryption:hsmdaemon`, `encryption:hsmdaemon:decrypt` | only with a configured HSM service (`hsm.url`) |
 
@@ -197,7 +197,7 @@ longer be read.
 - **Moving to another server.** The app keeps reading the encrypted files of a
   moved instance if `config/config.php` (`secret`, `instanceid`) and
   `files_encryption/` come along unchanged. If a storage gets a new storage ID
-  during the move, files fail with "Bad Signature". Fix:
+  during the move, files fail with "Bad Signature". Fix with the master key:
   `occ encryption:fix-encrypted-version <account> -p <path>`. Whatever is
   written after the move cannot be read by an older instance.
 
@@ -209,7 +209,8 @@ and [Backups and updates](../../administration/backups-updates.en.md).
 | Message | Cause | Fix |
 | --- | --- | --- |
 | "Encryption App is enabled but your keys are not initialized, please log-out and log-in again" | Per-account key mode: the keys of this session are not loaded. With the master key, only app versions up to 3.0.5 show this message. | Log out and log in again, update the app |
-| Download fails, the log shows "Bad Signature" | The stored version number does not match the content, for example after a restore or a move. | `occ encryption:fix-encrypted-version <account> -p <path>` |
+| Download fails, the log shows "Bad Signature" | The stored version number does not match the content, for example after a restore or a move. | With the master key: `occ encryption:fix-encrypted-version <account> -p <path>` |
+| `encryption:fix-encrypted-version` reports "This command only works with the master key. …" | Per-account key mode: the command cannot open any file. Up to 3.0.7, it reported "No fix found" for every file instead, even for healthy ones. | Create unreadable copies again, otherwise restore the file from the backup |
 | Log: "The encryption key pair … was created earlier but cannot be found", uploads fail with HTTP 500 or 503 | The folder `files_encryption` is missing or not readable, for example because a storage is not mounted. The app then deliberately creates no new master key, because it could not open the existing files. | Mount the storage, check the permissions, or restore the folder from the backup |
 | Log: "Can not get secret …" | `secret` is missing in `config/config.php`. | Restore the value from the backup |
 | `encryption:recreate-master-key` reports "Master key is not enabled." | `useMasterKey` is not `1`. | Select the master key (see "Configuration") |

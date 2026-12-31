@@ -9,7 +9,7 @@ Server hilft sie nicht, denn dort liegt der Schlüssel.
 
 !!! note "Verfügbarkeit"
     Öffentlich im Marktplatz, ohne API-Schlüssel. App-ID `encryption`,
-    Version 3.0.7. Name im Markt: „Default encryption module“.
+    Version 3.0.8. Name im Markt: „Default encryption module“.
 
 !!! warning "Vor dem Einschalten lesen"
     Zurück geht es nur über einen vollständigen Entschlüsselungslauf (siehe
@@ -130,7 +130,7 @@ Befehle der App:
 | Befehl | Zweck |
 | --- | --- |
 | `encryption:recreate-master-key [-y]` | entschlüsselt alle Dateien, erzeugt einen neuen Hauptschlüssel und verschlüsselt wieder. Vorher den Einzelbenutzermodus einschalten (`occ maintenance:singleuser --on`). Lassen sich Dateien nicht entschlüsseln, bleibt der alte Schlüssel, und der Befehl nennt sie. Danach müssen sich alle Konten neu anmelden, auch in den Clients |
-| `encryption:fix-encrypted-version <konto> [-p <pfad>] [-i <anzahl>]` | repariert Dateien, die sich wegen „Bad Signature“ nicht mehr lesen lassen; freigegebene Dateien reparieren Sie beim Eigentümer |
+| `encryption:fix-encrypted-version <konto> [-p <pfad>] [-i <anzahl>]` | repariert Dateien, die sich wegen „Bad Signature“ nicht mehr lesen lassen; freigegebene Dateien reparieren Sie beim Eigentümer. Arbeitet nur mit dem Hauptschlüssel |
 | `encryption:migrate [<konto> …]` | stellt die Schlüsselablage der Vorgänger-App `files_encryption` auf das heutige Layout um; ohne Angabe für alle Konten |
 | `encryption:hsmdaemon`, `encryption:hsmdaemon:decrypt` | nur mit einem eingetragenen HSM-Dienst (`hsm.url`) |
 
@@ -202,8 +202,9 @@ Reste nicht mehr lesen.
   einer umgezogenen Instanz weiter, wenn `config/config.php` (`secret`,
   `instanceid`) und `files_encryption/` unverändert mitkommen. Bekommt ein
   Speicher dabei eine neue Speicher-ID, scheitern Dateien mit „Bad Signature“.
-  Abhilfe: `occ encryption:fix-encrypted-version <konto> -p <pfad>`. Was nach
-  dem Umzug geschrieben wird, kann eine ältere Instanz nicht mehr lesen.
+  Abhilfe mit Hauptschlüssel:
+  `occ encryption:fix-encrypted-version <konto> -p <pfad>`. Was nach dem Umzug
+  geschrieben wird, kann eine ältere Instanz nicht mehr lesen.
 
 Mehr zu Sicherung und Betrieb: [Verschlüsselung](../../administration/encryption.md)
 und [Backups und Updates](../../administration/backups-updates.md).
@@ -213,7 +214,8 @@ und [Backups und Updates](../../administration/backups-updates.md).
 | Meldung | Ursache | Abhilfe |
 | --- | --- | --- |
 | „Die Verschlüsselung-App ist aktiviert, aber Deine Schlüssel sind nicht initialisiert. …“ | Betrieb mit Schlüsseln je Konto: Die Schlüssel dieser Sitzung sind nicht geladen. Mit Hauptschlüssel zeigen nur App-Versionen bis 3.0.5 die Meldung. | Ab- und wieder anmelden, die App aktualisieren |
-| Download bricht ab, im Protokoll „Bad Signature“ (Oberfläche: „ungültige Signatur“) | Die gespeicherte Versionsangabe passt nicht zum Inhalt, etwa nach einer Rücksicherung oder einem Umzug. | `occ encryption:fix-encrypted-version <konto> -p <pfad>` |
+| Download bricht ab, im Protokoll „Bad Signature“ (Oberfläche: „ungültige Signatur“) | Die gespeicherte Versionsangabe passt nicht zum Inhalt, etwa nach einer Rücksicherung oder einem Umzug. | Mit Hauptschlüssel: `occ encryption:fix-encrypted-version <konto> -p <pfad>` |
+| `encryption:fix-encrypted-version` meldet „This command only works with the master key. …“ | Betrieb mit Schlüsseln je Konto: Der Befehl kann keine Datei öffnen. Bis 3.0.7 meldete er stattdessen bei jeder Datei „No fix found“, auch bei gesunden. | Unlesbare Kopien neu anlegen, sonst die Datei aus der Sicherung zurückspielen |
 | Protokoll: „The encryption key pair … was created earlier but cannot be found“, Uploads scheitern mit HTTP 500 oder 503 | Der Ordner `files_encryption` fehlt oder ist nicht lesbar, etwa weil ein Speicher nicht eingehängt ist. Die App legt dann absichtlich keinen neuen Hauptschlüssel an, denn er könnte die vorhandenen Dateien nicht öffnen. | Speicher einhängen, Rechte prüfen oder den Ordner aus der Sicherung zurückspielen |
 | Protokoll: „Can not get secret …“ | `secret` fehlt in `config/config.php`. | Wert aus der Sicherung wiederherstellen |
 | `encryption:recreate-master-key` meldet „Master key is not enabled.“ | `useMasterKey` steht nicht auf `1`. | Hauptschlüssel wählen (siehe Einrichtung) |
