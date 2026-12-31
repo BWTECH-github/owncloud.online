@@ -163,8 +163,9 @@ nicht mehr lesbar.
 
 Bis 11.1.4 konnten einzelne verschlüsselte Dateien unlesbar werden: Dateien auf
 externen Speichern sowie Kopien, die eine App oder ein Programm über die Adresse
-`remote.php/webdav` angelegt hat. 11.1.5 behebt die Ursachen. Was schon betroffen
-ist, lässt sich nach dem Update meist zurückholen:
+`remote.php/webdav` angelegt hat, auch in den Unterordnern eines kopierten Ordners.
+11.1.5 behebt die Ursachen. Was schon betroffen ist, lässt sich nach dem Update
+meist zurückholen:
 
 1. Dateien auf externen Speichern noch einmal öffnen. Liegt der Schlüssel an einer
    anderen Stelle, findet der Server ihn jetzt selbst.
@@ -178,7 +179,9 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ encryption:fix-encrypted-ve
 ```
 
 Abgeschnittene Dateien und Dateien, deren Schlüssel es nicht mehr gibt, kommen nur
-aus der Sicherung zurück.
+aus der Sicherung zurück. Bei Kopien, die bis 11.1.4 entstanden sind, bleiben die
+übernommenen früheren Versionen unlesbar. Die Versionen der Vorlage sind nicht
+betroffen.
 
 ## Betriebshinweise
 

@@ -154,8 +154,9 @@ files can no longer be read.
 
 Up to 11.1.4, individual encrypted files could become unreadable: files on external
 storages, and copies made by an app or by a program that uses the address
-`remote.php/webdav`. 11.1.5 fixes the causes. After the update, files that are
-already affected can usually be recovered:
+`remote.php/webdav`, including those in the subfolders of a copied folder. 11.1.5
+fixes the causes. After the update, files that are already affected can usually be
+recovered:
 
 1. Open files on external storages again. If the key is in another place, the
    server now finds it by itself.
@@ -169,7 +170,8 @@ sudo -u www-data php8.4 /var/www/owncloud.online/occ encryption:fix-encrypted-ve
 ```
 
 Files that were cut off, and files whose key no longer exists, only come back from
-the backup.
+the backup. The earlier versions that came with a copy made up to 11.1.4 stay
+unreadable. Those of the original are not affected.
 
 ## Operating notes {#betriebshinweise}
 
