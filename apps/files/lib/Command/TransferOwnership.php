@@ -23,8 +23,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - report an error if the files could not be moved, for example because of the quota
+ *   - transfer earlier versions of the files as well
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  */
@@ -227,10 +229,14 @@ class TransferOwnership extends Command {
 		}
 
 		// transfer the files
-		$this->transfer($output);
+		if (!$this->transfer($output)) {
+			return 1;
+		}
 
 		// restore the shares
-		return $this->restoreShares($output);
+		$status = $this->restoreShares($output);
+
+		return $this->transferVersions($output) ? $status : 1;
 	}
 
 	private function walkFiles(View $view, $path, \Closure $callBack) {
@@ -386,27 +392,119 @@ class TransferOwnership extends Command {
 	}
 
 	/**
+	 * @return string
+	 */
+	private function getSourcePath() {
+		return (\strlen($this->inputPath) > 0) ? $this->inputPath : "$this->sourceUser/files";
+	}
+
+	/**
 	 * @param OutputInterface $output
+	 * @return bool false if files are left at the old account
 	 */
 	protected function transfer(OutputInterface $output) {
 		$view = new View();
 		$output->writeln("Transferring files to $this->finalTarget ...");
-		$sourcePath = (\strlen($this->inputPath) > 0) ? $this->inputPath : "$this->sourceUser/files";
+		$sourcePath = $this->getSourcePath();
+		$newFolder = null;
 		// This change will help user to transfer the folder specified using --path option.
 		// Else only the content inside folder is transferred which is not correct.
 		if (\strlen($this->inputPath) > 0) {
 			if ($this->inputPath !== \ltrim("$this->sourceUser/files", '/')) {
-				$view->mkdir($this->finalTarget);
-				$this->finalTarget = $this->finalTarget . '/' . \basename($sourcePath);
+				$newFolder = $this->finalTarget;
+				$view->mkdir($newFolder);
+				$this->finalTarget = $newFolder . '/' . \basename($sourcePath);
 			}
 		}
 
-		$view->rename($sourcePath, $this->finalTarget);
+		if (!$view->rename($sourcePath, $this->finalTarget)) {
+			// Ohne Fehlermeldung hielte man das alte Konto für leer und löschte es mit allen Dateien
+			$this->reportIncompleteTransfer($output, 'files');
+			if ($newFolder !== null && !$view->file_exists($this->finalTarget)) {
+				$view->rmdir($newFolder);
+			}
+			return false;
+		}
 
 		if (!\is_dir("$this->sourceUser/files")) {
 			// because the files folder is moved away we need to recreate it
 			$view->mkdir("$this->sourceUser/files");
 		}
+		return true;
+	}
+
+	/**
+	 * Die früheren Versionen liegen bei jedem Konto in einem eigenen Ordner, der wie der für die Dateien aufgebaut ist.
+	 * Eingehängte Speicher ziehen nicht mit um, deshalb bleiben auch die Versionen ihrer Dateien beim alten Konto.
+	 *
+	 * @param OutputInterface $output
+	 * @return bool false if versions are left at the old account
+	 */
+	private function transferVersions(OutputInterface $output) {
+		$view = new View();
+		$source = $this->getVersionsPath($this->sourceUser, $this->getSourcePath());
+		$target = $this->getVersionsPath($this->destinationUser, $this->finalTarget);
+		if (!$view->is_dir($source)) {
+			return true;
+		}
+		$mountedPaths = [];
+		foreach ($this->mountManager->findIn('/' . $this->getSourcePath()) as $mount) {
+			$mountedPaths[] = $this->getVersionsPath($this->sourceUser, $mount->getMountPoint());
+		}
+		$output->writeln('Transferring earlier versions of the files ...');
+		$this->createFolder($view, \dirname($target));
+		if (!$this->moveVersions($view, $source, $target, $mountedPaths)) {
+			$this->reportIncompleteTransfer($output, 'earlier versions of the files');
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * @param string $user
+	 * @param string $path path of a file or folder of this user, starting with "$user/files"
+	 * @return string
+	 */
+	private function getVersionsPath($user, $path) {
+		return Filesystem::normalizePath("$user/files_versions" . \substr(\ltrim($path, '/'), \strlen("$user/files")));
+	}
+
+	/**
+	 * @param View $view
+	 * @param string $source
+	 * @param string $target
+	 * @param string[] $mountedPaths
+	 * @return bool
+	 */
+	private function moveVersions(View $view, $source, $target, array $mountedPaths) {
+		if (\in_array($source, $mountedPaths, true)) {
+			return true;
+		}
+		$mountedPaths = \array_filter($mountedPaths, function ($path) use ($source) {
+			return \strpos($path, "$source/") === 0;
+		});
+		if ($mountedPaths === []) {
+			return $view->rename($source, $target);
+		}
+		$this->createFolder($view, $target);
+		$isMoved = true;
+		foreach ($view->getDirectoryContent($source) as $fileInfo) {
+			$name = $fileInfo->getName();
+			$isMoved = $this->moveVersions($view, "$source/$name", "$target/$name", $mountedPaths) && $isMoved;
+		}
+		return $isMoved;
+	}
+
+	private function createFolder(View $view, $path) {
+		if (!$view->file_exists($path)) {
+			$this->createFolder($view, \dirname($path));
+			$view->mkdir($path);
+		}
+	}
+
+	private function reportIncompleteTransfer(OutputInterface $output, $what) {
+		$output->writeln("<error>The $what could not be moved, do not delete the account $this->sourceUser.</error>");
+		$output->writeln("<error>Does $this->destinationUser have enough free space (quota)? Other errors are listed in the log file.</error>");
 	}
 
 	/**
@@ -448,7 +546,7 @@ class TransferOwnership extends Command {
 				}
 				$this->shareManager->transferShare($share, $this->sourceUser, $this->destinationUser, $this->finalTarget);
 			} catch (NotFoundException | NoUserException $e) {
-				$output->writeln("error>Share with id {$share->getId()} and type {$share->getShareType()} points at deleted file or share that is no longer accessible, skipping</error>");
+				$output->writeln("<error>Share with id {$share->getId()} and type {$share->getShareType()} points at deleted file or share that is no longer accessible, skipping</error>");
 			} catch (\Exception $e) {
 				$output->writeln('<error>Could not restore share with id ' . $share->getId() . ':' . $e->getTraceAsString() . '</error>');
 				$status = 1;

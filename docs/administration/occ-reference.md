@@ -204,7 +204,7 @@ dem Konto auch dessen Daten und Dateien.** Im Regelbetrieb gehört dort
 | `files:check-cache` | Prüfen, ob eine Datei im primären Speicher tatsächlich vorhanden ist |
 | `files:remove-storage` | Einen Speicher samt zugehöriger Cache-Einträge aus der Datenbank entfernen |
 | `files:checksums:verify` | Gespeicherte Prüfsummen gegen neu berechnete vergleichen |
-| `files:transfer-ownership` | Alle Dateien und Ordner eines Kontos auf ein anderes übertragen, Freigaben eingeschlossen |
+| `files:transfer-ownership` | Alle Dateien und Ordner eines Kontos auf ein anderes übertragen, samt Freigaben und (seit 11.1.5) früheren Versionen |
 | `files:troubleshoot-transfer-ownership` | Nach Problemen aus einer vorangegangenen Übertragung suchen |
 | `trashbin:cleanup` | Gelöschte Dateien endgültig entfernen |
 | `trashbin:expire` | Papierkorb nach den eingestellten Regeln ablaufen lassen |

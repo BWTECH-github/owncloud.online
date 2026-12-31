@@ -221,11 +221,26 @@ shared. To keep the data, transfer it **before** deleting the account:
 
 ```bash
 sudo -u www-data php8.4 occ files:transfer-ownership jdoe jsmith
-sudo -u www-data php8.4 occ user:delete jdoe
 ```
 
-`files:transfer-ownership` moves files and folders and takes the shares along.
-`--path` limits the transfer to a subfolder.
+`files:transfer-ownership` moves files and folders and takes the shares along,
+since 11.1.5 the earlier versions as well. `--path` limits the transfer to a
+subfolder. Deleted files and files on external storage do not move. The quota of
+the new account must be large enough for the files. The command refuses files
+that are encrypted with user keys; decrypt them first.
+
+!!! warning "Check before you delete the account"
+    If the command reports "The files could not be moved, do not delete the
+    account jdoe", the files are still in the old account. Up to 11.1.4, it does
+    not report this: check whether the folder "transferred from jdoe on …" in the
+    new account contains everything. Up to 11.1.4, earlier versions stay in the
+    old account and are deleted with it.
+
+Only then:
+
+```bash
+sudo -u www-data php8.4 occ user:delete jdoe
+```
 
 If a failed run leaves orphaned data behind, `--force` cleans up even when the
 account itself can no longer be found:
@@ -434,7 +449,7 @@ check the list first.
 | `occ` reports "--password-from-env given, but OC_PASS is empty!" | `OC_PASS` was set before `sudo`, and sudo does not pass it on | `sudo -u www-data env OC_PASS='…' php8.4 occ …` |
 | A username with an umlaut or another special character is rejected | Character check in `lib/private/User/Manager.php` | Use only `a-z`, `A-Z`, `0-9`, `+_.@-'`, 3 to 64 characters |
 | A new account gets no invitation email | With *Set password for new users* checked, the email field is hidden, or email delivery is not set up | Uncheck the box; check email delivery, see [Sending email](email.en.md) |
-| Account deleted, files and shares are gone | `user:delete` removes the home directory, deleted files, versions, and all shares | Run `files:transfer-ownership` first; restoring is only possible from a backup |
+| Account deleted, files and shares are gone | `user:delete` removes the home directory, deleted files, versions, and all shares | Run `files:transfer-ownership` first and check that everything has arrived; restoring is only possible from a backup |
 | A custom group is missing from `occ group:list` and `occ user:list-groups` | The backend is only visible for the "sharing" scope | Check under *Settings → Personal → Sharing* on the "Custom Groups" card |
 | A group needs a new name | The group name is the ID; groups cannot be renamed | Create a new group, move members and shares, delete the old group |
 | `occ group:delete admin` fails | The `admin` group is protected | Remove members one by one |

@@ -23,6 +23,9 @@
 namespace OCA\Files\Tests\Command;
 
 use OC\Encryption\Manager;
+use OC\Files\Filesystem;
+use OC\Files\Storage\Temporary;
+use OC\Files\View;
 use OC\Share20\ProviderFactory;
 use OC\User\NoUserException;
 use OCA\Files\Command\TransferOwnership;
@@ -324,6 +327,120 @@ class TransferOwnershipTest extends TestCase {
 		$targetShares = $this->shareManager->getSharesBy($this->targetUser->getUID(), Share::SHARE_TYPE_USER);
 		$this->assertCount($expectedSourceShareCount, $sourceShares);
 		$this->assertCount($expectedTargetShareCount, $targetShares);
+	}
+
+	public function dataTransferVersions() {
+		return [
+			'all files' => [[], 'transfer/sub_folder/file'],
+			'folder' => [['--path' => 'transfer'], 'transfer/sub_folder/file'],
+			'subfolder' => [['--path' => 'transfer/sub_folder'], 'sub_folder/file'],
+		];
+	}
+
+	/**
+	 * Wer danach das alte Konto löscht, löscht mit ihm alles, was dort noch liegt.
+	 *
+	 * @dataProvider dataTransferVersions
+	 */
+	public function testTransferVersions(array $options, string $target) {
+		$this->encryptionManager->method('isReadyForUser')->willReturn(true);
+		$view = new View('/source-user');
+		$view->mkdir('files_versions');
+		$view->mkdir('files_versions/transfer');
+		$view->mkdir('files_versions/transfer/sub_folder');
+		$view->file_put_contents('files/transfer/sub_folder/file', 'current');
+		$view->file_put_contents('files_versions/transfer/sub_folder/file.v1', 'earlier');
+
+		$this->commandTester->execute($options + ['source-user' => 'source-user', 'destination-user' => 'target-user']);
+
+		$this->assertSame(0, $this->commandTester->getStatusCode(), $this->commandTester->getDisplay());
+		$view = new View('/target-user');
+		$folder = $this->getTransferredFolders()[0];
+		$this->assertSame('current', $view->file_get_contents("files/$folder/$target"));
+		$this->assertSame('earlier', $view->file_get_contents("files_versions/$folder/$target.v1"));
+	}
+
+	public function dataVersionsOfMountedFiles() {
+		return [
+			'all files' => [[], 'transfer/'],
+			'folder' => [['--path' => 'transfer/'], 'transfer/'],
+		];
+	}
+
+	/**
+	 * Eingehängte Speicher ziehen nicht mit um, das alte Konto arbeitet mit ihnen weiter.
+	 *
+	 * @dataProvider dataVersionsOfMountedFiles
+	 */
+	public function testVersionsOfMountedFilesStay(array $options, string $target) {
+		$this->encryptionManager->method('isReadyForUser')->willReturn(true);
+		Filesystem::mount(Temporary::class, [], '/source-user/files/transfer/external/');
+		$view = new View('/source-user');
+		foreach (['', '/transfer', '/transfer/external', '/transfer/external/folder', '/transfer/external2'] as $folder) {
+			$view->mkdir("files_versions$folder");
+		}
+		$view->file_put_contents('files_versions/transfer/external/folder/file.v1', 'mounted');
+		$view->file_put_contents('files_versions/transfer/external2/file.v1', 'own');
+		$view->file_put_contents('files_versions/transfer/test_file1.v1', 'own');
+
+		$this->commandTester->execute($options + ['source-user' => 'source-user', 'destination-user' => 'target-user']);
+
+		$this->assertSame(0, $this->commandTester->getStatusCode(), $this->commandTester->getDisplay());
+		$this->assertSame('mounted', $view->file_get_contents('files_versions/transfer/external/folder/file.v1'));
+		$versions = new View('/target-user/files_versions/' . $this->getTransferredFolders()[0]);
+		$this->assertSame('own', $versions->file_get_contents($target . 'external2/file.v1'));
+		$this->assertSame('own', $versions->file_get_contents($target . 'test_file1.v1'));
+		$this->assertFalse($versions->file_exists($target . 'external'));
+	}
+
+	private function getTransferredFolders(): array {
+		$folders = [];
+		foreach ((new View('/target-user/files'))->getDirectoryContent('') as $info) {
+			if (\strpos($info->getName(), 'transferred from') === 0) {
+				$folders[] = $info->getName();
+			}
+		}
+		return $folders;
+	}
+
+	public function dataNotEnoughSpace() {
+		return [
+			'all files' => [[]],
+			'folder' => [['--path' => 'transfer']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataNotEnoughSpace
+	 */
+	public function testTransferWithoutEnoughSpaceIsAnError(array $options) {
+		$this->encryptionManager->method('isReadyForUser')->willReturn(true);
+		(new View('/source-user/files'))->file_put_contents('transfer/test_file1', \str_repeat('x', 100));
+		$this->targetUser->setQuota('10 B');
+
+		$this->commandTester->execute($options + ['source-user' => 'source-user', 'destination-user' => 'target-user']);
+
+		$this->assertSame(1, $this->commandTester->getStatusCode());
+		$this->assertStringContainsString('do not delete the account source-user', $this->commandTester->getDisplay());
+		$this->assertSame(100, (new View('/source-user/files'))->filesize('transfer/test_file1'));
+		$this->assertCount(5, $this->shareManager->getSharesBy('source-user', Share::SHARE_TYPE_USER));
+		$this->assertSame([], $this->getTransferredFolders());
+	}
+
+	public function testVersionsWithoutEnoughSpaceAreReported() {
+		$this->encryptionManager->method('isReadyForUser')->willReturn(true);
+		$view = new View('/source-user');
+		$view->mkdir('files_versions');
+		$view->file_put_contents('files_versions/file_in_user_root_folder.v1', \str_repeat('x', 100));
+		$this->targetUser->setQuota('10 B');
+
+		$this->commandTester->execute(['source-user' => 'source-user', 'destination-user' => 'target-user']);
+
+		$this->assertSame(1, $this->commandTester->getStatusCode());
+		$this->assertStringContainsString('do not delete the account source-user', $this->commandTester->getDisplay());
+		$this->assertSame(100, $view->filesize('files_versions/file_in_user_root_folder.v1'));
+		$this->assertCount(1, $this->getTransferredFolders());
+		$this->assertCount(4, $this->shareManager->getSharesBy('target-user', Share::SHARE_TYPE_USER));
 	}
 
 	public function testTransferUserFolderToNewUser() {

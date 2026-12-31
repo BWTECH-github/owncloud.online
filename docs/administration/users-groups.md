@@ -228,11 +228,27 @@ dem Löschen:
 
 ```bash
 sudo -u www-data php8.4 occ files:transfer-ownership jdoe jsmith
-sudo -u www-data php8.4 occ user:delete jdoe
 ```
 
 `files:transfer-ownership` verschiebt Dateien und Ordner und nimmt die Freigaben
-mit; `--path` grenzt auf einen Unterordner ein.
+mit, seit 11.1.5 auch die früheren Versionen; `--path` grenzt auf einen
+Unterordner ein. Der Papierkorb und Dateien auf externen Speichern ziehen nicht
+mit um. Das Kontingent des neuen Kontos muss für die Dateien ausreichen.
+Dateien, die mit Benutzerschlüsseln verschlüsselt sind, lehnt der Befehl ab; sie
+müssen vorher entschlüsselt werden.
+
+!!! warning "Vor dem Löschen prüfen"
+    Meldet der Befehl „The files could not be moved, do not delete the account
+    jdoe“, liegen die Dateien noch beim alten Konto. Bis 11.1.4 meldet er das
+    nicht: Sehen Sie dort beim neuen Konto nach, ob der Ordner „transferred from
+    jdoe on …“ alles enthält. Frühere Versionen bleiben bis 11.1.4 beim alten
+    Konto und werden mit ihm gelöscht.
+
+Erst danach:
+
+```bash
+sudo -u www-data php8.4 occ user:delete jdoe
+```
 
 Bleibt nach einem gescheiterten Lauf ein verwaister Datenbestand zurück, räumt
 `--force` auch dann auf, wenn das Konto selbst nicht mehr auffindbar ist:
@@ -446,7 +462,7 @@ Backend fehlen. Im Zweifel `disable` wählen und die Liste vorher prüfen.
 | `occ` meldet „--password-from-env given, but OC_PASS is empty!“ | `OC_PASS` wurde vor `sudo` gesetzt; sudo gibt die Variable nicht weiter | `sudo -u www-data env OC_PASS='…' php8.4 occ …` |
 | Anmeldename mit Umlaut oder anderem Sonderzeichen wird abgewiesen | Zeichenprüfung in `lib/private/User/Manager.php` | nur `a-z`, `A-Z`, `0-9`, `+_.@-'`, 3 bis 64 Zeichen verwenden |
 | Neues Konto bekommt keine Einladungsmail | Bei gesetztem *Passwort für neue Benutzer anlegen* ist das E-Mail-Feld ausgeblendet, oder der Mailversand ist nicht eingerichtet | Ankreuzfeld abwählen; Mailversand prüfen, siehe [E-Mail-Versand](email.md) |
-| Konto gelöscht, Dateien und Freigaben sind weg | `user:delete` entfernt Home-Verzeichnis, Papierkorb, Versionen und alle Freigaben | vorher `files:transfer-ownership`; Wiederherstellung nur aus dem Backup |
+| Konto gelöscht, Dateien und Freigaben sind weg | `user:delete` entfernt Home-Verzeichnis, Papierkorb, Versionen und alle Freigaben | vorher `files:transfer-ownership` und prüfen, ob alles angekommen ist; Wiederherstellung nur aus dem Backup |
 | Benutzerdefinierte Gruppe fehlt in `occ group:list` und `occ user:list-groups` | Das Backend ist nur für den Bereich „sharing“ sichtbar | unter *Einstellungen → Persönlich → Teilen* auf der Karte „Benutzerdefinierte Gruppen“ prüfen |
 | Gruppe soll umbenannt werden | Der Gruppenname ist die Kennung, es gibt keine Umbenennung | neue Gruppe anlegen, Mitglieder und Freigaben umziehen, alte löschen |
 | `occ group:delete admin` schlägt fehl | Die Gruppe `admin` ist fest geschützt | Mitglieder einzeln entfernen |

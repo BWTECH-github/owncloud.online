@@ -201,7 +201,7 @@ account together with its data and files.** For regular operation, use
 | `files:check-cache` | Check whether a file really exists in the primary storage |
 | `files:remove-storage` | Remove a storage and its cache entries from the database |
 | `files:checksums:verify` | Compare stored checksums with newly calculated ones |
-| `files:transfer-ownership` | Transfer all files and folders of one account to another, shares included |
+| `files:transfer-ownership` | Transfer all files and folders of one account to another, including shares and (since 11.1.5) earlier versions |
 | `files:troubleshoot-transfer-ownership` | Look for problems left by an earlier transfer |
 | `trashbin:cleanup` | Permanently remove files from the trash bin |
 | `trashbin:expire` | Expire the trash bin according to the configured rules |
