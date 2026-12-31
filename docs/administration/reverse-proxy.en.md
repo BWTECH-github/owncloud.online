@@ -67,7 +67,7 @@ wrong address source therefore affects all three dimensions.
 | --- | --- |
 | `trusted_proxies` set correctly | The real client address is counted. Protection works, and the log shows a useful address |
 | `trusted_proxies` not set | All requests count against the proxy address. Users slow each other down, and every log line shows the same address. The setup warnings point this out |
-| The proxy appends to `X-Forwarded-For` instead of setting it | Not a problem. The rightmost entry, which the proxy appended, is the one evaluated. Whatever the client sends to the left of it is ignored |
+| The proxy appends to `X-Forwarded-For` instead of setting it | Not a problem. The rightmost entry, which the proxy appended, is the one evaluated. Whatever the client sends to the left of it is ignored. This was not the case up to 11.1.4, see [Several proxies in a row](#mehrere-proxys) |
 | The proxy passes `X-Forwarded-For` on unchanged | The whole header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies |
 | Several proxies in a row, but not all of them in `trusted_proxies` | The first proxy that is not listed, seen from the server, counts as the client. All users share its address and slow each other down |
 | Users behind a company proxy that sends `X-Forwarded-For` itself | Not a problem. The public address of the company counts, as with every connection that many people share |
@@ -142,6 +142,13 @@ list, not only the last one:
 list the last proxy.** If your instance is set up that way, add the other
 proxies. Otherwise the second row of the table applies after the update.
 
+!!! warning "Up to 11.1.4: set the header in the outermost proxy"
+    Up to 11.1.4, the leftmost entry counts. If the outermost proxy only appends,
+    this entry comes from the client. Neither the brute-force throttle nor IP
+    rules of the file firewall are reliable then. Set the header there to the
+    address of the peer, in nginx with `$remote_addr` instead of
+    `$proxy_add_x_forwarded_for`.
+
 Rules for the chain:
 
 - The **outermost** proxy may set `X-Forwarded-For` or append to it. Setting it
@@ -214,9 +221,9 @@ Three things about `overwritecondaddr` that often cost time:
 Here the headers are set with `proxy_set_header`, which overwrites whatever
 the client sent. `X-Forwarded-For` uses `$remote_addr`: the header then contains
 exactly one entry, the address of the peer. `$proxy_add_x_forwarded_for` appends
-this address to the value sent by the client instead. That is just as safe,
-because the rightmost entry counts, and it is required as soon as there is
-another proxy in front of this nginx (see
+this address to the value sent by the client instead. Since 11.1.5, that is just
+as safe, because the rightmost entry counts, and it is required as soon as there
+is another proxy in front of this nginx (see
 [Several proxies in a row](#mehrere-proxys)).
 
 ```nginx

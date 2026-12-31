@@ -71,7 +71,7 @@ drei Dimensionen aus.
 | --- | --- |
 | `trusted_proxies` korrekt gesetzt | Gezählt wird die echte Client-Adresse. Der Schutz wirkt, und im Protokoll steht eine verwertbare Adresse |
 | `trusted_proxies` nicht gesetzt | Alle Anfragen zählen auf die Proxy-Adresse. Benutzer bremsen sich gegenseitig aus, und jede Protokollzeile nennt dieselbe Adresse. Die Setup-Warnungen weisen darauf hin |
-| Der Proxy hängt an `X-Forwarded-For` an, statt es zu setzen | Unkritisch. Ausgewertet wird der rechte Eintrag, den der Proxy angehängt hat. Was der Client links davon mitschickt, bleibt unbeachtet |
+| Der Proxy hängt an `X-Forwarded-For` an, statt es zu setzen | Unkritisch. Ausgewertet wird der rechte Eintrag, den der Proxy angehängt hat. Was der Client links davon mitschickt, bleibt unbeachtet. Bis 11.1.4 galt das nicht, siehe [Mehrere Proxys hintereinander](#mehrere-proxys) |
 | Der Proxy reicht `X-Forwarded-For` unverändert durch | Die ganze Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
 | Mehrere Proxys hintereinander, aber nicht alle in `trusted_proxies` | Als Client gilt der erste Proxy, der nicht eingetragen ist, vom Server aus gesehen. Alle Benutzer teilen sich dessen Adresse und bremsen sich gegenseitig aus |
 | Benutzer hinter dem Proxy einer Firma, der `X-Forwarded-For` selbst mitschickt | Unkritisch. Es zählt die öffentliche Adresse der Firma, wie bei jedem Anschluss, den sich viele teilen |
@@ -148,6 +148,13 @@ die Liste, nicht nur der letzte:
 letzten Proxy einzutragen.** Ist Ihre Instanz so eingerichtet, tragen Sie die
 übrigen Proxys nach. Sonst gilt nach dem Update die zweite Zeile der Tabelle.
 
+!!! warning "Bis 11.1.4: die Kopfzeile im äußersten Proxy setzen"
+    Bis 11.1.4 zählt der linke Eintrag. Hängt der äußerste Proxy nur an, stammt
+    dieser Eintrag vom Client. Weder die Bremse gegen Passwort-Raten noch
+    IP-Regeln der Datei-Firewall sind dann verlässlich. Setzen Sie die Kopfzeile
+    dort auf die Adresse der Gegenstelle, in nginx mit `$remote_addr` statt
+    `$proxy_add_x_forwarded_for`.
+
 Für die Kette gilt:
 
 - Der **äußerste** Proxy darf `X-Forwarded-For` setzen oder ergänzen. Setzen
@@ -223,8 +230,8 @@ Die Kopfzeilen werden hier mit `proxy_set_header` gesetzt und überschreiben
 damit alles, was der Client mitgeschickt hat. `X-Forwarded-For` steht auf
 `$remote_addr`: Die Kopfzeile enthält dann genau einen Eintrag, die Adresse der
 Gegenstelle. `$proxy_add_x_forwarded_for` hängt diese Adresse stattdessen an den
-mitgeschickten Wert an. Das ist ebenso sicher, weil der rechte Eintrag zählt, und
-nötig, sobald vor diesem nginx ein weiterer Proxy steht (siehe
+mitgeschickten Wert an. Das ist seit 11.1.5 ebenso sicher, weil der rechte Eintrag
+zählt, und nötig, sobald vor diesem nginx ein weiterer Proxy steht (siehe
 [Mehrere Proxys hintereinander](#mehrere-proxys)).
 
 ```nginx

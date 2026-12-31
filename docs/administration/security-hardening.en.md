@@ -269,7 +269,7 @@ link passwords, and the MCP endpoint. It counts failed attempts per
 | `trusted_proxies` set correctly | The real client address is counted, protection works |
 | `trusted_proxies` **not** set | All requests count against the proxy address, legitimate users slow each other down. The setup warnings point this out |
 | Several proxies in a row, but not all of them listed | All requests count against the address of the first proxy that is missing, with the same result |
-| The proxy passes `X-Forwarded-For` on unchanged instead of setting or appending the address of its peer | The header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies |
+| The proxy passes `X-Forwarded-For` on unchanged instead of setting or appending the address of its peer | The header comes from the client. An attacker gets a new "address" with every request, and the throttle never applies. Up to 11.1.4, appending is not enough either, the proxy has to set the header |
 | App server reachable **directly** from the network | Requests bypass the proxy. The server evaluates `X-Forwarded-Proto` and `X-Forwarded-Host` without checking `trusted_proxies`, so the protocol and host name of generated links can be influenced from outside |
 
 Two steps therefore belong in every setup:

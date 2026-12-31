@@ -274,7 +274,7 @@ Fehlversuche pro (IP, Konto).
 | `trusted_proxies` korrekt gesetzt | Gezählt wird die echte Client-Adresse, der Schutz wirkt |
 | `trusted_proxies` **nicht** gesetzt | Alle Anfragen zählen auf die Proxy-Adresse, legitime Benutzer bremsen sich gegenseitig aus. Die Setup-Warnungen weisen darauf hin |
 | Mehrere Proxys hintereinander, aber nicht alle eingetragen | Alle Anfragen zählen auf die Adresse des ersten Proxys, der fehlt, mit derselben Folge |
-| Der Proxy reicht `X-Forwarded-For` unverändert durch, statt die Adresse seiner Gegenstelle zu setzen oder anzuhängen | Die Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht |
+| Der Proxy reicht `X-Forwarded-For` unverändert durch, statt die Adresse seiner Gegenstelle zu setzen oder anzuhängen | Die Kopfzeile stammt vom Client. Ein Angreifer bekommt pro Anfrage eine neue „Adresse“, die Bremse greift nicht. Bis 11.1.4 genügt auch Anhängen nicht, der Proxy muss die Kopfzeile setzen |
 | App-Server **direkt** aus dem Netz erreichbar | Anfragen umgehen den Proxy. `X-Forwarded-Proto` und `X-Forwarded-Host` wertet der Server ohne Abgleich mit `trusted_proxies` aus, Protokoll und Hostname erzeugter Links lassen sich dann von außen beeinflussen |
 
 Deshalb gehören zwei Punkte in die Inbetriebnahme:
