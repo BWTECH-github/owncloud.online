@@ -8,14 +8,18 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-03-16.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - two requests that create the same value at the same moment
  *   - PHP 8.4 compatibility and owncloud.online design integration
  *   - php8.3 (#41449)
  *   - doctrine/dbal:3 (#41450)
  */
 
 namespace Test;
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use OCP\IDBConnection;
 use Symfony\Component\EventDispatcher\GenericEvent;
 use Test\Traits\AssertQueryCountTrait;
 
@@ -498,6 +502,26 @@ class AppConfigTest extends TestCase {
 
 		$appConfig2->setValue('testapp', 'foo', 'v2');
 		$this->assertConfigKey('testapp', 'foo', 'v2');
+	}
+
+	/**
+	 * Zwischen der Prüfung und dem Einfügen legt eine andere Anfrage denselben
+	 * Wert an. Die Datenbank meldet dann einen doppelten Schlüssel.
+	 */
+	public function testSetValueWhileAnotherRequestCreatesIt() {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->expects($this->any())->method('getQueryBuilder')
+			->willReturnCallback(fn () => $this->connection->getQueryBuilder());
+		$connection->expects($this->once())->method('insertIfNotExist')
+			->willReturnCallback(function ($table, $input, $compare) {
+				$this->connection->insertIfNotExist($table, ['configvalue' => 'theirs'] + $input, $compare);
+				throw new UniqueConstraintViolationException($this->createMock(AbstractException::class), null);
+			});
+
+		$appConfig = new \OC\AppConfig($connection);
+		$this->assertTrue($appConfig->setValue('testapp', 'foo', 'ours'));
+		$this->assertSame('ours', $appConfig->getValue('testapp', 'foo'));
+		$this->assertConfigKey('testapp', 'foo', 'ours');
 	}
 
 	/**

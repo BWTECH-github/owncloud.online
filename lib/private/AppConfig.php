@@ -27,13 +27,15 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-02-26.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - do not fail if another request creates the same value at the same moment
  *   - doctrine/dbal:3 (#41450)
  */
 
 namespace OC;
 
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OCP\Events\EventEmitterTrait;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -161,14 +163,19 @@ class AppConfig implements IAppConfig {
 
 		return $this->emittingCall(function (&$afterArray) use (&$app, &$key, &$value) {
 			if (!$this->hasKey($app, $key)) {
-				$inserted = (bool) $this->conn->insertIfNotExist('*PREFIX*appconfig', [
-					'appid' => $app,
-					'configkey' => $key,
-					'configvalue' => $value,
-				], [
-					'appid',
-					'configkey',
-				]);
+				try {
+					$inserted = (bool) $this->conn->insertIfNotExist('*PREFIX*appconfig', [
+						'appid' => $app,
+						'configkey' => $key,
+						'configvalue' => $value,
+					], [
+						'appid',
+						'configkey',
+					]);
+				} catch (UniqueConstraintViolationException $e) {
+					// Eine andere Anfrage hat den Wert im selben Moment angelegt: unten ändern
+					$inserted = false;
+				}
 
 				if ($inserted) {
 					if (!isset($this->cache[$app])) {
