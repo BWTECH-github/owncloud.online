@@ -148,6 +148,7 @@ their session.
 * Bugfix - Keep encrypted files readable if the disk is full: [#dfe554d](https://github.com/BWTECH-github/owncloud.online/commit/dfe554d)
 * Bugfix - Open versions from before encryption was switched on: [#0d8a2ed](https://github.com/BWTECH-github/owncloud.online/commit/0d8a2ed)
 * Bugfix - Keep copies of encrypted files readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
+* Bugfix - Keep copied folders and versions of copied files readable: [#9ae15d1](https://github.com/BWTECH-github/owncloud.online/commit/9ae15d1)
 * Bugfix - Keep encrypted files on external storages readable: [#14eae81](https://github.com/BWTECH-github/owncloud.online/commit/14eae81)
 * Bugfix - Say if files are still encrypted after decrypt-all: [#7630432](https://github.com/BWTECH-github/owncloud.online/commit/7630432)
 * Bugfix - Report failed downloads instead of sending a wrong file: [#1c646f6](https://github.com/BWTECH-github/owncloud.online/commit/1c646f6)
@@ -178,6 +179,7 @@ their session.
 * Bugfix - Fail uploads to a WebDAV remote that did not arrive: [#4a44adf](https://github.com/BWTECH-github/owncloud.online/commit/4a44adf)
 * Bugfix - Give keys added to Redis their lifetime: [#942e720](https://github.com/BWTECH-github/owncloud.online/commit/942e720)
 * Bugfix - Use real transactions again after a change of the database schema: [#b287e40](https://github.com/BWTECH-github/owncloud.online/commit/b287e40)
+* Bugfix - Do not fail if two requests create the same setting at once: [#b0291b4](https://github.com/BWTECH-github/owncloud.online/commit/b0291b4)
 * Bugfix - Finish the exchange with trusted servers: [#7c8bfa9](https://github.com/BWTECH-github/owncloud.online/commit/7c8bfa9)
 * Bugfix - Connect to trusted servers with an own certificate authority: [#5b8b1b9](https://github.com/BWTECH-github/owncloud.online/commit/5b8b1b9)
 * Bugfix - Finish the exchange with a trusted Nextcloud server: [#cbdb28b](https://github.com/BWTECH-github/owncloud.online/commit/cbdb28b), [#96632e8](https://github.com/BWTECH-github/owncloud.online/commit/96632e8)
@@ -956,6 +958,20 @@ their session.
 
    https://github.com/BWTECH-github/owncloud.online/commit/14eae81
 
+* Bugfix - Keep copied folders and versions of copied files readable
+
+   With encryption, the earlier versions of a file could not be opened in its copy
+   if the copy was made in the web interface or by an app. If the server itself
+   copied a folder, for example for an AI assistant or over the old address
+   `remote.php/webdav`, the files in its subfolders could not be opened either. With
+   a key per user, only the owner could open the files in the subfolders of a folder
+   that somebody else copied or moved into a share, and moving it ended with an
+   internal error. The originals were not affected. Files in the subfolders of older
+   copies can be repaired with `occ encryption:fix-encrypted-version`, the versions
+   that came with an older copy stay unreadable.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/9ae15d1
+
 * Bugfix - Keep encrypted files on external storages readable
 
    With encryption, files on or next to external storages could not be opened any
@@ -1354,6 +1370,15 @@ their session.
    process wrote after that was lost at its end. Both are corrected.
 
    https://github.com/BWTECH-github/owncloud.online/commit/b287e40
+
+* Bugfix - Do not fail if two requests create the same setting at once
+
+   If two requests stored a setting for the first time at the same moment, one of
+   them ended with an internal error. This hit uploads that arrived in the second in
+   which encryption was switched on. Now the second request changes the value the
+   first one has just created.
+
+   https://github.com/BWTECH-github/owncloud.online/commit/b0291b4
 
 * Bugfix - Finish the exchange with trusted servers
 
