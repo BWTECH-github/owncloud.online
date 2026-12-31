@@ -156,10 +156,11 @@ class EncryptionKeysTest extends TestCase {
 		$version = 0;
 		$isWriting = false;
 		$module->method('begin')->willReturnCallback(function ($file, $uid, $mode, $header, $accessList, $source) use (&$key, &$path, &$version, &$isWriting, $user) {
-			$path = $file;
+			// Fassungen haben den Schlüssel ihrer Datei
+			$path = \preg_replace('#/files_versions/(.+)\.v\d+$#', '/$1', $file);
 			$key = $this->keyStorage->getFileKey($path, 'fileKey', Util::ID);
 			$isWriting = $mode[0] === 'w';
-			$info = (new View())->getFileInfo($source ?? \OC_Util::stripPartialFileExtension($path));
+			$info = (new View())->getFileInfo($source ?? \OC_Util::stripPartialFileExtension($file));
 			$version = ($info === false ? 0 : $info->getEncryptedVersion()) + (int)$isWriting;
 			if ($key === '' && $isWriting) {
 				$key = \sprintf(self::KEY, $user, $path);
@@ -238,6 +239,55 @@ class EncryptionKeysTest extends TestCase {
 		$this->assertReadable('/anna/files/Heim/plan.txt, Stand 3', 'anna', 'neu.txt');
 		$this->assertReadable('/anna/files/Heim/plan.txt, Stand 3', 'anna', 'alt.txt');
 		$this->assertReadable('/anna/files/Heim/plan.txt, Stand 3', 'bernd', 'neu.txt');
+	}
+
+	public function dataFolderOperations() {
+		return [
+			'copied' => ['copy', 'anna'],
+			'copied to another storage' => ['copy', 'bernd'],
+			'moved' => ['rename', 'anna'],
+			'moved to another storage' => ['rename', 'bernd'],
+		];
+	}
+
+	/**
+	 * Unterordner einer Kopie nahm erst eine spätere Anfrage in das Dateiverzeichnis auf, und die weiß nicht
+	 * mehr, wie die Dateien darin verschlüsselt sind. Bei den Fassungen galt das schon für die oberste Ebene.
+	 *
+	 * @dataProvider dataFolderOperations
+	 */
+	public function testFolderIsReadableIncludingSubfoldersAndVersions(string $operation, string $user) {
+		$this->isAmbiguous = false;
+		$view = new View();
+		$home = '/anna/files/Heim';
+		foreach (['Projekt', 'Projekt/Unter', 'files_versions', 'files_versions/Projekt', 'files_versions/Projekt/Unter'] as $folder) {
+			$view->mkdir("$home/$folder");
+		}
+		foreach (['Projekt/a.txt', 'Projekt/Unter/b.txt'] as $file) {
+			$this->save("$home/$file", 3);
+			$this->assertTrue($view->copy("$home/$file", "$home/files_versions/$file.v1"));
+			$this->save("$home/$file", 2);
+		}
+		$this->storages['bernd']->mkdir('files_versions');
+		$this->storages['bernd']->getScanner()->scan('');
+
+		$target = "/$user/files/Heim";
+		$manager = $this->createMock(EncryptionManager::class);
+		$manager->method('getEncryptionModules')->willReturn([Util::ID => []]);
+		$this->overwriteService('EncryptionManager', $manager);
+		try {
+			$this->assertTrue((bool)$view->$operation("$home/Projekt", "$target/Ziel"));
+			$this->assertTrue((bool)$view->$operation("$home/files_versions/Projekt", "$target/files_versions/Ziel"));
+		} finally {
+			$this->restoreService('EncryptionManager');
+		}
+
+		// eine spätere Anfrage
+		$this->storages[$user] = $this->encrypt($user, $this->drives[$user]);
+		foreach (['a.txt', 'Unter/b.txt'] as $file) {
+			$this->assertReadable("$home/Projekt/$file, Stand 2", $user, "Ziel/$file");
+			$this->assertReadable("$home/Projekt/$file, Stand 3", $user, "files_versions/Ziel/$file.v1");
+		}
 	}
 
 	/**

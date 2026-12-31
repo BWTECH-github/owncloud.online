@@ -71,6 +71,22 @@ class UpdaterTest extends \Test\TestCase {
 		$this->assertEquals('text/plain', $cached['mimetype']);
 	}
 
+	public function testNewFolderWithSubfolders() {
+		$this->storage->file_put_contents('bar.txt', 'bar');
+		$this->storage->getScanner()->scan('');
+		$this->storage->mkdir('folder');
+		$this->storage->mkdir('folder/sub');
+		$this->storage->file_put_contents('folder/foo.txt', 'qwerty');
+		$this->storage->file_put_contents('folder/sub/foo.txt', '1234567890');
+
+		$this->updater->update('folder', null, true);
+
+		$this->assertEquals(10, $this->cache->get('folder/sub/foo.txt')['size']);
+		$this->assertEquals(10, $this->cache->get('folder/sub')['size']);
+		$this->assertEquals(16, $this->cache->get('folder')['size']);
+		$this->assertEquals(19, $this->cache->get('')['size']);
+	}
+
 	public function testUpdatedFile() {
 		$this->storage->file_put_contents('foo.txt', 'bar');
 		$this->updater->update('foo.txt');

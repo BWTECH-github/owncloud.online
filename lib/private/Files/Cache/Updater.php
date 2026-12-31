@@ -25,8 +25,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-30.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - update() can include the subfolders of a new folder
  *   - new content always gets a new etag, even if the modification time stays the same
  *   - do not ask the storage for a folder named "."
  *   - complete the file list if the storage fails right after a change
@@ -122,8 +123,9 @@ class Updater implements IUpdater {
 	 *
 	 * @param string $path
 	 * @param int $time
+	 * @param bool $recursive whether to include the subfolders of $path
 	 */
-	public function update($path, $time = null) {
+	public function update($path, $time = null, $recursive = false) {
 		if (!$this->enabled or Scanner::isPartialFile($path)) {
 			return;
 		}
@@ -131,7 +133,7 @@ class Updater implements IUpdater {
 			$time = \time();
 		}
 
-		$data = $this->scanner->scan($path, Scanner::SCAN_SHALLOW, -1, false);
+		$data = $this->scanner->scan($path, $recursive ? Scanner::SCAN_RECURSIVE : Scanner::SCAN_SHALLOW, -1, false);
 		if (isset($data['fileid'], $data['etag'], $data['oldEtag']) && $data['etag'] === $data['oldEtag']) {
 			$this->renewETag($path, $data);
 		}

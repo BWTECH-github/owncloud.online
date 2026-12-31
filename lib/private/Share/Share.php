@@ -39,8 +39,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-30.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - find the recipients of a file in new subfolders of a shared folder
  *   - a server that does not answer the discovery request gets no message
  *   - Apply selected ownCloud core PHP 8 fixes
  *   - PHP 8.4 compatibility and owncloud.online design integration
@@ -179,7 +180,14 @@ class Share extends Constants {
 			$path = \substr($meta->getPath(), \strlen('/' . $ownerUser . '/files'));
 		} else {
 			// if the file doesn't exists yet we start with the parent folder
-			$meta = $view->getFileInfo(\dirname($path));
+			$parent = \dirname($path);
+			$meta = $view->getFileInfo($parent);
+			// Beim Kopieren und Verschieben eines Ordners sind auch seine Unterordner noch unbekannt. Die Verschlüsselung
+			// fragt dann, für wen sie die Dateien darin lesbar machen muss
+			while ($meta === false && !$returnUserPaths && \strlen($parent) > 1) {
+				$parent = \dirname($parent);
+				$meta = $view->getFileInfo($parent);
+			}
 		}
 
 		if ($meta !== false) {

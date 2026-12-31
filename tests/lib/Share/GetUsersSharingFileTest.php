@@ -8,6 +8,7 @@ use OC\Share\Share;
 use OC\User\NoUserException;
 use OCP\Constants as OCConstants;
 use OCP\Files\File;
+use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\IGroup;
 use OCP\IUser;
@@ -42,7 +43,7 @@ class GetUsersSharingFileTest extends TestCase {
 	/**
 	 * @throws GenericShareException
 	 */
-	private static function shareWithUser(File $file, IUser $user, IUser $owner): IShare {
+	private static function shareWithUser(Node $file, IUser $user, IUser $owner): IShare {
 		$sm = OC::$server->getShareManager();
 		$share = $sm->newShare();
 		$share->setSharedBy($owner->getUID());
@@ -113,5 +114,24 @@ class GetUsersSharingFileTest extends TestCase {
 			'public' => false,
 			'remote' => false
 		], $result);
+	}
+
+	/**
+	 * Wer einen Ordner in eine Freigabe kopiert oder verschiebt, bringt Unterordner mit, die noch nicht im
+	 * Dateiverzeichnis stehen. Mit Benutzerschlüsseln konnte sonst nur der Besitzer die Dateien darin öffnen.
+	 */
+	public function testFileInNewSubfolders() : void {
+		$alice = $this->createUser('alice');
+		$bob = $this->createUser('bob');
+		self::loginAsUser($alice->getUID());
+		$folder = OC::$server->getUserFolder($alice->getUID())->newFolder('project');
+		self::shareWithUser($folder, $bob, $alice);
+
+		foreach (['/project/a.txt', '/project/new/a.txt', '/project/new/deeper/a.txt'] as $path) {
+			$result = Share::getUsersSharingFile($path, $alice->getUID());
+			assertEquals(['bob'], $result['users'], $path);
+		}
+		$result = Share::getUsersSharingFile('/other/new/a.txt', $alice->getUID());
+		assertEquals([], $result['users']);
 	}
 }

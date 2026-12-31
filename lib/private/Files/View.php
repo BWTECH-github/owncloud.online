@@ -43,8 +43,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - encrypted files in the subfolders of a copied folder stay readable
  *   - show the moved files if the source storage cannot delete the original
  *   - keep the existing file if there is no space left for the new content
  *   - file_put_contents(): emptying a file updates its size and etag
@@ -340,12 +341,12 @@ class View {
 		$this->updaterEnabled = true;
 	}
 
-	protected function writeUpdate(Storage $storage, $internalPath, $time = null) {
+	protected function writeUpdate(Storage $storage, $internalPath, $time = null, $recursive = false) {
 		if ($this->updaterEnabled) {
 			if ($time === null) {
 				$time = \time();
 			}
-			$storage->getUpdater()->update($internalPath, $time);
+			$storage->getUpdater()->update($internalPath, $time, $recursive);
 		}
 	}
 
@@ -1082,7 +1083,10 @@ class View {
 						}
 
 						if ($result) {
-							$this->writeUpdate($storage2, $internalPath2);
+							// Wie die neuen Dateien verschlüsselt sind, weiß nur diese Anfrage. In Unterordnern, die erst eine
+							// spätere aufnimmt, gälten sie als unverschlüsselt und ließen sich nicht mehr öffnen
+							$recursive = (bool)\OC::$server->getEncryptionManager()->getEncryptionModules();
+							$this->writeUpdate($storage2, $internalPath2, null, $recursive);
 						}
 
 						$this->changeLock($path2, ILockingProvider::LOCK_SHARED);

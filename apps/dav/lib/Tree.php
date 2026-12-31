@@ -19,8 +19,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-08-04.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - give a copied file the encryption key of its source so that its versions can be opened
  *   - adapt Tree copy() signatures to sabre/dav 4.7.1, PRODID fixtures to vobje...
  */
 
@@ -31,6 +32,7 @@ use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\File;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\ICollection;
+use Sabre\DAV\INode;
 
 /**
  * Sabre tree of nodes.
@@ -117,6 +119,35 @@ class Tree extends \Sabre\DAV\Tree {
 			}
 		} else {
 			parent::copy($sourcePath, $destinationPath, $depth);
+		}
+	}
+
+	/**
+	 * Copies a node, files keep their encryption key
+	 *
+	 * @param INode $source
+	 * @param ICollection $destinationParent
+	 * @param string|null $destinationName
+	 * @param int $depth
+	 */
+	protected function copyNode(INode $source, ICollection $destinationParent, ?string $destinationName = null, int $depth = \Sabre\DAV\Server::DEPTH_INFINITY): void {
+		if ($source instanceof File && $destinationParent instanceof Directory) {
+			$this->copyEncryptionKeys($source, $destinationParent, $destinationName ?: $source->getName());
+		}
+		parent::copyNode($source, $destinationParent, $destinationName, $depth);
+	}
+
+	/**
+	 * Nach dem Kopieren werden die früheren Versionen unverändert übernommen (signal_post_copy). Sie lassen
+	 * sich nur öffnen, wenn die Kopie denselben Schlüssel hat wie ihre Vorlage. Kopiert der Speicher selbst,
+	 * sorgt Files\Storage\Wrapper\Encryption dafür, hier entstünde sonst eine Datei mit neuem Schlüssel.
+	 */
+	private function copyEncryptionKeys(File $source, Directory $destinationParent, string $destinationName): void {
+		if (\OC::$server->getEncryptionManager()->getEncryptionModules()) {
+			\OC::$server->getEncryptionKeyStorage()->copyKeys(
+				$source->getFileInfo()->getPath(),
+				$destinationParent->getFileInfo()->getPath() . '/' . $destinationName
+			);
 		}
 	}
 

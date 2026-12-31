@@ -24,8 +24,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-12-27.
+ * Modified by BW-Tech GmbH on 2026-12-31.
  * Changes:
+ *   - versions in a copied folder stay readable
  *   - copies get their own version number instead of the one of the source, which made them unreadable
  *   - a file keeps its keys if the storage does not delete or replace it
  *   - look for other keys if the usual ones do not fit
@@ -941,10 +942,13 @@ class Encryption extends Wrapper {
 	 * @throws \Exception
 	 */
 	private function copyBetweenStorage(Storage $sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime, $isRename) {
+		// Ein Ordner mit Fassungen geht den Weg aller Ordner: Zu jeder Fassung darin gehört, wie sie verschlüsselt ist
+		$isVersionFolder = $this->isVersion($sourceInternalPath) && $sourceStorage->is_dir($sourceInternalPath);
+
 		// for versions we have nothing to do, because versions should always use the
 		// key from the original file. Just create a 1:1 copy and done
-		if ($this->isVersion($targetInternalPath) ||
-			$this->isVersion($sourceInternalPath)) {
+		if (!$isVersionFolder && ($this->isVersion($targetInternalPath) ||
+			$this->isVersion($sourceInternalPath))) {
 			// remember that we try to create a version so that we can detect it during
 			// fopen($sourceInternalPath) and by-pass the encryption in order to
 			// create a 1:1 copy of the file
@@ -976,7 +980,7 @@ class Encryption extends Wrapper {
 			return $result;
 		}
 
-		if ($sourceStorage->is_dir($sourceInternalPath)) {
+		if ($isVersionFolder || $sourceStorage->is_dir($sourceInternalPath)) {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
 			if (!\is_resource($dh)) {
 				// Kein Zugriff auf den Inhalt ist kein leerer Ordner, siehe Common::copyFromStorage()
